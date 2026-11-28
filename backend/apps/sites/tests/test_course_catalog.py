@@ -11,6 +11,8 @@ from apps.sites.course_catalog import (
     save_course_catalog_settings,
 )
 from apps.sites.models import Module, Site, SiteModule
+from apps.sites.models.course_catalog import CourseCatalogProgram, CatalogRecordStatus
+from apps.sites.models.course_catalog import CourseCatalogProgramRedirect
 
 pytestmark = pytest.mark.django_db
 
@@ -82,3 +84,59 @@ def test_site_administrator_isolation(hierarchy):
             actor=user,
             expected='"site-course-catalog-1-v0"',
         )
+
+
+def test_program_required_fields_and_code_validation(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PROGRAM_TEST", name="Program Test", organization_unit=college)
+    program = CourseCatalogProgram(
+        site=site,
+        organization_unit=college,
+        code="INVALID code",
+        slug="invalid-code",
+        title="",
+        academic_level="",
+    )
+    with pytest.raises(ValidationError) as exc:
+        program.full_clean()
+    assert "code" in exc.value.message_dict
+    assert "title" in exc.value.message_dict
+    assert "academic_level" in exc.value.message_dict
+
+
+def test_program_duplicate_code_and_archive_retention(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PROGRAM_DUP_TEST", name="Program Duplicate", organization_unit=college)
+    first = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="CS101",
+        slug="computer-science", title="Computer Science", academic_level="UNDERGRADUATE",
+    )
+    second = CourseCatalogProgram(
+        site=site, organization_unit=college, code="CS101",
+        slug="computer-science-2", title="Computer Science 2", academic_level="UNDERGRADUATE",
+    )
+    with pytest.raises(ValidationError):
+        second.full_clean()
+    first.status = CatalogRecordStatus.ARCHIVED
+    first.save(update_fields=["status"])
+    first.refresh_from_db()
+    assert first.status == CatalogRecordStatus.ARCHIVED
+    assert CourseCatalogProgram.objects.filter(pk=first.pk).exists()
+
+
+def test_program_slug_redirect_preserves_canonical_old_slug(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PROGRAM_REDIRECT_TEST", name="Program Redirect", organization_unit=college)
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="REDIRECT101",
+        slug="old-program", title="Redirect Program", academic_level="UNDERGRADUATE",
+        status=CatalogRecordStatus.PUBLISHED,
+    )
+    redirect = CourseCatalogProgramRedirect.objects.create(
+        site=site, program=program, old_slug="old-program", new_slug="new-program",
+    )
+    program.slug = "new-program"
+    program.canonical_url = "/academics/programs/new-program"
+    program.save(update_fields=["slug", "canonical_url"])
+    assert redirect.old_slug == "old-program"
+    assert redirect.program_id == program.pk
