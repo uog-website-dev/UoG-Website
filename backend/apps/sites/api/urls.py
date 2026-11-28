@@ -59,6 +59,8 @@ from .course_catalog import (
     CourseCatalogProgramArchive,
     CourseCatalogProgramRestore,
     CourseCatalogCourses,
+    CourseCatalogCourseDetail,
+    CourseCatalogCourseArchive,
     PublicCourseCatalog,
     PublicCourseCatalogProgram,
 )
@@ -94,6 +96,8 @@ urlpatterns = [
     path("<int:site_pk>/course-catalog/programs/", CourseCatalogPrograms.as_view(), name="course-catalog-programs"),
     path("<int:site_pk>/course-catalog/programs/<int:program_id>/", CourseCatalogProgramDetail.as_view(), name="course-catalog-program-detail"),
     path("<int:site_pk>/course-catalog/courses/", CourseCatalogCourses.as_view(), name="course-catalog-courses"),
+    path("<int:site_pk>/course-catalog/courses/<int:course_id>/", CourseCatalogCourseDetail.as_view(), name="course-catalog-course-detail"),
+    path("<int:site_pk>/course-catalog/courses/<int:course_id>/archive/", CourseCatalogCourseArchive.as_view(), name="course-catalog-course-archive"),
     path("<int:site_pk>/event-categories/", SiteEventCategories.as_view(), name="site-event-categories"),
     path("<int:site_pk>/event-categories/<uuid:category_id>/", SiteEventCategoryDetail.as_view(), name="site-event-category-detail"),
     path("<int:site_pk>/events/", SiteEvents.as_view(), name="site-events"),
