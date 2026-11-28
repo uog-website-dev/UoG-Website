@@ -30,6 +30,7 @@ from ..models.course_catalog import (
 from ..models.course_catalog_settings import CourseCatalogAcademicLevel
 from ..models.site import Site
 from apps.authorization.access import effective_scope_for_site, authorized_organization_ids
+from apps.authorization.services import record_decision
 from apps.authorization.services import permission_granted
 from apps.sites.course_catalog import (
     public_catalog_settings_payload,
@@ -93,6 +94,9 @@ class CourseCatalogProgramSerializer(StrictFields, serializers.ModelSerializer):
     contacts = serializers.ListField(required=False)
     image_asset_url = serializers.SerializerMethodField()
     image_alt_text = serializers.SerializerMethodField()
+    learning_outcomes = serializers.ListField(child=serializers.DictField(), required=False)
+    academic_contact = serializers.DictField(required=False)
+    external_references = serializers.ListField(child=serializers.DictField(), required=False)
 
     def get_image_asset_url(self, obj):
         if not obj.image_asset_id:
@@ -117,6 +121,9 @@ class CourseCatalogProgramSerializer(StrictFields, serializers.ModelSerializer):
             "description", "academic_level", "degree_award", "duration_unit",
             "duration_value", "study_modes", "contacts", "image_asset", "stewardship",
             "canonical_url", "image_asset_url", "image_alt_text", "locale", "status", "version",
+            "overview", "objectives", "learning_outcomes", "admission_requirements",
+            "graduation_requirements", "career_opportunities", "delivery_language",
+            "academic_contact", "admission_notes", "external_references",
             "created_at", "updated_at",
         )
         read_only_fields = ("id", "stable_id", "canonical_url", "version", "created_at", "updated_at")
@@ -145,7 +152,88 @@ class CourseCatalogProgramSerializer(StrictFields, serializers.ModelSerializer):
             contacts = attrs["contacts"]
             if not isinstance(contacts, list):
                 raise serializers.ValidationError({"contacts": "Contacts must be a JSON list."})
+        for field in (
+            "overview", "objectives", "admission_requirements",
+            "graduation_requirements", "career_opportunities", "admission_notes",
+        ):
+            if field in attrs and not isinstance(attrs[field], str):
+                raise serializers.ValidationError({field: "Rich text must be a string."})
+        if "learning_outcomes" in attrs:
+            outcomes = attrs["learning_outcomes"]
+            normalized = []
+            for index, outcome in enumerate(outcomes):
+                if not isinstance(outcome, dict) or not str(outcome.get("text") or "").strip():
+                    raise serializers.ValidationError({"learning_outcomes": f"Outcome #{index + 1} needs text."})
+                normalized.append({"id": str(outcome.get("id") or index + 1), "text": outcome["text"], "order": index})
+            attrs["learning_outcomes"] = normalized
+        if "external_references" in attrs:
+            from urllib.parse import urlsplit
+            normalized = []
+            for index, reference in enumerate(attrs["external_references"]):
+                label = str(reference.get("label") or "").strip()
+                url = str(reference.get("url") or "").strip()
+                parsed = urlsplit(url)
+                if not label or parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                    raise serializers.ValidationError({"external_references": f"Reference #{index + 1} needs a label and valid http(s) URL."})
+                normalized.append({"label": label, "url": url})
+            attrs["external_references"] = normalized
         return attrs
+
+
+class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
+    learning_outcomes = serializers.SerializerMethodField()
+    external_references = serializers.SerializerMethodField()
+    image_asset_url = serializers.SerializerMethodField()
+    image_alt_text = serializers.SerializerMethodField()
+
+    def get_learning_outcomes(self, obj):
+        return [item for item in obj.learning_outcomes if isinstance(item, dict) and str(item.get("text") or "").strip()]
+
+    def get_external_references(self, obj):
+        return [item for item in obj.external_references if isinstance(item, dict) and item.get("label") and item.get("url")]
+
+    def get_image_asset_url(self, obj):
+        if not obj.image_asset_id:
+            return None
+        asset = obj.image_asset
+        if asset.site_id == obj.site_id and asset.status == "READY" and getattr(getattr(asset, "processing", None), "state", None) == "READY":
+            return f"/api/v1/sites/{obj.site_id}/assets/{asset.pk}/image/?variant=thumbnail"
+        return None
+
+    def get_image_alt_text(self, obj):
+        return obj.image_asset.alt_text if obj.image_asset_id else ""
+
+    class Meta:
+        model = CourseCatalogProgram
+        fields = (
+            "stable_id", "code", "slug", "title", "summary", "description",
+            "overview", "objectives", "learning_outcomes", "academic_level",
+            "degree_award", "duration_unit", "duration_value", "study_modes",
+            "admission_requirements", "graduation_requirements",
+            "career_opportunities", "delivery_language", "academic_contact",
+            "admission_notes", "external_references", "image_asset_url", "image_alt_text",
+            "canonical_url",
+        )
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        rich_fields = (
+            "overview", "objectives", "admission_requirements",
+            "graduation_requirements", "career_opportunities", "admission_notes",
+        )
+        for field in rich_fields:
+            if not str(data.get(field) or "").strip():
+                data.pop(field, None)
+        if not data.get("learning_outcomes"):
+            data.pop("learning_outcomes", None)
+        if not data.get("external_references"):
+            data.pop("external_references", None)
+        if not data.get("image_asset_url"):
+            data.pop("image_asset_url", None)
+            data.pop("image_alt_text", None)
+        if not data.get("academic_contact"):
+            data.pop("academic_contact", None)
+        return data
 
 
 class CourseCatalogCourseSerializer(StrictFields, serializers.ModelSerializer):
@@ -162,7 +250,7 @@ def _catalog_site(request, site_pk):
     site = get_object_or_404(Site, pk=site_pk)
     if not permission_granted(
         request.user, "sites.update", site_id=site.pk,
-        organization_id=effective_scope_for_site(site.pk), audit=False,
+        organization_id=effective_scope_for_site(site.pk), request=request,
     ):
         raise PermissionDenied("Course Catalog administration requires sites.update.")
     require_course_catalog_module(site)
@@ -253,6 +341,13 @@ class CourseCatalogPrograms(APIView):
         organization = serializer.validated_data.get("organization_unit")
         allowed = _authorized_program_org_ids(request, site)
         if organization.pk not in allowed:
+            record_decision(
+                user=request.user, action="COURSE_CATALOG_PROGRAM_SCOPE_DENIED",
+                outcome="DENY", permission_code="sites.update",
+                resource_type="sites.course_catalog_program",
+                organization_id=organization.pk, site_id=site.pk,
+                request=request,
+            )
             raise serializers.ValidationError({"organization_unit": ["Choose an Organization within your authorized scope."]})
         image_id = serializer.validated_data.pop("image_asset", None)
         image_asset = _validate_program_image(image_id, site)
@@ -297,6 +392,13 @@ class CourseCatalogProgramDetail(APIView):
         allowed = _authorized_program_org_ids(request, site)
         organization = serializer.validated_data.get("organization_unit", row.organization_unit)
         if organization.pk not in allowed:
+            record_decision(
+                user=request.user, action="COURSE_CATALOG_PROGRAM_SCOPE_DENIED",
+                outcome="DENY", permission_code="sites.update",
+                resource_type="sites.course_catalog_program",
+                resource_id=row.pk, organization_id=organization.pk, site_id=site.pk,
+                request=request,
+            )
             raise serializers.ValidationError({"organization_unit": ["Choose an Organization within your authorized scope."]})
         old_slug = row.slug
         new_slug = serializer.validated_data.get("slug", old_slug)
@@ -462,7 +564,7 @@ class PublicCourseCatalog(APIView):
             "count": programs.count(),
             "next": number + 1 if programs.count() > start + size else None,
             "previous": number - 1 if number > 1 else None,
-            "results": CourseCatalogProgramSerializer(programs[start:start + size], many=True).data,
+            "results": PublicCourseCatalogProgramSerializer(programs[start:start + size], many=True).data,
         })
 
 
@@ -479,7 +581,7 @@ class PublicCourseCatalogProgram(APIView):
             status=CatalogRecordStatus.PUBLISHED,
         ).first()
         if row:
-            return Response(CourseCatalogProgramSerializer(row).data)
+            return Response(PublicCourseCatalogProgramSerializer(row).data)
         redirect = CourseCatalogProgramRedirect.objects.filter(site=site, old_slug=slug).select_related("program").first()
         if redirect and redirect.program.status == CatalogRecordStatus.PUBLISHED:
             response = HttpResponseRedirect(f"/academics/programs/{redirect.new_slug}")

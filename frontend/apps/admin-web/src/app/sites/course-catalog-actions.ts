@@ -92,6 +92,16 @@ export interface CourseCatalogProgram {
   image_asset: string | null;
   image_asset_url: string | null;
   image_alt_text: string;
+  overview: string;
+  objectives: string;
+  learning_outcomes: Array<{id: string; text: string; order: number}>;
+  admission_requirements: string;
+  graduation_requirements: string;
+  career_opportunities: string;
+  delivery_language: string;
+  academic_contact: Record<string, unknown>;
+  admission_notes: string;
+  external_references: Array<{label: string; url: string}>;
   stewardship: "LOCAL" | "CANONICAL";
   canonical_url: string;
   locale: string;

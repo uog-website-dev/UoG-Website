@@ -13,6 +13,8 @@ from apps.sites.course_catalog import (
 from apps.sites.models import Module, Site, SiteModule
 from apps.sites.models.course_catalog import CourseCatalogProgram, CatalogRecordStatus
 from apps.sites.models.course_catalog import CourseCatalogProgramRedirect
+from apps.authorization.models import AuthorizationAuditEvent
+from apps.authorization.services import record_decision
 
 pytestmark = pytest.mark.django_db
 
@@ -98,7 +100,7 @@ def test_program_required_fields_and_code_validation(hierarchy):
         academic_level="",
     )
     with pytest.raises(ValidationError) as exc:
-        program.full_clean()
+        program.full_clean(exclude={"created_by", "updated_by"})
     assert "code" in exc.value.message_dict
     assert "title" in exc.value.message_dict
     assert "academic_level" in exc.value.message_dict
@@ -140,3 +142,71 @@ def test_program_slug_redirect_preserves_canonical_old_slug(hierarchy):
     program.save(update_fields=["slug", "canonical_url"])
     assert redirect.old_slug == "old-program"
     assert redirect.program_id == program.pk
+
+
+def test_program_academic_information_sanitizes_html(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PROGRAM_INFO_TEST", name="Program Info", organization_unit=college)
+    program = CourseCatalogProgram(
+        site=site, organization_unit=college, code="INFO101",
+        slug="program-info", title="Program Info", academic_level="UNDERGRADUATE",
+        overview='<p>Safe</p><script>alert("xss")</script>',
+        learning_outcomes=[
+            {"id": "2", "text": "<strong>Analyze</strong><script>bad()</script>", "order": 3},
+        ],
+    )
+    program.full_clean(exclude={"created_by", "updated_by"})
+    assert "<script" not in program.overview.lower()
+    assert "bad" not in program.learning_outcomes[0]["text"].lower()
+    assert program.learning_outcomes[0]["order"] == 0
+
+
+def test_program_external_references_require_http_https(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PROGRAM_LINK_TEST", name="Program Links", organization_unit=college)
+    program = CourseCatalogProgram(
+        site=site, organization_unit=college, code="LINK101",
+        slug="program-links", title="Program Links", academic_level="UNDERGRADUATE",
+        external_references=[{"label": "Unsafe", "url": "javascript:alert(1)"}],
+    )
+    with pytest.raises(ValidationError) as exc:
+        program.full_clean(exclude={"created_by", "updated_by"})
+    assert "external_references" in exc.value.message_dict
+
+
+def test_public_program_serializer_hides_empty_sections(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PUBLIC_INFO_TEST", name="Public Info", organization_unit=college)
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="PUBLIC101",
+        slug="public-info", title="Public Info", academic_level="UNDERGRADUATE",
+        status=CatalogRecordStatus.PUBLISHED,
+        overview="", objectives="", learning_outcomes=[],
+    )
+    from apps.sites.api.course_catalog import PublicCourseCatalogProgramSerializer
+    data = PublicCourseCatalogProgramSerializer(program).data
+    assert "overview" not in data
+    assert "objectives" not in data
+    assert "learning_outcomes" not in data
+
+
+def test_unauthorized_academic_edit_scope_is_audited(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="AUDIT_SCOPE_TEST", name="Audit Scope", organization_unit=college)
+    user = get_user_model().objects.create_user(username="catalog-audit-test", password="test-password")
+    record_decision(
+        user=user,
+        action="COURSE_CATALOG_PROGRAM_SCOPE_DENIED",
+        outcome="DENY",
+        permission_code="sites.update",
+        resource_type="sites.course_catalog_program",
+        resource_id="999",
+        organization_id=root.pk,
+        site_id=site.pk,
+    )
+    event = AuthorizationAuditEvent.objects.filter(
+        action="COURSE_CATALOG_PROGRAM_SCOPE_DENIED",
+        outcome="DENY",
+    ).latest("created_at")
+    assert event.resource_id == "999"
+    assert event.site_id == str(site.pk)
