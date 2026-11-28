@@ -10,12 +10,12 @@
 export const CENTRAL_MODULE_PERMISSION = "platform.sites.manage_registry";
 
 export interface SiteSection {
-  key: "header" | "footer" | "appearance" | "dashboard" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "menus" | "media" | "users";
+  key: "header" | "footer" | "appearance" | "dashboard" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "course-catalog" | "menus" | "media" | "users";
   label: string;
-  segment: "header" | "footer" | "appearance" | "" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "menus" | "media" | "users";
-  module: "PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "MENUS" | "MEDIA" | "VISUAL_BUILDER" | null;
+  segment: "header" | "footer" | "appearance" | "" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "course-catalog" | "menus" | "media" | "users";
+  module: "PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "COURSE_CATALOG" | "MENUS" | "MEDIA" | "VISUAL_BUILDER" | null;
   /** Any one enabled module satisfies the gate; used when two modules qualify. */
-  modules?: readonly ("PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "MENUS" | "MEDIA" | "VISUAL_BUILDER")[];
+  modules?: readonly ("PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "COURSE_CATALOG" | "MENUS" | "MEDIA" | "VISUAL_BUILDER")[];
   permissions: readonly string[];
 }
 
@@ -72,6 +72,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   { key: "documents", label: "Documents", segment: "documents", module: "DOCUMENTS", permissions: ["content.documents.view", "content.documents.create", "content.documents.update", "content.documents.publish"] },
   { key: "events", label: "Events", segment: "events", module: "EVENTS", permissions: ["sites.update"] },
   { key: "staff-directory", label: "Staff Directory", segment: "staff-directory", module: "STAFF_DIRECTORY", permissions: ["sites.update"] },
+  { key: "course-catalog", label: "Course Catalog", segment: "course-catalog", module: "COURSE_CATALOG", permissions: ["sites.update"] },
   { key: "media", label: "Media", segment: "media", module: "MEDIA", permissions: ["content.media.view"] },
   {
     key: "users",
@@ -156,6 +157,20 @@ export const STAFF_NAV_ITEMS = [
 
 export function staffAdminHref(siteId: number, suffix: "" | "/new" | "/settings" = ""): string {
   return `${siteAdminHref(siteId, "staff-directory")}${suffix}`;
+}
+
+/** In-section Course Catalog links: Programs, Courses, Catalog Settings. */
+export const COURSE_CATALOG_NAV_ITEMS = [
+  { key: "programs", label: "Programs", suffix: "" },
+  { key: "courses", label: "Courses", suffix: "/courses" },
+  { key: "settings", label: "Catalog Settings", suffix: "/settings" },
+] as const;
+
+export function courseCatalogAdminHref(
+  siteId: number,
+  suffix: "" | "/courses" | "/settings" = "",
+): string {
+  return `${siteAdminHref(siteId, "course-catalog")}${suffix}`;
 }
 
 /** Preserve only a section, never another Site's object ID, query or draft. */
