@@ -174,6 +174,9 @@ class CourseCatalogCourse(models.Model):
     status = models.CharField(max_length=16, choices=CatalogRecordStatus.choices, default=CatalogRecordStatus.DRAFT)
     stewardship = models.CharField(max_length=16, choices=Stewardship.choices, default=Stewardship.CANONICAL)
     canonical_url = models.CharField(max_length=2048, blank=True, default="")
+    syllabus = models.TextField(blank=True, default="")
+    learning_outcomes = models.JSONField(default=list, blank=True)
+    contact_hours = models.JSONField(default=dict, blank=True)
     version = models.PositiveIntegerField(default=1, editable=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
@@ -192,6 +195,31 @@ class CourseCatalogCourse(models.Model):
 
     def clean(self):
         super().clean()
+        if not isinstance(self.syllabus, str):
+            raise ValidationError({"syllabus": "Syllabus rich text must be a string."})
+        from apps.cms.blocks import sanitize_rich_text
+        self.syllabus = sanitize_rich_text(self.syllabus)
+        if not isinstance(self.learning_outcomes, list):
+            raise ValidationError({"learning_outcomes": "Learning outcomes must be an ordered list."})
+        outcomes = []
+        for index, outcome in enumerate(self.learning_outcomes):
+            if not isinstance(outcome, dict) or not str(outcome.get("text") or "").strip():
+                raise ValidationError({"learning_outcomes": f"Outcome #{index + 1} needs text."})
+            outcomes.append({
+                "id": str(outcome.get("id") or index + 1),
+                "text": sanitize_rich_text(str(outcome["text"])),
+                "order": index,
+            })
+        self.learning_outcomes = outcomes
+        if not isinstance(self.contact_hours, dict):
+            raise ValidationError({"contact_hours": "Contact hours must be an object."})
+        normalized_hours = {}
+        for key in ("lecture", "lab", "tutorial", "practical", "other"):
+            value = self.contact_hours.get(key, 0)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+                raise ValidationError({"contact_hours": f"{key.title()} contact hours must be a nonnegative number."})
+            normalized_hours[key] = value
+        self.contact_hours = normalized_hours
         if isinstance(self.code, str):
             self.code = self.code.strip().upper()
         if not re.fullmatch(r"[A-Z][A-Z0-9_-]{0,63}", self.code or ""):
@@ -210,6 +238,67 @@ class CourseCatalogCourse(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Canonical Courses cannot be deleted. Archive the Course to preserve historical curriculum references.")
+
+
+class CourseCatalogCourseRelationship(models.Model):
+    class Kind(models.TextChoices):
+        PREREQUISITE = "PREREQUISITE", "Prerequisite"
+        COREQUISITE = "COREQUISITE", "Corequisite"
+
+    course = models.ForeignKey(CourseCatalogCourse, on_delete=models.PROTECT, related_name="course_relationships")
+    related_course = models.ForeignKey(CourseCatalogCourse, on_delete=models.PROTECT, related_name="reverse_course_relationships")
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    notes = models.CharField(max_length=1000, blank=True, default="")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("kind", "related_course__code")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("course", "related_course", "kind"),
+                name="course_catalog_course_relationship_uniq",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(course=models.F("related_course")),
+                name="course_catalog_relationship_not_self",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["PREREQUISITE", "COREQUISITE"]),
+                name="course_catalog_relationship_kind",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.course_id and self.related_course_id and self.course_id == self.related_course_id:
+            raise ValidationError({"related_course": "A Course cannot be its own prerequisite or corequisite."})
+        if self.course_id and self.related_course_id:
+            if self.course.site_id != self.related_course.site_id:
+                raise ValidationError({"related_course": "Relationships must reference canonical Courses in the same Site."})
+        if self.kind == self.Kind.PREREQUISITE:
+            self._reject_prerequisite_cycle()
+
+    def _reject_prerequisite_cycle(self):
+        if not self.course_id or not self.related_course_id:
+            return
+        graph = {}
+        for relationship in type(self).objects.filter(kind=self.Kind.PREREQUISITE).select_related("course", "related_course"):
+            graph.setdefault(relationship.course_id, set()).add(relationship.related_course_id)
+        graph.setdefault(self.course_id, set()).add(self.related_course_id)
+        # Detect whether the new edge creates a cycle by searching from related Course back to course.
+        stack = [self.related_course_id]
+        seen = set()
+        while stack:
+            current = stack.pop()
+            if current == self.course_id:
+                raise ValidationError({"related_course": "Circular prerequisite relationships are not allowed."})
+            if current in seen:
+                continue
+            seen.add(current)
+            stack.extend(graph.get(current, set()))
 
 
 class CourseCatalogCurriculumAssignment(models.Model):

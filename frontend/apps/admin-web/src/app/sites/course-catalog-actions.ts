@@ -185,6 +185,15 @@ export interface CourseCatalogCourse {
   stewardship: "LOCAL" | "CANONICAL";
   canonical_url: string;
   version: number;
+  syllabus: string;
+  learning_outcomes: Array<{id: string; text: string; order: number}>;
+  contact_hours: {
+    lecture: number;
+    lab: number;
+    tutorial: number;
+    practical: number;
+    other: number;
+  };
 }
 
 export async function listCourseCatalogCourses(
@@ -242,6 +251,57 @@ export async function archiveCourseCatalogCourse(
       `/v1/sites/${site}/course-catalog/courses/${id}/archive/`,
       {},
     )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export interface CourseCatalogRelationship {
+  id: number;
+  course: number;
+  related_course: number;
+  kind: "PREREQUISITE" | "COREQUISITE";
+  notes: string;
+}
+
+export async function listCourseCatalogRelationships(
+  site: number,
+  course: number,
+): Promise<ActionResult<CourseCatalogRelationship[]>> {
+  try {
+    return {ok: true, data: await (await api()).get(
+      `/v1/sites/${site}/course-catalog/courses/${course}/relationships/`,
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function createCourseCatalogRelationship(
+  site: number,
+  course: number,
+  relationship: {related_course: number; kind: "PREREQUISITE" | "COREQUISITE"; notes: string},
+): Promise<ActionResult<CourseCatalogRelationship>> {
+  try {
+    return {ok: true, data: await (await api()).post(
+      `/v1/sites/${site}/course-catalog/courses/${course}/relationships/`,
+      relationship,
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function deleteCourseCatalogRelationship(
+  site: number,
+  course: number,
+  relationship: number,
+): Promise<ActionResult<null>> {
+  try {
+    await (await api()).delete(
+      `/v1/sites/${site}/course-catalog/courses/${course}/relationships/${relationship}/`,
+    );
+    return {ok: true, data: null};
   } catch (cause) {
     return {ok: false, error: serializeApiError(cause)};
   }

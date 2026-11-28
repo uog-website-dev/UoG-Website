@@ -13,7 +13,11 @@ from apps.sites.course_catalog import (
 from apps.sites.models import Module, Site, SiteModule
 from apps.sites.models.course_catalog import CourseCatalogProgram, CatalogRecordStatus
 from apps.sites.models.course_catalog import CourseCatalogProgramRedirect
-from apps.sites.models.course_catalog import CourseCatalogCourse, CourseCatalogCurriculumAssignment
+from apps.sites.models.course_catalog import (
+    CourseCatalogCourse,
+    CourseCatalogCurriculumAssignment,
+    CourseCatalogCourseRelationship,
+)
 from apps.authorization.models import AuthorizationAuditEvent
 from apps.authorization.services import record_decision
 
@@ -278,3 +282,78 @@ def test_archived_course_preserves_curriculum_assignment(hierarchy):
     assignment.refresh_from_db()
     assert assignment.course_id == course.pk
     assert CourseCatalogCurriculumAssignment.objects.filter(pk=assignment.pk).exists()
+
+
+def test_course_outcomes_and_contact_hours_validation(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="COURSE_INFO_TEST", name="Course Info", organization_unit=college)
+    course = CourseCatalogCourse(
+        site=site, organization_unit=college, code="INFO201",
+        slug="course-info", title="Course Info",
+        syllabus='<p>Safe syllabus</p><script>alert("xss")</script>',
+        learning_outcomes=[{"id": "2", "text": "<strong>Analyze</strong><script>bad()</script>", "order": 9}],
+        contact_hours={"lecture": 3, "lab": 2, "tutorial": 0, "practical": 0, "other": 0},
+    )
+    course.full_clean(exclude={"created_by", "updated_by"})
+    assert "<script" not in course.syllabus.lower()
+    assert "bad" not in course.learning_outcomes[0]["text"].lower()
+    assert course.learning_outcomes[0]["order"] == 0
+
+    course.contact_hours["lab"] = -1
+    with pytest.raises(ValidationError) as exc:
+        course.full_clean(exclude={"created_by", "updated_by"})
+    assert "contact_hours" in exc.value.message_dict
+
+
+def test_course_relationship_self_duplicate_and_cycle(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="COURSE_DEP_TEST", name="Course Dependencies", organization_unit=college)
+    course_a = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="DEP101",
+        slug="dep-101", title="Dependency 101",
+    )
+    course_b = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="DEP102",
+        slug="dep-102", title="Dependency 102",
+    )
+    with pytest.raises(ValidationError):
+        CourseCatalogCourseRelationship(
+            course=course_a, related_course=course_a,
+            kind=CourseCatalogCourseRelationship.Kind.PREREQUISITE,
+        ).full_clean(exclude={"created_by", "updated_by"})
+    relationship = CourseCatalogCourseRelationship(
+        course=course_a, related_course=course_b,
+        kind=CourseCatalogCourseRelationship.Kind.PREREQUISITE,
+    )
+    relationship.full_clean(exclude={"created_by", "updated_by"})
+    relationship.save()
+    with pytest.raises(ValidationError):
+        CourseCatalogCourseRelationship(
+            course=course_a, related_course=course_b,
+            kind=CourseCatalogCourseRelationship.Kind.PREREQUISITE,
+        ).full_clean(exclude={"created_by", "updated_by"})
+    with pytest.raises(ValidationError):
+        CourseCatalogCourseRelationship(
+            course=course_b, related_course=course_a,
+            kind=CourseCatalogCourseRelationship.Kind.PREREQUISITE,
+        ).full_clean(exclude={"created_by", "updated_by"})
+
+
+def test_archived_prerequisite_remains_linked(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="COURSE_ARCHIVED_DEP_TEST", name="Archived Dependency", organization_unit=college)
+    prerequisite = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="OLD101",
+        slug="old-101", title="Old Course", status=CatalogRecordStatus.ARCHIVED,
+    )
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="NEW101",
+        slug="new-101", title="New Course",
+    )
+    relationship = CourseCatalogCourseRelationship.objects.create(
+        course=course,
+        related_course=prerequisite,
+        kind=CourseCatalogCourseRelationship.Kind.PREREQUISITE,
+        notes="Required historically",
+    )
+    assert relationship.related_course.status == CatalogRecordStatus.ARCHIVED

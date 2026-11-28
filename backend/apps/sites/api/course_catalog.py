@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction, IntegrityError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -26,6 +26,7 @@ from ..models.course_catalog import (
     CourseCatalogProgram,
     CourseCatalogProgramRedirect,
     CourseCatalogCurriculumAssignment,
+    CourseCatalogCourseRelationship,
     CatalogRecordStatus,
 )
 from ..models.course_catalog_settings import CourseCatalogAcademicLevel
@@ -243,6 +244,9 @@ class CourseCatalogCourseSerializer(StrictFields, serializers.ModelSerializer):
     organization_unit = serializers.PrimaryKeyRelatedField(queryset=__import__("apps.organizations.models", fromlist=["OrganizationUnit"]).OrganizationUnit.objects.all())
     slug = serializers.SlugField(max_length=255)
     stewardship = serializers.ChoiceField(choices=[("LOCAL", "Local"), ("CANONICAL", "Canonical")], required=False)
+    learning_outcomes = serializers.ListField(child=serializers.DictField(), required=False)
+    contact_hours = serializers.DictField(required=False)
+    syllabus = serializers.CharField(required=False, allow_blank=True)
 
     class Meta:
         model = CourseCatalogCourse
@@ -250,6 +254,7 @@ class CourseCatalogCourseSerializer(StrictFields, serializers.ModelSerializer):
             "id", "stable_id", "organization_unit", "code", "slug", "title",
             "description", "locale", "status", "stewardship", "canonical_url",
             "version", "created_at", "updated_at",
+            "syllabus", "learning_outcomes", "contact_hours",
         )
         read_only_fields = ("id", "stable_id", "canonical_url", "version", "created_at", "updated_at")
 
@@ -265,6 +270,27 @@ class CourseCatalogCourseSerializer(StrictFields, serializers.ModelSerializer):
         if not value:
             raise serializers.ValidationError("Course title is required.")
         return value
+
+    def validate_learning_outcomes(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Learning outcomes must be an ordered list.")
+        normalized = []
+        for index, outcome in enumerate(value):
+            if not isinstance(outcome, dict) or not str(outcome.get("text") or "").strip():
+                raise serializers.ValidationError(f"Outcome #{index + 1} needs text.")
+            normalized.append({"id": str(outcome.get("id") or index + 1), "text": outcome["text"], "order": index})
+        return normalized
+
+    def validate_contact_hours(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Contact hours must be an object.")
+        normalized = {}
+        for key in ("lecture", "lab", "tutorial", "practical", "other"):
+            hours = value.get(key, 0)
+            if isinstance(hours, bool) or not isinstance(hours, (int, float)) or hours < 0:
+                raise serializers.ValidationError(f"{key.title()} contact hours must be a nonnegative number.")
+            normalized[key] = hours
+        return normalized
 
 
 def _catalog_site(request, site_pk):
@@ -696,6 +722,92 @@ class CourseCatalogCourseArchive(APIView):
         )
         return Response(CourseCatalogCourseSerializer(row).data)
 
+class CourseCatalogRelationshipSerializer(StrictFields, serializers.ModelSerializer):
+    kind = serializers.ChoiceField(choices=CourseCatalogCourseRelationship.Kind.choices)
+    related_course = serializers.PrimaryKeyRelatedField(queryset=CourseCatalogCourse.objects.all())
+
+    class Meta:
+        model = CourseCatalogCourseRelationship
+        fields = ("id", "course", "related_course", "kind", "notes", "created_at", "updated_at")
+        read_only_fields = ("id", "course", "created_at", "updated_at")
+
+
+class CourseCatalogCourseRelationships(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, site_pk, course_id):
+        site = _catalog_site(request, site_pk)
+        course = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
+        allowed = _authorized_program_org_ids(request, site)
+        if course.organization_unit_id not in allowed:
+            raise PermissionDenied("The canonical Course is outside your Organization scope.")
+        queryset = CourseCatalogCourseRelationship.objects.filter(course=course).select_related("related_course").order_by("kind", "related_course__code")
+        return Response(CourseCatalogRelationshipSerializer(queryset, many=True).data)
+
+    def post(self, request, site_pk, course_id):
+        site = _catalog_site(request, site_pk)
+        course = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
+        allowed = _authorized_program_org_ids(request, site)
+        if course.organization_unit_id not in allowed:
+            record_decision(
+                user=request.user, action="COURSE_CATALOG_COURSE_STEWARDSHIP_DENIED",
+                outcome="DENY", permission_code="sites.update",
+                resource_type="sites.course_catalog_course", resource_id=course.pk,
+                organization_id=course.organization_unit_id, site_id=site.pk, request=request,
+            )
+            raise PermissionDenied("Only the owning Organization may change canonical prerequisites or hours.")
+        serializer = CourseCatalogRelationshipSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        related = serializer.validated_data["related_course"]
+        if related.site_id != site.pk:
+            raise serializers.ValidationError({"related_course": ["Choose a canonical Course from this Site."]})
+        relationship = CourseCatalogCourseRelationship(
+            course=course,
+            related_course=related,
+            kind=serializer.validated_data["kind"],
+            notes=serializer.validated_data.get("notes", ""),
+            created_by=request.user,
+            updated_by=request.user,
+        )
+        try:
+            relationship.full_clean()
+            relationship.save()
+        except IntegrityError as error:
+            raise serializers.ValidationError({"relationship": ["Duplicate prerequisite or corequisite relationship."]}) from error
+        except ValidationError as error:
+            if hasattr(error, "message_dict"):
+                raise serializers.ValidationError(error.message_dict)
+            raise serializers.ValidationError({"relationship": error.messages})
+        record_event(
+            action="COURSE_CATALOG_COURSE_RELATIONSHIP_CREATED",
+            entity_type="sites.course_catalog_course_relationship",
+            entity_id=str(relationship.pk),
+            after=CourseCatalogRelationshipSerializer(relationship).data,
+            changed_fields=("course", "related_course", "kind", "notes"),
+        )
+        return Response(CourseCatalogRelationshipSerializer(relationship).data, status=201)
+
+
+class CourseCatalogCourseRelationshipDetail(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def delete(self, request, site_pk, course_id, relationship_id):
+        site = _catalog_site(request, site_pk)
+        course = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
+        allowed = _authorized_program_org_ids(request, site)
+        if course.organization_unit_id not in allowed:
+            raise PermissionDenied("Only the owning Organization may change canonical prerequisites or hours.")
+        relationship = get_object_or_404(CourseCatalogCourseRelationship, pk=relationship_id, course=course)
+        relationship.delete()
+        record_event(
+            action="COURSE_CATALOG_COURSE_RELATIONSHIP_REMOVED",
+            entity_type="sites.course_catalog_course_relationship",
+            entity_id=str(relationship_id),
+            before={"course": course_id, "relationship": relationship_id},
+            changed_fields=("relationship",),
+        )
+        return Response(status=204)
+
 
 class PublicCourseCatalog(APIView):
     authentication_classes = ()
@@ -740,6 +852,67 @@ class PublicCourseCatalog(APIView):
             "previous": number - 1 if number > 1 else None,
             "results": PublicCourseCatalogProgramSerializer(programs[start:start + size], many=True).data,
         })
+
+
+class PublicCourseCatalogCourseSerializer(serializers.ModelSerializer):
+    learning_outcomes = serializers.SerializerMethodField()
+    relationships = serializers.SerializerMethodField()
+
+    def get_learning_outcomes(self, obj):
+        return [item for item in obj.learning_outcomes if isinstance(item, dict) and str(item.get("text") or "").strip()]
+
+    def get_relationships(self, obj):
+        rows = []
+        for relationship in obj.course_relationships.select_related("related_course").all():
+            if relationship.related_course.status == CatalogRecordStatus.ARCHIVED:
+                label = f"{relationship.related_course.code} — Archived"
+            else:
+                label = relationship.related_course.code
+            rows.append({
+                "kind": relationship.kind,
+                "course": relationship.related_course_id,
+                "code": relationship.related_course.code,
+                "title": relationship.related_course.title,
+                "status": relationship.related_course.status,
+                "label": label,
+                "notes": relationship.notes,
+            })
+        return rows
+
+    class Meta:
+        model = CourseCatalogCourse
+        fields = (
+            "stable_id", "code", "slug", "title", "description", "syllabus",
+            "learning_outcomes", "contact_hours", "locale", "status",
+            "canonical_url", "relationships",
+        )
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not str(data.get("syllabus") or "").strip():
+            data.pop("syllabus", None)
+        if not data.get("learning_outcomes"):
+            data.pop("learning_outcomes", None)
+        if not data.get("relationships"):
+            data.pop("relationships", None)
+        return data
+
+
+class PublicCourseCatalogCourse(APIView):
+    authentication_classes = ()
+    permission_classes = ()
+
+    def get(self, request, site_pk, slug):
+        site = get_object_or_404(Site, pk=site_pk)
+        if public_catalog_settings_payload(site) is None:
+            raise serializers.ValidationError({"course_catalog": ["Course Catalog is disabled or private."]})
+        course = get_object_or_404(
+            CourseCatalogCourse,
+            site=site,
+            slug=slug,
+            status=CatalogRecordStatus.PUBLISHED,
+        )
+        return Response(PublicCourseCatalogCourseSerializer(course).data)
 
 
 class PublicCourseCatalogProgram(APIView):

@@ -7,14 +7,23 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import {useEffect, useState} from "react";
+import IconButton from "@mui/material/IconButton";
+import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import {RichTextEditor} from "@/sites/rich-text-editor";
 
 import {
   archiveCourseCatalogCourse,
   createCourseCatalogCourse,
   listCourseCatalogCourses,
   updateCourseCatalogCourse,
+  listCourseCatalogRelationships,
+  createCourseCatalogRelationship,
+  deleteCourseCatalogRelationship,
 } from "@/app/sites/course-catalog-actions";
 import type {CourseCatalogCourse} from "@/app/sites/course-catalog-actions";
+import type {CourseCatalogRelationship} from "@/app/sites/course-catalog-actions";
 import {useSiteAdmin} from "@/sites/site-admin-frame";
 import {SiteCourseCatalogNav} from "@/sites/site-course-catalog-nav";
 
@@ -29,6 +38,10 @@ export function SiteCourseCatalogCoursesPanel() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<CourseCatalogCourse | null>(null);
+  const [relationships, setRelationships] = useState<CourseCatalogRelationship[]>([]);
+  const [relationshipCourseId, setRelationshipCourseId] = useState("");
+  const [relationshipKind, setRelationshipKind] = useState<"PREREQUISITE" | "COREQUISITE">("PREREQUISITE");
+  const [relationshipNotes, setRelationshipNotes] = useState("");
 
   async function load(nextPage = page) {
     setBusy(true);
@@ -59,6 +72,19 @@ export function SiteCourseCatalogCoursesPanel() {
     await load(page);
   }
 
+  async function openEditor(row: CourseCatalogCourse) {
+    setEditing({
+      ...row,
+      syllabus: row.syllabus ?? "",
+      learning_outcomes: row.learning_outcomes ?? [],
+      contact_hours: row.contact_hours ?? {lecture: 0, lab: 0, tutorial: 0, practical: 0, other: 0},
+    });
+    if (row.id) {
+      const result = await listCourseCatalogRelationships(site.id, row.id);
+      setRelationships(result.ok ? result.data : []);
+    }
+  }
+
   function newCourse() {
     setEditing({
       id: 0,
@@ -73,6 +99,9 @@ export function SiteCourseCatalogCoursesPanel() {
       stewardship: "CANONICAL",
       canonical_url: "",
       version: 0,
+      syllabus: "",
+      learning_outcomes: [],
+      contact_hours: {lecture: 0, lab: 0, tutorial: 0, practical: 0, other: 0},
     });
   }
 
@@ -106,6 +135,88 @@ export function SiteCourseCatalogCoursesPanel() {
           <TextField label="Description" multiline minRows={4} value={editing.description}
             onChange={(event) => setEditing({...editing, description: event.target.value})} sx={{gridColumn: {md: "1 / -1"}}} />
           <TextField label="Language" value={editing.locale} onChange={(event) => setEditing({...editing, locale: event.target.value})} />
+          {editing.id ? (
+            <>
+              <Box sx={{gridColumn: "1 / -1"}}>
+                <RichTextEditor
+                  siteId={site.id}
+                  value={editing.syllabus ?? ""}
+                  onChange={(value) => setEditing({...editing, syllabus: value})}
+                  onSave={() => void saveCourse()}
+                  label="Syllabus"
+                />
+              </Box>
+              <Typography component="h3" variant="h6" sx={{gridColumn: "1 / -1"}}>Learning outcomes</Typography>
+              {(editing.learning_outcomes ?? []).map((outcome, index) => (
+                <Box key={outcome.id} sx={{gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "1fr auto auto auto", gap: 1, alignItems: "center"}}>
+                  <TextField label={`Outcome ${index + 1}`} value={outcome.text}
+                    onChange={(event) => setEditing({...editing, learning_outcomes: editing.learning_outcomes.map((item, itemIndex) =>
+                      itemIndex === index ? {...item, text: event.target.value} : item)})} />
+                  <IconButton aria-label={`Move outcome ${index + 1} up`} disabled={index === 0}
+                    onClick={() => {
+                      const next = [...editing.learning_outcomes];
+                      [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                      setEditing({...editing, learning_outcomes: next});
+                    }}><ArrowUpwardIcon /></IconButton>
+                  <IconButton aria-label={`Move outcome ${index + 1} down`} disabled={index === editing.learning_outcomes.length - 1}
+                    onClick={() => {
+                      const next = [...editing.learning_outcomes];
+                      [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                      setEditing({...editing, learning_outcomes: next});
+                    }}><ArrowDownwardIcon /></IconButton>
+                  <IconButton aria-label={`Remove outcome ${index + 1}`}
+                    onClick={() => setEditing({...editing, learning_outcomes: editing.learning_outcomes.filter((_, itemIndex) => itemIndex !== index)})}>
+                    <DeleteOutlineIcon />
+                  </IconButton>
+                </Box>
+              ))}
+              <Button variant="outlined" sx={{justifySelf: "start"}} onClick={() => setEditing({...editing, learning_outcomes: [
+                ...(editing.learning_outcomes ?? []),
+                {id: String(Date.now()), text: "", order: (editing.learning_outcomes ?? []).length},
+              ]})}>Add learning outcome</Button>
+              <Typography component="h3" variant="h6" sx={{gridColumn: "1 / -1"}}>Contact hours</Typography>
+              {(["lecture", "lab", "tutorial", "practical", "other"] as const).map((key) => (
+                <TextField key={key} label={key[0].toUpperCase() + key.slice(1)} type="number"
+                  value={editing.contact_hours?.[key] ?? 0}
+                  inputProps={{min: 0, step: 0.5}}
+                  onChange={(event) => setEditing({...editing, contact_hours: {
+                    ...editing.contact_hours,
+                    [key]: event.target.value === "" ? 0 : Number(event.target.value),
+                  }})} />
+              ))}
+              <Typography component="h3" variant="h6" sx={{gridColumn: "1 / -1"}}>Prerequisites and corequisites</Typography>
+              {relationships.map((relationship) => (
+                <Box key={relationship.id} sx={{gridColumn: "1 / -1", display: "flex", gap: 1, alignItems: "center"}}>
+                  <Typography sx={{flex: 1}}>{relationship.kind}: Course #{relationship.related_course} — {relationship.notes || "No requirement notes"}</Typography>
+                  <IconButton aria-label={`Remove ${relationship.kind.toLowerCase()} relationship`}
+                    onClick={async () => {
+                      const result = await deleteCourseCatalogRelationship(site.id, editing.id, relationship.id);
+                      if (result.ok) setRelationships((previous) => previous.filter((item) => item.id !== relationship.id));
+                    }}><DeleteOutlineIcon /></IconButton>
+                </Box>
+              ))}
+              <TextField label="Related canonical Course ID" type="number" value={relationshipCourseId}
+                onChange={(event) => setRelationshipCourseId(event.target.value)} />
+              <TextField label="Relationship kind" value={relationshipKind}
+                onChange={(event) => setRelationshipKind(event.target.value as "PREREQUISITE" | "COREQUISITE")} />
+              <TextField label="Requirement notes" value={relationshipNotes}
+                onChange={(event) => setRelationshipNotes(event.target.value)} />
+              <Button variant="outlined" disabled={!relationshipCourseId} onClick={async () => {
+                const result = await createCourseCatalogRelationship(site.id, editing.id, {
+                  related_course: Number(relationshipCourseId),
+                  kind: relationshipKind,
+                  notes: relationshipNotes,
+                });
+                if (result.ok) {
+                  setRelationships((previous) => [...previous, result.data]);
+                  setRelationshipCourseId("");
+                  setRelationshipNotes("");
+                } else {
+                  setError("Relationship could not be saved. Check self-reference, duplicates and prerequisite cycles.");
+                }
+              }}>Add relationship</Button>
+            </>
+          ) : null}
           <Typography variant="body2" sx={{alignSelf: "center"}}>ECTS and core/elective classification belong to curriculum assignments, not this canonical Course.</Typography>
           <Box sx={{gridColumn: "1 / -1", display: "flex", gap: 1}}>
             <Button variant="contained" onClick={() => void saveCourse()} disabled={busy || !editing.code || !editing.slug || !editing.title || !editing.organization_unit}>Save Course</Button>
@@ -123,7 +234,7 @@ export function SiteCourseCatalogCoursesPanel() {
               <Typography variant="caption">{row.status} · Organization #{row.organization_unit}</Typography>
             </Box>
             <Box sx={{display: "flex", flexDirection: "column", gap: 1}}>
-              <Button size="small" variant="outlined" onClick={() => setEditing(row)} disabled={busy}>Edit</Button>
+              <Button size="small" variant="outlined" onClick={() => void openEditor(row)} disabled={busy}>Edit</Button>
               {row.status !== "ARCHIVED" ? <Button size="small" color="warning" onClick={() => void archiveCourse(row)} disabled={busy}>Archive</Button> : null}
             </Box>
           </Box>
