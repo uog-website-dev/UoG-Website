@@ -18,6 +18,7 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import {RichTextEditor} from "@/sites/rich-text-editor";
+import {SiteCourseCatalogAssignmentPanel} from "@/sites/site-course-catalog-assignment-panel";
 
 import {archiveCourseCatalogProgram, createCourseCatalogProgram, listCourseCatalogPrograms, updateCourseCatalogProgram} from "@/app/sites/course-catalog-actions";
 import type {CourseCatalogProgram} from "@/app/sites/course-catalog-actions";
@@ -37,6 +38,7 @@ export function SiteCourseCatalogProgramsPanel() {
   const [mediaOpen, setMediaOpen] = useState(false);
   const [selectedImage, setSelectedImage] = useState<MediaPickerResult | null>(null);
   const [editing, setEditing] = useState<CourseCatalogProgram | null>(null);
+  const [assignmentProgram, setAssignmentProgram] = useState<{id: number; title: string} | null>(null);
 
   async function load(nextPage = page, nextSearch = search) {
     setBusy(true);
@@ -172,6 +174,7 @@ export function SiteCourseCatalogProgramsPanel() {
             </Box>
             <Box sx={{display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1}}>
               <Button size="small" variant="outlined" onClick={() => openEditor(row)} disabled={busy}>Edit academic info</Button>
+              <Button size="small" variant="outlined" onClick={() => setAssignmentProgram({id: row.id, title: row.title})} disabled={busy}>Curriculum</Button>
               {row.status !== "ARCHIVED" ? <Button size="small" color="warning" onClick={() => void archiveProgram(row)} disabled={busy}>Archive</Button> : <Typography variant="caption">Archived</Typography>}
             </Box>
           </Box>
@@ -262,6 +265,9 @@ export function SiteCourseCatalogProgramsPanel() {
         <Typography sx={{alignSelf: "center"}}>Page {page}</Typography>
         <Button disabled={busy || page * 20 >= count} onClick={() => void load(page + 1, search)}>Next</Button>
       </Box>
+      {assignmentProgram ? (
+        <SiteCourseCatalogAssignmentPanel programId={assignmentProgram.id} programTitle={assignmentProgram.title} />
+      ) : null}
     </Stack>
   );
 }
