@@ -229,7 +229,7 @@ def test_canonical_course_validation_and_duplicate_code(hierarchy):
         slug="computer-science-one", title="Distinct long title",
     )
     with pytest.raises(ValidationError):
-        duplicate.full_clean()
+        duplicate.full_clean(exclude={"created_by", "updated_by"})
     assert first.pk
 
 
@@ -357,3 +357,80 @@ def test_archived_prerequisite_remains_linked(hierarchy):
         notes="Required historically",
     )
     assert relationship.related_course.status == CatalogRecordStatus.ARCHIVED
+
+
+def test_assignment_mult_program_ects_and_classification_isolation(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="ASSIGN_TEST", name="Assignments", organization_unit=college)
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="SHARE201",
+        slug="shared-201", title="Shared 201", status=CatalogRecordStatus.PUBLISHED,
+    )
+    program_a = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="ASSIGNPA",
+        slug="assign-pa", title="Assignment A", academic_level="UNDERGRADUATE",
+    )
+    program_b = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="ASSIGNPB",
+        slug="assign-pb", title="Assignment B", academic_level="UNDERGRADUATE",
+    )
+    assignment_a = CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program_a, course=course,
+        curriculum_version=1, semester=1, ects="6.50",
+        classification="CORE",
+    )
+    assignment_b = CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program_b, course=course,
+        curriculum_version=1, semester=2, ects="3.25",
+        classification="ELECTIVE",
+    )
+    assignment_a.ects = "7.00"
+    assignment_a.save()
+    assignment_b.refresh_from_db()
+    assert str(assignment_a.ects) == "7.00"
+    assert str(assignment_b.ects) == "3.25"
+    assert assignment_a.classification == "CORE"
+    assert assignment_b.classification == "ELECTIVE"
+    assert CourseCatalogCourse.objects.filter(pk=course.pk).count() == 1
+
+
+def test_assignment_duplicate_published_and_invalid_ects(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="ASSIGN_VALIDATE_TEST", name="Assignment Validation", organization_unit=college)
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="VALID201",
+        slug="valid-201", title="Valid 201", status=CatalogRecordStatus.PUBLISHED,
+    )
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="VALIDPA",
+        slug="valid-pa", title="Valid Program", academic_level="UNDERGRADUATE",
+    )
+    assignment = CourseCatalogCurriculumAssignment(
+        site=site, program=program, course=course,
+        curriculum_version=1, semester=1, ects="6.00",
+        classification="CORE",
+    )
+    assignment.full_clean(exclude={"created_by", "updated_by"})
+    assignment.save()
+    duplicate = CourseCatalogCurriculumAssignment(
+        site=site, program=program, course=course,
+        curriculum_version=1, semester=1, ects="9.00",
+        classification="ELECTIVE",
+    )
+    with pytest.raises(ValidationError):
+        duplicate.full_clean()
+
+    assignment.status = CatalogRecordStatus.PUBLISHED
+    assignment.save()
+    assignment.ects = "7.00"
+    with pytest.raises(ValidationError):
+        assignment.save()
+
+    assignment.refresh_from_db()
+    invalid = CourseCatalogCurriculumAssignment(
+        site=site, program=program, course=course,
+        curriculum_version=1, semester=2, ects="6.333",
+        classification="CORE", repeat_allowed=True,
+    )
+    with pytest.raises(ValidationError):
+        invalid.full_clean(exclude={"created_by", "updated_by"})

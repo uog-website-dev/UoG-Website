@@ -64,6 +64,8 @@ from .course_catalog import (
     CourseCatalogCourseRelationships,
     CourseCatalogCourseRelationshipDetail,
     PublicCourseCatalogCourse,
+    CourseCatalogAssignments,
+    CourseCatalogAssignmentDetail,
     PublicCourseCatalog,
     PublicCourseCatalogProgram,
 )
@@ -99,6 +101,8 @@ urlpatterns = [
     path("public/<int:site_pk>/course-catalog/", PublicCourseCatalog.as_view(), name="public-course-catalog"),
     path("<int:site_pk>/course-catalog/programs/", CourseCatalogPrograms.as_view(), name="course-catalog-programs"),
     path("<int:site_pk>/course-catalog/programs/<int:program_id>/", CourseCatalogProgramDetail.as_view(), name="course-catalog-program-detail"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/assignments/", CourseCatalogAssignments.as_view(), name="course-catalog-assignments"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/assignments/<int:assignment_id>/", CourseCatalogAssignmentDetail.as_view(), name="course-catalog-assignment-detail"),
     path("<int:site_pk>/course-catalog/courses/", CourseCatalogCourses.as_view(), name="course-catalog-courses"),
     path("<int:site_pk>/course-catalog/courses/<int:course_id>/", CourseCatalogCourseDetail.as_view(), name="course-catalog-course-detail"),
     path("<int:site_pk>/course-catalog/courses/<int:course_id>/relationships/", CourseCatalogCourseRelationships.as_view(), name="course-catalog-course-relationships"),

@@ -1,6 +1,7 @@
 from django.conf import settings
 import re
 import uuid
+from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -309,9 +310,14 @@ class CourseCatalogCurriculumAssignment(models.Model):
     site = models.ForeignKey("sites.Site", on_delete=models.PROTECT, related_name="course_catalog_assignments")
     program = models.ForeignKey(CourseCatalogProgram, on_delete=models.PROTECT, related_name="curriculum_assignments")
     course = models.ForeignKey(CourseCatalogCourse, on_delete=models.PROTECT, related_name="program_assignments")
-    ects = models.PositiveSmallIntegerField(null=True, blank=True)
     classification = models.CharField(max_length=16, choices=Classification.choices, default=Classification.CORE)
     semester = models.PositiveSmallIntegerField(null=True, blank=True)
+    elective_group = models.CharField(max_length=64, blank=True, default="")
+    curriculum_version = models.PositiveIntegerField(default=1)
+    ects = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    repeat_allowed = models.BooleanField(default=False)
+    local_notes = models.TextField(blank=True, default="")
+    published_at = models.DateTimeField(null=True, blank=True, editable=False)
     status = models.CharField(max_length=16, choices=CatalogRecordStatus.choices, default=CatalogRecordStatus.DRAFT)
     version = models.PositiveIntegerField(default=1, editable=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
@@ -322,7 +328,15 @@ class CourseCatalogCurriculumAssignment(models.Model):
     class Meta:
         ordering = ("semester", "course__code")
         constraints = [
-            models.UniqueConstraint(fields=("program", "course"), name="course_catalog_program_course_uniq"),
+            models.UniqueConstraint(
+                fields=("program", "curriculum_version", "course", "semester", "elective_group"),
+                condition=models.Q(repeat_allowed=False),
+                name="course_catalog_assignment_placement_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(curriculum_version__gte=1),
+                name="course_catalog_assignment_version",
+            ),
         ]
 
     def clean(self):
@@ -330,5 +344,31 @@ class CourseCatalogCurriculumAssignment(models.Model):
         if self.program_id and self.course_id:
             if self.program.site_id != self.site_id or self.course.site_id != self.site_id:
                 raise ValidationError({"course": "Program and Course assignments must stay within the same Site."})
-            if self.ects is not None and self.ects < 1:
-                raise ValidationError({"ects": "ECTS must be at least 1."})
+            if self.course.status == CatalogRecordStatus.ARCHIVED:
+                raise ValidationError({"course": "Archived Courses cannot be newly assigned. Existing published history remains readable."})
+            if self.program.status == CatalogRecordStatus.ARCHIVED:
+                raise ValidationError({"program": "Archived Programs cannot receive new curriculum assignments."})
+        if self.ects is not None:
+            try:
+                ects = Decimal(str(self.ects))
+            except (InvalidOperation, TypeError, ValueError):
+                raise ValidationError({"ects": "ECTS must be a decimal number."})
+            if ects < Decimal("0") or ects > Decimal("120"):
+                raise ValidationError({"ects": "ECTS must be between 0 and 120."})
+            if ects.as_tuple().exponent < -2:
+                raise ValidationError({"ects": "ECTS supports at most two decimal places."})
+        if self.curriculum_version < 1:
+            raise ValidationError({"curriculum_version": "Curriculum version must be at least 1."})
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).values("status").first()
+            if previous and previous["status"] == CatalogRecordStatus.PUBLISHED:
+                raise ValidationError("Published curriculum assignments cannot be changed in place. Create a new curriculum version.")
+        self.full_clean(exclude={"created_by", "updated_by"})
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.status == CatalogRecordStatus.PUBLISHED:
+            raise ValidationError("Published curriculum assignments cannot be deleted.")
+        return super().delete(*args, **kwargs)

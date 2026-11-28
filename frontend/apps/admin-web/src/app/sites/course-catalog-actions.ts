@@ -306,3 +306,83 @@ export async function deleteCourseCatalogRelationship(
     return {ok: false, error: serializeApiError(cause)};
   }
 }
+
+export interface CourseCatalogAssignment {
+  id: number;
+  program: number;
+  course: number;
+  curriculum_version: number;
+  semester: number | null;
+  elective_group: string;
+  ects: string | number | null;
+  classification: "CORE" | "ELECTIVE";
+  repeat_allowed: boolean;
+  local_notes: string;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  published_at: string | null;
+  version: number;
+}
+
+export async function listCourseCatalogAssignments(
+  site: number,
+  program: number,
+  params: {search?: string; page?: number; page_size?: number} = {},
+): Promise<ActionResult<{count: number; next: number | null; previous: number | null; results: CourseCatalogAssignment[]}>> {
+  try {
+    const query = new URLSearchParams();
+    if (params.search) query.set("search", params.search);
+    query.set("page", String(params.page ?? 1));
+    query.set("page_size", String(params.page_size ?? 20));
+    return {ok: true, data: await (await api()).get(
+      `/v1/sites/${site}/course-catalog/programs/${program}/assignments/?${query}`,
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function createCourseCatalogAssignment(
+  site: number,
+  program: number,
+  assignment: Partial<CourseCatalogAssignment>,
+): Promise<ActionResult<CourseCatalogAssignment>> {
+  try {
+    return {ok: true, data: await (await api()).post(
+      `/v1/sites/${site}/course-catalog/programs/${program}/assignments/`,
+      assignment,
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function updateCourseCatalogAssignment(
+  site: number,
+  program: number,
+  assignmentId: number,
+  assignment: Partial<CourseCatalogAssignment>,
+): Promise<ActionResult<CourseCatalogAssignment>> {
+  try {
+    return {ok: true, data: await (await api()).patch(
+      `/v1/sites/${site}/course-catalog/programs/${program}/assignments/${assignmentId}/`,
+      assignment,
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function deleteCourseCatalogAssignment(
+  site: number,
+  program: number,
+  assignmentId: number,
+): Promise<ActionResult<null>> {
+  try {
+    await (await api()).delete(
+      `/v1/sites/${site}/course-catalog/programs/${program}/assignments/${assignmentId}/`,
+    );
+    return {ok: true, data: null};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}

@@ -4,6 +4,7 @@ from django.db import transaction, IntegrityError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.http import HttpResponseRedirect
+from django.utils import timezone
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -27,6 +28,7 @@ from ..models.course_catalog import (
     CourseCatalogProgramRedirect,
     CourseCatalogCurriculumAssignment,
     CourseCatalogCourseRelationship,
+    CourseCatalogCurriculumAssignment,
     CatalogRecordStatus,
 )
 from ..models.course_catalog_settings import CourseCatalogAcademicLevel
@@ -805,6 +807,168 @@ class CourseCatalogCourseRelationshipDetail(APIView):
             entity_id=str(relationship_id),
             before={"course": course_id, "relationship": relationship_id},
             changed_fields=("relationship",),
+        )
+        return Response(status=204)
+
+
+class CourseCatalogAssignmentSerializer(StrictFields, serializers.ModelSerializer):
+    ects = serializers.DecimalField(required=False, allow_null=True, max_digits=5, decimal_places=2, min_value=0, max_value=120)
+    semester = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=20)
+    curriculum_version = serializers.IntegerField(required=False, min_value=1)
+    classification = serializers.ChoiceField(choices=CourseCatalogCurriculumAssignment.Classification.choices)
+    status = serializers.ChoiceField(choices=CatalogRecordStatus.choices, required=False)
+    repeat_allowed = serializers.BooleanField(required=False)
+
+    class Meta:
+        model = CourseCatalogCurriculumAssignment
+        fields = (
+            "id", "site", "program", "course", "curriculum_version", "semester",
+            "elective_group", "ects", "classification", "repeat_allowed",
+            "local_notes", "status", "published_at", "version",
+            "created_at", "updated_at",
+        )
+        read_only_fields = ("id", "site", "published_at", "version", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        ects = attrs.get("ects", getattr(self.instance, "ects", None))
+        if ects is not None:
+            text = str(ects)
+            if "." in text and len(text.rsplit(".", 1)[1]) > 2:
+                raise serializers.ValidationError({"ects": "ECTS supports at most two decimal places."})
+        return attrs
+
+
+class CourseCatalogAssignments(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, site_pk, program_id):
+        site = _catalog_site(request, site_pk)
+        program = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
+        allowed = _authorized_program_org_ids(request, site)
+        if program.organization_unit_id not in allowed:
+            raise PermissionDenied("The Program is outside your Organization scope.")
+        queryset = CourseCatalogCurriculumAssignment.objects.filter(site=site, program=program).select_related("course")
+        search = (request.query_params.get("search") or "").strip()
+        if search:
+            queryset = queryset.filter(Q(course__code__icontains=search) | Q(course__title__icontains=search))
+        try:
+            page = int(request.query_params.get("page", "1"))
+            size = int(request.query_params.get("page_size", "20"))
+        except (TypeError, ValueError):
+            raise serializers.ValidationError({"pagination": ["Page and page_size must be integers."]})
+        if page < 1 or size < 5 or size > 100:
+            raise serializers.ValidationError({"pagination": ["Use page >= 1 and page_size from 5 to 100."]})
+        start = (page - 1) * size
+        queryset = queryset.order_by("curriculum_version", "semester", "course__code")
+        count = queryset.count()
+        return Response({
+            "count": count,
+            "next": page + 1 if count > start + size else None,
+            "previous": page - 1 if page > 1 else None,
+            "results": CourseCatalogAssignmentSerializer(queryset[start:start + size], many=True).data,
+        })
+
+    def post(self, request, site_pk, program_id):
+        site = _catalog_site(request, site_pk)
+        program = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
+        allowed = _authorized_program_org_ids(request, site)
+        if program.organization_unit_id not in allowed:
+            record_decision(
+                user=request.user, action="COURSE_CATALOG_ASSIGNMENT_SCOPE_DENIED",
+                outcome="DENY", permission_code="sites.update",
+                resource_type="sites.course_catalog_curriculum_assignment",
+                organization_id=program.organization_unit_id, site_id=site.pk, request=request,
+            )
+            raise PermissionDenied("Only the authorized Program owner may create curriculum assignments.")
+        serializer = CourseCatalogAssignmentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        course = get_object_or_404(CourseCatalogCourse, pk=request.data.get("course"), site=site)
+        if course.organization_unit_id not in allowed and course.status != CatalogRecordStatus.PUBLISHED:
+            raise PermissionDenied("The canonical Course is outside the authorized borrowing scope.")
+        if course.status == CatalogRecordStatus.ARCHIVED:
+            raise serializers.ValidationError({"course": ["Archived Courses cannot receive new curriculum assignments."]})
+        values = dict(serializer.validated_data)
+        values.pop("program", None)
+        assignment = CourseCatalogCurriculumAssignment(
+            site=site,
+            program=program,
+            course=course,
+            created_by=request.user,
+            updated_by=request.user,
+            **values,
+        )
+        try:
+            assignment.full_clean()
+            assignment.save()
+        except IntegrityError as error:
+            raise serializers.ValidationError({"placement": ["Duplicate assignment in this curriculum placement. Set repeat_allowed to true only for an explicitly permitted repeat."]}) from error
+        except ValidationError as error:
+            if hasattr(error, "message_dict"):
+                raise serializers.ValidationError(error.message_dict)
+            raise serializers.ValidationError({"assignment": error.messages})
+        record_event(
+            action="COURSE_CATALOG_ASSIGNMENT_CREATED",
+            entity_type="sites.course_catalog_curriculum_assignment",
+            entity_id=str(assignment.pk),
+            after=CourseCatalogAssignmentSerializer(assignment).data,
+            changed_fields=tuple(values.keys()),
+        )
+        return Response(CourseCatalogAssignmentSerializer(assignment).data, status=201)
+
+
+class CourseCatalogAssignmentDetail(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def patch(self, request, site_pk, program_id, assignment_id):
+        site = _catalog_site(request, site_pk)
+        program = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
+        assignment = get_object_or_404(CourseCatalogCurriculumAssignment, pk=assignment_id, site=site, program=program)
+        allowed = _authorized_program_org_ids(request, site)
+        if program.organization_unit_id not in allowed:
+            raise PermissionDenied("Only the authorized Program owner may change curriculum assignments.")
+        serializer = CourseCatalogAssignmentSerializer(assignment, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        for field, value in serializer.validated_data.items():
+            if field in {"program", "site"}:
+                continue
+            setattr(assignment, field, value)
+        assignment.updated_by = request.user
+        if serializer.validated_data.get("status") == CatalogRecordStatus.PUBLISHED and assignment.published_at is None:
+            assignment.published_at = timezone.now()
+        try:
+            assignment.save()
+        except IntegrityError as error:
+            raise serializers.ValidationError({"placement": ["Duplicate assignment in this curriculum placement."]}) from error
+        except ValidationError as error:
+            raise serializers.ValidationError(error.message_dict if hasattr(error, "message_dict") else {"assignment": error.messages})
+        record_event(
+            action="COURSE_CATALOG_ASSIGNMENT_UPDATED",
+            entity_type="sites.course_catalog_curriculum_assignment",
+            entity_id=str(assignment.pk),
+            after=CourseCatalogAssignmentSerializer(assignment).data,
+            changed_fields=tuple(serializer.validated_data.keys()),
+        )
+        return Response(CourseCatalogAssignmentSerializer(assignment).data)
+
+    def delete(self, request, site_pk, program_id, assignment_id):
+        site = _catalog_site(request, site_pk)
+        program = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
+        assignment = get_object_or_404(CourseCatalogCurriculumAssignment, pk=assignment_id, site=site, program=program)
+        allowed = _authorized_program_org_ids(request, site)
+        if program.organization_unit_id not in allowed:
+            raise PermissionDenied("Only the authorized Program owner may remove curriculum assignments.")
+        assignment_id_value = assignment.pk
+        course_id_value = assignment.course_id
+        try:
+            assignment.delete()
+        except ValidationError as error:
+            raise serializers.ValidationError(error.message_dict if hasattr(error, "message_dict") else {"assignment": error.messages})
+        record_event(
+            action="COURSE_CATALOG_ASSIGNMENT_REMOVED",
+            entity_type="sites.course_catalog_curriculum_assignment",
+            entity_id=str(assignment_id_value),
+            before={"program": program_id, "course": course_id_value},
+            changed_fields=("assignment",),
         )
         return Response(status=204)
 
