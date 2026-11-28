@@ -47,4 +47,19 @@ describe("Staff Directory navigation", () => {
       permissions: ["sites.update"],
     }).map((section) => section.key)).toContain("staff-directory");
   });
+
+  it("shows Course Catalog only when enabled and authorized", () => {
+    expect(sectionDecision(sectionByKey("course-catalog"), {
+      enabledModuleCodes: ["COURSE_CATALOG"],
+      permissions: ["sites.update"],
+    })).toBe("visible");
+    expect(sectionDecision(sectionByKey("course-catalog"), {
+      enabledModuleCodes: ["PAGES"],
+      permissions: ["sites.update"],
+    })).toBe("module_disabled");
+    expect(sectionDecision(sectionByKey("course-catalog"), {
+      enabledModuleCodes: ["COURSE_CATALOG"],
+      permissions: ["sites.view"],
+    })).toBe("permission_denied");
+  });
 });

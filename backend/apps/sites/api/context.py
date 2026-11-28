@@ -122,12 +122,16 @@ class SiteContextView(APIView):
             public_identity["header"] = public_header(current)
             from apps.sites.events import public_event_settings_payload
             from apps.sites.staff import public_staff_directory_settings_payload
+            from apps.sites.course_catalog import public_catalog_settings_payload
             events = public_event_settings_payload(current)
             if events is not None:
                 public_identity["events"] = events
             staff = public_staff_directory_settings_payload(current)
             if staff is not None:
                 public_identity["staff_directory"] = staff
+            catalog = public_catalog_settings_payload(current)
+            if catalog is not None:
+                public_identity["course_catalog"] = catalog
             public_identity["languages"] = list(configuration["language"]["enabled"])
             body = {
                 "site": {

@@ -52,6 +52,12 @@ from apps.cms.api.event_updates import (
     SiteEventUpdateDetail,
     SiteEventUpdates,
 )
+from .course_catalog import (
+    CourseCatalogPrograms,
+    CourseCatalogProgramDetail,
+    CourseCatalogCourses,
+    PublicCourseCatalog,
+)
 from .event_categories import SiteEventCategories, SiteEventCategoryDetail
 from apps.cms.api.sidebars import SidebarViewSet
 from apps.cms.api.menus import MenuViewSet, MenuItemViewSet
@@ -76,6 +82,10 @@ router.register(r"(?P<site_pk>[^/.]+)/domains", SiteDomainViewSet, basename="sit
 router.register(r"(?P<site_pk>[^/.]+)/modules", SiteModuleViewSet, basename="sitemodule")
 router.register("", SiteViewSet, basename="site")
 urlpatterns = [
+    path("public/<int:site_pk>/course-catalog/", PublicCourseCatalog.as_view(), name="public-course-catalog"),
+    path("<int:site_pk>/course-catalog/programs/", CourseCatalogPrograms.as_view(), name="course-catalog-programs"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/", CourseCatalogProgramDetail.as_view(), name="course-catalog-program-detail"),
+    path("<int:site_pk>/course-catalog/courses/", CourseCatalogCourses.as_view(), name="course-catalog-courses"),
     path("<int:site_pk>/event-categories/", SiteEventCategories.as_view(), name="site-event-categories"),
     path("<int:site_pk>/event-categories/<uuid:category_id>/", SiteEventCategoryDetail.as_view(), name="site-event-category-detail"),
     path("<int:site_pk>/events/", SiteEvents.as_view(), name="site-events"),
