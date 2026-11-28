@@ -4,6 +4,7 @@ import uuid
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from urllib.parse import urlsplit
 
 
 class CatalogRecordStatus(models.TextChoices):
@@ -30,6 +31,16 @@ class CourseCatalogProgram(models.Model):
     title = models.CharField(max_length=255)
     summary = models.TextField(blank=True, default="")
     description = models.TextField(blank=True)
+    overview = models.TextField(blank=True, default="")
+    objectives = models.TextField(blank=True, default="")
+    learning_outcomes = models.JSONField(default=list, blank=True)
+    admission_requirements = models.TextField(blank=True, default="")
+    graduation_requirements = models.TextField(blank=True, default="")
+    career_opportunities = models.TextField(blank=True, default="")
+    delivery_language = models.CharField(max_length=128, blank=True, default="")
+    academic_contact = models.JSONField(default=dict, blank=True)
+    admission_notes = models.TextField(blank=True, default="")
+    external_references = models.JSONField(default=list, blank=True)
     academic_level = models.CharField(max_length=32)
     degree_award = models.CharField(max_length=255, blank=True, default="")
     duration_unit = models.CharField(max_length=16, choices=DurationUnit.choices, blank=True, default="")
@@ -62,6 +73,45 @@ class CourseCatalogProgram(models.Model):
 
     def clean(self):
         super().clean()
+        from apps.cms.blocks import sanitize_rich_text
+        for field in (
+            "overview", "objectives", "admission_requirements",
+            "graduation_requirements", "career_opportunities", "admission_notes",
+        ):
+            value = getattr(self, field, "")
+            if not isinstance(value, str):
+                raise ValidationError({field: "Rich text must be a string."})
+            setattr(self, field, sanitize_rich_text(value))
+        if not isinstance(self.learning_outcomes, list):
+            raise ValidationError({"learning_outcomes": "Learning outcomes must be an ordered list."})
+        normalized_outcomes = []
+        for index, outcome in enumerate(self.learning_outcomes):
+            if not isinstance(outcome, dict):
+                raise ValidationError({"learning_outcomes": f"Outcome #{index + 1} must be an object."})
+            text = outcome.get("text")
+            if not isinstance(text, str) or not text.strip():
+                raise ValidationError({"learning_outcomes": f"Outcome #{index + 1} needs text."})
+            normalized_outcomes.append({
+                "id": str(outcome.get("id") or index + 1),
+                "text": sanitize_rich_text(text),
+                "order": index,
+            })
+        self.learning_outcomes = normalized_outcomes
+        if not isinstance(self.academic_contact, dict):
+            raise ValidationError({"academic_contact": "Academic contact must be an object."})
+        if not isinstance(self.external_references, list):
+            raise ValidationError({"external_references": "External references must be a list."})
+        normalized_refs = []
+        for index, reference in enumerate(self.external_references):
+            if not isinstance(reference, dict):
+                raise ValidationError({"external_references": f"Reference #{index + 1} must be an object."})
+            label = str(reference.get("label") or "").strip()
+            url = str(reference.get("url") or "").strip()
+            parsed = urlsplit(url)
+            if not label or parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                raise ValidationError({"external_references": f"Reference #{index + 1} needs a label and valid http(s) URL."})
+            normalized_refs.append({"label": label, "url": url})
+        self.external_references = normalized_refs
         if isinstance(self.code, str):
             self.code = self.code.strip().upper()
         if not re.fullmatch(r"[A-Z][A-Z0-9_-]{0,63}", self.code or ""):
