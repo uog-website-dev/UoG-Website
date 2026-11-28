@@ -13,6 +13,7 @@ from apps.sites.course_catalog import (
 from apps.sites.models import Module, Site, SiteModule
 from apps.sites.models.course_catalog import CourseCatalogProgram, CatalogRecordStatus
 from apps.sites.models.course_catalog import CourseCatalogProgramRedirect
+from apps.sites.models.course_catalog import CourseCatalogCourse, CourseCatalogCurriculumAssignment
 from apps.authorization.models import AuthorizationAuditEvent
 from apps.authorization.services import record_decision
 
@@ -210,3 +211,70 @@ def test_unauthorized_academic_edit_scope_is_audited(hierarchy):
     ).latest("created_at")
     assert event.resource_id == "999"
     assert event.site_id == str(site.pk)
+
+
+def test_canonical_course_validation_and_duplicate_code(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="CANONICAL_TEST", name="Canonical", organization_unit=college)
+    first = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="CS101",
+        slug="computer-science-101", title="Computer Science I",
+    )
+    duplicate = CourseCatalogCourse(
+        site=site, organization_unit=college, code="CS101",
+        slug="computer-science-one", title="Distinct long title",
+    )
+    with pytest.raises(ValidationError):
+        duplicate.full_clean()
+    assert first.pk
+
+
+def test_course_shared_by_multiple_programs_keeps_one_canonical_row(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="SHARED_COURSE_TEST", name="Shared", organization_unit=college)
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="SHARED101",
+        slug="shared-course", title="Shared Course",
+    )
+    program_a = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="PROGA",
+        slug="program-a", title="Program A", academic_level="UNDERGRADUATE",
+    )
+    program_b = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="PROGB",
+        slug="program-b", title="Program B", academic_level="UNDERGRADUATE",
+    )
+    CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program_a, course=course, ects=6,
+        classification="CORE", semester=1,
+    )
+    CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program_b, course=course, ects=5,
+        classification="ELECTIVE", semester=2,
+    )
+    assert CourseCatalogCourse.objects.filter(pk=course.pk).count() == 1
+    assert course.program_assignments.count() == 2
+    assert not hasattr(course, "ects")
+    assert not hasattr(course, "classification")
+
+
+def test_archived_course_preserves_curriculum_assignment(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="ARCHIVE_COURSE_TEST", name="Archive Course", organization_unit=college)
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="HIST101",
+        slug="historical-course", title="Historical Course",
+    )
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="HISTPROG",
+        slug="historical-program", title="Historical Program", academic_level="UNDERGRADUATE",
+    )
+    assignment = CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program, course=course, ects=6,
+        classification="CORE", semester=1,
+    )
+    course.status = CatalogRecordStatus.ARCHIVED
+    course.save(update_fields=["status"])
+    assignment.refresh_from_db()
+    assert assignment.course_id == course.pk
+    assert CourseCatalogCurriculumAssignment.objects.filter(pk=assignment.pk).exists()

@@ -159,16 +159,21 @@ class CourseCatalogProgramRedirect(models.Model):
 
 
 class CourseCatalogCourse(models.Model):
+    class Stewardship(models.TextChoices):
+        LOCAL = "LOCAL", "Local"
+        CANONICAL = "CANONICAL", "Canonical"
+
+    stable_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     site = models.ForeignKey("sites.Site", on_delete=models.PROTECT, related_name="course_catalog_courses")
     organization_unit = models.ForeignKey("organizations.OrganizationUnit", on_delete=models.PROTECT, related_name="+")
-    program = models.ForeignKey(CourseCatalogProgram, on_delete=models.PROTECT, related_name="courses")
     code = models.CharField(max_length=64)
+    slug = models.SlugField(max_length=255)
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
-    academic_level = models.CharField(max_length=32)
-    credits = models.PositiveSmallIntegerField(default=3)
     locale = models.CharField(max_length=16, default="en")
     status = models.CharField(max_length=16, choices=CatalogRecordStatus.choices, default=CatalogRecordStatus.DRAFT)
+    stewardship = models.CharField(max_length=16, choices=Stewardship.choices, default=Stewardship.CANONICAL)
+    canonical_url = models.CharField(max_length=2048, blank=True, default="")
     version = models.PositiveIntegerField(default=1, editable=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
@@ -179,4 +184,62 @@ class CourseCatalogCourse(models.Model):
         ordering = ("code",)
         constraints = [
             models.UniqueConstraint(fields=("site", "code", "locale"), name="course_catalog_course_site_code_locale_uniq"),
+            models.UniqueConstraint(fields=("organization_unit", "code", "locale"), name="course_catalog_course_org_code_locale_uniq"),
+            models.UniqueConstraint(fields=("site", "slug", "locale"), name="course_catalog_course_site_slug_locale_uniq"),
+            models.CheckConstraint(condition=models.Q(code__regex=r"\A[A-Z][A-Z0-9_-]{0,63}\Z"), name="course_catalog_course_code"),
+            models.CheckConstraint(condition=~models.Q(title__regex=r"^\s*$"), name="course_catalog_course_title"),
         ]
+
+    def clean(self):
+        super().clean()
+        if isinstance(self.code, str):
+            self.code = self.code.strip().upper()
+        if not re.fullmatch(r"[A-Z][A-Z0-9_-]{0,63}", self.code or ""):
+            raise ValidationError({"code": "Use a stable uppercase course code beginning with a letter."})
+        if not (self.title or "").strip():
+            raise ValidationError({"title": "Course title is required."})
+        if not (self.slug or "").strip():
+            raise ValidationError({"slug": "Course slug is required."})
+        if not self.organization_unit_id:
+            raise ValidationError({"organization_unit": "Owning Organization is required."})
+        if self.organization_unit_id and self.site_id:
+            if not self.organization_unit_id == self.site.organization_unit_id:
+                from apps.authorization.access import organization_ids_in_scope
+                if self.organization_unit_id not in set(organization_ids_in_scope(self.site.organization_unit_id)):
+                    raise ValidationError({"organization_unit": "Choose an Organization owned by this Site or one of its descendants."})
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Canonical Courses cannot be deleted. Archive the Course to preserve historical curriculum references.")
+
+
+class CourseCatalogCurriculumAssignment(models.Model):
+    class Classification(models.TextChoices):
+        CORE = "CORE", "Core"
+        ELECTIVE = "ELECTIVE", "Elective"
+
+    site = models.ForeignKey("sites.Site", on_delete=models.PROTECT, related_name="course_catalog_assignments")
+    program = models.ForeignKey(CourseCatalogProgram, on_delete=models.PROTECT, related_name="curriculum_assignments")
+    course = models.ForeignKey(CourseCatalogCourse, on_delete=models.PROTECT, related_name="program_assignments")
+    ects = models.PositiveSmallIntegerField(null=True, blank=True)
+    classification = models.CharField(max_length=16, choices=Classification.choices, default=Classification.CORE)
+    semester = models.PositiveSmallIntegerField(null=True, blank=True)
+    status = models.CharField(max_length=16, choices=CatalogRecordStatus.choices, default=CatalogRecordStatus.DRAFT)
+    version = models.PositiveIntegerField(default=1, editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("semester", "course__code")
+        constraints = [
+            models.UniqueConstraint(fields=("program", "course"), name="course_catalog_program_course_uniq"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.program_id and self.course_id:
+            if self.program.site_id != self.site_id or self.course.site_id != self.site_id:
+                raise ValidationError({"course": "Program and Course assignments must stay within the same Site."})
+            if self.ects is not None and self.ects < 1:
+                raise ValidationError({"ects": "ECTS must be at least 1."})

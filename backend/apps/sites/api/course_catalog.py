@@ -25,6 +25,7 @@ from ..models.course_catalog import (
     CourseCatalogCourse,
     CourseCatalogProgram,
     CourseCatalogProgramRedirect,
+    CourseCatalogCurriculumAssignment,
     CatalogRecordStatus,
 )
 from ..models.course_catalog_settings import CourseCatalogAcademicLevel
@@ -32,6 +33,7 @@ from ..models.site import Site
 from apps.authorization.access import effective_scope_for_site, authorized_organization_ids
 from apps.authorization.services import record_decision
 from apps.authorization.services import permission_granted
+from apps.audit.writer import record_event
 from apps.sites.course_catalog import (
     public_catalog_settings_payload,
     require_course_catalog_module,
@@ -237,13 +239,32 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
 
 
 class CourseCatalogCourseSerializer(StrictFields, serializers.ModelSerializer):
-    academic_level = serializers.ChoiceField(choices=CourseCatalogAcademicLevel.choices)
     status = serializers.ChoiceField(choices=CatalogRecordStatus.choices)
+    organization_unit = serializers.PrimaryKeyRelatedField(queryset=__import__("apps.organizations.models", fromlist=["OrganizationUnit"]).OrganizationUnit.objects.all())
+    slug = serializers.SlugField(max_length=255)
+    stewardship = serializers.ChoiceField(choices=[("LOCAL", "Local"), ("CANONICAL", "Canonical")], required=False)
 
     class Meta:
         model = CourseCatalogCourse
-        fields = ("id", "program", "code", "title", "description", "academic_level", "credits", "locale", "status", "version", "created_at", "updated_at")
-        read_only_fields = ("id", "version", "created_at", "updated_at")
+        fields = (
+            "id", "stable_id", "organization_unit", "code", "slug", "title",
+            "description", "locale", "status", "stewardship", "canonical_url",
+            "version", "created_at", "updated_at",
+        )
+        read_only_fields = ("id", "stable_id", "canonical_url", "version", "created_at", "updated_at")
+
+    def validate_code(self, value):
+        value = value.strip().upper()
+        import re
+        if not re.fullmatch(r"[A-Z][A-Z0-9_-]{0,63}", value):
+            raise serializers.ValidationError("Use a stable uppercase course code beginning with a letter.")
+        return value
+
+    def validate_title(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Course title is required.")
+        return value
 
 
 def _catalog_site(request, site_pk):
@@ -505,22 +526,175 @@ class CourseCatalogCourses(APIView):
 
     def get(self, request, site_pk):
         site = _catalog_site(request, site_pk)
-        queryset = CourseCatalogCourse.objects.filter(site=site).order_by("code")
-        return Response(CourseCatalogCourseSerializer(queryset, many=True).data)
+        allowed = _authorized_program_org_ids(request, site)
+        queryset = CourseCatalogCourse.objects.filter(site=site, organization_unit_id__in=allowed)
+        search = (request.query_params.get("search") or "").strip()
+        organization = request.query_params.get("organization")
+        status = request.query_params.get("status")
+        if search:
+            queryset = queryset.filter(Q(code__icontains=search) | Q(title__icontains=search) | Q(slug__icontains=search))
+        if organization:
+            try:
+                organization_id = int(organization)
+            except (TypeError, ValueError):
+                raise serializers.ValidationError({"organization": ["Organization filter must be an integer."]})
+            if organization_id not in allowed:
+                raise serializers.ValidationError({"organization": ["Choose an Organization within your authorized scope."]})
+            queryset = queryset.filter(organization_unit_id=organization_id)
+        if status:
+            if status not in CatalogRecordStatus.values:
+                raise serializers.ValidationError({"status": ["Choose DRAFT, PUBLISHED or ARCHIVED."]})
+            queryset = queryset.filter(status=status)
+        try:
+            page = int(request.query_params.get("page", "1"))
+            size = int(request.query_params.get("page_size", "20"))
+        except (TypeError, ValueError):
+            raise serializers.ValidationError({"pagination": ["Page and page_size must be integers."]})
+        if page < 1 or size < 5 or size > 100:
+            raise serializers.ValidationError({"pagination": ["Use page >= 1 and page_size from 5 to 100."]})
+        start = (page - 1) * size
+        queryset = queryset.order_by("code")
+        count = queryset.count()
+        warnings = []
+        if search:
+            similar = CourseCatalogCourse.objects.filter(site=site).exclude(pk__in=queryset.values("pk"))
+            if similar.filter(title__icontains=search).exists():
+                warnings.append("Similar course titles exist; distinct canonical Courses were not merged.")
+        return Response({
+            "count": count,
+            "next": page + 1 if count > start + size else None,
+            "previous": page - 1 if page > 1 else None,
+            "warnings": warnings,
+            "results": CourseCatalogCourseSerializer(queryset[start:start + size], many=True).data,
+        })
 
     def post(self, request, site_pk):
         site = _catalog_site(request, site_pk)
         serializer = CourseCatalogCourseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        program = get_object_or_404(CourseCatalogProgram, pk=serializer.validated_data["program"].pk, site=site)
+        organization = serializer.validated_data["organization_unit"]
+        allowed = _authorized_program_org_ids(request, site)
+        if organization.pk not in allowed:
+            record_decision(
+                user=request.user, action="COURSE_CATALOG_COURSE_SCOPE_DENIED",
+                outcome="DENY", permission_code="sites.update",
+                resource_type="sites.course_catalog_course",
+                organization_id=organization.pk, site_id=site.pk, request=request,
+            )
+            raise serializers.ValidationError({"organization_unit": ["Choose an Organization within your authorized scope."]})
+        if CourseCatalogCourse.objects.filter(
+            organization_unit=organization,
+            code=serializer.validated_data["code"],
+            locale=serializer.validated_data.get("locale", "en"),
+        ).exists():
+            raise serializers.ValidationError({"code": ["A canonical Course with this code already exists in the institutional namespace."]})
         row = CourseCatalogCourse(
-            site=site, organization_unit_id=site.organization_unit_id,
-            program=program, created_by=request.user, updated_by=request.user,
-            **{key: value for key, value in serializer.validated_data.items() if key != "program"},
+            site=site, organization_unit=organization,
+            created_by=request.user, updated_by=request.user,
+            canonical_url=f"/academics/courses/{serializer.validated_data['slug']}",
+            **serializer.validated_data,
         )
-        row.full_clean()
-        row.save()
+        try:
+            row.full_clean()
+            row.save()
+        except IntegrityError as error:
+            raise serializers.ValidationError({"code": ["The canonical course code is already in use."]}) from error
+        record_event(
+            action="COURSE_CATALOG_COURSE_CREATED",
+            entity_type="sites.course_catalog_course",
+            entity_id=str(row.pk),
+            after=CourseCatalogCourseSerializer(row).data,
+            changed_fields=tuple(serializer.validated_data.keys()),
+        )
         return Response(CourseCatalogCourseSerializer(row).data, status=201)
+
+
+class CourseCatalogCourseDetail(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, site_pk, course_id):
+        site = _catalog_site(request, site_pk)
+        row = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
+        allowed = _authorized_program_org_ids(request, site)
+        if row.organization_unit_id not in allowed:
+            record_decision(
+                user=request.user, action="COURSE_CATALOG_COURSE_SCOPE_DENIED",
+                outcome="DENY", permission_code="sites.update",
+                resource_type="sites.course_catalog_course", resource_id=row.pk,
+                organization_id=row.organization_unit_id, site_id=site.pk, request=request,
+            )
+            raise PermissionDenied("The canonical Course is outside your Organization scope.")
+        return Response(CourseCatalogCourseSerializer(row).data)
+
+    def patch(self, request, site_pk, course_id):
+        site = _catalog_site(request, site_pk)
+        row = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
+        allowed = _authorized_program_org_ids(request, site)
+        if row.organization_unit_id not in allowed:
+            record_decision(
+                user=request.user, action="COURSE_CATALOG_COURSE_STEWARDSHIP_DENIED",
+                outcome="DENY", permission_code="sites.update",
+                resource_type="sites.course_catalog_course", resource_id=row.pk,
+                organization_id=row.organization_unit_id, site_id=site.pk, request=request,
+            )
+            raise PermissionDenied("Only the owning Organization's authorized Site Administrator may edit this canonical Course.")
+        serializer = CourseCatalogCourseSerializer(row, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        organization = serializer.validated_data.get("organization_unit", row.organization_unit)
+        if organization.pk not in allowed:
+            raise serializers.ValidationError({"organization_unit": ["Choose an Organization within your authorized scope."]})
+        old_slug = row.slug
+        new_slug = serializer.validated_data.get("slug", old_slug)
+        if CourseCatalogCourse.objects.filter(site=site, slug=new_slug, locale=serializer.validated_data.get("locale", row.locale)).exclude(pk=row.pk).exists():
+            raise serializers.ValidationError({"slug": ["This canonical Course slug is already in use."]})
+        for field, value in serializer.validated_data.items():
+            setattr(row, field, value)
+        row.updated_by = request.user
+        row.canonical_url = f"/academics/courses/{new_slug}"
+        try:
+            row.full_clean()
+            row.save()
+        except IntegrityError as error:
+            raise serializers.ValidationError({"code": ["The canonical course code is already in use."]}) from error
+        record_event(
+            action="COURSE_CATALOG_COURSE_UPDATED",
+            entity_type="sites.course_catalog_course",
+            entity_id=str(row.pk),
+            after=CourseCatalogCourseSerializer(row).data,
+            changed_fields=tuple(serializer.validated_data.keys()),
+        )
+        return Response(CourseCatalogCourseSerializer(row).data)
+
+    def delete(self, request, site_pk, course_id):
+        site = _catalog_site(request, site_pk)
+        row = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
+        raise serializers.ValidationError({
+            "delete": ["Canonical Course deletion is prohibited. Archive the Course to preserve published curriculum history."]
+        })
+
+
+class CourseCatalogCourseArchive(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request, site_pk, course_id):
+        site = _catalog_site(request, site_pk)
+        row = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
+        allowed = _authorized_program_org_ids(request, site)
+        if row.organization_unit_id not in allowed:
+            raise PermissionDenied("Only the owning Organization may archive this canonical Course.")
+        old_status = row.status
+        row.status = CatalogRecordStatus.ARCHIVED
+        row.updated_by = request.user
+        row.save(update_fields=["status", "updated_by", "updated_at"])
+        record_event(
+            action="COURSE_CATALOG_COURSE_ARCHIVED",
+            entity_type="sites.course_catalog_course",
+            entity_id=str(row.pk),
+            before={"status": old_status},
+            after={"status": row.status},
+            changed_fields=("status",),
+        )
+        return Response(CourseCatalogCourseSerializer(row).data)
 
 
 class PublicCourseCatalog(APIView):

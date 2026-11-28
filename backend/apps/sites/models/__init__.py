@@ -10,10 +10,16 @@ from .site_module import SiteModule
 from .site_template import SiteTemplate
 from .staff_directory_settings import SiteStaffDirectorySettings
 from .course_catalog_settings import SiteCourseCatalogSettings
-from .course_catalog import CourseCatalogProgram, CourseCatalogCourse, CourseCatalogProgramRedirect
+from .course_catalog import (
+    CourseCatalogProgram,
+    CourseCatalogCourse,
+    CourseCatalogProgramRedirect,
+    CourseCatalogCurriculumAssignment,
+)
 
 __all__ = [
     "SiteEventSettings", "SiteStaffDirectorySettings", "SiteFooter", "SiteHeader", "Module", "ModuleDependency",
     "Site", "SiteDomain", "SiteModule", "SiteModuleOperation", "SiteModuleOperationChange", "SiteTemplate",
     "SiteCourseCatalogSettings", "CourseCatalogProgram", "CourseCatalogProgramRedirect", "CourseCatalogCourse",
+    "CourseCatalogCurriculumAssignment",
 ]
