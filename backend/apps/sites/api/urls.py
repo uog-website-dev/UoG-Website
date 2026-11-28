@@ -55,8 +55,12 @@ from apps.cms.api.event_updates import (
 from .course_catalog import (
     CourseCatalogPrograms,
     CourseCatalogProgramDetail,
+    CourseCatalogProgramPreview,
+    CourseCatalogProgramArchive,
+    CourseCatalogProgramRestore,
     CourseCatalogCourses,
     PublicCourseCatalog,
+    PublicCourseCatalogProgram,
 )
 from .event_categories import SiteEventCategories, SiteEventCategoryDetail
 from apps.cms.api.sidebars import SidebarViewSet
@@ -82,6 +86,10 @@ router.register(r"(?P<site_pk>[^/.]+)/domains", SiteDomainViewSet, basename="sit
 router.register(r"(?P<site_pk>[^/.]+)/modules", SiteModuleViewSet, basename="sitemodule")
 router.register("", SiteViewSet, basename="site")
 urlpatterns = [
+    path("public/<int:site_pk>/course-catalog/programs/<slug:slug>/", PublicCourseCatalogProgram.as_view(), name="public-course-catalog-program"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/preview/", CourseCatalogProgramPreview.as_view(), name="course-catalog-program-preview"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/archive/", CourseCatalogProgramArchive.as_view(), name="course-catalog-program-archive"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/restore/", CourseCatalogProgramRestore.as_view(), name="course-catalog-program-restore"),
     path("public/<int:site_pk>/course-catalog/", PublicCourseCatalog.as_view(), name="public-course-catalog"),
     path("<int:site_pk>/course-catalog/programs/", CourseCatalogPrograms.as_view(), name="course-catalog-programs"),
     path("<int:site_pk>/course-catalog/programs/<int:program_id>/", CourseCatalogProgramDetail.as_view(), name="course-catalog-program-detail"),

@@ -73,3 +73,91 @@ export async function updateCourseCatalogSettings(
     return {ok: false, error: serializeApiError(cause)};
   }
 }
+
+export interface CourseCatalogProgram {
+  id: number;
+  stable_id: string;
+  organization_unit: number;
+  code: string;
+  slug: string;
+  title: string;
+  summary: string;
+  description: string;
+  academic_level: string;
+  degree_award: string;
+  duration_unit: "" | "MONTHS" | "SEMESTERS" | "YEARS";
+  duration_value: number | null;
+  study_modes: string[];
+  contacts: unknown[];
+  image_asset: string | null;
+  image_asset_url: string | null;
+  image_alt_text: string;
+  stewardship: "LOCAL" | "CANONICAL";
+  canonical_url: string;
+  locale: string;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  version: number;
+}
+
+export async function listCourseCatalogPrograms(
+  site: number,
+  params: {search?: string; organization?: number; status?: string; page?: number; page_size?: number} = {},
+): Promise<ActionResult<{count: number; next: number | null; previous: number | null; results: CourseCatalogProgram[]}>> {
+  try {
+    const query = new URLSearchParams();
+    if (params.search) query.set("search", params.search);
+    if (params.organization) query.set("organization", String(params.organization));
+    if (params.status) query.set("status", params.status);
+    query.set("page", String(params.page ?? 1));
+    query.set("page_size", String(params.page_size ?? 20));
+    const response = await (await api()).get<{count: number; next: number | null; previous: number | null; results: CourseCatalogProgram[]}>(
+      `/v1/sites/${site}/course-catalog/programs/?${query}`,
+    );
+    return {ok: true, data: response};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function createCourseCatalogProgram(
+  site: number,
+  program: Partial<CourseCatalogProgram>,
+): Promise<ActionResult<CourseCatalogProgram>> {
+  try {
+    return {ok: true, data: await (await api()).post<CourseCatalogProgram>(
+      `/v1/sites/${site}/course-catalog/programs/`,
+      program,
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function updateCourseCatalogProgram(
+  site: number,
+  id: number,
+  program: Partial<CourseCatalogProgram>,
+): Promise<ActionResult<CourseCatalogProgram>> {
+  try {
+    return {ok: true, data: await (await api()).patch<CourseCatalogProgram>(
+      `/v1/sites/${site}/course-catalog/programs/${id}/`,
+      program,
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function archiveCourseCatalogProgram(
+  site: number,
+  id: number,
+): Promise<ActionResult<CourseCatalogProgram>> {
+  try {
+    return {ok: true, data: await (await api()).post<CourseCatalogProgram>(
+      `/v1/sites/${site}/course-catalog/programs/${id}/archive/`,
+      {},
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
