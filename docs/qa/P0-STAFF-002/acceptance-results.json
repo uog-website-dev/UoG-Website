@@ -1,0 +1,23 @@
+{
+  "story": "P0-STAFF-002",
+  "title": "Create and maintain canonical Staff profiles",
+  "branch": "P0-STAFF-002",
+  "base": "P0-STAFF-001",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_create_edit_draft": "PASS — test_site_admin_creates_and_edits_draft_profile",
+    "AC02_required_slug_validation": "PASS — test_required_fields_and_slug_uniqueness",
+    "AC03_list_search_filter_pagination": "PASS — test_list_supports_search_filters_and_pagination",
+    "AC04_duplicate_warning_no_merge": "PASS — test_duplicate_name_warns_without_merge_and_allows_identical_names",
+    "AC05_identical_names_allowed": "PASS — same test creates two Jane Doe profiles",
+    "AC06_archive_retains": "PASS — test_archive_retains_row_and_audit",
+    "AC07_non_steward_cannot_edit": "PASS — test_non_steward_cannot_edit_canonical_fields",
+    "AC08_optimistic_concurrency": "PASS — test_optimistic_concurrency_conflict (412/428)",
+    "AC09_no_cms_account": "PASS — create does not provision user rows"
+  },
+  "tests": {
+    "backend": "pytest apps/cms/tests/test_staff_profiles_api.py — 8 passed"
+  },
+  "migration": "cms.0058_staff_profile",
+  "docs": ["docs/api/site-staff-profiles.md", "docs/api/site-staff-directory.md"]
+}

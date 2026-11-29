@@ -6,6 +6,12 @@ from rest_framework.routers import SimpleRouter
 from apps.cms.api.pages import SitePageViewSet
 from apps.cms.api.documents import SiteDocuments, SiteDocumentCategories, SiteDocumentCategoryDetail, SiteDocumentDetail, SiteDocumentWorkflow, SiteDocumentFilePreview
 from apps.cms.api.events import SiteEvents, SiteEventDetail, SiteEventAction, SiteEventPreview
+from apps.cms.api.staff_profiles import (
+    SiteStaffProfiles,
+    SiteStaffProfileDetail,
+    SiteStaffProfileAction,
+    SiteStaffProfilePreview,
+)
 from apps.cms.api.event_sessions import (
     SiteEventSessions,
     SiteEventSessionDetail,
@@ -81,6 +87,10 @@ urlpatterns = [
     path("<int:site_pk>/events/", SiteEvents.as_view(), name="site-events"),
     path("<int:site_pk>/events/<uuid:event_id>/", SiteEventDetail.as_view(), name="site-event-detail"),
     path("<int:site_pk>/events/<uuid:event_id>/preview/", SiteEventPreview.as_view(), name="site-event-preview"),
+    path("<int:site_pk>/staff-profiles/", SiteStaffProfiles.as_view(), name="site-staff-profiles"),
+    path("<int:site_pk>/staff-profiles/<uuid:profile_id>/", SiteStaffProfileDetail.as_view(), name="site-staff-profile-detail"),
+    path("<int:site_pk>/staff-profiles/<uuid:profile_id>/preview/", SiteStaffProfilePreview.as_view(), name="site-staff-profile-preview"),
+    path("<int:site_pk>/staff-profiles/<uuid:profile_id>/<str:action>/", SiteStaffProfileAction.as_view(), name="site-staff-profile-action"),
     path("<int:site_pk>/events/<uuid:event_id>/registrations/", SiteEventRegistrations.as_view(), name="site-event-registrations"),
     path(
         "<int:site_pk>/events/<uuid:event_id>/registrations/export/",

@@ -34,6 +34,8 @@ When `STAFF_DIRECTORY` is available for the host-resolved Site, `/api/v1/site-co
 
 Authorized Site Admins see Staff Directory navigation (All Staff, Add New, Directory Settings) only when `STAFF_DIRECTORY` is enabled for that Site. Module enable/disable remains the existing central Site module registry flow.
 
+Canonical Staff profiles (create, edit, draft, preview, archive) are documented in [site-staff-profiles.md](./site-staff-profiles.md).
+
 ## Migration / rollback
 
 Migration `sites.0024_staff_directory_module` creates `SiteStaffDirectorySettings`, installs PostgreSQL guard/audit triggers, and ships `STAFF_DIRECTORY` as `IMPLEMENTED`. Rolling back the migration returns the module to `PLANNED`, removes the implementation marker, and drops the settings table and triggers. Existing Site module enablement rows for `STAFF_DIRECTORY` should be reviewed before rollback in shared environments.

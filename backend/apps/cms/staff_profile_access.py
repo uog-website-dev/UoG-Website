@@ -1,0 +1,51 @@
+"""Site-scoped authorization for Staff Directory profiles."""
+from __future__ import annotations
+
+from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import NotFound, PermissionDenied
+
+from apps.cms.staff_profile_domain import profiles_visible_for_site, require_staff_directory_admin
+from apps.cms.staff_profile_models import StaffProfile, StaffProfileStatus
+from apps.sites.models import Site
+from apps.sites.selectors.modules import module_is_available
+from apps.sites.staff import STAFF_DIRECTORY_MODULE_CODE
+
+
+def require_staff_directory_module(site: Site) -> None:
+    if not module_is_available(site.pk, STAFF_DIRECTORY_MODULE_CODE):
+        raise PermissionDenied("Staff Directory is not enabled for this Site.")
+
+
+def load_site(site_pk: int) -> Site:
+    site = get_object_or_404(Site, pk=site_pk)
+    require_staff_directory_module(site)
+    return site
+
+
+def admin_staff_profile(request, site_pk, profile_id) -> tuple[Site, StaffProfile]:
+    """Authorize Site Admin + STAFF_DIRECTORY and load a visible profile."""
+    site = load_site(site_pk)
+    require_staff_directory_admin(request.user, site)
+    profile = profiles_visible_for_site(site).filter(pk=profile_id).first()
+    if profile is None:
+        raise NotFound("Staff profile not found.")
+    return site, profile
+
+
+def admin_staff_profile_only(request, site_pk, profile_id) -> StaffProfile:
+    return admin_staff_profile(request, site_pk, profile_id)[1]
+
+
+def public_staff_profile(request, slug: str) -> StaffProfile:
+    site = getattr(request, "site", None)
+    if site is None or not module_is_available(site.pk, STAFF_DIRECTORY_MODULE_CODE):
+        raise NotFound("Staff Directory is not available for this Site.")
+    from apps.cms.staff_profile_domain import profiles_visible_for_site
+
+    profile = profiles_visible_for_site(site).filter(
+        slug=slug,
+        status=StaffProfileStatus.PUBLISHED,
+    ).first()
+    if profile is None:
+        raise NotFound("Staff profile not found.")
+    return profile
