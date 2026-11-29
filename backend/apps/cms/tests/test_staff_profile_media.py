@@ -204,6 +204,13 @@ def test_public_payload_omits_private_contacts_and_shows_fallback_fields(client,
         HTTP_IF_MATCH=saved["ETag"],
     )
     assert published.status_code == 200, published.content
+    # Public eligibility requires an active public Organization affiliation.
+    affiliation = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/affiliations/",
+        {"organization": owner.pk, "is_primary": True, "visibility": "PUBLIC"},
+        content_type="application/json",
+    )
+    assert affiliation.status_code == 201, affiliation.content
 
     client.defaults.clear()
     public = client.get("/api/v1/site-context/staff/public-ada/", HTTP_HOST="staff-media.uog.edu.et")

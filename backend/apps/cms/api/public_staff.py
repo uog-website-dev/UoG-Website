@@ -20,9 +20,9 @@ class PublicStaffProfileListResponse(serializers.Serializer):
     next = serializers.URLField(allow_null=True)
     previous = serializers.URLField(allow_null=True)
     results = PublicStaffProfileSerializer(many=True)
+from apps.cms.staff_affiliation_domain import profiles_public_for_site
 from apps.cms.staff_profile_access import public_staff_profile
-from apps.cms.staff_profile_domain import profiles_visible_for_site
-from apps.cms.staff_profile_models import StaffProfileCategory, StaffProfileStatus
+from apps.cms.staff_profile_models import StaffProfileCategory
 from apps.sites.selectors.modules import module_is_available
 from apps.sites.staff import STAFF_DIRECTORY_MODULE_CODE
 
@@ -63,7 +63,7 @@ class PublicSiteStaffProfiles(APIView):
         site = getattr(request, "site", None)
         if site is None or not module_is_available(site.pk, STAFF_DIRECTORY_MODULE_CODE):
             raise NotFound("Staff Directory is not available for this Site.")
-        rows = profiles_visible_for_site(site).filter(status=StaffProfileStatus.PUBLISHED)
+        rows = profiles_public_for_site(site)
         search = request.query_params.get("search", "").strip()
         category = request.query_params.get("category", "").strip()
         if search:
@@ -75,11 +75,12 @@ class PublicSiteStaffProfiles(APIView):
             )
         if category:
             rows = rows.filter(category=category)
+        # Distinct already applied; order after for stable Main dedupe by profile id.
         rows = rows.order_by("full_name", "id")
         paginator = PublicStaffPagination()
         page = paginator.paginate_queryset(rows, request, view=self)
         return paginator.get_paginated_response([
-            serialize_public_staff_profile(row) for row in page
+            serialize_public_staff_profile(row, site=site) for row in page
         ])
 
 
@@ -103,5 +104,6 @@ class PublicSiteStaffProfileDetail(APIView):
         ),
     )
     def get(self, request, slug):
+        site = getattr(request, "site", None)
         profile = public_staff_profile(request, slug)
-        return Response(serialize_public_staff_profile(profile))
+        return Response(serialize_public_staff_profile(profile, site=site))

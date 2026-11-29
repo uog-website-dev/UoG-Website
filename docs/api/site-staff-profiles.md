@@ -27,7 +27,7 @@ Canonical Staff profiles are mounted under `/api/v1/sites/{site_pk}/staff-profil
 
 `home_site`, `status`, and `version` are server-managed. Optimistic concurrency uses ETag `"site-staff-profile-{home_site}-{id}-v{version}"` (428 without `If-Match`, 412 on stale).
 
-Public directory behaviour is documented in [public-staff-profiles.md](./public-staff-profiles.md). Migration `cms.0059_staff_profile_photo_contacts` adds photo/contact columns; rollback drops those fields only.
+Organization affiliations are documented in [site-staff-affiliations.md](./site-staff-affiliations.md). Public directory behaviour is documented in [public-staff-profiles.md](./public-staff-profiles.md). Migration `cms.0059_staff_profile_photo_contacts` adds photo/contact columns; rollback drops those fields only.
 
 ## Stewardship
 
