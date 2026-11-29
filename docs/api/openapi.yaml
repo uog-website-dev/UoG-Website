@@ -10616,9 +10616,10 @@ paths:
   /api/v1/site-context/staff/:
     get:
       operationId: v1_site_context_staff_list
-      description: Published Staff profiles for the Host-resolved Site. Only explicitly
-        public photo/contact fields are included. Private values are omitted from
-        the payload.
+      description: Published Staff profiles for the Host-resolved Site. Scope is determined
+        only from the trusted hostname and mapped Organizations (plus approved University
+        Main aggregation). Client Site/Organization override query parameters are
+        ignored. Results are deduplicated by canonical Staff profile id before pagination.
       parameters:
       - in: query
         name: category
@@ -10631,6 +10632,21 @@ paths:
           - OTHER
           - RESEARCH
       - in: query
+        name: college
+        schema:
+          type: integer
+        description: Organization id within Host Site scope (college).
+      - in: query
+        name: department
+        schema:
+          type: integer
+        description: Organization id within Host Site scope (department).
+      - in: query
+        name: organization
+        schema:
+          type: integer
+        description: Organization id within Host Site scope.
+      - in: query
         name: page
         schema:
           type: integer
@@ -10639,9 +10655,33 @@ paths:
         schema:
           type: integer
       - in: query
+        name: q
+        schema:
+          type: string
+        description: Alias for search.
+      - in: query
+        name: rank
+        schema:
+          type: string
+      - in: query
         name: search
         schema:
           type: string
+        description: Keyword search across name, title, affiliation and specialization.
+      - in: query
+        name: sort
+        schema:
+          type: string
+          enum:
+          - DEPARTMENT_ASC
+          - NAME_ASC
+          - NAME_DESC
+          - TITLE_ASC
+      - in: query
+        name: specialization
+        schema:
+          type: string
+        description: Research keyword / specialization label.
       - name: X-Request-ID
         in: header
         required: false
@@ -87699,6 +87739,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublicStaffProfile'
+        filters:
+          type: object
+          additionalProperties: {}
+        settings:
+          type: object
+          additionalProperties: {}
       required:
       - count
       - next

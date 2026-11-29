@@ -4,9 +4,11 @@ Host-resolved public Staff endpoints:
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/v1/site-context/staff/` | Published profiles for the Host Site. `Cache-Control: private, no-store`. |
+| GET | `/api/v1/site-context/staff/` | Published profiles for the Host Site with search/filters. `Cache-Control: private, no-store`. |
 | GET | `/api/v1/site-context/staff/{slug}/` | Published profile detail. Hidden contacts are omitted from JSON. |
 | GET | `/api/v1/site-context/media/{asset_id}/` | Serves approved Staff photographs (same-Site or eligible cross-Site display). |
+
+Search, organization filters, pagination, URL state and University Main aggregation behaviour are documented in [public-staff-directory.md](./public-staff-directory.md).
 
 ## Eligibility
 
