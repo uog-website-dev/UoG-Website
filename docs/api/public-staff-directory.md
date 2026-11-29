@@ -25,15 +25,21 @@ Only `PUBLISHED` profiles with at least one active `PUBLIC` affiliation in scope
 | `department` / `organization` | Organization id in Host scope |
 | `rank` | Exact affiliation rank |
 | `specialization` | Research keyword label |
+| `letter` | Latin `A`–`Z` initial of the normalized public display name; omit or `all` for the full directory |
 | `sort` | `NAME_ASC`, `NAME_DESC`, `TITLE_ASC`, `DEPARTMENT_ASC` (defaults from Site settings) |
 | `page`, `page_size` | Pagination (default page size from Site settings, max 100) |
 
-Response includes `filters` (allowed colleges/departments/ranks/specializations/categories/sorts for this Host) and public `settings` (`page_size`, `default_sort`, `presentation`, …).
+Response includes `filters` (allowed colleges/departments/ranks/specializations/categories/sorts/letters for this Host), `letter` (active initial or `null`), and public `settings` (`page_size`, `default_sort`, `presentation`, …). Letter facets expose `available` and eligible-only `count` values so hidden/out-of-scope profiles never inflate A–Z counts.
+
+## Alphabetical browsing
+
+Public listing uses `display_name` when set, otherwise `full_name`. Leading honorifics (`Dr`, `Prof`, `Mr`, `Mrs`, `Ms`, `Miss`, `Eng`, `Rev`, `Sir`, `Lady`, `Lord`, with optional period) and leading punctuation are stripped; Unicode letters are NFC-normalized and casefolded for the sort key. The A–Z control matches only Latin initials A–Z. Names whose first letter is a non-Latin script character, digit or symbol appear under **All** only. Secondary sort is always the canonical Staff profile id.
 
 ## Public UI
 
-The Next.js `/staff` directory reads and writes the same query parameters so search/filter state survives refresh and is shareable. Empty, loading and mobile layouts are supported; cards vs list follows Site `presentation`.
+The Next.js `/staff` directory reads and writes the same query parameters (including `letter`) so search/filter/letter state survives refresh and is shareable. Changing letter or other filters resets pagination to page 1. Empty, loading and mobile layouts are supported; the A–Z control is keyboard-accessible and wraps/scrolls on small screens. Cards vs list follows Site `presentation`.
 
 ## Migration / rollback
 
-`cms.0063_staff_directory_public_indexes` adds affiliation rank lookup indexes. Rollback drops those indexes only.
+`cms.0063_staff_directory_public_indexes` adds affiliation rank lookup indexes.  
+`cms.0064_staff_directory_alphabet` adds `directory_sort_key` / `directory_letter` with backfill. Rollback drops those columns and indexes only.

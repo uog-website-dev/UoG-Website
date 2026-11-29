@@ -117,6 +117,20 @@ class StaffProfile(models.Model):
     orcid = models.CharField(max_length=19, blank=True, default="")
     google_scholar_url = models.CharField(max_length=2048, blank=True, default="")
     research_url = models.CharField(max_length=2048, blank=True, default="")
+    directory_sort_key = models.CharField(
+        max_length=500,
+        blank=True,
+        default="",
+        editable=False,
+        help_text="Normalized public display name for alphabetical directory sorting.",
+    )
+    directory_letter = models.CharField(
+        max_length=1,
+        blank=True,
+        default="",
+        editable=False,
+        help_text="Latin A–Z initial after honorific stripping; blank for non-Latin initials.",
+    )
     status = models.CharField(
         max_length=12,
         choices=StaffProfileStatus.choices,
@@ -160,6 +174,8 @@ class StaffProfile(models.Model):
             models.Index(fields=("home_site", "status"), name="staff_profile_site_status"),
             models.Index(fields=("steward_organization", "status"), name="staff_profile_org_status"),
             models.Index(fields=("full_name",), name="staff_profile_full_name"),
+            models.Index(fields=("status", "directory_letter", "directory_sort_key"), name="staff_dir_letter_sort"),
+            models.Index(fields=("directory_sort_key", "id"), name="staff_dir_sort_key"),
         ]
 
     def __str__(self):
@@ -192,6 +208,12 @@ class StaffProfile(models.Model):
                 self.slug = slugify(self.display_name or self.full_name)[:255]
             if not self.display_name and self.full_name:
                 self.display_name = self.full_name
+            from apps.cms.staff_directory_names import directory_keys_for_profile
+
+            self.directory_sort_key, self.directory_letter = directory_keys_for_profile(
+                display_name=self.display_name or "",
+                full_name=self.full_name or "",
+            )
             self.full_clean()
             super().save(*args, **kwargs)
             self.refresh_from_db(fields=["version"])

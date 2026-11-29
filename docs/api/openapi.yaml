@@ -10620,6 +10620,8 @@ paths:
         only from the trusted hostname and mapped Organizations (plus approved University
         Main aggregation). Client Site/Organization override query parameters are
         ignored. Results are deduplicated by canonical Staff profile id before pagination.
+        Alphabetical browsing uses normalized display names (honorifics stripped);
+        non-Latin initials appear under All only.
       parameters:
       - in: query
         name: category
@@ -10641,6 +10643,12 @@ paths:
         schema:
           type: integer
         description: Organization id within Host Site scope (department).
+      - in: query
+        name: letter
+        schema:
+          type: string
+        description: Latin A–Z initial of the normalized public display name. Omit
+          or use 'all' for the full eligible directory.
       - in: query
         name: organization
         schema:
