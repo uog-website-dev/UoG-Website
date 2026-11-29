@@ -15,7 +15,7 @@ from apps.audit.context import audit_context, current_audit_context
 from apps.audit.writer import record_event
 from apps.authorization.access import effective_scope_for_site, organization_ids_in_scope
 from apps.authorization.services import permission_granted
-from apps.cms.blocks import Rejection, check_image_ref
+from apps.cms.blocks import Rejection, check_image_ref, sanitize_rich_text
 from apps.cms.menu_models import validate_external_url
 from apps.cms.staff_profile_models import (
     CANONICAL_STAFF_PROFILE_FIELDS,
@@ -334,6 +334,9 @@ def _snapshot(profile: StaffProfile) -> dict[str, Any]:
         "professional_website": profile.professional_website,
         "approved_external_links": list(profile.approved_external_links or []),
         "contact_visibility": normalize_contact_visibility(profile.contact_visibility),
+        "biography": profile.biography,
+        "teaching_interests": profile.teaching_interests,
+        "responsibilities": profile.responsibilities,
         "published_at": profile.published_at.isoformat() if profile.published_at else None,
         "archived_at": profile.archived_at.isoformat() if profile.archived_at else None,
         "version": profile.version,
@@ -376,6 +379,12 @@ def _assign_fields(profile: StaffProfile, payload: dict[str, Any]) -> None:
             profile.photo_asset_id = None
         else:
             profile.photo_asset = _validate_staff_photo(photo, site_id=profile.home_site_id)
+    if "biography" in payload:
+        profile.biography = sanitize_rich_text(payload.get("biography") or "")
+    if "teaching_interests" in payload:
+        profile.teaching_interests = sanitize_rich_text(payload.get("teaching_interests") or "")
+    if "responsibilities" in payload:
+        profile.responsibilities = sanitize_rich_text(payload.get("responsibilities") or "")
 
 
 def create_staff_profile(site: Site, payload: dict[str, Any], *, actor) -> StaffProfile:

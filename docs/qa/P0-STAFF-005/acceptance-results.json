@@ -1,0 +1,21 @@
+{
+  "story": "P0-STAFF-005",
+  "title": "Staff qualifications, experience and biography",
+  "branch": "P0-STAFF-005",
+  "base": "P0-STAFF-004",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_multiple_records": "PASS — test_qualifications_experience_order_and_validation",
+    "AC02_order_preserved": "PASS — reorder endpoint updates public/admin order",
+    "AC03_invalid_dates_years": "PASS — year/date validation 400s",
+    "AC04_rich_text_sanitized": "PASS — script/onerror stripped server-side",
+    "AC05_empty_sections_hidden": "PASS — teaching_interests/experiences omitted when empty",
+    "AC06_non_steward_forbidden": "PASS — affiliate Site Admin receives 403",
+    "AC07_no_affiliation_status_side_effects": "PASS — affiliations count and status unchanged"
+  },
+  "tests": {
+    "backend": "pytest apps/cms/tests/test_staff_credentials.py"
+  },
+  "migration": "cms.0061_staff_credentials_biography",
+  "docs": ["docs/api/site-staff-credentials.md", "docs/api/public-staff-profiles.md"]
+}

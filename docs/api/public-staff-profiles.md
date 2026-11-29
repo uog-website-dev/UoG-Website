@@ -19,3 +19,7 @@ Public listings require a published canonical profile **and** at least one activ
 ## Photographs
 
 Photos must be READY images from the stewarding Site's Media Library. Clearing `photo_asset` on the profile does not delete the MediaAsset. When `photo` visibility is false or no photo is set, public UIs render a fallback avatar.
+
+## Biography and credentials
+
+Optional `biography`, `teaching_interests`, `responsibilities`, `qualifications`, and `experiences` appear only when non-empty. Biography HTML is sanitized server-side before storage; public UIs render the safe markup under semantic headings.

@@ -108,6 +108,11 @@ export interface SiteStaffProfile {
   approved_external_links: StaffExternalLink[];
   contact_visibility: StaffContactVisibility;
   affiliations?: StaffAffiliation[];
+  biography: string;
+  teaching_interests: string;
+  responsibilities: string;
+  qualifications?: StaffQualification[];
+  experiences?: StaffExperience[];
   status: StaffProfileStatus;
   can_edit_canonical: boolean;
   duplicate_warnings?: StaffProfileDuplicateWarning[];
@@ -137,7 +142,63 @@ export interface PublicStaffProfile {
   professional_website?: string;
   approved_external_links?: StaffExternalLink[];
   affiliations?: PublicStaffAffiliation[];
+  biography?: string;
+  teaching_interests?: string;
+  responsibilities?: string;
+  qualifications?: PublicStaffQualification[];
+  experiences?: PublicStaffExperience[];
 }
+
+export interface StaffQualification {
+  id: string;
+  staff_profile: string;
+  degree: string;
+  field: string;
+  institution: string;
+  year_completed: number | null;
+  verification_note: string;
+  sort_order: number;
+  version?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface StaffExperience {
+  id: string;
+  staff_profile: string;
+  employer: string;
+  role_title: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  sort_order: number;
+  version?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PublicStaffQualification {
+  degree: string;
+  field: string;
+  institution: string;
+  year_completed: number | null;
+  sort_order: number;
+}
+
+export interface PublicStaffExperience {
+  employer: string;
+  role_title: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  sort_order: number;
+}
+
+export type StaffQualificationInput = Partial<
+  Pick<StaffQualification, "degree" | "field" | "institution" | "year_completed" | "verification_note" | "sort_order">
+>;
+
+export type StaffExperienceInput = Partial<
+  Pick<StaffExperience, "employer" | "role_title" | "starts_on" | "ends_on" | "sort_order">
+>;
 
 export type SiteStaffProfileInput = Partial<
   Pick<
@@ -157,6 +218,9 @@ export type SiteStaffProfileInput = Partial<
     | "professional_website"
     | "approved_external_links"
     | "contact_visibility"
+    | "biography"
+    | "teaching_interests"
+    | "responsibilities"
   >
 >;
 
@@ -187,5 +251,8 @@ export function emptyStaffProfileInput(): SiteStaffProfileInput {
     professional_website: "",
     approved_external_links: [],
     contact_visibility: defaultStaffContactVisibility(),
+    biography: "",
+    teaching_interests: "",
+    responsibilities: "",
   };
 }

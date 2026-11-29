@@ -17,6 +17,14 @@ from apps.cms.staff_affiliation_domain import (
     public_affiliations_for_profile,
     serialize_staff_affiliation,
 )
+from apps.cms.staff_credential_domain import (
+    experiences_for_profile,
+    qualifications_for_profile,
+    serialize_experience,
+    serialize_public_experience,
+    serialize_public_qualification,
+    serialize_qualification,
+)
 from apps.cms.staff_profile_domain import (
     StaffProfileConflict,
     StaffProfilePreconditionRequired,
@@ -88,6 +96,9 @@ class StaffProfileSerializer(StrictFields, serializers.Serializer):
     professional_website = serializers.CharField(required=False, allow_blank=True, max_length=2048)
     approved_external_links = StaffExternalLinkSerializer(many=True, required=False)
     contact_visibility = StaffContactVisibilitySerializer(required=False)
+    biography = serializers.CharField(required=False, allow_blank=True)
+    teaching_interests = serializers.CharField(required=False, allow_blank=True)
+    responsibilities = serializers.CharField(required=False, allow_blank=True)
     status = serializers.ChoiceField(choices=StaffProfileStatus.choices, read_only=True)
     can_edit_canonical = serializers.BooleanField(read_only=True)
     duplicate_warnings = serializers.ListField(child=serializers.DictField(), read_only=True, required=False)
@@ -125,6 +136,11 @@ class PublicStaffProfileSerializer(serializers.Serializer):
     professional_website = serializers.CharField(required=False)
     approved_external_links = StaffExternalLinkSerializer(many=True, required=False)
     affiliations = PublicStaffAffiliationSerializer(many=True, required=False)
+    biography = serializers.CharField(required=False)
+    teaching_interests = serializers.CharField(required=False)
+    responsibilities = serializers.CharField(required=False)
+    qualifications = serializers.ListField(child=serializers.DictField(), required=False)
+    experiences = serializers.ListField(child=serializers.DictField(), required=False)
     home_site = serializers.IntegerField()
     home_site_code = serializers.CharField(allow_null=True, required=False)
 
@@ -178,6 +194,9 @@ def serialize_staff_profile(
         "professional_website": profile.professional_website,
         "approved_external_links": list(profile.approved_external_links or []),
         "contact_visibility": normalize_contact_visibility(profile.contact_visibility),
+        "biography": profile.biography,
+        "teaching_interests": profile.teaching_interests,
+        "responsibilities": profile.responsibilities,
         "status": profile.status,
         "can_edit_canonical": can_edit_canonical_fields(site, profile) if site is not None else False,
         "published_at": profile.published_at,
@@ -188,6 +207,12 @@ def serialize_staff_profile(
     }
     payload["affiliations"] = [
         serialize_staff_affiliation(row) for row in affiliations_for_profile(profile)
+    ]
+    payload["qualifications"] = [
+        serialize_qualification(row) for row in qualifications_for_profile(profile)
+    ]
+    payload["experiences"] = [
+        serialize_experience(row) for row in experiences_for_profile(profile)
     ]
     if include_warnings:
         payload["duplicate_warnings"] = find_duplicate_warnings(profile)
@@ -221,6 +246,18 @@ def serialize_public_staff_profile(profile: StaffProfile, *, site=None) -> dict:
             for row in public_affiliations_for_profile(profile, site=site)
         ],
     }
+    if (profile.biography or "").strip():
+        payload["biography"] = profile.biography
+    if (profile.teaching_interests or "").strip():
+        payload["teaching_interests"] = profile.teaching_interests
+    if (profile.responsibilities or "").strip():
+        payload["responsibilities"] = profile.responsibilities
+    qualifications = [serialize_public_qualification(row) for row in qualifications_for_profile(profile)]
+    if qualifications:
+        payload["qualifications"] = qualifications
+    experiences = [serialize_public_experience(row) for row in experiences_for_profile(profile)]
+    if experiences:
+        payload["experiences"] = experiences
     if contact_is_public(profile, "photo") and profile.photo_asset_id:
         payload["photo_url"] = _photo_url(profile, public=True)
         payload["photo_alt_text"] = profile.photo_alt_text or profile.display_name or profile.full_name
