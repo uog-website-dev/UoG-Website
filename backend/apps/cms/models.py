@@ -1264,3 +1264,7 @@ from apps.cms.staff_affiliation_models import (  # noqa: E402,F401
     StaffAffiliationType,
     StaffAffiliationVisibility,
 )
+from apps.cms.staff_credential_models import (  # noqa: E402,F401
+    StaffExperience,
+    StaffQualification,
+)

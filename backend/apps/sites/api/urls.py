@@ -16,6 +16,14 @@ from apps.cms.api.staff_affiliations import (
     SiteStaffAffiliations,
     SiteStaffAffiliationDetail,
 )
+from apps.cms.api.staff_credentials import (
+    SiteStaffExperiences,
+    SiteStaffExperienceDetail,
+    SiteStaffExperiencesReorder,
+    SiteStaffQualifications,
+    SiteStaffQualificationDetail,
+    SiteStaffQualificationsReorder,
+)
 from apps.cms.api.event_sessions import (
     SiteEventSessions,
     SiteEventSessionDetail,
@@ -103,6 +111,36 @@ urlpatterns = [
         "<int:site_pk>/staff-profiles/<uuid:profile_id>/affiliations/<uuid:affiliation_id>/",
         SiteStaffAffiliationDetail.as_view(),
         name="site-staff-affiliation-detail",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/qualifications/",
+        SiteStaffQualifications.as_view(),
+        name="site-staff-qualifications",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/qualifications/reorder/",
+        SiteStaffQualificationsReorder.as_view(),
+        name="site-staff-qualifications-reorder",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/qualifications/<uuid:qualification_id>/",
+        SiteStaffQualificationDetail.as_view(),
+        name="site-staff-qualification-detail",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/experiences/",
+        SiteStaffExperiences.as_view(),
+        name="site-staff-experiences",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/experiences/reorder/",
+        SiteStaffExperiencesReorder.as_view(),
+        name="site-staff-experiences-reorder",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/experiences/<uuid:experience_id>/",
+        SiteStaffExperienceDetail.as_view(),
+        name="site-staff-experience-detail",
     ),
     path("<int:site_pk>/staff-profiles/<uuid:profile_id>/<str:action>/", SiteStaffProfileAction.as_view(), name="site-staff-profile-action"),
     path("<int:site_pk>/events/<uuid:event_id>/registrations/", SiteEventRegistrations.as_view(), name="site-event-registrations"),
