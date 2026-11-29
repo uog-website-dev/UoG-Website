@@ -12,7 +12,8 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useState } from "react";
 
 import type { Organization, StaffLeadershipAssignment, StaffLeadershipInput, StaffLeadershipRole } from "@uog/types";
-import { FormErrorSummary, fieldErrorsFrom, useToast } from "@uog/ui";
+import { FormErrorSummary, useToast } from "@uog/ui";
+import { staffErrorMessage, staffFieldErrors } from "@/sites/staff-error";
 import { getOrganizationTree } from "@/app/organizations/actions";
 import { getSiteStaffDirectorySettings } from "@/app/sites/staff-directory-actions";
 import {
@@ -66,7 +67,8 @@ export function SiteStaffLeadershipEditor({
   const [draft, setDraft] = useState<StaffLeadershipInput>(emptyDraft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const fields = fieldErrorsFrom(error);
+  const fields = staffFieldErrors(error);
+  const errorMessage = staffErrorMessage(error);
 
   const scopedOrgs = useMemo(
     () => orgs.filter((row) => scopeIds.includes(row.id)).sort((a, b) => a.name.localeCompare(b.name)),
@@ -150,7 +152,8 @@ export function SiteStaffLeadershipEditor({
         Assign deans, directors and department heads for Organizations in this Site&apos;s authorized scope.
         Exclusive roles reject overlapping appointments for the same Organization.
       </Typography>
-      {error ? <FormErrorSummary error={error} /> : null}
+      {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
+      <FormErrorSummary errors={fields} />
       {rows.length === 0 ? (
         <Alert severity="info">No leadership assignments yet.</Alert>
       ) : (
@@ -191,7 +194,7 @@ export function SiteStaffLeadershipEditor({
             value={draft.organization ?? ""}
             onChange={(e) => setDraft((prev) => ({ ...prev, organization: Number(e.target.value) }))}
             error={Boolean(fields.organization)}
-            helperText={fields.organization?.[0] ?? "Only Organizations in this Site scope are listed."}
+            helperText={fields.organization ?? "Only Organizations in this Site scope are listed."}
             disabled={busy}
             fullWidth
             required
@@ -215,7 +218,7 @@ export function SiteStaffLeadershipEditor({
               }));
             }}
             error={Boolean(fields.role)}
-            helperText={fields.role?.[0]}
+            helperText={fields.role}
             disabled={busy}
             fullWidth
             required
@@ -250,7 +253,7 @@ export function SiteStaffLeadershipEditor({
             onChange={(e) => setDraft((prev) => ({ ...prev, ends_on: e.target.value || null }))}
             InputLabelProps={{ shrink: true }}
             error={Boolean(fields.ends_on)}
-            helperText={fields.ends_on?.[0]}
+            helperText={fields.ends_on}
             disabled={busy}
             fullWidth
           />

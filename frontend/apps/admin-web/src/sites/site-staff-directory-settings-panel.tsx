@@ -16,7 +16,8 @@ import { useEffect, useState } from "react";
 
 import { defaultSiteStaffDirectorySettings, staffDirectorySettingsFrom } from "@uog/types";
 import type { SiteStaffDirectorySettings, StaffDirectoryPresentation, StaffDirectorySort } from "@uog/types";
-import { FormErrorSummary, fieldErrorsFrom } from "@uog/ui";
+import { FormErrorSummary } from "@uog/ui";
+import { staffErrorMessage, staffFieldErrors } from "@/sites/staff-error";
 import {
   getSiteStaffDirectorySettings,
   updateSiteStaffDirectorySettings,
@@ -80,7 +81,8 @@ function StaffDirectorySettingsEditor({ siteId, siteName }: { siteId: number; si
 
   const set = <K extends keyof SiteStaffDirectorySettings>(key: K, value: SiteStaffDirectorySettings[K]) =>
     setValues((previous) => ({ ...previous, [key]: value }));
-  const fields = fieldErrorsFrom(error);
+  const fields = staffFieldErrors(error);
+  const errorMessage = staffErrorMessage(error);
   const scope = loaded?.scope;
 
   return (
@@ -90,7 +92,8 @@ function StaffDirectorySettingsEditor({ siteId, siteName }: { siteId: number; si
         description={`Page size, sort, public route, presentation and aggregation eligibility for ${siteName}.`}
       />
       {notice ? <Alert severity="success">{notice}</Alert> : null}
-      {error ? <FormErrorSummary error={error} /> : null}
+      {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
+      <FormErrorSummary errors={fields} />
       {!loaded && !error ? <Typography role="status">Loading Directory settings…</Typography> : null}
       {loaded ? (
         <Box component="section" aria-labelledby="staff-directory-settings-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 560 }}>
@@ -101,7 +104,7 @@ function StaffDirectorySettingsEditor({ siteId, siteName }: { siteId: number; si
             value={values.page_size}
             onChange={(event) => set("page_size", Number(event.target.value))}
             error={Boolean(fields.page_size)}
-            helperText={fields.page_size?.[0] ?? "Between 5 and 100 profiles per public page"}
+            helperText={fields.page_size ?? "Between 5 and 100 profiles per public page"}
             disabled={busy}
             fullWidth
             inputProps={{ min: 5, max: 100, step: 1 }}
@@ -125,7 +128,7 @@ function StaffDirectorySettingsEditor({ siteId, siteName }: { siteId: number; si
             value={values.public_list_path}
             onChange={(event) => set("public_list_path", event.target.value)}
             error={Boolean(fields.public_list_path)}
-            helperText={fields.public_list_path?.[0] ?? "Same-site path visitors use for the Staff Directory"}
+            helperText={fields.public_list_path ?? "Same-site path visitors use for the Staff Directory"}
             disabled={busy}
             fullWidth
           />

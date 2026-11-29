@@ -1,0 +1,22 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-8.4.2, pluggy-1.7.0
+django: version: 5.1.8, settings: config.settings (from ini)
+rootdir: /app
+configfile: pytest.ini
+plugins: django-4.14.0
+collected 43 items
+
+apps/cms/tests/test_staff_release_pilot.py ...                           [  6%]
+apps/cms/tests/test_staff_profiles_api.py ...........                    [ 32%]
+apps/cms/tests/test_staff_profile_media.py .....                         [ 44%]
+apps/cms/tests/test_staff_authorization_security.py ....                 [ 53%]
+apps/cms/tests/test_staff_affiliations.py .....                          [ 65%]
+apps/cms/tests/test_staff_credentials.py ..                              [ 69%]
+apps/cms/tests/test_staff_research.py ..                                 [ 74%]
+apps/cms/tests/test_staff_leadership.py ....                             [ 83%]
+apps/cms/tests/test_public_staff_directory.py ..                         [ 88%]
+apps/cms/tests/test_staff_navigation_widgets.py ...                      [ 95%]
+apps/cms/tests/test_staff_directory_alphabet.py ..                       [100%]
+
+-------------- generated xml file: /tmp/staff-release-backend.xml --------------
+============================= 43 passed in 47.14s ==============================

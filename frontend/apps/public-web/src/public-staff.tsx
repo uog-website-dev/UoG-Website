@@ -282,7 +282,11 @@ export function PublicStaffDirectoryPage() {
         >
           All
         </Button>
-        {(filters?.letters?.length ? filters.letters : LATIN_LETTERS.map((value) => ({ value, label: value, available: true }))).map((row) => {
+        {(
+          filters?.letters?.length
+            ? filters.letters
+            : LATIN_LETTERS.map((value): LetterOption => ({ value, label: value, available: true }))
+        ).map((row) => {
           const selected = letter === row.value;
           const available = row.available !== false;
           return (

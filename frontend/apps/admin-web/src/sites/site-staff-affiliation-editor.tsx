@@ -12,7 +12,8 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useState } from "react";
 
 import type { Organization, StaffAffiliation, StaffAffiliationInput, StaffAffiliationType } from "@uog/types";
-import { FormErrorSummary, fieldErrorsFrom, useToast } from "@uog/ui";
+import { FormErrorSummary, useToast } from "@uog/ui";
+import { staffErrorMessage, staffFieldErrors } from "@/sites/staff-error";
 import { getOrganizationTree } from "@/app/organizations/actions";
 import { getSiteStaffDirectorySettings } from "@/app/sites/staff-directory-actions";
 import {
@@ -66,7 +67,8 @@ export function SiteStaffAffiliationEditor({
   const [draft, setDraft] = useState<StaffAffiliationInput>(emptyDraft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const fields = fieldErrorsFrom(error);
+  const fields = staffFieldErrors(error);
+  const errorMessage = staffErrorMessage(error);
 
   const scopedOrgs = useMemo(
     () => orgs.filter((row) => scopeIds.includes(row.id)).sort((a, b) => a.name.localeCompare(b.name)),
@@ -168,7 +170,8 @@ export function SiteStaffAffiliationEditor({
         Associate this profile with colleges, departments, research centers or offices in this Site&apos;s authorized
         Organization scope. Ending an affiliation does not delete the Staff profile.
       </Typography>
-      {error ? <FormErrorSummary error={error} /> : null}
+      {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
+      <FormErrorSummary errors={fields} />
       {rows.length === 0 ? (
         <Alert severity="info">No affiliations yet. Public Sites only list staff with an active public affiliation.</Alert>
       ) : (
@@ -205,7 +208,7 @@ export function SiteStaffAffiliationEditor({
             value={draft.organization ?? ""}
             onChange={(e) => setDraft((prev) => ({ ...prev, organization: Number(e.target.value) }))}
             error={Boolean(fields.organization)}
-            helperText={fields.organization?.[0] ?? "Only Organizations in this Site scope are listed."}
+            helperText={fields.organization ?? "Only Organizations in this Site scope are listed."}
             disabled={busy}
             fullWidth
             required

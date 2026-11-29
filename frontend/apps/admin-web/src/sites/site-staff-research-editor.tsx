@@ -11,7 +11,8 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
 
 import type { StaffPublicationAssociation, StaffPublicationInput, StaffPublicationType } from "@uog/types";
-import { FormErrorSummary, fieldErrorsFrom, useToast } from "@uog/ui";
+import { FormErrorSummary, useToast } from "@uog/ui";
+import { staffErrorMessage, staffFieldErrors } from "@/sites/staff-error";
 import {
   createStaffProfilePublication,
   deleteStaffProfilePublication,
@@ -67,7 +68,8 @@ export function SiteStaffResearchEditor({
   const [warnings, setWarnings] = useState<NonNullable<StaffPublicationAssociation["duplicate_warnings"]>>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const fields = fieldErrorsFrom(error);
+  const fields = staffFieldErrors(error);
+  const errorMessage = staffErrorMessage(error);
 
   async function reloadPublications() {
     setPublications(unwrap(await listStaffProfilePublications(siteId, profileId)).results);
@@ -162,7 +164,8 @@ export function SiteStaffResearchEditor({
 
   return (
     <Stack spacing={3}>
-      {error ? <FormErrorSummary error={error} /> : null}
+      {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
+      <FormErrorSummary errors={fields} />
       {!canEdit ? (
         <Typography color="text.secondary" variant="body2">
           Only the stewarding Site may change canonical research details.
@@ -245,12 +248,12 @@ export function SiteStaffResearchEditor({
         </Stack>
         {!disabled ? (
           <Stack spacing={1}>
-            <TextField label="Title" value={draft.title ?? ""} onChange={(e) => setDraft((p) => ({ ...p, title: e.target.value }))} error={Boolean(fields.title)} helperText={fields.title?.[0]} disabled={busy} fullWidth required />
+            <TextField label="Title" value={draft.title ?? ""} onChange={(e) => setDraft((p) => ({ ...p, title: e.target.value }))} error={Boolean(fields.title)} helperText={fields.title} disabled={busy} fullWidth required />
             <TextField label="Authors" value={draft.authors ?? ""} onChange={(e) => setDraft((p) => ({ ...p, authors: e.target.value }))} disabled={busy} fullWidth />
-            <TextField label="Year" type="number" value={draft.year ?? ""} onChange={(e) => setDraft((p) => ({ ...p, year: e.target.value ? Number(e.target.value) : null }))} error={Boolean(fields.year)} helperText={fields.year?.[0]} disabled={busy} fullWidth />
+            <TextField label="Year" type="number" value={draft.year ?? ""} onChange={(e) => setDraft((p) => ({ ...p, year: e.target.value ? Number(e.target.value) : null }))} error={Boolean(fields.year)} helperText={fields.year} disabled={busy} fullWidth />
             <TextField label="Venue" value={draft.venue ?? ""} onChange={(e) => setDraft((p) => ({ ...p, venue: e.target.value }))} disabled={busy} fullWidth />
-            <TextField label="DOI" value={draft.doi ?? ""} onChange={(e) => setDraft((p) => ({ ...p, doi: e.target.value }))} error={Boolean(fields.doi)} helperText={fields.doi?.[0] ?? "Optional 10.xxxx/…"} disabled={busy} fullWidth />
-            <TextField label="URL" value={draft.url ?? ""} onChange={(e) => setDraft((p) => ({ ...p, url: e.target.value }))} error={Boolean(fields.url)} helperText={fields.url?.[0] ?? "http(s) only"} disabled={busy} fullWidth />
+            <TextField label="DOI" value={draft.doi ?? ""} onChange={(e) => setDraft((p) => ({ ...p, doi: e.target.value }))} error={Boolean(fields.doi)} helperText={fields.doi ?? "Optional 10.xxxx/…"} disabled={busy} fullWidth />
+            <TextField label="URL" value={draft.url ?? ""} onChange={(e) => setDraft((p) => ({ ...p, url: e.target.value }))} error={Boolean(fields.url)} helperText={fields.url ?? "http(s) only"} disabled={busy} fullWidth />
             <TextField select label="Type" value={draft.publication_type ?? "OTHER"} onChange={(e) => setDraft((p) => ({ ...p, publication_type: e.target.value as StaffPublicationType }))} disabled={busy} fullWidth>
               {TYPES.map((row) => <MenuItem key={row.value} value={row.value}>{row.label}</MenuItem>)}
             </TextField>

@@ -10,7 +10,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { PublicLeadershipCard } from "@uog/types";
-import { publicFetchInit, usePublicSiteBranding } from "@uog/ui";
+import { publicFetchInit } from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
 
 type LeadershipListResponse = {
@@ -38,7 +38,6 @@ function FallbackAvatar({ name }: { name: string }) {
 }
 
 export function PublicLeadershipPage() {
-  const site = usePublicSiteBranding();
   const searchParams = useSearchParams();
   const organization = searchParams.get("organization") || "";
   const [rows, setRows] = useState<PublicLeadershipCard[] | null>(null);
@@ -82,7 +81,7 @@ export function PublicLeadershipPage() {
 
   return (
     <Box component="main" sx={{ px: { xs: 2, md: 4 }, py: { xs: 3, md: 5 }, maxWidth: 960, mx: "auto" }}>
-      <Typography component="h1" variant="h4" sx={{ mb: 1, color: site.colors?.primary || "text.primary" }}>
+      <Typography component="h1" variant="h4" sx={{ mb: 1, color: "primary.main" }}>
         Leadership
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>

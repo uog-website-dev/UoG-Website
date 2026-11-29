@@ -1,0 +1,19 @@
+
+> @uog/admin-web@0.1.0 test /workspace/apps/admin-web
+> vitest run src/sites/site-staff-directory-nav.test.tsx src/sites/site-staff-research-editor.test.tsx
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/workspace/apps/admin-web[39m
+
+ [32m✓[39m src/sites/site-staff-directory-nav.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 969[2mms[22m[39m
+   [32m✓[39m Staff Directory navigation [2m(2)[22m
+     [33m[2m✓[22m[39m exposes All Staff, Add New and Directory Settings links[33m 957[2mms[22m[39m
+ [32m✓[39m src/sites/site-staff-research-editor.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1834[2mms[22m[39m
+   [32m✓[39m SiteStaffResearchEditor [2m(2)[22m
+     [33m[2m✓[22m[39m adds a research keyword and creates a publication[33m 1804[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m   Start at [22m 13:17:16
+[2m   Duration [22m 12.49s[2m (import 40%, transform 24%, environment 17%, tests 15%, setup 4%)[22m
+
