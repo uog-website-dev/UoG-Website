@@ -38,6 +38,7 @@ import { SiteImageField } from "@/sites/site-image-field";
 import { SiteStaffAffiliationEditor } from "@/sites/site-staff-affiliation-editor";
 import { SiteStaffCredentialEditor } from "@/sites/site-staff-credential-editor";
 import { SiteStaffDirectoryNav } from "@/sites/site-staff-directory-nav";
+import { SiteStaffResearchEditor } from "@/sites/site-staff-research-editor";
 
 const SharedRichTextEditor = dynamic(
   () => import("@/sites/rich-text-editor").then((module) => module.RichTextEditor),
@@ -77,6 +78,9 @@ function fromRecord(data: SiteStaffProfile): SiteStaffProfileInput {
     biography: data.biography ?? "",
     teaching_interests: data.teaching_interests ?? "",
     responsibilities: data.responsibilities ?? "",
+    orcid: data.orcid ?? "",
+    google_scholar_url: data.google_scholar_url ?? "",
+    research_url: data.research_url ?? "",
   };
 }
 
@@ -338,6 +342,47 @@ export function SiteStaffProfileEditorPage({
           siteId={siteId}
           profileId={profileId}
           canEdit={Boolean(record?.can_edit_canonical)}
+          readOnly={mode === "preview"}
+        />
+      ) : null}
+
+      <Box component="section" aria-labelledby="staff-research-links-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 560 }}>
+        <Typography id="staff-research-links-form" variant="h6" component="h2">Research identifiers</Typography>
+        <TextField
+          label="ORCID iD"
+          value={values.orcid ?? ""}
+          onChange={(e) => set("orcid", e.target.value)}
+          error={Boolean(fields.orcid)}
+          helperText={fields.orcid?.[0] ?? "0000-0000-0000-0000 or https://orcid.org/…"}
+          disabled={busy || readOnly || (mode !== "create" && !record?.can_edit_canonical)}
+          fullWidth
+        />
+        <TextField
+          label="Google Scholar URL"
+          value={values.google_scholar_url ?? ""}
+          onChange={(e) => set("google_scholar_url", e.target.value)}
+          error={Boolean(fields.google_scholar_url)}
+          helperText={fields.google_scholar_url?.[0] ?? "https://scholar.google.com/…"}
+          disabled={busy || readOnly || (mode !== "create" && !record?.can_edit_canonical)}
+          fullWidth
+        />
+        <TextField
+          label="Professional research URL"
+          value={values.research_url ?? ""}
+          onChange={(e) => set("research_url", e.target.value)}
+          error={Boolean(fields.research_url)}
+          helperText={fields.research_url?.[0] ?? "http(s) only"}
+          disabled={busy || readOnly || (mode !== "create" && !record?.can_edit_canonical)}
+          fullWidth
+        />
+      </Box>
+
+      {mode !== "create" && profileId ? (
+        <SiteStaffResearchEditor
+          siteId={siteId}
+          profileId={profileId}
+          canEdit={Boolean(record?.can_edit_canonical)}
+          initialKeywords={(record?.research_keywords ?? []).map((row) => row.label)}
           readOnly={mode === "preview"}
         />
       ) : null}

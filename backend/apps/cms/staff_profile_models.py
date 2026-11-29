@@ -55,6 +55,9 @@ CANONICAL_STAFF_PROFILE_FIELDS = (
     "biography",
     "teaching_interests",
     "responsibilities",
+    "orcid",
+    "google_scholar_url",
+    "research_url",
 )
 
 
@@ -111,6 +114,9 @@ class StaffProfile(models.Model):
     biography = models.TextField(blank=True, default="")
     teaching_interests = models.TextField(blank=True, default="")
     responsibilities = models.TextField(blank=True, default="")
+    orcid = models.CharField(max_length=19, blank=True, default="")
+    google_scholar_url = models.CharField(max_length=2048, blank=True, default="")
+    research_url = models.CharField(max_length=2048, blank=True, default="")
     status = models.CharField(
         max_length=12,
         choices=StaffProfileStatus.choices,

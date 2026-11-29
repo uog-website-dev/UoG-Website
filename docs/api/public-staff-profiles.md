@@ -23,3 +23,7 @@ Photos must be READY images from the stewarding Site's Media Library. Clearing `
 ## Biography and credentials
 
 Optional `biography`, `teaching_interests`, `responsibilities`, `qualifications`, and `experiences` appear only when non-empty. Biography HTML is sanitized server-side before storage; public UIs render the safe markup under semantic headings.
+
+## Research
+
+Optional `research_keywords`, `publications`, `orcid` / `orcid_url`, `google_scholar_url`, and `research_url` appear only when present. Publication descriptions are sanitized HTML; DOI and external URLs use http(s) only. Public UIs open external research links with `rel="noopener noreferrer"`. Unpublished profiles never expose research data.
