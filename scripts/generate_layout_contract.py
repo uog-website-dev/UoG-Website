@@ -50,7 +50,7 @@ PROFILES = {
 PROFILES.update({
  "rich_text": obj({"html":LONG}),
  "hero": obj({"asset_id":ASSET,"alt":{"type":"string","maxLength":255},"title":TEXT,"text":LONG},["asset_id","alt","title"]),
- "source": obj({"source":{"enum":["posts","pages","events"]},"limit":{"type":"integer","minimum":1,"maximum":20},"category":ID},["source","limit"]),
+ "source": obj({"source":{"enum":["posts","pages","events","staff","leadership"]},"limit":{"type":"integer","minimum":1,"maximum":20},"category":ID},["source","limit"]),
  "identity": obj({}),
  "menu": obj({"menu_code":ID}),
  "form": obj({"form_code":ID,"submit_label":TEXT}),
@@ -89,6 +89,16 @@ PROFILES["hero"]["properties"].update({
 PROFILES["link"]["properties"].update({"variant":{"enum":["text","solid","outline"]}})
 PROFILES["source"]["properties"].update({"display":{"enum":["grid","slider"]},"columns":{"enum":[1,2,3,4]},"image_hover":{"enum":["none","zoom"]}})
 PROFILES["source"]["properties"]["presentation"] = {"enum": ["grid", "list", "featured"]}
+PROFILES["source"]["properties"].update({
+    "organization": {"type": "integer", "minimum": 1},
+    "role": {"enum": ["DEAN", "VICE_DEAN", "DIRECTOR", "DEPARTMENT_HEAD", "CHAIR", "COORDINATOR", "OTHER"]},
+    "sort": {"enum": ["NAME_ASC", "NAME_DESC", "TITLE_ASC", "DEPARTMENT_ASC"]},
+    "profile_ids": {
+        "type": "array",
+        "maxItems": 20,
+        "items": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    },
+})
 CATALOG = {
  "hero_image":"hero", "image_slider":"media_items", "image_grid":"media_items",
  "layout_slider":"layout_items", "simple_masonry":"layout_items", "anything_carousel":"layout_items",
@@ -269,7 +279,7 @@ def main():
                 path.write_text(content, encoding="utf-8")
 
     if args.check:
-        frozen = ROOT / "backend/apps/cms/migrations/0056_layout_schema.json"
+        frozen = ROOT / "backend/apps/cms/migrations/0067_layout_schema.json"
         if json.loads(frozen.read_text(encoding="utf-8")) != build_schema(): raise SystemExit("Frozen migration schema drift")
     types_path=ROOT / "frontend/packages/types/src/layout/generated.ts"
     content=types_source()

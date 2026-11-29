@@ -245,8 +245,10 @@ def save_staff_directory_settings(
             raise StaffDirectorySettingsConflict()
         values = {**staff_directory_settings_values(row), **changes}
         cleaned = validate_staff_directory_settings(values)
-        if row and cleaned == staff_directory_settings_values(row):
+        before = staff_directory_settings_values(row) if row else None
+        if row and cleaned == before:
             return row
+        path_changed = before is None or before.get("public_list_path") != cleaned.get("public_list_path")
         context = current_audit_context()
         with audit_context(actor_kind="USER", actor_id=str(actor.pk), request_id=context.request_id):
             if row is None:
@@ -255,4 +257,8 @@ def save_staff_directory_settings(
                 setattr(row, field, value)
             row.updated_by = actor
             row.save()
+        if path_changed:
+            from apps.cms.menu_cache import invalidate_site_menus
+
+            invalidate_site_menus(site.pk)
         return row

@@ -11061,10 +11061,33 @@ paths:
           * `primary` - primary
           * `secondary` - secondary
       - in: query
+        name: organization
+        schema:
+          type: integer
+          minimum: 1
+      - in: query
         name: page_id
         schema:
           type: string
           format: uuid
+      - in: query
+        name: profile_ids
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      - in: query
+        name: role
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 32
+      - in: query
+        name: sort
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 32
       - in: query
         name: source
         schema:
@@ -11077,6 +11100,8 @@ paths:
           - breadcrumbs
           - documents
           - events
+          - staff
+          - leadership
           type: string
           minLength: 1
         description: |-
@@ -11088,6 +11113,8 @@ paths:
           * `breadcrumbs` - breadcrumbs
           * `documents` - documents
           * `events` - events
+          * `staff` - staff
+          * `leadership` - leadership
         required: true
       - in: query
         name: tag
@@ -45141,6 +45168,8 @@ paths:
                                               - posts
                                               - pages
                                               - events
+                                              - staff
+                                              - leadership
                                             limit:
                                               type: integer
                                               minimum: 1
@@ -45167,6 +45196,30 @@ paths:
                                               - grid
                                               - list
                                               - featured
+                                            organization:
+                                              type: integer
+                                              minimum: 1
+                                            role:
+                                              enum:
+                                              - DEAN
+                                              - VICE_DEAN
+                                              - DIRECTOR
+                                              - DEPARTMENT_HEAD
+                                              - CHAIR
+                                              - COORDINATOR
+                                              - OTHER
+                                            sort:
+                                              enum:
+                                              - NAME_ASC
+                                              - NAME_DESC
+                                              - TITLE_ASC
+                                              - DEPARTMENT_ASC
+                                            profile_ids:
+                                              type: array
+                                              maxItems: 20
+                                              items:
+                                                type: string
+                                                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                           required:
                                           - source
                                           - limit
@@ -45313,6 +45366,8 @@ paths:
                                               - posts
                                               - pages
                                               - events
+                                              - staff
+                                              - leadership
                                             limit:
                                               type: integer
                                               minimum: 1
@@ -45339,6 +45394,30 @@ paths:
                                               - grid
                                               - list
                                               - featured
+                                            organization:
+                                              type: integer
+                                              minimum: 1
+                                            role:
+                                              enum:
+                                              - DEAN
+                                              - VICE_DEAN
+                                              - DIRECTOR
+                                              - DEPARTMENT_HEAD
+                                              - CHAIR
+                                              - COORDINATOR
+                                              - OTHER
+                                            sort:
+                                              enum:
+                                              - NAME_ASC
+                                              - NAME_DESC
+                                              - TITLE_ASC
+                                              - DEPARTMENT_ASC
+                                            profile_ids:
+                                              type: array
+                                              maxItems: 20
+                                              items:
+                                                type: string
+                                                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                           required:
                                           - source
                                           - limit
@@ -45485,6 +45564,8 @@ paths:
                                               - posts
                                               - pages
                                               - events
+                                              - staff
+                                              - leadership
                                             limit:
                                               type: integer
                                               minimum: 1
@@ -45511,6 +45592,30 @@ paths:
                                               - grid
                                               - list
                                               - featured
+                                            organization:
+                                              type: integer
+                                              minimum: 1
+                                            role:
+                                              enum:
+                                              - DEAN
+                                              - VICE_DEAN
+                                              - DIRECTOR
+                                              - DEPARTMENT_HEAD
+                                              - CHAIR
+                                              - COORDINATOR
+                                              - OTHER
+                                            sort:
+                                              enum:
+                                              - NAME_ASC
+                                              - NAME_DESC
+                                              - TITLE_ASC
+                                              - DEPARTMENT_ASC
+                                            profile_ids:
+                                              type: array
+                                              maxItems: 20
+                                              items:
+                                                type: string
+                                                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                           required:
                                           - source
                                           - limit
@@ -47630,6 +47735,8 @@ paths:
                                               - posts
                                               - pages
                                               - events
+                                              - staff
+                                              - leadership
                                             limit:
                                               type: integer
                                               minimum: 1
@@ -47656,6 +47763,30 @@ paths:
                                               - grid
                                               - list
                                               - featured
+                                            organization:
+                                              type: integer
+                                              minimum: 1
+                                            role:
+                                              enum:
+                                              - DEAN
+                                              - VICE_DEAN
+                                              - DIRECTOR
+                                              - DEPARTMENT_HEAD
+                                              - CHAIR
+                                              - COORDINATOR
+                                              - OTHER
+                                            sort:
+                                              enum:
+                                              - NAME_ASC
+                                              - NAME_DESC
+                                              - TITLE_ASC
+                                              - DEPARTMENT_ASC
+                                            profile_ids:
+                                              type: array
+                                              maxItems: 20
+                                              items:
+                                                type: string
+                                                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                           required:
                                           - source
                                           - limit
@@ -47802,6 +47933,8 @@ paths:
                                               - posts
                                               - pages
                                               - events
+                                              - staff
+                                              - leadership
                                             limit:
                                               type: integer
                                               minimum: 1
@@ -47828,6 +47961,30 @@ paths:
                                               - grid
                                               - list
                                               - featured
+                                            organization:
+                                              type: integer
+                                              minimum: 1
+                                            role:
+                                              enum:
+                                              - DEAN
+                                              - VICE_DEAN
+                                              - DIRECTOR
+                                              - DEPARTMENT_HEAD
+                                              - CHAIR
+                                              - COORDINATOR
+                                              - OTHER
+                                            sort:
+                                              enum:
+                                              - NAME_ASC
+                                              - NAME_DESC
+                                              - TITLE_ASC
+                                              - DEPARTMENT_ASC
+                                            profile_ids:
+                                              type: array
+                                              maxItems: 20
+                                              items:
+                                                type: string
+                                                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                           required:
                                           - source
                                           - limit
@@ -50094,16 +50251,39 @@ paths:
           * `primary` - primary
           * `secondary` - secondary
       - in: query
+        name: organization
+        schema:
+          type: integer
+          minimum: 1
+      - in: query
         name: page_id
         schema:
           type: string
           format: uuid
+      - in: query
+        name: profile_ids
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      - in: query
+        name: role
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 32
       - in: path
         name: site_pk
         schema:
           type: integer
         description: Owning Site id.
         required: true
+      - in: query
+        name: sort
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 32
       - in: query
         name: source
         schema:
@@ -50116,6 +50296,8 @@ paths:
           - breadcrumbs
           - documents
           - events
+          - staff
+          - leadership
           type: string
           minLength: 1
         description: |-
@@ -50127,6 +50309,8 @@ paths:
           * `breadcrumbs` - breadcrumbs
           * `documents` - documents
           * `events` - events
+          * `staff` - staff
+          * `leadership` - leadership
         required: true
       - in: query
         name: tag
@@ -69296,6 +69480,8 @@ components:
                                       - posts
                                       - pages
                                       - events
+                                      - staff
+                                      - leadership
                                     limit:
                                       type: integer
                                       minimum: 1
@@ -69322,6 +69508,30 @@ components:
                                       - grid
                                       - list
                                       - featured
+                                    organization:
+                                      type: integer
+                                      minimum: 1
+                                    role:
+                                      enum:
+                                      - DEAN
+                                      - VICE_DEAN
+                                      - DIRECTOR
+                                      - DEPARTMENT_HEAD
+                                      - CHAIR
+                                      - COORDINATOR
+                                      - OTHER
+                                    sort:
+                                      enum:
+                                      - NAME_ASC
+                                      - NAME_DESC
+                                      - TITLE_ASC
+                                      - DEPARTMENT_ASC
+                                    profile_ids:
+                                      type: array
+                                      maxItems: 20
+                                      items:
+                                        type: string
+                                        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                   required:
                                   - source
                                   - limit
@@ -69468,6 +69678,8 @@ components:
                                       - posts
                                       - pages
                                       - events
+                                      - staff
+                                      - leadership
                                     limit:
                                       type: integer
                                       minimum: 1
@@ -69494,6 +69706,30 @@ components:
                                       - grid
                                       - list
                                       - featured
+                                    organization:
+                                      type: integer
+                                      minimum: 1
+                                    role:
+                                      enum:
+                                      - DEAN
+                                      - VICE_DEAN
+                                      - DIRECTOR
+                                      - DEPARTMENT_HEAD
+                                      - CHAIR
+                                      - COORDINATOR
+                                      - OTHER
+                                    sort:
+                                      enum:
+                                      - NAME_ASC
+                                      - NAME_DESC
+                                      - TITLE_ASC
+                                      - DEPARTMENT_ASC
+                                    profile_ids:
+                                      type: array
+                                      maxItems: 20
+                                      items:
+                                        type: string
+                                        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                   required:
                                   - source
                                   - limit
@@ -69640,6 +69876,8 @@ components:
                                       - posts
                                       - pages
                                       - events
+                                      - staff
+                                      - leadership
                                     limit:
                                       type: integer
                                       minimum: 1
@@ -69666,6 +69904,30 @@ components:
                                       - grid
                                       - list
                                       - featured
+                                    organization:
+                                      type: integer
+                                      minimum: 1
+                                    role:
+                                      enum:
+                                      - DEAN
+                                      - VICE_DEAN
+                                      - DIRECTOR
+                                      - DEPARTMENT_HEAD
+                                      - CHAIR
+                                      - COORDINATOR
+                                      - OTHER
+                                    sort:
+                                      enum:
+                                      - NAME_ASC
+                                      - NAME_DESC
+                                      - TITLE_ASC
+                                      - DEPARTMENT_ASC
+                                    profile_ids:
+                                      type: array
+                                      maxItems: 20
+                                      items:
+                                        type: string
+                                        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                   required:
                                   - source
                                   - limit
@@ -71785,6 +72047,8 @@ components:
                                       - posts
                                       - pages
                                       - events
+                                      - staff
+                                      - leadership
                                     limit:
                                       type: integer
                                       minimum: 1
@@ -71811,6 +72075,30 @@ components:
                                       - grid
                                       - list
                                       - featured
+                                    organization:
+                                      type: integer
+                                      minimum: 1
+                                    role:
+                                      enum:
+                                      - DEAN
+                                      - VICE_DEAN
+                                      - DIRECTOR
+                                      - DEPARTMENT_HEAD
+                                      - CHAIR
+                                      - COORDINATOR
+                                      - OTHER
+                                    sort:
+                                      enum:
+                                      - NAME_ASC
+                                      - NAME_DESC
+                                      - TITLE_ASC
+                                      - DEPARTMENT_ASC
+                                    profile_ids:
+                                      type: array
+                                      maxItems: 20
+                                      items:
+                                        type: string
+                                        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                   required:
                                   - source
                                   - limit
@@ -71957,6 +72245,8 @@ components:
                                       - posts
                                       - pages
                                       - events
+                                      - staff
+                                      - leadership
                                     limit:
                                       type: integer
                                       minimum: 1
@@ -71983,6 +72273,30 @@ components:
                                       - grid
                                       - list
                                       - featured
+                                    organization:
+                                      type: integer
+                                      minimum: 1
+                                    role:
+                                      enum:
+                                      - DEAN
+                                      - VICE_DEAN
+                                      - DIRECTOR
+                                      - DEPARTMENT_HEAD
+                                      - CHAIR
+                                      - COORDINATOR
+                                      - OTHER
+                                    sort:
+                                      enum:
+                                      - NAME_ASC
+                                      - NAME_DESC
+                                      - TITLE_ASC
+                                      - DEPARTMENT_ASC
+                                    profile_ids:
+                                      type: array
+                                      maxItems: 20
+                                      items:
+                                        type: string
+                                        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                   required:
                                   - source
                                   - limit
@@ -74024,6 +74338,7 @@ components:
       - category
       - docs
       - events
+      - staff
       type: string
       description: |-
         * `page` - Page
@@ -74034,6 +74349,7 @@ components:
         * `category` - News category
         * `docs` - Documents & Files
         * `events` - Events & Calendar
+        * `staff` - Staff Directory
     LayoutEnum:
       enum:
       - FULL_WIDTH
@@ -74223,6 +74539,8 @@ components:
           type: boolean
         eventsAvailable:
           type: boolean
+        staffAvailable:
+          type: boolean
       required:
       - categories
       - documentsAvailable
@@ -74231,6 +74549,7 @@ components:
       - pagesAvailable
       - posts
       - postsAvailable
+      - staffAvailable
     MenuInputRequest:
       type: object
       properties:
@@ -83047,6 +83366,8 @@ components:
                                       - posts
                                       - pages
                                       - events
+                                      - staff
+                                      - leadership
                                     limit:
                                       type: integer
                                       minimum: 1
@@ -83073,6 +83394,30 @@ components:
                                       - grid
                                       - list
                                       - featured
+                                    organization:
+                                      type: integer
+                                      minimum: 1
+                                    role:
+                                      enum:
+                                      - DEAN
+                                      - VICE_DEAN
+                                      - DIRECTOR
+                                      - DEPARTMENT_HEAD
+                                      - CHAIR
+                                      - COORDINATOR
+                                      - OTHER
+                                    sort:
+                                      enum:
+                                      - NAME_ASC
+                                      - NAME_DESC
+                                      - TITLE_ASC
+                                      - DEPARTMENT_ASC
+                                    profile_ids:
+                                      type: array
+                                      maxItems: 20
+                                      items:
+                                        type: string
+                                        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                   required:
                                   - source
                                   - limit
@@ -83219,6 +83564,8 @@ components:
                                       - posts
                                       - pages
                                       - events
+                                      - staff
+                                      - leadership
                                     limit:
                                       type: integer
                                       minimum: 1
@@ -83245,6 +83592,30 @@ components:
                                       - grid
                                       - list
                                       - featured
+                                    organization:
+                                      type: integer
+                                      minimum: 1
+                                    role:
+                                      enum:
+                                      - DEAN
+                                      - VICE_DEAN
+                                      - DIRECTOR
+                                      - DEPARTMENT_HEAD
+                                      - CHAIR
+                                      - COORDINATOR
+                                      - OTHER
+                                    sort:
+                                      enum:
+                                      - NAME_ASC
+                                      - NAME_DESC
+                                      - TITLE_ASC
+                                      - DEPARTMENT_ASC
+                                    profile_ids:
+                                      type: array
+                                      maxItems: 20
+                                      items:
+                                        type: string
+                                        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                   required:
                                   - source
                                   - limit
@@ -83391,6 +83762,8 @@ components:
                                       - posts
                                       - pages
                                       - events
+                                      - staff
+                                      - leadership
                                     limit:
                                       type: integer
                                       minimum: 1
@@ -83417,6 +83790,30 @@ components:
                                       - grid
                                       - list
                                       - featured
+                                    organization:
+                                      type: integer
+                                      minimum: 1
+                                    role:
+                                      enum:
+                                      - DEAN
+                                      - VICE_DEAN
+                                      - DIRECTOR
+                                      - DEPARTMENT_HEAD
+                                      - CHAIR
+                                      - COORDINATOR
+                                      - OTHER
+                                    sort:
+                                      enum:
+                                      - NAME_ASC
+                                      - NAME_DESC
+                                      - TITLE_ASC
+                                      - DEPARTMENT_ASC
+                                    profile_ids:
+                                      type: array
+                                      maxItems: 20
+                                      items:
+                                        type: string
+                                        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                   required:
                                   - source
                                   - limit
@@ -85536,6 +85933,8 @@ components:
                                       - posts
                                       - pages
                                       - events
+                                      - staff
+                                      - leadership
                                     limit:
                                       type: integer
                                       minimum: 1
@@ -85562,6 +85961,30 @@ components:
                                       - grid
                                       - list
                                       - featured
+                                    organization:
+                                      type: integer
+                                      minimum: 1
+                                    role:
+                                      enum:
+                                      - DEAN
+                                      - VICE_DEAN
+                                      - DIRECTOR
+                                      - DEPARTMENT_HEAD
+                                      - CHAIR
+                                      - COORDINATOR
+                                      - OTHER
+                                    sort:
+                                      enum:
+                                      - NAME_ASC
+                                      - NAME_DESC
+                                      - TITLE_ASC
+                                      - DEPARTMENT_ASC
+                                    profile_ids:
+                                      type: array
+                                      maxItems: 20
+                                      items:
+                                        type: string
+                                        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                   required:
                                   - source
                                   - limit
@@ -85708,6 +86131,8 @@ components:
                                       - posts
                                       - pages
                                       - events
+                                      - staff
+                                      - leadership
                                     limit:
                                       type: integer
                                       minimum: 1
@@ -85734,6 +86159,30 @@ components:
                                       - grid
                                       - list
                                       - featured
+                                    organization:
+                                      type: integer
+                                      minimum: 1
+                                    role:
+                                      enum:
+                                      - DEAN
+                                      - VICE_DEAN
+                                      - DIRECTOR
+                                      - DEPARTMENT_HEAD
+                                      - CHAIR
+                                      - COORDINATOR
+                                      - OTHER
+                                    sort:
+                                      enum:
+                                      - NAME_ASC
+                                      - NAME_DESC
+                                      - TITLE_ASC
+                                      - DEPARTMENT_ASC
+                                    profile_ids:
+                                      type: array
+                                      maxItems: 20
+                                      items:
+                                        type: string
+                                        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
                                   required:
                                   - source
                                   - limit
