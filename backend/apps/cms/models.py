@@ -1268,3 +1268,10 @@ from apps.cms.staff_credential_models import (  # noqa: E402,F401
     StaffExperience,
     StaffQualification,
 )
+from apps.cms.staff_research_models import (  # noqa: E402,F401
+    StaffProfileKeyword,
+    StaffPublication,
+    StaffPublicationAssociation,
+    StaffPublicationType,
+    StaffResearchKeyword,
+)

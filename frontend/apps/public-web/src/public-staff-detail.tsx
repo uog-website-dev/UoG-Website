@@ -139,6 +139,46 @@ export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfil
           </Stack>
         </Box>
       ) : null}
+      {profile.research_keywords?.length ? (
+        <Box component="section" aria-labelledby="staff-research-keywords-heading">
+          <Typography id="staff-research-keywords-heading" component="h2" variant="h6">
+            Research interests
+          </Typography>
+          <Typography>{profile.research_keywords.join(", ")}</Typography>
+        </Box>
+      ) : null}
+      {profile.publications?.length ? (
+        <Box component="section" aria-labelledby="staff-publications-heading">
+          <Typography id="staff-publications-heading" component="h2" variant="h6">
+            Publications
+          </Typography>
+          <Stack component="ol" spacing={1} sx={{ m: 0, pl: 2 }}>
+            {profile.publications.map((row, index) => (
+              <li key={`${row.title}-${row.sort_order}-${index}`}>
+                <Typography component="span" fontWeight={600}>{row.title}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {[row.authors, row.year, row.venue].filter(Boolean).join(" · ")}
+                </Typography>
+                {row.description ? (
+                  <Box component="div" dangerouslySetInnerHTML={{ __html: row.description }} />
+                ) : null}
+                <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
+                  {row.doi_url ? (
+                    <Link href={row.doi_url} rel="noopener noreferrer" target="_blank">
+                      DOI{row.doi ? `: ${row.doi}` : ""}
+                    </Link>
+                  ) : null}
+                  {row.url ? (
+                    <Link href={row.url} rel="noopener noreferrer" target="_blank">
+                      Publication link
+                    </Link>
+                  ) : null}
+                </Box>
+              </li>
+            ))}
+          </Stack>
+        </Box>
+      ) : null}
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
         {profile.affiliations?.length ? (
           <Box>
@@ -192,6 +232,46 @@ export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfil
             <Typography component="dd">
               <Link href={profile.professional_website} rel="noopener noreferrer" target="_blank">
                 {profile.professional_website}
+              </Link>
+            </Typography>
+          </Box>
+        ) : null}
+        {profile.orcid_url || profile.orcid ? (
+          <Box>
+            <Typography component="dt" variant="subtitle2">
+              ORCID
+            </Typography>
+            <Typography component="dd">
+              <Link
+                href={profile.orcid_url || `https://orcid.org/${profile.orcid}`}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {profile.orcid || profile.orcid_url}
+              </Link>
+            </Typography>
+          </Box>
+        ) : null}
+        {profile.google_scholar_url ? (
+          <Box>
+            <Typography component="dt" variant="subtitle2">
+              Google Scholar
+            </Typography>
+            <Typography component="dd">
+              <Link href={profile.google_scholar_url} rel="noopener noreferrer" target="_blank">
+                Scholar profile
+              </Link>
+            </Typography>
+          </Box>
+        ) : null}
+        {profile.research_url ? (
+          <Box>
+            <Typography component="dt" variant="subtitle2">
+              Research profile
+            </Typography>
+            <Typography component="dd">
+              <Link href={profile.research_url} rel="noopener noreferrer" target="_blank">
+                Research link
               </Link>
             </Typography>
           </Box>

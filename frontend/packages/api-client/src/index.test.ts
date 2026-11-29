@@ -83,6 +83,20 @@ describe("createApiClient", () => {
     expect(init.body).toBe(JSON.stringify({ title: "Hello" }));
   });
 
+  it("serialises PUT bodies as JSON", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ results: [] }));
+    const client = createApiClient({
+      baseUrl: "http://backend:8000/api",
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+
+    await client.put("/keywords/", { keywords: ["logic"] });
+
+    const [, init] = fetchFn.mock.calls[0] as [string, RequestInit];
+    expect(init.method).toBe("PUT");
+    expect(init.body).toBe(JSON.stringify({ keywords: ["logic"] }));
+  });
+
   it("throws ApiError with the HTTP status on failures", async () => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ detail: "nope" }, 404));
     const client = createApiClient({

@@ -69,6 +69,8 @@ export interface ApiClient {
   ): Promise<ApiResult<T>>;
   /** Non-conditional DELETE for guarded asynchronous removals. */
   delete<T>(path: string): Promise<T>;
+  /** Non-conditional PUT for full-replace endpoints that do not use ETags. */
+  put<T>(path: string, body: unknown): Promise<T>;
   /** Non-conditional PATCH for endpoints whose contract does not use ETags. */
   patch<T>(path: string, body: unknown): Promise<T>;
   /** PATCH with a required `If-Match` precondition (conditional update). */
@@ -213,6 +215,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         },
       }),
     delete: <T>(path: string) => request<T>(path, { method: "DELETE" }).then((result) => result.data),
+    put: <T>(path: string, body: unknown) =>
+      request<T>(path, {
+        method: "PUT",
+        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json" },
+      }).then((result) => result.data),
     patch: <T>(path: string, body: unknown) =>
       request<T>(path, { method: "PATCH", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }).then((result) => result.data),
     patchDetailed: <T>(

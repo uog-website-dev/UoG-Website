@@ -337,6 +337,9 @@ def _snapshot(profile: StaffProfile) -> dict[str, Any]:
         "biography": profile.biography,
         "teaching_interests": profile.teaching_interests,
         "responsibilities": profile.responsibilities,
+        "orcid": profile.orcid,
+        "google_scholar_url": profile.google_scholar_url,
+        "research_url": profile.research_url,
         "published_at": profile.published_at.isoformat() if profile.published_at else None,
         "archived_at": profile.archived_at.isoformat() if profile.archived_at else None,
         "version": profile.version,
@@ -385,6 +388,18 @@ def _assign_fields(profile: StaffProfile, payload: dict[str, Any]) -> None:
         profile.teaching_interests = sanitize_rich_text(payload.get("teaching_interests") or "")
     if "responsibilities" in payload:
         profile.responsibilities = sanitize_rich_text(payload.get("responsibilities") or "")
+    if "orcid" in payload or "google_scholar_url" in payload or "research_url" in payload:
+        from apps.cms.staff_research_domain import (
+            normalize_google_scholar_url,
+            normalize_http_url,
+            normalize_orcid,
+        )
+        if "orcid" in payload:
+            profile.orcid = normalize_orcid(payload.get("orcid") or "")
+        if "google_scholar_url" in payload:
+            profile.google_scholar_url = normalize_google_scholar_url(payload.get("google_scholar_url") or "")
+        if "research_url" in payload:
+            profile.research_url = normalize_http_url(payload.get("research_url") or "", field="research_url")
 
 
 def create_staff_profile(site: Site, payload: dict[str, Any], *, actor) -> StaffProfile:

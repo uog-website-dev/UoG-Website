@@ -111,8 +111,13 @@ export interface SiteStaffProfile {
   biography: string;
   teaching_interests: string;
   responsibilities: string;
+  orcid: string;
+  google_scholar_url: string;
+  research_url: string;
   qualifications?: StaffQualification[];
   experiences?: StaffExperience[];
+  research_keywords?: StaffResearchKeywordLink[];
+  publications?: StaffPublicationAssociation[];
   status: StaffProfileStatus;
   can_edit_canonical: boolean;
   duplicate_warnings?: StaffProfileDuplicateWarning[];
@@ -147,7 +152,73 @@ export interface PublicStaffProfile {
   responsibilities?: string;
   qualifications?: PublicStaffQualification[];
   experiences?: PublicStaffExperience[];
+  research_keywords?: string[];
+  publications?: PublicStaffPublication[];
+  orcid?: string;
+  orcid_url?: string;
+  google_scholar_url?: string;
+  research_url?: string;
 }
+
+export type StaffPublicationType =
+  | "JOURNAL"
+  | "CONFERENCE"
+  | "BOOK"
+  | "CHAPTER"
+  | "REPORT"
+  | "THESIS"
+  | "PREPRINT"
+  | "OTHER";
+
+export interface StaffResearchKeywordLink {
+  id: string;
+  keyword: string;
+  label: string;
+  normalized: string;
+  sort_order: number;
+}
+
+export interface StaffPublication {
+  id: string;
+  home_site: number;
+  title: string;
+  authors: string;
+  year: number | null;
+  venue: string;
+  doi: string;
+  url: string;
+  publication_type: StaffPublicationType;
+  description: string;
+  version?: number;
+  duplicate_warnings?: { code: string; message: string; publication_id?: string; title?: string }[];
+}
+
+export interface StaffPublicationAssociation {
+  id: string;
+  staff_profile: string;
+  publication: string;
+  sort_order: number;
+  version?: number;
+  publication_detail?: StaffPublication;
+  duplicate_warnings?: StaffPublication["duplicate_warnings"];
+}
+
+export interface PublicStaffPublication {
+  title: string;
+  authors: string;
+  year: number | null;
+  venue: string;
+  publication_type: string;
+  sort_order: number;
+  doi?: string;
+  doi_url?: string;
+  url?: string;
+  description?: string;
+}
+
+export type StaffPublicationInput = Partial<
+  Pick<StaffPublication, "title" | "authors" | "year" | "venue" | "doi" | "url" | "publication_type" | "description">
+> & { publication?: string; sort_order?: number };
 
 export interface StaffQualification {
   id: string;
@@ -221,6 +292,9 @@ export type SiteStaffProfileInput = Partial<
     | "biography"
     | "teaching_interests"
     | "responsibilities"
+    | "orcid"
+    | "google_scholar_url"
+    | "research_url"
   >
 >;
 
@@ -254,5 +328,8 @@ export function emptyStaffProfileInput(): SiteStaffProfileInput {
     biography: "",
     teaching_interests: "",
     responsibilities: "",
+    orcid: "",
+    google_scholar_url: "",
+    research_url: "",
   };
 }

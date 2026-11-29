@@ -25,6 +25,13 @@ from apps.cms.staff_credential_domain import (
     serialize_public_qualification,
     serialize_qualification,
 )
+from apps.cms.staff_research_domain import (
+    associations_for_profile,
+    keywords_for_profile,
+    serialize_association,
+    serialize_keyword_link,
+    serialize_public_publication,
+)
 from apps.cms.staff_profile_domain import (
     StaffProfileConflict,
     StaffProfilePreconditionRequired,
@@ -99,6 +106,9 @@ class StaffProfileSerializer(StrictFields, serializers.Serializer):
     biography = serializers.CharField(required=False, allow_blank=True)
     teaching_interests = serializers.CharField(required=False, allow_blank=True)
     responsibilities = serializers.CharField(required=False, allow_blank=True)
+    orcid = serializers.CharField(required=False, allow_blank=True, max_length=64)
+    google_scholar_url = serializers.CharField(required=False, allow_blank=True, max_length=2048)
+    research_url = serializers.CharField(required=False, allow_blank=True, max_length=2048)
     status = serializers.ChoiceField(choices=StaffProfileStatus.choices, read_only=True)
     can_edit_canonical = serializers.BooleanField(read_only=True)
     duplicate_warnings = serializers.ListField(child=serializers.DictField(), read_only=True, required=False)
@@ -141,6 +151,11 @@ class PublicStaffProfileSerializer(serializers.Serializer):
     responsibilities = serializers.CharField(required=False)
     qualifications = serializers.ListField(child=serializers.DictField(), required=False)
     experiences = serializers.ListField(child=serializers.DictField(), required=False)
+    research_keywords = serializers.ListField(child=serializers.CharField(), required=False)
+    publications = serializers.ListField(child=serializers.DictField(), required=False)
+    orcid = serializers.CharField(required=False)
+    google_scholar_url = serializers.CharField(required=False)
+    research_url = serializers.CharField(required=False)
     home_site = serializers.IntegerField()
     home_site_code = serializers.CharField(allow_null=True, required=False)
 
@@ -197,6 +212,9 @@ def serialize_staff_profile(
         "biography": profile.biography,
         "teaching_interests": profile.teaching_interests,
         "responsibilities": profile.responsibilities,
+        "orcid": profile.orcid,
+        "google_scholar_url": profile.google_scholar_url,
+        "research_url": profile.research_url,
         "status": profile.status,
         "can_edit_canonical": can_edit_canonical_fields(site, profile) if site is not None else False,
         "published_at": profile.published_at,
@@ -213,6 +231,12 @@ def serialize_staff_profile(
     ]
     payload["experiences"] = [
         serialize_experience(row) for row in experiences_for_profile(profile)
+    ]
+    payload["research_keywords"] = [
+        serialize_keyword_link(row) for row in keywords_for_profile(profile)
+    ]
+    payload["publications"] = [
+        serialize_association(row) for row in associations_for_profile(profile)
     ]
     if include_warnings:
         payload["duplicate_warnings"] = find_duplicate_warnings(profile)
@@ -258,6 +282,23 @@ def serialize_public_staff_profile(profile: StaffProfile, *, site=None) -> dict:
     experiences = [serialize_public_experience(row) for row in experiences_for_profile(profile)]
     if experiences:
         payload["experiences"] = experiences
+    keywords = [row.keyword.label for row in keywords_for_profile(profile)]
+    if keywords:
+        payload["research_keywords"] = keywords
+    publications = []
+    for index, link in enumerate(associations_for_profile(profile)):
+        item = serialize_public_publication(link.publication)
+        item["sort_order"] = link.sort_order if link.sort_order is not None else index
+        publications.append(item)
+    if publications:
+        payload["publications"] = publications
+    if profile.orcid:
+        payload["orcid"] = profile.orcid
+        payload["orcid_url"] = f"https://orcid.org/{profile.orcid}"
+    if profile.google_scholar_url:
+        payload["google_scholar_url"] = profile.google_scholar_url
+    if profile.research_url:
+        payload["research_url"] = profile.research_url
     if contact_is_public(profile, "photo") and profile.photo_asset_id:
         payload["photo_url"] = _photo_url(profile, public=True)
         payload["photo_alt_text"] = profile.photo_alt_text or profile.display_name or profile.full_name
