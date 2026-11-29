@@ -24,6 +24,14 @@ from apps.cms.api.staff_credentials import (
     SiteStaffQualificationDetail,
     SiteStaffQualificationsReorder,
 )
+from apps.cms.api.staff_research import (
+    SiteStaffPublications,
+    SiteStaffPublicationDetail,
+    SiteStaffProfileKeywords,
+    SiteStaffProfilePublications,
+    SiteStaffProfilePublicationDetail,
+    SiteStaffProfilePublicationsReorder,
+)
 from apps.cms.api.event_sessions import (
     SiteEventSessions,
     SiteEventSessionDetail,
@@ -131,6 +139,12 @@ urlpatterns = [
     path("<int:site_pk>/events/", SiteEvents.as_view(), name="site-events"),
     path("<int:site_pk>/events/<uuid:event_id>/", SiteEventDetail.as_view(), name="site-event-detail"),
     path("<int:site_pk>/events/<uuid:event_id>/preview/", SiteEventPreview.as_view(), name="site-event-preview"),
+    path("<int:site_pk>/staff-publications/", SiteStaffPublications.as_view(), name="site-staff-publications"),
+    path(
+        "<int:site_pk>/staff-publications/<uuid:publication_id>/",
+        SiteStaffPublicationDetail.as_view(),
+        name="site-staff-publication-detail",
+    ),
     path("<int:site_pk>/staff-profiles/", SiteStaffProfiles.as_view(), name="site-staff-profiles"),
     path("<int:site_pk>/staff-profiles/<uuid:profile_id>/", SiteStaffProfileDetail.as_view(), name="site-staff-profile-detail"),
     path("<int:site_pk>/staff-profiles/<uuid:profile_id>/preview/", SiteStaffProfilePreview.as_view(), name="site-staff-profile-preview"),
@@ -173,6 +187,26 @@ urlpatterns = [
         "<int:site_pk>/staff-profiles/<uuid:profile_id>/experiences/<uuid:experience_id>/",
         SiteStaffExperienceDetail.as_view(),
         name="site-staff-experience-detail",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/research-keywords/",
+        SiteStaffProfileKeywords.as_view(),
+        name="site-staff-research-keywords",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/publications/",
+        SiteStaffProfilePublications.as_view(),
+        name="site-staff-profile-publications",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/publications/reorder/",
+        SiteStaffProfilePublicationsReorder.as_view(),
+        name="site-staff-profile-publications-reorder",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/publications/<uuid:association_id>/",
+        SiteStaffProfilePublicationDetail.as_view(),
+        name="site-staff-profile-publication-detail",
     ),
     path("<int:site_pk>/staff-profiles/<uuid:profile_id>/<str:action>/", SiteStaffProfileAction.as_view(), name="site-staff-profile-action"),
     path("<int:site_pk>/events/<uuid:event_id>/registrations/", SiteEventRegistrations.as_view(), name="site-event-registrations"),

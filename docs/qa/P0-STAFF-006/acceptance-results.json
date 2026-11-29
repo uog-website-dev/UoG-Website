@@ -1,0 +1,28 @@
+{
+  "story": "P0-STAFF-006",
+  "title": "Staff research interests and publications",
+  "branch": "P0-STAFF-006",
+  "base": "P0-STAFF-005",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_keywords_add_remove": "PASS — PUT replace add/remove in test_keywords_publications_order_duplicates_and_validation",
+    "AC02_publication_order": "PASS — reorder endpoint updates association order",
+    "AC03_shared_publication": "PASS — same publication associated with two Staff profiles",
+    "AC04_duplicate_association_rejected": "PASS — second association for same staff/publication returns 400",
+    "AC05_invalid_doi_orcid_url": "PASS — invalid DOI/ORCID/javascript URL rejected 400",
+    "AC06_unpublished_not_public": "PASS — unpublished profile research returns 404 on public API",
+    "AC07_non_steward_forbidden": "PASS — affiliate Site Admin receives 403 on keywords/publications",
+    "AC08_safe_external_links": "PASS — URL validation + public UI noopener noreferrer"
+  },
+  "tests": {
+    "backend": "pytest apps/cms/tests/test_staff_research.py (2 passed)",
+    "frontend": "vitest site-staff-research-editor.test.tsx; api-client put serialization"
+  },
+  "migration": "cms.0062_staff_research_publications",
+  "docs": [
+    "docs/api/site-staff-research.md",
+    "docs/api/public-staff-profiles.md",
+    "docs/api/site-staff-profiles.md",
+    "docs/api/openapi.yaml"
+  ]
+}
