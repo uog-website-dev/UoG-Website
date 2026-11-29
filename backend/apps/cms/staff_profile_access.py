@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from django.shortcuts import get_object_or_404
+from uuid import UUID
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.cms.staff_profile_domain import profiles_visible_for_site, require_staff_directory_admin
@@ -64,7 +65,18 @@ def public_staff_profile(request, slug: str) -> StaffProfile:
         raise NotFound("Staff Directory is not available for this Site.")
     from apps.cms.staff_affiliation_domain import profiles_public_for_site
 
-    profile = profiles_public_for_site(site).filter(slug=slug).first()
+    rows = profiles_public_for_site(site)
+    profile = rows.filter(slug=slug).first()
+    if profile is None:
+        candidate = slug.strip()
+        profile_id = None
+        if len(candidate) >= 36:
+            try:
+                profile_id = UUID(candidate[:36])
+            except (ValueError, AttributeError, TypeError):
+                profile_id = None
+        if profile_id is not None:
+            profile = rows.filter(pk=profile_id).first()
     if profile is None:
         raise NotFound("Staff profile not found.")
     return profile

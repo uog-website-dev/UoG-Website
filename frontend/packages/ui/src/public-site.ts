@@ -41,6 +41,7 @@ export interface PublicSiteContext {
   brandingRevision?: string;
   footer?:SiteFooterSettings;
   header?:SiteHeaderSettings;
+  staffDirectory?: { publicListPath: string };
   /** Enabled public languages; locale-prefixed routes are not implemented yet. */
   languages?: string[];
   theme: "institutional" | "high-contrast";
@@ -58,6 +59,7 @@ export const EMPTY_SITE: PublicSiteContext = {
   logoUrl: null,
   theme: "institutional",
   banner: DEFAULT_PUBLIC_BANNER,
+  staffDirectory: { publicListPath: "/staff" },
   modules: { pages: false, posts: false, menus: false, documents: false, events: false, staffDirectory: false },
 };
 
@@ -76,7 +78,17 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
     site?: { id?: unknown; code?: unknown; name?: unknown } | null;
     domain?: unknown;
     canonical_domain?: unknown;
-    configuration?: { display_name?: unknown; theme?: unknown; logo_url?: unknown; branding_revision?: unknown; footer?:unknown; header?:unknown; languages?:unknown; banner?: unknown } | null;
+    configuration?: {
+      display_name?: unknown;
+      theme?: unknown;
+      logo_url?: unknown;
+      branding_revision?: unknown;
+      footer?:unknown;
+      header?:unknown;
+      languages?:unknown;
+      banner?: unknown;
+      staff_directory?: { public_list_path?: unknown } | null;
+    } | null;
     modules?: unknown;
   };
   const site = row.site;
@@ -100,6 +112,13 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
     brandingRevision: typeof row.configuration?.branding_revision === "string" && /^[a-f0-9]{64}$/.test(row.configuration.branding_revision) ? row.configuration.branding_revision : undefined,
     footer:footerSettingsFrom(row.configuration?.footer),
     header:headerSettingsFrom(row.configuration?.header),
+    staffDirectory: {
+      publicListPath:
+        typeof row.configuration?.staff_directory?.public_list_path === "string"
+        && row.configuration.staff_directory.public_list_path.startsWith("/")
+          ? row.configuration.staff_directory.public_list_path
+          : "/staff",
+    },
     languages:Array.isArray(row.configuration?.languages)
       ? row.configuration.languages.filter((code):code is string=>typeof code==="string"&&/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(code))
       : undefined,

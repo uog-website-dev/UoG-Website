@@ -10,6 +10,10 @@ Host-resolved public Staff endpoints:
 
 Search, organization filters, pagination, URL state and University Main aggregation behaviour are documented in [public-staff-directory.md](./public-staff-directory.md).
 
+## Profile route resolution
+
+Public detail accepts the canonical slug. The first 36 characters of the path segment may also be interpreted as a Staff profile UUID (`/{uuid}` or `/{uuid}-…`) and resolved **only** within the Host Site's eligible published set. Out-of-scope and unpublished profiles return a non-disclosing 404. The public web app redirects UUID-prefixed paths to `/staff/{canonical-slug}` on the current Site and sets host-local canonical metadata so multi-Site appearances do not invent conflicting global profile identities.
+
 ## Eligibility
 
 Public listings require a published canonical profile **and** at least one active public Organization affiliation whose unit falls in the Host Site's directory organization scope (mapped Organization + descendants). University Main results are deduplicated by Staff profile ID while retaining multiple affiliation labels.
