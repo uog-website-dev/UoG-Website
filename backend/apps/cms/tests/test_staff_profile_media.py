@@ -246,3 +246,56 @@ def test_public_payload_omits_private_contacts_and_shows_fallback_fields(client,
     assert public_hidden.status_code == 200
     assert "photo_url" not in public_hidden.json()
     assert StaffProfile.objects.get(pk=profile_id).photo_asset_id == asset.pk
+    # Canonical id/slug resolver: UUID-prefixed route resolves but does not widen scope.
+    by_id = client.get(f"/api/v1/site-context/staff/{profile_id}-anything/", HTTP_HOST="staff-media.uog.edu.et")
+    assert by_id.status_code == 200, by_id.content
+    assert by_id.json()["slug"] == "public-ada"
+
+
+def test_public_profile_route_stays_host_scoped_and_hides_unpublished(client, oidc, owner, settings):
+    settings.DEBUG = True
+    settings.ORGANIZATIONS_DEV_WRITES_ENABLED = True
+    university = owner.parent
+    other_org = owner
+    if university is not None:
+        from apps.organizations.models import OrganizationUnit
+        other_org = OrganizationUnit.objects.create(
+            code="STAFF-M-OTHER-ORG",
+            name="Other Staff Org",
+            organization_type=owner.organization_type,
+            parent=university,
+        )
+    other_college = Site.objects.create(code="STAFF-M-OTHER", name="Other Staff", organization_unit=other_org)
+    site = Site.objects.create(code="STAFF-M-THIS", name="This Staff", organization_unit=owner)
+    activate_site(site.pk)
+    activate_site(other_college.pk)
+    SiteDomain.objects.create(site=site, hostname="scope-a.staff.uog.edu.et", is_primary=True, status="ACTIVE")
+    SiteDomain.objects.create(site=other_college, hostname="scope-b.staff.uog.edu.et", is_primary=True, status="ACTIVE")
+    _enable_staff(site)
+    _enable_staff(other_college)
+
+    _site_admin_client(client, oidc, site)
+    draft = _create_profile(client, site, slug="draft-hidden")
+    published = _create_profile(client, site, slug="published-visible")
+    published_id = published.json()["id"]
+    aff = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{published_id}/affiliations/",
+        {"organization": owner.pk, "is_primary": True, "visibility": "PUBLIC"},
+        content_type="application/json",
+    )
+    assert aff.status_code == 201, aff.content
+    ok = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{published_id}/publish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=published["ETag"],
+    )
+    assert ok.status_code == 200, ok.content
+
+    client.defaults.clear()
+    hidden = client.get("/api/v1/site-context/staff/draft-hidden/", HTTP_HOST="scope-a.staff.uog.edu.et")
+    assert hidden.status_code == 404
+    visible = client.get("/api/v1/site-context/staff/published-visible/", HTTP_HOST="scope-a.staff.uog.edu.et")
+    assert visible.status_code == 200
+    offsite = client.get("/api/v1/site-context/staff/published-visible/", HTTP_HOST="scope-b.staff.uog.edu.et")
+    assert offsite.status_code == 404

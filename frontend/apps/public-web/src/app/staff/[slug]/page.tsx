@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
 import { PublicStaffDetailPage } from "@/public-staff-detail";
 import { publicStaffPayload, staffRouteMetadata } from "@/public-metadata";
 import type { PublicStaffProfile } from "@uog/types";
@@ -31,6 +32,10 @@ export default async function StaffDetailRoute({
   const { slug } = await params;
   const payload = await publicStaffPayload(slug);
   const initialProfile = seedProfile(payload);
+  if (!initialProfile) notFound();
+  if (slug !== initialProfile.slug) {
+    redirect(`/staff/${encodeURIComponent(initialProfile.slug)}`);
+  }
   return (
     <Suspense fallback={<p role="status">Loading staff profile…</p>}>
       <PublicStaffDetailPage slug={slug} initialProfile={initialProfile} />
