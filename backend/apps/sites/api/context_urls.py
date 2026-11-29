@@ -35,6 +35,7 @@ from apps.cms.api.event_resources import (
 from apps.cms.api.event_gallery import PublicSiteEventGallery
 from apps.cms.api.event_updates import PublicSiteEventNotices, PublicSiteEventUpdates
 from apps.cms.api.public_staff import PublicSiteStaffProfiles, PublicSiteStaffProfileDetail
+from apps.cms.api.staff_leadership import PublicSiteLeadership
 from .context import SiteContextView
 from apps.media.delivery import PublicMediaImage
 from apps.cms.api.widget_runtime import PublicWidgetData, PublicSiteLogo, PublicContact
@@ -55,6 +56,7 @@ urlpatterns = [
     path("documents/", PublicDocumentListView.as_view(), name="public-document-list"),
     path("documents/<uuid:document_id>/file/", PublicDocumentFileView.as_view(), name="public-document-file"),
     path("staff/", PublicSiteStaffProfiles.as_view(), name="public-staff-list"),
+    path("leadership/", PublicSiteLeadership.as_view(), name="public-leadership-list"),
     path("staff/<slug:slug>/", PublicSiteStaffProfileDetail.as_view(), name="public-staff-detail"),
     path("events/", PublicSiteEvents.as_view(), name="public-event-list"),
     path("events/calendar/", PublicSiteEventsCalendar.as_view(), name="public-event-calendar"),

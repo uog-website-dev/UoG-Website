@@ -32,6 +32,10 @@ from apps.cms.api.staff_research import (
     SiteStaffProfilePublicationDetail,
     SiteStaffProfilePublicationsReorder,
 )
+from apps.cms.api.staff_leadership import (
+    SiteStaffLeadership,
+    SiteStaffLeadershipDetail,
+)
 from apps.cms.api.event_sessions import (
     SiteEventSessions,
     SiteEventSessionDetail,
@@ -125,6 +129,16 @@ urlpatterns = [
         "<int:site_pk>/staff-profiles/<uuid:profile_id>/affiliations/<uuid:affiliation_id>/",
         SiteStaffAffiliationDetail.as_view(),
         name="site-staff-affiliation-detail",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/leadership/",
+        SiteStaffLeadership.as_view(),
+        name="site-staff-leadership",
+    ),
+    path(
+        "<int:site_pk>/staff-profiles/<uuid:profile_id>/leadership/<uuid:assignment_id>/",
+        SiteStaffLeadershipDetail.as_view(),
+        name="site-staff-leadership-detail",
     ),
     path(
         "<int:site_pk>/staff-profiles/<uuid:profile_id>/qualifications/",
