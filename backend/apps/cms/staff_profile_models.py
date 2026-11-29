@@ -27,6 +27,15 @@ class StaffProfileCategory(models.TextChoices):
     OTHER = "OTHER", "Other"
 
 
+DEFAULT_CONTACT_VISIBILITY = {
+    "photo": True,
+    "institutional_email": False,
+    "office_phone": False,
+    "office_location": True,
+    "professional_website": True,
+    "approved_external_links": True,
+}
+
 CANONICAL_STAFF_PROFILE_FIELDS = (
     "institutional_identifier",
     "full_name",
@@ -35,6 +44,14 @@ CANONICAL_STAFF_PROFILE_FIELDS = (
     "category",
     "professional_title",
     "steward_organization",
+    "photo_asset",
+    "photo_alt_text",
+    "institutional_email",
+    "office_phone",
+    "office_location",
+    "professional_website",
+    "approved_external_links",
+    "contact_visibility",
 )
 
 
@@ -69,6 +86,25 @@ class StaffProfile(models.Model):
         default=StaffProfileCategory.OTHER,
     )
     professional_title = models.CharField(max_length=255, blank=True, default="")
+    photo_asset = models.ForeignKey(
+        "media.MediaAsset",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="staff_profile_photos",
+        help_text="Site-owned Media Library image. Clearing the FK does not delete the asset.",
+    )
+    photo_alt_text = models.CharField(max_length=255, blank=True, default="")
+    institutional_email = models.EmailField(blank=True, default="")
+    office_phone = models.CharField(max_length=64, blank=True, default="")
+    office_location = models.CharField(max_length=255, blank=True, default="")
+    professional_website = models.CharField(max_length=2048, blank=True, default="")
+    approved_external_links = models.JSONField(default=list, blank=True)
+    contact_visibility = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Per-field public visibility flags for photo and contact details.",
+    )
     status = models.CharField(
         max_length=12,
         choices=StaffProfileStatus.choices,

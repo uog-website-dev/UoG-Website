@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlparse
+from uuid import UUID
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.validators import validate_email
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import slugify
@@ -12,8 +15,11 @@ from apps.audit.context import audit_context, current_audit_context
 from apps.audit.writer import record_event
 from apps.authorization.access import effective_scope_for_site, organization_ids_in_scope
 from apps.authorization.services import permission_granted
+from apps.cms.blocks import Rejection, check_image_ref
+from apps.cms.menu_models import validate_external_url
 from apps.cms.staff_profile_models import (
     CANONICAL_STAFF_PROFILE_FIELDS,
+    DEFAULT_CONTACT_VISIBILITY,
     StaffProfile,
     StaffProfileCategory,
     StaffProfileStatus,
@@ -22,6 +28,8 @@ from apps.organizations.hierarchy_lock import hierarchy_write
 from apps.sites.models import Site
 from apps.sites.selectors.modules import module_is_available
 from apps.sites.staff import STAFF_DIRECTORY_MODULE_CODE, resolve_directory_organization_scope
+
+CONTACT_VISIBILITY_KEYS = tuple(DEFAULT_CONTACT_VISIBILITY.keys())
 
 
 class StaffProfileConflict(Exception):
@@ -67,8 +75,101 @@ def profiles_visible_for_site(site: Site):
     if org_ids:
         query |= Q(steward_organization_id__in=org_ids)
     return StaffProfile.objects.filter(query).select_related(
-        "home_site", "steward_organization",
+        "home_site", "steward_organization", "photo_asset",
     )
+
+
+def normalize_contact_visibility(value) -> dict[str, bool]:
+    result = dict(DEFAULT_CONTACT_VISIBILITY)
+    if value in (None, ""):
+        return result
+    if not isinstance(value, dict):
+        raise ValidationError({"contact_visibility": ["Provide a map of public visibility flags."]})
+    for key in CONTACT_VISIBILITY_KEYS:
+        if key in value:
+            flag = value[key]
+            if not isinstance(flag, bool):
+                raise ValidationError({"contact_visibility": [f"{key} must be true or false."]})
+            result[key] = flag
+    unknown = set(value) - set(CONTACT_VISIBILITY_KEYS)
+    if unknown:
+        raise ValidationError({
+            "contact_visibility": [f"Unsupported visibility keys: {', '.join(sorted(unknown))}."],
+        })
+    return result
+
+
+def _validate_staff_photo(asset_id, *, site_id: int):
+    if asset_id in (None, ""):
+        return None
+    try:
+        asset_uuid = asset_id if isinstance(asset_id, UUID) else UUID(str(asset_id))
+    except (TypeError, ValueError, AttributeError) as error:
+        raise ValidationError({"photo_asset": ["Choose a Site media image."]}) from error
+    from apps.media.models import MediaAsset
+    from apps.media.selectors import READY_IMAGE_TYPES
+
+    asset = MediaAsset.objects.filter(pk=asset_uuid, site_id=site_id).first()
+    if asset is None:
+        raise ValidationError({"photo_asset": ["Choose a media image owned by this Site."]})
+    if asset.status != "READY" or asset.detected_mime not in READY_IMAGE_TYPES:
+        raise ValidationError({"photo_asset": ["Only a ready image owned by this Site may be selected."]})
+    if getattr(asset, "deleted_at", None) is not None:
+        raise ValidationError({"photo_asset": ["Choose a media image that is still available."]})
+    try:
+        check_image_ref(f"sites/{site_id}/assets/{asset.pk}", site_id=site_id)
+    except Rejection as error:
+        raise ValidationError({"photo_asset": [str(error)]}) from error
+    return asset
+
+
+def _normalize_approved_links(value) -> list[dict[str, str]]:
+    if value in (None, ""):
+        return []
+    if not isinstance(value, list):
+        raise ValidationError({"approved_external_links": ["Provide a list of labelled links."]})
+    links = []
+    for item in value:
+        if not isinstance(item, dict):
+            raise ValidationError({"approved_external_links": ["Each link must include label and url."]})
+        label = str(item.get("label") or "").strip()
+        url = str(item.get("url") or "").strip()
+        if not label or not url:
+            raise ValidationError({"approved_external_links": ["Each link must include label and url."]})
+        try:
+            validate_external_url(url)
+        except ValidationError as error:
+            messages = list(getattr(error, "messages", [str(error)]))
+            if getattr(error, "message_dict", None):
+                messages = [msg for group in error.message_dict.values() for msg in group]
+            raise ValidationError({"approved_external_links": messages or ["Enter a safe http(s) URL."]}) from error
+        parsed = urlparse(url)
+        if parsed.scheme not in {"http", "https"}:
+            raise ValidationError({"approved_external_links": ["Approved links must use http or https."]})
+        links.append({"label": label[:120], "url": url})
+    return links
+
+
+def _validate_website(value: str) -> str:
+    url = (value or "").strip()
+    if not url:
+        return ""
+    try:
+        validate_external_url(url)
+    except ValidationError as error:
+        messages = list(getattr(error, "messages", [str(error)]))
+        if getattr(error, "message_dict", None):
+            messages = [msg for group in error.message_dict.values() for msg in group]
+        raise ValidationError({"professional_website": messages or ["Enter a safe http(s) URL."]}) from error
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"}:
+        raise ValidationError({"professional_website": ["Professional website must use http or https."]})
+    return url
+
+
+def contact_is_public(profile: StaffProfile, key: str) -> bool:
+    visibility = normalize_contact_visibility(profile.contact_visibility or {})
+    return bool(visibility.get(key, DEFAULT_CONTACT_VISIBILITY.get(key, False)))
 
 
 def find_duplicate_warnings(profile: StaffProfile) -> list[dict[str, Any]]:
@@ -170,6 +271,45 @@ def validate_staff_profile(profile: StaffProfile, *, require_publishable: bool =
                 "Steward Organization must be within this Site's Organization scope.",
             ]
 
+    email = (profile.institutional_email or "").strip()
+    profile.institutional_email = email
+    if email:
+        try:
+            validate_email(email)
+        except ValidationError as error:
+            errors["institutional_email"] = list(getattr(error, "messages", ["Enter a valid email address."]))
+
+    profile.office_phone = (profile.office_phone or "").strip()
+    profile.office_location = (profile.office_location or "").strip()
+    profile.photo_alt_text = (profile.photo_alt_text or "").strip()
+
+    try:
+        profile.professional_website = _validate_website(profile.professional_website)
+    except ValidationError as error:
+        errors.update(error.message_dict)
+
+    try:
+        profile.approved_external_links = _normalize_approved_links(profile.approved_external_links)
+    except ValidationError as error:
+        errors.update(error.message_dict)
+
+    try:
+        profile.contact_visibility = normalize_contact_visibility(profile.contact_visibility)
+    except ValidationError as error:
+        errors.update(error.message_dict)
+
+    if profile.photo_asset_id:
+        try:
+            profile.photo_asset = _validate_staff_photo(
+                profile.photo_asset_id, site_id=profile.home_site_id,
+            )
+        except ValidationError as error:
+            errors.update(error.message_dict)
+        if require_publishable and not profile.photo_alt_text:
+            errors["photo_alt_text"] = ["Enter alt text for the public Staff photograph."]
+    elif require_publishable:
+        profile.photo_alt_text = profile.photo_alt_text or ""
+
     if errors:
         raise ValidationError(errors)
 
@@ -185,6 +325,14 @@ def _snapshot(profile: StaffProfile) -> dict[str, Any]:
         "status": profile.status,
         "steward_organization": profile.steward_organization_id,
         "home_site": profile.home_site_id,
+        "photo_asset": str(profile.photo_asset_id) if profile.photo_asset_id else None,
+        "photo_alt_text": profile.photo_alt_text,
+        "institutional_email": profile.institutional_email,
+        "office_phone": profile.office_phone,
+        "office_location": profile.office_location,
+        "professional_website": profile.professional_website,
+        "approved_external_links": list(profile.approved_external_links or []),
+        "contact_visibility": normalize_contact_visibility(profile.contact_visibility),
         "published_at": profile.published_at.isoformat() if profile.published_at else None,
         "archived_at": profile.archived_at.isoformat() if profile.archived_at else None,
         "version": profile.version,
@@ -206,6 +354,27 @@ def _assign_fields(profile: StaffProfile, payload: dict[str, Any]) -> None:
         profile.professional_title = payload.get("professional_title") or ""
     if "steward_organization" in payload and payload["steward_organization"] is not None:
         profile.steward_organization_id = payload["steward_organization"]
+    if "photo_alt_text" in payload:
+        profile.photo_alt_text = payload.get("photo_alt_text") or ""
+    if "institutional_email" in payload:
+        profile.institutional_email = payload.get("institutional_email") or ""
+    if "office_phone" in payload:
+        profile.office_phone = payload.get("office_phone") or ""
+    if "office_location" in payload:
+        profile.office_location = payload.get("office_location") or ""
+    if "professional_website" in payload:
+        profile.professional_website = payload.get("professional_website") or ""
+    if "approved_external_links" in payload:
+        profile.approved_external_links = payload.get("approved_external_links") or []
+    if "contact_visibility" in payload:
+        profile.contact_visibility = payload.get("contact_visibility") or {}
+    if "photo_asset" in payload:
+        photo = payload["photo_asset"]
+        if photo in ("", None):
+            profile.photo_asset = None
+            profile.photo_asset_id = None
+        else:
+            profile.photo_asset = _validate_staff_photo(photo, site_id=profile.home_site_id)
 
 
 def create_staff_profile(site: Site, payload: dict[str, Any], *, actor) -> StaffProfile:
@@ -222,6 +391,7 @@ def create_staff_profile(site: Site, payload: dict[str, Any], *, actor) -> Staff
         created_by=actor,
         updated_by=actor,
         status=StaffProfileStatus.DRAFT,
+        contact_visibility=dict(DEFAULT_CONTACT_VISIBILITY),
     )
     _assign_fields(profile, payload)
     if not profile.steward_organization_id:

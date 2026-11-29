@@ -148,6 +148,38 @@ export async function publicEventPayload(slug: string): Promise<PublicApiRespons
   return publicDocumentForHost(host, `events/${encodeURIComponent(slug)}/`);
 }
 
+/** Published Staff profile payload for the request Host — seeds detail first paint. */
+export async function publicStaffPayload(slug: string): Promise<PublicApiResponse | null> {
+  const resolved = await resolvedSite();
+  if (!resolved || !resolved.site.modules.staffDirectory || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    return null;
+  }
+  const host = (await headers()).get("host");
+  return publicDocumentForHost(host, `staff/${encodeURIComponent(slug)}/`);
+}
+
+export async function staffRouteMetadata(slug: string): Promise<Metadata> {
+  const resolved = await resolvedSite();
+  if (!resolved || !resolved.site.modules.staffDirectory || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    return {};
+  }
+  const response = await publicDocument(`staff/${encodeURIComponent(slug)}/`);
+  if (!response || response.status !== 200) return {};
+  const profile = staffForMetadata(response.body);
+  if (!profile) return {};
+  const canonical = new URL(`/staff/${profile.slug}`, resolved.origin).toString();
+  const title = profile.name ? `${profile.name} | ${resolved.site.name}` : resolved.site.name;
+  const description = profile.title
+    ? `${profile.title} — ${resolved.site.name}`
+    : `Staff profile from ${resolved.site.name}`;
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: { type: "website", url: canonical, title, description },
+  };
+}
+
 export async function eventRouteMetadata(slug: string): Promise<Metadata> {
   const resolved = await resolvedSite();
   if (!resolved || !resolved.site.modules.events || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return {};
@@ -212,5 +244,23 @@ function eventForMetadata(value: unknown): {
     summary: typeof row.summary === "string" ? plainText(row.summary, 300) : "",
     description: typeof row.description === "string" ? plainText(row.description, 300) : "",
     site: typeof row.site === "number" ? row.site : null,
+  };
+}
+
+function staffForMetadata(value: unknown): { name: string; slug: string; title: string } | null {
+  const row = record(value);
+  if (!row || typeof row.slug !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug)) return null;
+  if ("contact_visibility" in row || "institutional_identifier" in row) return null;
+  const name =
+    typeof row.display_name === "string" && row.display_name
+      ? plainText(row.display_name, 255)
+      : typeof row.full_name === "string"
+        ? plainText(row.full_name, 255)
+        : "";
+  if (!name) return null;
+  return {
+    name,
+    slug: row.slug,
+    title: typeof row.professional_title === "string" ? plainText(row.professional_title, 255) : "",
   };
 }

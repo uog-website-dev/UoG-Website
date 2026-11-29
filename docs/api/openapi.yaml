@@ -9403,10 +9403,9 @@ paths:
   /api/v1/site-context/media/{asset_id}/:
     get:
       operationId: v1_site_context_media_retrieve
-      description: Host-resolved Site only, effective MEDIA and a current published
-        Page/PAGES or Post/POSTS reference required. READY images only. Missing derivatives
-        regenerate bounded WebP from verified private original; missing/invalid original
-        is 404. No public original or storage keys. No-store, Vary Host.
+      description: Host-resolved Site delivery for READY published images. Same-Site
+        MEDIA references and approved Staff profile photos (including eligible cross-Site
+        display) are allowed. No public original or storage keys. No-store, Vary Host.
       parameters:
       - in: path
         name: asset_id
@@ -10584,6 +10583,226 @@ paths:
                   details:
                     detail: You do not have permission to perform this action.
                 request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '405':
+          description: Method is not supported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '406':
+          description: Requested response format is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+  /api/v1/site-context/staff/:
+    get:
+      operationId: v1_site_context_staff_list
+      description: Published Staff profiles for the Host-resolved Site. Only explicitly
+        public photo/contact fields are included. Private values are omitted from
+        the payload.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - ACADEMIC_STAFF
+          - ADMINISTRATIVE
+          - FACULTY
+          - OTHER
+          - RESEARCH
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      - name: X-Request-ID
+        in: header
+        required: false
+        description: Optional UUID correlation ID. Invalid values are replaced.
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Public Staff Directory
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicStaffProfileListResponse'
+          description: ''
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Missing, expired or invalid Keycloak credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: not_authenticated
+                  message: Authentication failed or credentials are missing.
+                  details:
+                    detail: Authentication failed or credentials are missing.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Authenticated caller lacks permission, or session CSRF failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: permission_denied
+                  message: You do not have permission to perform this action.
+                  details:
+                    detail: You do not have permission to perform this action.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '405':
+          description: Method is not supported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '406':
+          description: Requested response format is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+  /api/v1/site-context/staff/{slug}/:
+    get:
+      operationId: v1_site_context_staff_retrieve
+      description: Published Staff profile for the Host-resolved Site. Hidden contact
+        fields are absent from the JSON body.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - name: X-Request-ID
+        in: header
+        required: false
+        description: Optional UUID correlation ID. Invalid values are replaced.
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Public Staff Directory
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicStaffProfile'
+          description: ''
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Missing, expired or invalid Keycloak credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: not_authenticated
+                  message: Authentication failed or credentials are missing.
+                  details:
+                    detail: Authentication failed or credentials are missing.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Authenticated caller lacks permission, or session CSRF failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: permission_denied
+                  message: You do not have permission to perform this action.
+                  details:
+                    detail: You do not have permission to perform this action.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '404':
+          description: Resource or requested page does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
           headers:
             X-Request-ID:
               description: Correlation ID for this request.
@@ -71256,6 +71475,34 @@ components:
         professional_title:
           type: string
           maxLength: 255
+        photo_asset:
+          type: string
+          format: uuid
+          nullable: true
+        photo_alt_text:
+          type: string
+          maxLength: 255
+        institutional_email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        office_phone:
+          type: string
+          maxLength: 64
+        office_location:
+          type: string
+          maxLength: 255
+        professional_website:
+          type: string
+          maxLength: 2048
+        approved_external_links:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffExternalLinkRequest'
+        contact_visibility:
+          $ref: '#/components/schemas/StaffContactVisibilityRequest'
     Permission:
       type: object
       properties:
@@ -82792,6 +83039,76 @@ components:
       - event
       - results
       - slug
+    PublicStaffProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        display_name:
+          type: string
+        full_name:
+          type: string
+        category:
+          type: string
+        professional_title:
+          type: string
+        photo_url:
+          type: string
+          nullable: true
+        photo_alt_text:
+          type: string
+        institutional_email:
+          type: string
+          format: email
+        office_phone:
+          type: string
+        office_location:
+          type: string
+        professional_website:
+          type: string
+        approved_external_links:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffExternalLink'
+        home_site:
+          type: integer
+        home_site_code:
+          type: string
+          nullable: true
+      required:
+      - category
+      - display_name
+      - full_name
+      - home_site
+      - id
+      - professional_title
+      - slug
+    PublicStaffProfileListResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicStaffProfile'
+      required:
+      - count
+      - next
+      - previous
+      - results
     PublicTaxonomy:
       type: object
       properties:
@@ -84862,6 +85179,36 @@ components:
         * `global` - global
         * `inherited` - inherited
         * `local` - local
+    StaffContactVisibility:
+      type: object
+      properties:
+        photo:
+          type: boolean
+        institutional_email:
+          type: boolean
+        office_phone:
+          type: boolean
+        office_location:
+          type: boolean
+        professional_website:
+          type: boolean
+        approved_external_links:
+          type: boolean
+    StaffContactVisibilityRequest:
+      type: object
+      properties:
+        photo:
+          type: boolean
+        institutional_email:
+          type: boolean
+        office_phone:
+          type: boolean
+        office_location:
+          type: boolean
+        professional_website:
+          type: boolean
+        approved_external_links:
+          type: boolean
     StaffDirectoryScope:
       type: object
       properties:
@@ -84927,6 +85274,32 @@ components:
       - site
       - updated_at
       - version
+    StaffExternalLink:
+      type: object
+      properties:
+        label:
+          type: string
+          maxLength: 120
+        url:
+          type: string
+          maxLength: 2048
+      required:
+      - label
+      - url
+    StaffExternalLinkRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+      required:
+      - label
+      - url
     StaffProfile:
       type: object
       properties:
@@ -84968,6 +85341,38 @@ components:
         professional_title:
           type: string
           maxLength: 255
+        photo_asset:
+          type: string
+          format: uuid
+          nullable: true
+        photo_alt_text:
+          type: string
+          maxLength: 255
+        photo_url:
+          type: string
+          readOnly: true
+          nullable: true
+        institutional_email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        office_phone:
+          type: string
+          maxLength: 64
+        office_location:
+          type: string
+          maxLength: 255
+        professional_website:
+          type: string
+          maxLength: 2048
+        approved_external_links:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffExternalLink'
+        contact_visibility:
+          $ref: '#/components/schemas/StaffContactVisibility'
         status:
           allOf:
           - $ref: '#/components/schemas/StaffProfileStatusEnum'
@@ -85013,6 +85418,7 @@ components:
       - home_site
       - home_site_code
       - id
+      - photo_url
       - preview
       - published_at
       - status
@@ -85081,6 +85487,34 @@ components:
         professional_title:
           type: string
           maxLength: 255
+        photo_asset:
+          type: string
+          format: uuid
+          nullable: true
+        photo_alt_text:
+          type: string
+          maxLength: 255
+        institutional_email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        office_phone:
+          type: string
+          maxLength: 64
+        office_location:
+          type: string
+          maxLength: 255
+        professional_website:
+          type: string
+          maxLength: 2048
+        approved_external_links:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffExternalLinkRequest'
+        contact_visibility:
+          $ref: '#/components/schemas/StaffContactVisibilityRequest'
     StaffProfileStatusEnum:
       enum:
       - DRAFT
