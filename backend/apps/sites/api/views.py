@@ -38,6 +38,19 @@ from ..staff import (
 from ..models import SiteFooter, SiteHeader
 from ..models.event_settings import SiteEventSettings
 from ..models.staff_directory_settings import SiteStaffDirectorySettings
+from .course_catalog import (
+    CourseCatalogSettingsSerializer,
+    CourseCatalogSettingsEnvelopeSerializer,
+    course_catalog_settings_envelope,
+)
+from ..course_catalog import (
+    save_course_catalog_settings,
+    catalog_settings_etag,
+    CatalogSettingsConflict,
+    CatalogSettingsPreconditionRequired,
+    require_course_catalog_module,
+)
+from ..models.course_catalog_settings import SiteCourseCatalogSettings
 from .module_management import ActivationSummarySerializer
 from .query import (
     LIST_PARAMETERS, DomainQuerySerializer, ModuleQuerySerializer, SiteModuleQuerySerializer,
@@ -78,6 +91,7 @@ class SiteViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, Administrati
         "header_publish":"sites.update","header_restore_previous":"sites.update",
         "event_settings":"sites.update",
         "staff_directory_settings":"sites.update",
+        "course_catalog_settings":"sites.update",
     }
     queryset = Site.objects.select_related("organization_unit", "template").prefetch_related(
         Prefetch("domains", queryset=SiteDomain.objects.filter(is_primary=True), to_attr="primary_domain_rows"),
@@ -261,6 +275,35 @@ class SiteViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, Administrati
                 except StaffDirectorySettingsConflict:raise PreconditionFailed()
             else:row=SiteStaffDirectorySettings.objects.filter(site=site).first()
             return Response(staff_directory_settings_envelope(site,row),headers={"ETag":staff_directory_settings_etag(site.pk,row),"Cache-Control":"private, no-store"})
+
+    @extend_schema(methods=["GET"], responses=CourseCatalogSettingsEnvelopeSerializer, description="Read Site-owned Course Catalog settings and resolved Organization scope.")
+    @extend_schema(methods=["PATCH"], parameters=[IF_MATCH], request=CourseCatalogSettingsSerializer, responses=CourseCatalogSettingsEnvelopeSerializer, description="Update Course Catalog settings using the exact strong ETag.")
+    @action(detail=True, methods=["get", "patch"], url_path="course-catalog-settings")
+    def course_catalog_settings(self, request, pk=None):
+        site = self.get_object()
+        with translate_domain_errors():
+            require_course_catalog_module(site)
+            if request.method == "PATCH":
+                serializer = CourseCatalogSettingsSerializer(data=request.data)
+                serializer.is_valid(raise_exception=True)
+                try:
+                    row = save_course_catalog_settings(
+                        site.pk, serializer.validated_data, actor=request.user,
+                        expected=request.headers.get("If-Match"),
+                    )
+                except CatalogSettingsPreconditionRequired:
+                    raise PreconditionRequired()
+                except CatalogSettingsConflict:
+                    raise PreconditionFailed()
+            else:
+                row = SiteCourseCatalogSettings.objects.filter(site=site).first()
+            return Response(
+                course_catalog_settings_envelope(site, row),
+                headers={
+                    "ETag": catalog_settings_etag(site.pk, row),
+                    "Cache-Control": "private, no-store",
+                },
+            )
 
 
 @extend_schema(tags=["Domains"])

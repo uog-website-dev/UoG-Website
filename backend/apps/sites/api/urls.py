@@ -82,6 +82,23 @@ from apps.cms.api.event_updates import (
     SiteEventUpdateDetail,
     SiteEventUpdates,
 )
+from .course_catalog import (
+    CourseCatalogPrograms,
+    CourseCatalogProgramDetail,
+    CourseCatalogProgramPreview,
+    CourseCatalogProgramArchive,
+    CourseCatalogProgramRestore,
+    CourseCatalogCourses,
+    CourseCatalogCourseDetail,
+    CourseCatalogCourseArchive,
+    CourseCatalogCourseRelationships,
+    CourseCatalogCourseRelationshipDetail,
+    PublicCourseCatalogCourse,
+    CourseCatalogAssignments,
+    CourseCatalogAssignmentDetail,
+    PublicCourseCatalog,
+    PublicCourseCatalogProgram,
+)
 from .event_categories import SiteEventCategories, SiteEventCategoryDetail
 from apps.cms.api.sidebars import SidebarViewSet
 from apps.cms.api.menus import MenuViewSet, MenuItemViewSet
@@ -106,6 +123,21 @@ router.register(r"(?P<site_pk>[^/.]+)/domains", SiteDomainViewSet, basename="sit
 router.register(r"(?P<site_pk>[^/.]+)/modules", SiteModuleViewSet, basename="sitemodule")
 router.register("", SiteViewSet, basename="site")
 urlpatterns = [
+    path("public/<int:site_pk>/course-catalog/courses/<slug:slug>/", PublicCourseCatalogCourse.as_view(), name="public-course-catalog-course"),
+    path("public/<int:site_pk>/course-catalog/programs/<slug:slug>/", PublicCourseCatalogProgram.as_view(), name="public-course-catalog-program"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/preview/", CourseCatalogProgramPreview.as_view(), name="course-catalog-program-preview"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/archive/", CourseCatalogProgramArchive.as_view(), name="course-catalog-program-archive"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/restore/", CourseCatalogProgramRestore.as_view(), name="course-catalog-program-restore"),
+    path("public/<int:site_pk>/course-catalog/", PublicCourseCatalog.as_view(), name="public-course-catalog"),
+    path("<int:site_pk>/course-catalog/programs/", CourseCatalogPrograms.as_view(), name="course-catalog-programs"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/", CourseCatalogProgramDetail.as_view(), name="course-catalog-program-detail"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/assignments/", CourseCatalogAssignments.as_view(), name="course-catalog-assignments"),
+    path("<int:site_pk>/course-catalog/programs/<int:program_id>/assignments/<int:assignment_id>/", CourseCatalogAssignmentDetail.as_view(), name="course-catalog-assignment-detail"),
+    path("<int:site_pk>/course-catalog/courses/", CourseCatalogCourses.as_view(), name="course-catalog-courses"),
+    path("<int:site_pk>/course-catalog/courses/<int:course_id>/", CourseCatalogCourseDetail.as_view(), name="course-catalog-course-detail"),
+    path("<int:site_pk>/course-catalog/courses/<int:course_id>/relationships/", CourseCatalogCourseRelationships.as_view(), name="course-catalog-course-relationships"),
+    path("<int:site_pk>/course-catalog/courses/<int:course_id>/relationships/<int:relationship_id>/", CourseCatalogCourseRelationshipDetail.as_view(), name="course-catalog-course-relationship-detail"),
+    path("<int:site_pk>/course-catalog/courses/<int:course_id>/archive/", CourseCatalogCourseArchive.as_view(), name="course-catalog-course-archive"),
     path("<int:site_pk>/event-categories/", SiteEventCategories.as_view(), name="site-event-categories"),
     path("<int:site_pk>/event-categories/<uuid:category_id>/", SiteEventCategoryDetail.as_view(), name="site-event-category-detail"),
     path("<int:site_pk>/events/", SiteEvents.as_view(), name="site-events"),

@@ -1,0 +1,436 @@
+import pytest
+from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied
+from django.contrib.auth import get_user_model
+
+from apps.authorization.models import Role, RolePermission, Permission, UserRoleAssignment
+from apps.organizations.models import OrganizationType, OrganizationUnit
+from apps.sites.course_catalog import (
+    validate_course_catalog_settings,
+    resolve_catalog_scope,
+    save_course_catalog_settings,
+)
+from apps.sites.models import Module, Site, SiteModule
+from apps.sites.models.course_catalog import CourseCatalogProgram, CatalogRecordStatus
+from apps.sites.models.course_catalog import CourseCatalogProgramRedirect
+from apps.sites.models.course_catalog import (
+    CourseCatalogCourse,
+    CourseCatalogCurriculumAssignment,
+    CourseCatalogCourseRelationship,
+)
+from apps.authorization.models import AuthorizationAuditEvent
+from apps.authorization.services import record_decision
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def hierarchy():
+    university_type, _ = OrganizationType.objects.get_or_create(code="UNIVERSITY", defaults={"name": "University"})
+    college_type, _ = OrganizationType.objects.get_or_create(code="COLLEGE", defaults={"name": "College"})
+    root = OrganizationUnit.objects.create(code="UOG_TEST", name="University", organization_type=university_type)
+    college = OrganizationUnit.objects.create(code="COLLEGE_ONE_TEST", name="College One", organization_type=college_type, parent=root)
+    department = OrganizationUnit.objects.create(code="DEPARTMENT_ONE_TEST", name="Department", organization_type=college_type, parent=college)
+    return root, college, department
+
+
+def test_course_catalog_settings_validation():
+    with pytest.raises(ValidationError) as exc:
+        validate_course_catalog_settings({
+            "page_size": 4,
+            "permitted_academic_levels": ["UNKNOWN"],
+            "public_list_path": "academics",
+        })
+    errors = exc.value.message_dict
+    assert "page_size" in errors
+    assert "permitted_academic_levels" in errors
+    assert "public_list_path" in errors
+
+
+def test_college_scope_includes_configured_organization_descendants(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="COLLEGE_ONE", name="College One", organization_unit=college)
+    scope = resolve_catalog_scope(site)
+    assert scope["organization_unit_id"] == college.pk
+    assert college.pk in scope["organization_ids"]
+    assert department.pk in scope["organization_ids"]
+
+
+def test_main_aggregate_mode_is_explicit(hierarchy):
+    root, college, department = hierarchy
+    main = Site.objects.create(code="MAIN_TEST", name="University Main", organization_unit=root, is_main=True)
+    assert resolve_catalog_scope(main)["mode"] == "mapped_organization"
+
+
+def test_site_administrator_isolation(hierarchy):
+    root, college, department = hierarchy
+    site_a = Site.objects.create(code="SITE_A_TEST", name="Site A", organization_unit=college)
+    site_b = Site.objects.create(code="SITE_B_TEST", name="Site B", organization_unit=college)
+    module = Module.objects.get(code="COURSE_CATALOG")
+    SiteModule.objects.create(site=site_a, module=module, is_enabled=True)
+    permission, _ = Permission.objects.get_or_create(
+        code="sites.update",
+        defaults={
+            "name": "Update sites",
+            "module": "sites",
+            "resource_type": "site",
+            "action": "update",
+        },
+    )
+    role = Role.objects.create(code="catalog-admin-test", name="Catalog admin", is_system=False, is_active=True)
+    RolePermission.objects.create(role=role, permission=permission)
+    user = get_user_model().objects.create_user(username="catalog-admin-test", password="test-password")
+    UserRoleAssignment.objects.create(
+        user=user, role=role, scope=UserRoleAssignment.Scope.SITE,
+        organization=college, site=site_a,
+    )
+    with pytest.raises(PermissionDenied):
+        save_course_catalog_settings(
+            site_b.pk,
+            {"page_size": 25},
+            actor=user,
+            expected='"site-course-catalog-1-v0"',
+        )
+
+
+def test_program_required_fields_and_code_validation(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PROGRAM_TEST", name="Program Test", organization_unit=college)
+    program = CourseCatalogProgram(
+        site=site,
+        organization_unit=college,
+        code="INVALID code",
+        slug="invalid-code",
+        title="",
+        academic_level="",
+    )
+    with pytest.raises(ValidationError) as exc:
+        program.full_clean(exclude={"created_by", "updated_by"})
+    assert "code" in exc.value.message_dict
+    assert "title" in exc.value.message_dict
+    assert "academic_level" in exc.value.message_dict
+
+
+def test_program_duplicate_code_and_archive_retention(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PROGRAM_DUP_TEST", name="Program Duplicate", organization_unit=college)
+    first = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="CS101",
+        slug="computer-science", title="Computer Science", academic_level="UNDERGRADUATE",
+    )
+    second = CourseCatalogProgram(
+        site=site, organization_unit=college, code="CS101",
+        slug="computer-science-2", title="Computer Science 2", academic_level="UNDERGRADUATE",
+    )
+    with pytest.raises(ValidationError):
+        second.full_clean()
+    first.status = CatalogRecordStatus.ARCHIVED
+    first.save(update_fields=["status"])
+    first.refresh_from_db()
+    assert first.status == CatalogRecordStatus.ARCHIVED
+    assert CourseCatalogProgram.objects.filter(pk=first.pk).exists()
+
+
+def test_program_slug_redirect_preserves_canonical_old_slug(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PROGRAM_REDIRECT_TEST", name="Program Redirect", organization_unit=college)
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="REDIRECT101",
+        slug="old-program", title="Redirect Program", academic_level="UNDERGRADUATE",
+        status=CatalogRecordStatus.PUBLISHED,
+    )
+    redirect = CourseCatalogProgramRedirect.objects.create(
+        site=site, program=program, old_slug="old-program", new_slug="new-program",
+    )
+    program.slug = "new-program"
+    program.canonical_url = "/academics/programs/new-program"
+    program.save(update_fields=["slug", "canonical_url"])
+    assert redirect.old_slug == "old-program"
+    assert redirect.program_id == program.pk
+
+
+def test_program_academic_information_sanitizes_html(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PROGRAM_INFO_TEST", name="Program Info", organization_unit=college)
+    program = CourseCatalogProgram(
+        site=site, organization_unit=college, code="INFO101",
+        slug="program-info", title="Program Info", academic_level="UNDERGRADUATE",
+        overview='<p>Safe</p><script>alert("xss")</script>',
+        learning_outcomes=[
+            {"id": "2", "text": "<strong>Analyze</strong><script>bad()</script>", "order": 3},
+        ],
+    )
+    program.full_clean(exclude={"created_by", "updated_by"})
+    assert "<script" not in program.overview.lower()
+    assert "bad" not in program.learning_outcomes[0]["text"].lower()
+    assert program.learning_outcomes[0]["order"] == 0
+
+
+def test_program_external_references_require_http_https(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PROGRAM_LINK_TEST", name="Program Links", organization_unit=college)
+    program = CourseCatalogProgram(
+        site=site, organization_unit=college, code="LINK101",
+        slug="program-links", title="Program Links", academic_level="UNDERGRADUATE",
+        external_references=[{"label": "Unsafe", "url": "javascript:alert(1)"}],
+    )
+    with pytest.raises(ValidationError) as exc:
+        program.full_clean(exclude={"created_by", "updated_by"})
+    assert "external_references" in exc.value.message_dict
+
+
+def test_public_program_serializer_hides_empty_sections(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PUBLIC_INFO_TEST", name="Public Info", organization_unit=college)
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="PUBLIC101",
+        slug="public-info", title="Public Info", academic_level="UNDERGRADUATE",
+        status=CatalogRecordStatus.PUBLISHED,
+        overview="", objectives="", learning_outcomes=[],
+    )
+    from apps.sites.api.course_catalog import PublicCourseCatalogProgramSerializer
+    data = PublicCourseCatalogProgramSerializer(program).data
+    assert "overview" not in data
+    assert "objectives" not in data
+    assert "learning_outcomes" not in data
+
+
+def test_unauthorized_academic_edit_scope_is_audited(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="AUDIT_SCOPE_TEST", name="Audit Scope", organization_unit=college)
+    user = get_user_model().objects.create_user(username="catalog-audit-test", password="test-password")
+    record_decision(
+        user=user,
+        action="COURSE_CATALOG_PROGRAM_SCOPE_DENIED",
+        outcome="DENY",
+        permission_code="sites.update",
+        resource_type="sites.course_catalog_program",
+        resource_id="999",
+        organization_id=root.pk,
+        site_id=site.pk,
+    )
+    event = AuthorizationAuditEvent.objects.filter(
+        action="COURSE_CATALOG_PROGRAM_SCOPE_DENIED",
+        outcome="DENY",
+    ).latest("created_at")
+    assert event.resource_id == "999"
+    assert event.site_id == str(site.pk)
+
+
+def test_canonical_course_validation_and_duplicate_code(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="CANONICAL_TEST", name="Canonical", organization_unit=college)
+    first = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="CS101",
+        slug="computer-science-101", title="Computer Science I",
+    )
+    duplicate = CourseCatalogCourse(
+        site=site, organization_unit=college, code="CS101",
+        slug="computer-science-one", title="Distinct long title",
+    )
+    with pytest.raises(ValidationError):
+        duplicate.full_clean(exclude={"created_by", "updated_by"})
+    assert first.pk
+
+
+def test_course_shared_by_multiple_programs_keeps_one_canonical_row(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="SHARED_COURSE_TEST", name="Shared", organization_unit=college)
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="SHARED101",
+        slug="shared-course", title="Shared Course",
+    )
+    program_a = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="PROGA",
+        slug="program-a", title="Program A", academic_level="UNDERGRADUATE",
+    )
+    program_b = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="PROGB",
+        slug="program-b", title="Program B", academic_level="UNDERGRADUATE",
+    )
+    CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program_a, course=course, ects=6,
+        classification="CORE", semester=1,
+    )
+    CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program_b, course=course, ects=5,
+        classification="ELECTIVE", semester=2,
+    )
+    assert CourseCatalogCourse.objects.filter(pk=course.pk).count() == 1
+    assert course.program_assignments.count() == 2
+    assert not hasattr(course, "ects")
+    assert not hasattr(course, "classification")
+
+
+def test_archived_course_preserves_curriculum_assignment(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="ARCHIVE_COURSE_TEST", name="Archive Course", organization_unit=college)
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="HIST101",
+        slug="historical-course", title="Historical Course",
+    )
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="HISTPROG",
+        slug="historical-program", title="Historical Program", academic_level="UNDERGRADUATE",
+    )
+    assignment = CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program, course=course, ects=6,
+        classification="CORE", semester=1,
+    )
+    course.status = CatalogRecordStatus.ARCHIVED
+    course.save(update_fields=["status"])
+    assignment.refresh_from_db()
+    assert assignment.course_id == course.pk
+    assert CourseCatalogCurriculumAssignment.objects.filter(pk=assignment.pk).exists()
+
+
+def test_course_outcomes_and_contact_hours_validation(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="COURSE_INFO_TEST", name="Course Info", organization_unit=college)
+    course = CourseCatalogCourse(
+        site=site, organization_unit=college, code="INFO201",
+        slug="course-info", title="Course Info",
+        syllabus='<p>Safe syllabus</p><script>alert("xss")</script>',
+        learning_outcomes=[{"id": "2", "text": "<strong>Analyze</strong><script>bad()</script>", "order": 9}],
+        contact_hours={"lecture": 3, "lab": 2, "tutorial": 0, "practical": 0, "other": 0},
+    )
+    course.full_clean(exclude={"created_by", "updated_by"})
+    assert "<script" not in course.syllabus.lower()
+    assert "bad" not in course.learning_outcomes[0]["text"].lower()
+    assert course.learning_outcomes[0]["order"] == 0
+
+    course.contact_hours["lab"] = -1
+    with pytest.raises(ValidationError) as exc:
+        course.full_clean(exclude={"created_by", "updated_by"})
+    assert "contact_hours" in exc.value.message_dict
+
+
+def test_course_relationship_self_duplicate_and_cycle(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="COURSE_DEP_TEST", name="Course Dependencies", organization_unit=college)
+    course_a = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="DEP101",
+        slug="dep-101", title="Dependency 101",
+    )
+    course_b = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="DEP102",
+        slug="dep-102", title="Dependency 102",
+    )
+    with pytest.raises(ValidationError):
+        CourseCatalogCourseRelationship(
+            course=course_a, related_course=course_a,
+            kind=CourseCatalogCourseRelationship.Kind.PREREQUISITE,
+        ).full_clean(exclude={"created_by", "updated_by"})
+    relationship = CourseCatalogCourseRelationship(
+        course=course_a, related_course=course_b,
+        kind=CourseCatalogCourseRelationship.Kind.PREREQUISITE,
+    )
+    relationship.full_clean(exclude={"created_by", "updated_by"})
+    relationship.save()
+    with pytest.raises(ValidationError):
+        CourseCatalogCourseRelationship(
+            course=course_a, related_course=course_b,
+            kind=CourseCatalogCourseRelationship.Kind.PREREQUISITE,
+        ).full_clean(exclude={"created_by", "updated_by"})
+    with pytest.raises(ValidationError):
+        CourseCatalogCourseRelationship(
+            course=course_b, related_course=course_a,
+            kind=CourseCatalogCourseRelationship.Kind.PREREQUISITE,
+        ).full_clean(exclude={"created_by", "updated_by"})
+
+
+def test_archived_prerequisite_remains_linked(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="COURSE_ARCHIVED_DEP_TEST", name="Archived Dependency", organization_unit=college)
+    prerequisite = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="OLD101",
+        slug="old-101", title="Old Course", status=CatalogRecordStatus.ARCHIVED,
+    )
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="NEW101",
+        slug="new-101", title="New Course",
+    )
+    relationship = CourseCatalogCourseRelationship.objects.create(
+        course=course,
+        related_course=prerequisite,
+        kind=CourseCatalogCourseRelationship.Kind.PREREQUISITE,
+        notes="Required historically",
+    )
+    assert relationship.related_course.status == CatalogRecordStatus.ARCHIVED
+
+
+def test_assignment_mult_program_ects_and_classification_isolation(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="ASSIGN_TEST", name="Assignments", organization_unit=college)
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="SHARE201",
+        slug="shared-201", title="Shared 201", status=CatalogRecordStatus.PUBLISHED,
+    )
+    program_a = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="ASSIGNPA",
+        slug="assign-pa", title="Assignment A", academic_level="UNDERGRADUATE",
+    )
+    program_b = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="ASSIGNPB",
+        slug="assign-pb", title="Assignment B", academic_level="UNDERGRADUATE",
+    )
+    assignment_a = CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program_a, course=course,
+        curriculum_version=1, semester=1, ects="6.50",
+        classification="CORE",
+    )
+    assignment_b = CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program_b, course=course,
+        curriculum_version=1, semester=2, ects="3.25",
+        classification="ELECTIVE",
+    )
+    assignment_a.ects = "7.00"
+    assignment_a.save()
+    assignment_b.refresh_from_db()
+    assert str(assignment_a.ects) == "7.00"
+    assert str(assignment_b.ects) == "3.25"
+    assert assignment_a.classification == "CORE"
+    assert assignment_b.classification == "ELECTIVE"
+    assert CourseCatalogCourse.objects.filter(pk=course.pk).count() == 1
+
+
+def test_assignment_duplicate_published_and_invalid_ects(hierarchy):
+    root, college, department = hierarchy
+    site = Site.objects.create(code="ASSIGN_VALIDATE_TEST", name="Assignment Validation", organization_unit=college)
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="VALID201",
+        slug="valid-201", title="Valid 201", status=CatalogRecordStatus.PUBLISHED,
+    )
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="VALIDPA",
+        slug="valid-pa", title="Valid Program", academic_level="UNDERGRADUATE",
+    )
+    assignment = CourseCatalogCurriculumAssignment(
+        site=site, program=program, course=course,
+        curriculum_version=1, semester=1, ects="6.00",
+        classification="CORE",
+    )
+    assignment.full_clean(exclude={"created_by", "updated_by"})
+    assignment.save()
+    duplicate = CourseCatalogCurriculumAssignment(
+        site=site, program=program, course=course,
+        curriculum_version=1, semester=1, ects="9.00",
+        classification="ELECTIVE",
+    )
+    with pytest.raises(ValidationError):
+        duplicate.full_clean()
+
+    assignment.status = CatalogRecordStatus.PUBLISHED
+    assignment.save()
+    assignment.ects = "7.00"
+    with pytest.raises(ValidationError):
+        assignment.save()
+
+    assignment.refresh_from_db()
+    invalid = CourseCatalogCurriculumAssignment(
+        site=site, program=program, course=course,
+        curriculum_version=1, semester=2, ects="6.333",
+        classification="CORE", repeat_allowed=True,
+    )
+    with pytest.raises(ValidationError):
+        invalid.full_clean(exclude={"created_by", "updated_by"})
