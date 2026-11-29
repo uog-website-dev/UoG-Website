@@ -68,15 +68,16 @@ def can_edit_canonical_fields(site: Site, profile: StaffProfile) -> bool:
 
 
 def profiles_visible_for_site(site: Site):
-    """Profiles stewarded by this Site, plus org-scoped read visibility for affiliates."""
+    """Profiles stewarded by this Site, plus org-/affiliation-scoped read visibility."""
     scope = resolve_directory_organization_scope(site)
     org_ids = scope["organization_ids"] or []
     query = Q(home_site_id=site.pk)
     if org_ids:
         query |= Q(steward_organization_id__in=org_ids)
+        query |= Q(affiliations__organization_id__in=org_ids)
     return StaffProfile.objects.filter(query).select_related(
         "home_site", "steward_organization", "photo_asset",
-    )
+    ).distinct()
 
 
 def normalize_contact_visibility(value) -> dict[str, bool]:

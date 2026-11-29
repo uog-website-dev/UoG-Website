@@ -1254,3 +1254,13 @@ from apps.cms.event_update_models import (  # noqa: E402,F401
     UpdateSeverity,
     UpdateStatus,
 )
+from apps.cms.staff_profile_models import (  # noqa: E402,F401
+    StaffProfile,
+    StaffProfileCategory,
+    StaffProfileStatus,
+)
+from apps.cms.staff_affiliation_models import (  # noqa: E402,F401
+    StaffAffiliation,
+    StaffAffiliationType,
+    StaffAffiliationVisibility,
+)

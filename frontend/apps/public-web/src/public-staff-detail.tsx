@@ -66,9 +66,34 @@ export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfil
           <Typography variant="body2" color="text.secondary">
             {profile.category}
           </Typography>
+          {profile.affiliations?.length ? (
+            <Typography variant="body2" color="text.secondary">
+              {profile.affiliations
+                .map((row) => row.organization_name || row.organization_code || "Organization")
+                .join(" · ")}
+            </Typography>
+          ) : null}
         </Box>
       </Box>
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
+        {profile.affiliations?.length ? (
+          <Box>
+            <Typography component="dt" variant="subtitle2">
+              Affiliations
+            </Typography>
+            <Box component="dd" sx={{ m: 0 }}>
+              <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
+                {profile.affiliations.map((row) => (
+                  <li key={`${row.organization}-${row.sort_order}`}>
+                    {row.organization_name || row.organization_code}
+                    {row.position ? ` — ${row.position}` : ""}
+                    {row.is_primary ? " (primary)" : ""}
+                  </li>
+                ))}
+              </Stack>
+            </Box>
+          </Box>
+        ) : null}
         {profile.office_location ? (
           <Box>
             <Typography component="dt" variant="subtitle2">

@@ -29,6 +29,63 @@ export interface StaffContactVisibility {
   approved_external_links: boolean;
 }
 
+export type StaffAffiliationType =
+  | "PRIMARY_APPOINTMENT"
+  | "JOINT"
+  | "SECONDARY"
+  | "VISITING"
+  | "ADJUNCT"
+  | "RESEARCH"
+  | "OTHER";
+
+export type StaffAffiliationVisibility = "PUBLIC" | "HIDDEN";
+
+export interface StaffAffiliation {
+  id: string;
+  staff_profile: string;
+  organization: number;
+  organization_name?: string | null;
+  organization_code?: string | null;
+  is_primary: boolean;
+  position: string;
+  rank: string;
+  affiliation_type: StaffAffiliationType;
+  starts_on: string | null;
+  ends_on: string | null;
+  visibility: StaffAffiliationVisibility;
+  sort_order: number;
+  version?: number;
+  created_at?: string;
+  updated_at?: string;
+  can_manage?: boolean;
+}
+
+export interface PublicStaffAffiliation {
+  organization: number;
+  organization_name?: string | null;
+  organization_code?: string | null;
+  is_primary: boolean;
+  position?: string;
+  rank?: string;
+  affiliation_type: string;
+  sort_order: number;
+}
+
+export type StaffAffiliationInput = Partial<
+  Pick<
+    StaffAffiliation,
+    | "organization"
+    | "is_primary"
+    | "position"
+    | "rank"
+    | "affiliation_type"
+    | "starts_on"
+    | "ends_on"
+    | "visibility"
+    | "sort_order"
+  >
+>;
+
 export interface SiteStaffProfile {
   id: string;
   home_site: number;
@@ -50,6 +107,7 @@ export interface SiteStaffProfile {
   professional_website: string;
   approved_external_links: StaffExternalLink[];
   contact_visibility: StaffContactVisibility;
+  affiliations?: StaffAffiliation[];
   status: StaffProfileStatus;
   can_edit_canonical: boolean;
   duplicate_warnings?: StaffProfileDuplicateWarning[];
@@ -78,6 +136,7 @@ export interface PublicStaffProfile {
   office_location?: string;
   professional_website?: string;
   approved_external_links?: StaffExternalLink[];
+  affiliations?: PublicStaffAffiliation[];
 }
 
 export type SiteStaffProfileInput = Partial<

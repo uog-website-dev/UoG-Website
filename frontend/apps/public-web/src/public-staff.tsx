@@ -89,6 +89,11 @@ export function PublicStaffDirectoryPage() {
                     — {row.professional_title}
                   </Typography>
                 ) : null}
+                {row.affiliations?.length ? (
+                  <Typography component="span" color="text.secondary" sx={{ ml: 1 }}>
+                    ({row.affiliations.map((aff) => aff.organization_name || aff.organization_code).filter(Boolean).join(", ")})
+                  </Typography>
+                ) : null}
               </li>
             );
           })}

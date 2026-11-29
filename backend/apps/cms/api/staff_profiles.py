@@ -12,6 +12,11 @@ from rest_framework.views import APIView
 
 from apps.accounts.authentication import KeycloakBearerAuthentication
 from apps.cms.staff_profile_access import admin_staff_profile, load_site
+from apps.cms.staff_affiliation_domain import (
+    affiliations_for_profile,
+    public_affiliations_for_profile,
+    serialize_staff_affiliation,
+)
 from apps.cms.staff_profile_domain import (
     StaffProfileConflict,
     StaffProfilePreconditionRequired,
@@ -94,6 +99,17 @@ class StaffProfileSerializer(StrictFields, serializers.Serializer):
     preview = serializers.BooleanField(read_only=True, required=False)
 
 
+class PublicStaffAffiliationSerializer(serializers.Serializer):
+    organization = serializers.IntegerField()
+    organization_name = serializers.CharField(allow_null=True, required=False)
+    organization_code = serializers.CharField(allow_null=True, required=False)
+    is_primary = serializers.BooleanField()
+    position = serializers.CharField(required=False, allow_blank=True)
+    rank = serializers.CharField(required=False, allow_blank=True)
+    affiliation_type = serializers.CharField()
+    sort_order = serializers.IntegerField()
+
+
 class PublicStaffProfileSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     slug = serializers.SlugField()
@@ -108,6 +124,7 @@ class PublicStaffProfileSerializer(serializers.Serializer):
     office_location = serializers.CharField(required=False)
     professional_website = serializers.CharField(required=False)
     approved_external_links = StaffExternalLinkSerializer(many=True, required=False)
+    affiliations = PublicStaffAffiliationSerializer(many=True, required=False)
     home_site = serializers.IntegerField()
     home_site_code = serializers.CharField(allow_null=True, required=False)
 
@@ -169,6 +186,9 @@ def serialize_staff_profile(
         "created_at": profile.created_at,
         "updated_at": profile.updated_at,
     }
+    payload["affiliations"] = [
+        serialize_staff_affiliation(row) for row in affiliations_for_profile(profile)
+    ]
     if include_warnings:
         payload["duplicate_warnings"] = find_duplicate_warnings(profile)
     if preview:
@@ -176,7 +196,7 @@ def serialize_staff_profile(
     return payload
 
 
-def serialize_public_staff_profile(profile: StaffProfile) -> dict:
+def serialize_public_staff_profile(profile: StaffProfile, *, site=None) -> dict:
     """Public payload: omit non-public contact fields entirely (not null placeholders)."""
     payload = {
         "id": profile.pk,
@@ -187,6 +207,19 @@ def serialize_public_staff_profile(profile: StaffProfile) -> dict:
         "professional_title": profile.professional_title,
         "home_site": profile.home_site_id,
         "home_site_code": getattr(profile.home_site, "code", None),
+        "affiliations": [
+            {
+                "organization": row.organization_id,
+                "organization_name": getattr(row.organization, "name", None),
+                "organization_code": getattr(row.organization, "code", None),
+                "is_primary": row.is_primary,
+                "position": row.position,
+                "rank": row.rank,
+                "affiliation_type": row.affiliation_type,
+                "sort_order": row.sort_order,
+            }
+            for row in public_affiliations_for_profile(profile, site=site)
+        ],
     }
     if contact_is_public(profile, "photo") and profile.photo_asset_id:
         payload["photo_url"] = _photo_url(profile, public=True)

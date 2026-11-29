@@ -34,6 +34,7 @@ import { APP_BASE_PATH } from "@/base-path";
 import { staffAdminHref } from "@/sites/site-admin";
 import { useSiteAdmin } from "@/sites/site-admin-frame";
 import { SiteImageField } from "@/sites/site-image-field";
+import { SiteStaffAffiliationEditor } from "@/sites/site-staff-affiliation-editor";
 import { SiteStaffDirectoryNav } from "@/sites/site-staff-directory-nav";
 
 function unwrap<T>(result: { ok: true; data: T } | { ok: false; error: unknown }): T {
@@ -271,6 +272,12 @@ export function SiteStaffProfileEditorPage({
           label="Show photograph publicly"
         />
       </Box>
+
+      {mode !== "create" && profileId ? (
+        <SiteStaffAffiliationEditor siteId={siteId} profileId={profileId} readOnly={mode === "preview"} />
+      ) : mode === "create" ? (
+        <Alert severity="info">Save the draft profile first, then add Organization affiliations on the edit page.</Alert>
+      ) : null}
 
       <Box component="section" aria-labelledby="staff-contact-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 560 }}>
         <Typography id="staff-contact-form" variant="h6" component="h2">Professional contacts</Typography>
