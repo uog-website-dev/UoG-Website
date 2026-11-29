@@ -26,7 +26,7 @@ A Staff profile may hold multiple simultaneous roles when they do not violate ex
 
 ## Authorization and audit
 
-Requires authenticated Site Admin with Staff Directory module activation. Mutations are audited as `STAFF_LEADERSHIP_CREATED` / `UPDATED` / `DELETED` on `cms.staff_leadership_assignment`.
+Requires authenticated Site Admin with Staff Directory module activation. Mutations are audited as `STAFF_LEADERSHIP_CREATED` / `UPDATED` / `DELETED` on `cms.staff_leadership_assignment`. Leadership routes inherit the same profile-visibility guard as affiliations: a foreign published profile UUID alone is not enough to bootstrap a new cross-Site leadership relationship.
 
 ## Public listing
 

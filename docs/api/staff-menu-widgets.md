@@ -30,6 +30,6 @@ Optional validated configuration (server-side):
 - `limit` — 1–20 for these sources
 
 Public data: `GET /api/v1/site-context/widgets/?source=staff|leadership&…`  
-Module off → 404. Responses use `Cache-Control: public, max-age=0, must-revalidate` and `Vary: Host`. Changing Staff Directory `public_list_path` invalidates Site menu delivery caches.
+Module off → 404. Responses use `Cache-Control: public, max-age=0, must-revalidate` and `Vary: Host`. Staff/leadership widget sources reuse the same public eligibility rules as the directory APIs, so draft, private, hidden, expired, out-of-scope, and foreign-Site records are omitted. Changing Staff Directory `public_list_path` invalidates Site menu delivery caches.
 
 Migration `cms.0067_staff_loop_grid_source` updates the layout guard schema. See [staff-widget-proposal.md](../architecture/staff-widget-proposal.md).

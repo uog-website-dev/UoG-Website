@@ -93,8 +93,8 @@ def test_site_admin_assigns_dean_and_public_listing(client, oidc, owner, setting
     _site_admin_client(client, oidc, site)
     created = _create_profile(client, site, slug="dean-ada")
     profile_id = created.json()["id"]
-    published = _publish(client, site, profile_id, created["ETag"])
     _affiliate(client, site, profile_id, owner.pk)
+    published = _publish(client, site, profile_id, created["ETag"])
     assigned = _assign(
         client,
         site,
@@ -134,8 +134,8 @@ def test_department_head_scoped_and_multi_roles(client, oidc, owner, settings):
     _site_admin_client(client, oidc, site)
     created = _create_profile(client, site, slug="head-ada", full_name="Ada Head")
     profile_id = created.json()["id"]
-    _publish(client, site, profile_id, created["ETag"])
     _affiliate(client, site, profile_id, dept.pk)
+    _publish(client, site, profile_id, created["ETag"])
 
     head = _assign(client, site, profile_id, organization=dept.pk, role="DEPARTMENT_HEAD")
     assert head.status_code == 201, head.content
@@ -173,12 +173,12 @@ def test_expired_hidden_excluded_and_exclusive_conflict(client, oidc, owner, set
     _site_admin_client(client, oidc, site)
     first = _create_profile(client, site, slug="dean-one", full_name="Dean One")
     first_id = first.json()["id"]
-    _publish(client, site, first_id, first["ETag"])
     _affiliate(client, site, first_id, owner.pk)
+    _publish(client, site, first_id, first["ETag"])
     second = _create_profile(client, site, slug="dean-two", full_name="Dean Two", display_name="Dean Two")
     second_id = second.json()["id"]
-    _publish(client, site, second_id, second["ETag"])
     _affiliate(client, site, second_id, owner.pk)
+    _publish(client, site, second_id, second["ETag"])
 
     today = timezone.localdate()
     expired = _assign(
@@ -232,8 +232,8 @@ def test_cross_site_assignment_rejected(client, oidc, owner, settings):
     _site_admin_client(client, oidc, site)
     created = _create_profile(client, site, slug="cross-ada")
     profile_id = created.json()["id"]
-    _publish(client, site, profile_id, created["ETag"])
     _affiliate(client, site, profile_id, owner.pk)
+    _publish(client, site, profile_id, created["ETag"])
 
     rejected = _assign(client, site, profile_id, organization=other_org.pk, role="DEAN")
     assert rejected.status_code == 400, rejected.content

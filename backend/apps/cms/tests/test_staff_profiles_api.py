@@ -1,8 +1,9 @@
-"""Staff profile CRUD: stewardship, duplicates, concurrency, archive and RBAC."""
+"""Staff profile CRUD: stewardship, publication eligibility, concurrency, archive and RBAC."""
 import pytest
 from django.contrib.auth import get_user_model
 
 from apps.cms.staff_profile_models import StaffProfile, StaffProfileStatus
+from apps.organizations.models import OrganizationType, OrganizationUnit
 from apps.sites.models import Module, Site
 from apps.sites.services.modules import enable_module_for_site
 from tests.test_site_appearance_api import owner, _site_admin_client  # noqa: F401
@@ -12,6 +13,15 @@ pytestmark = pytest.mark.django_db
 
 def _enable_staff(site):
     enable_module_for_site(site.pk, Module.objects.get(code="STAFF_DIRECTORY").pk)
+
+
+def _dept(parent, code="STAFF-P-DEPT", name="Department"):
+    department_type, _ = OrganizationType.objects.get_or_create(
+        code="DEPARTMENT", defaults={"name": "Department"},
+    )
+    return OrganizationUnit.objects.create(
+        code=code, name=name, organization_type=department_type, parent=parent,
+    )
 
 
 def _create_draft(client, site, **fields):
@@ -81,6 +91,12 @@ def test_required_fields_and_slug_uniqueness(client, oidc, owner, settings):
     assert "slug" in second.json()["error"]["details"]
 
     etag = first["ETag"]
+    affiliation = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{first.json()['id']}/affiliations/",
+        {"organization": owner.pk, "is_primary": True, "visibility": "PUBLIC"},
+        content_type="application/json",
+    )
+    assert affiliation.status_code == 201, affiliation.content
     publish = client.post(
         f"/api/v1/sites/{site.pk}/staff-profiles/{first.json()['id']}/publish/",
         {},
@@ -105,7 +121,57 @@ def test_required_fields_and_slug_uniqueness(client, oidc, owner, settings):
     )
     assert blocked.status_code == 400
     details = blocked.json()["error"]["details"]
-    assert "full_name" in details or "professional_title" in details
+    assert "full_name" in details or "professional_title" in details or "status" in details
+
+
+def test_publish_requires_active_public_affiliation(client, oidc, owner, settings):
+    settings.DEBUG = True
+    settings.ORGANIZATIONS_DEV_WRITES_ENABLED = True
+    site = Site.objects.create(code="STAFF-P-PUB", name="Publish Site", organization_unit=owner)
+    _enable_staff(site)
+    _site_admin_client(client, oidc, site)
+    created = _create_draft(client, site, slug="requires-affiliation")
+
+    blocked = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{created.json()['id']}/publish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=created["ETag"],
+    )
+    assert blocked.status_code == 400, blocked.content
+    assert "status" in blocked.json()["error"]["details"]
+
+    department = _dept(owner)
+    hidden = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{created.json()['id']}/affiliations/",
+        {"organization": department.pk, "is_primary": True, "visibility": "HIDDEN"},
+        content_type="application/json",
+    )
+    assert hidden.status_code == 201, hidden.content
+    still_blocked = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{created.json()['id']}/publish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=created["ETag"],
+    )
+    assert still_blocked.status_code == 400
+    assert "status" in still_blocked.json()["error"]["details"]
+
+    visible = client.patch(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{created.json()['id']}/affiliations/{hidden.json()['id']}/",
+        {"visibility": "PUBLIC"},
+        content_type="application/json",
+        HTTP_IF_MATCH=hidden["ETag"],
+    )
+    assert visible.status_code == 200, visible.content
+    ok = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{created.json()['id']}/publish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=created["ETag"],
+    )
+    assert ok.status_code == 200, ok.content
+    assert ok.json()["status"] == "PUBLISHED"
 
 
 def test_list_supports_search_filters_and_pagination(client, oidc, owner, settings):
@@ -181,7 +247,20 @@ def test_non_steward_cannot_edit_canonical_fields(client, oidc, owner, settings)
     _site_admin_client(client, oidc, a)
     created = _create_draft(client, a, slug="stewarded")
     profile_id = created.json()["id"]
-    etag = created["ETag"]
+    affiliation = client.post(
+        f"/api/v1/sites/{a.pk}/staff-profiles/{profile_id}/affiliations/",
+        {"organization": owner.pk, "is_primary": True, "visibility": "PUBLIC"},
+        content_type="application/json",
+    )
+    assert affiliation.status_code == 201, affiliation.content
+    published = client.post(
+        f"/api/v1/sites/{a.pk}/staff-profiles/{profile_id}/publish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=created["ETag"],
+    )
+    assert published.status_code == 200, published.content
+    etag = published["ETag"]
 
     client.defaults.clear()
     _site_admin_client(client, oidc, b)
@@ -197,6 +276,13 @@ def test_non_steward_cannot_edit_canonical_fields(client, oidc, owner, settings)
     )
     assert denied.status_code == 403
     assert StaffProfile.objects.get(pk=profile_id).professional_title == "Professor"
+    denied_unpublish = client.post(
+        f"/api/v1/sites/{b.pk}/staff-profiles/{profile_id}/unpublish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=etag,
+    )
+    assert denied_unpublish.status_code == 403
 
 
 def test_optimistic_concurrency_conflict(client, oidc, owner, settings):
@@ -228,6 +314,71 @@ def test_optimistic_concurrency_conflict(client, oidc, owner, settings):
         content_type="application/json",
     )
     assert missing.status_code == 428
+
+
+def test_publish_rechecks_affiliation_state_after_concurrent_change(client, oidc, owner, settings):
+    settings.DEBUG = True
+    settings.ORGANIZATIONS_DEV_WRITES_ENABLED = True
+    site = Site.objects.create(code="STAFF-P-CONC", name="Concurrent Site", organization_unit=owner)
+    _enable_staff(site)
+    _site_admin_client(client, oidc, site)
+    created = _create_draft(client, site, slug="concurrent-publish")
+    profile_id = created.json()["id"]
+    affiliation = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/affiliations/",
+        {"organization": owner.pk, "is_primary": True, "visibility": "PUBLIC"},
+        content_type="application/json",
+    )
+    assert affiliation.status_code == 201, affiliation.content
+
+    ended = client.patch(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/affiliations/{affiliation.json()['id']}/",
+        {"ends_on": "2000-01-01", "is_primary": False},
+        content_type="application/json",
+        HTTP_IF_MATCH=affiliation["ETag"],
+    )
+    assert ended.status_code == 200, ended.content
+
+    blocked = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/publish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=created["ETag"],
+    )
+    assert blocked.status_code == 400, blocked.content
+    assert "status" in blocked.json()["error"]["details"]
+
+
+def test_steward_can_unpublish_back_to_draft(client, oidc, owner, settings):
+    settings.DEBUG = True
+    settings.ORGANIZATIONS_DEV_WRITES_ENABLED = True
+    site = Site.objects.create(code="STAFF-P-UNPUB", name="Unpublish Site", organization_unit=owner)
+    _enable_staff(site)
+    _site_admin_client(client, oidc, site)
+    created = _create_draft(client, site, slug="unpublish-me")
+    profile_id = created.json()["id"]
+    affiliation = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/affiliations/",
+        {"organization": owner.pk, "is_primary": True, "visibility": "PUBLIC"},
+        content_type="application/json",
+    )
+    assert affiliation.status_code == 201, affiliation.content
+    published = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/publish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=created["ETag"],
+    )
+    assert published.status_code == 200, published.content
+
+    unpublished = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/unpublish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=published["ETag"],
+    )
+    assert unpublished.status_code == 200, unpublished.content
+    assert unpublished.json()["status"] == "DRAFT"
 
 
 def test_institutional_identifier_unique_when_set(client, oidc, owner, settings):

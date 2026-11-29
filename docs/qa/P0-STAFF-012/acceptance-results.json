@@ -1,0 +1,27 @@
+{
+  "story": "P0-STAFF-012",
+  "title": "Staff publication visibility and stewardship controls",
+  "branch": "P0-STAFF-012",
+  "base": "P0-STAFF-011",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_steward_publish": "PASS — steward Site Admin can publish once canonical fields and a public active affiliation are present",
+    "AC02_invalid_publish_blocked": "PASS — publish rejects draft profiles without an eligible active public affiliation",
+    "AC03_draft_archived_hidden": "PASS — unpublish removes profile from public detail/list payloads while archived/draft remain non-public",
+    "AC04_non_steward_cannot_unpublish": "PASS — affiliated non-steward Site Admin receives 403 on canonical unpublish",
+    "AC05_affiliation_end_rechecked": "PASS — publish revalidates affiliation eligibility after concurrent affiliation changes",
+    "AC06_hidden_contacts_omitted": "PASS — private contact fields remain absent from public payloads and indexes",
+    "AC07_public_removal_cache_window": "PASS — public API returns 404/count=0 immediately after unpublish with no-store cache headers",
+    "AC08_audit_events": "PASS — create/publish/unpublish/archive lifecycle writes STAFF_PROFILE_* audit events",
+    "AC09_concurrency": "PASS — If-Match is required and stale canonical mutations return 412/428"
+  },
+  "tests": {
+    "backend": "pytest apps/cms/tests/test_staff_profiles_api.py apps/cms/tests/test_staff_profile_media.py"
+  },
+  "migration": "No new migration required; change hardens existing workflow and visibility rules",
+  "docs": [
+    "docs/api/site-staff-profiles.md",
+    "docs/api/public-staff-profiles.md",
+    "docs/api/openapi.yaml"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "story": "P0-STAFF-013",
+  "title": "Staff Directory authorization hardening",
+  "branch": "P0-STAFF-013",
+  "base": "P0-STAFF-012",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_non_site_admin_blocked": "PASS — editor/publisher/reviewer/viewer roles receive 403 on staff admin list/create",
+    "AC02_cross_site_no_steward_write": "PASS — non-steward Sites cannot canonically edit and cannot bootstrap foreign affiliation/leadership relations by direct profile UUID",
+    "AC03_direct_id_manipulation_blocked": "PASS — unrelated profile/affiliation/leadership UUIDs return 404 on nested routes",
+    "AC04_nested_bulk_permissions": "PASS — canonical nested endpoints and reorder paths continue to require steward/admin checks; affiliation/leadership stay scope-bound",
+    "AC05_unauthorized_media_research_rejected": "PASS — existing staff media/research tests still reject foreign media and non-steward canonical research writes",
+    "AC06_private_public_absence": "PASS — public API, widget, and directory regressions exclude draft/private/hidden/expired or out-of-scope records",
+    "AC07_module_disable_blocks": "PASS — disabled STAFF_DIRECTORY returns 403 for admin routes and 404 for public staff/leadership/widget routes",
+    "AC08_audit_records": "PASS — existing lifecycle/affiliation/leadership audit regressions remain green after hardening",
+    "AC09_security_matrix": "PASS — targeted security suite and broader staff regressions passed with no critical/high findings observed"
+  },
+  "tests": {
+    "backend_targeted": "pytest apps/cms/tests/test_staff_profiles_api.py apps/cms/tests/test_staff_profile_media.py apps/cms/tests/test_staff_authorization_security.py",
+    "backend_broader": "pytest apps/cms/tests/test_staff_affiliations.py apps/cms/tests/test_staff_credentials.py apps/cms/tests/test_staff_research.py apps/cms/tests/test_staff_leadership.py apps/cms/tests/test_public_staff_directory.py apps/cms/tests/test_staff_navigation_widgets.py apps/cms/tests/test_staff_directory_alphabet.py"
+  },
+  "migration": "No new migration required; change hardens visibility and authorization rules in existing staff workflows",
+  "docs": [
+    "docs/api/site-staff-profiles.md",
+    "docs/api/site-staff-affiliations.md",
+    "docs/api/site-staff-leadership.md",
+    "docs/api/staff-menu-widgets.md"
+  ]
+}

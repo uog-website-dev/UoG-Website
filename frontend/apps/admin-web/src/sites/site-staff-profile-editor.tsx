@@ -216,6 +216,22 @@ export function SiteStaffProfileEditorPage({
     toast.success("Staff profile archived.");
   }
 
+  async function unpublish() {
+    if (!profileId || !etag) return;
+    setBusy(true);
+    setError(null);
+    const result = await staffProfileWorkflow(siteId, profileId, "unpublish", etag);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setRecord(result.data.data);
+    setEtag(result.data.etag);
+    setValues(fromRecord(result.data.data));
+    toast.success("Staff profile moved back to draft.");
+  }
+
   return (
     <Stack spacing={3}>
       <SiteStaffDirectoryNav
@@ -436,6 +452,9 @@ export function SiteStaffProfileEditorPage({
         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
           <Button variant="contained" disabled={busy} onClick={() => void save(false)}>Save Draft</Button>
           <Button variant="outlined" disabled={busy} onClick={() => void save(true)}>Save and Publish</Button>
+          {mode === "edit" && record?.status === "PUBLISHED" ? (
+            <Button disabled={busy || !etag} onClick={() => void unpublish()}>Unpublish</Button>
+          ) : null}
           {mode === "edit" && record?.status !== "ARCHIVED" ? (
             <Button color="warning" disabled={busy || !etag} onClick={() => void archive()}>Archive</Button>
           ) : null}
