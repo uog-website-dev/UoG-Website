@@ -52,6 +52,9 @@ CANONICAL_STAFF_PROFILE_FIELDS = (
     "professional_website",
     "approved_external_links",
     "contact_visibility",
+    "biography",
+    "teaching_interests",
+    "responsibilities",
 )
 
 
@@ -105,6 +108,9 @@ class StaffProfile(models.Model):
         blank=True,
         help_text="Per-field public visibility flags for photo and contact details.",
     )
+    biography = models.TextField(blank=True, default="")
+    teaching_interests = models.TextField(blank=True, default="")
+    responsibilities = models.TextField(blank=True, default="")
     status = models.CharField(
         max_length=12,
         choices=StaffProfileStatus.choices,

@@ -11,6 +11,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Avatar from "@mui/material/Avatar";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -35,7 +36,13 @@ import { staffAdminHref } from "@/sites/site-admin";
 import { useSiteAdmin } from "@/sites/site-admin-frame";
 import { SiteImageField } from "@/sites/site-image-field";
 import { SiteStaffAffiliationEditor } from "@/sites/site-staff-affiliation-editor";
+import { SiteStaffCredentialEditor } from "@/sites/site-staff-credential-editor";
 import { SiteStaffDirectoryNav } from "@/sites/site-staff-directory-nav";
+
+const SharedRichTextEditor = dynamic(
+  () => import("@/sites/rich-text-editor").then((module) => module.RichTextEditor),
+  { ssr: false },
+);
 
 function unwrap<T>(result: { ok: true; data: T } | { ok: false; error: unknown }): T {
   if (!result.ok) throw result.error;
@@ -67,6 +74,9 @@ function fromRecord(data: SiteStaffProfile): SiteStaffProfileInput {
     professional_website: data.professional_website,
     approved_external_links: data.approved_external_links ?? [],
     contact_visibility: data.contact_visibility ?? defaultStaffContactVisibility(),
+    biography: data.biography ?? "",
+    teaching_interests: data.teaching_interests ?? "",
+    responsibilities: data.responsibilities ?? "",
   };
 }
 
@@ -277,6 +287,59 @@ export function SiteStaffProfileEditorPage({
         <SiteStaffAffiliationEditor siteId={siteId} profileId={profileId} readOnly={mode === "preview"} />
       ) : mode === "create" ? (
         <Alert severity="info">Save the draft profile first, then add Organization affiliations on the edit page.</Alert>
+      ) : null}
+
+      <Box component="section" aria-labelledby="staff-biography-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
+        <Typography id="staff-biography-form" variant="h6" component="h2">Biography and background</Typography>
+        {!readOnly ? (
+          <>
+            <SharedRichTextEditor
+              label="Biography"
+              value={values.biography ?? ""}
+              onChange={(html) => set("biography", html)}
+              onSave={() => undefined}
+              disabled={busy || readOnly}
+              error={fields.biography?.[0] ?? ""}
+              placeholder="Professional biography…"
+            />
+            <SharedRichTextEditor
+              label="Teaching interests"
+              value={values.teaching_interests ?? ""}
+              onChange={(html) => set("teaching_interests", html)}
+              onSave={() => undefined}
+              disabled={busy || readOnly}
+              error={fields.teaching_interests?.[0] ?? ""}
+              placeholder="Optional teaching interests…"
+            />
+            <SharedRichTextEditor
+              label="Responsibilities"
+              value={values.responsibilities ?? ""}
+              onChange={(html) => set("responsibilities", html)}
+              onSave={() => undefined}
+              disabled={busy || readOnly}
+              error={fields.responsibilities?.[0] ?? ""}
+              placeholder="Optional responsibilities…"
+            />
+            <Typography variant="caption" color="text.secondary">
+              HTML is sanitized on save. Empty sections are omitted from the public profile.
+            </Typography>
+          </>
+        ) : (
+          <>
+            {values.biography ? <Box dangerouslySetInnerHTML={{ __html: values.biography }} /> : null}
+            {values.teaching_interests ? <Box dangerouslySetInnerHTML={{ __html: values.teaching_interests }} /> : null}
+            {values.responsibilities ? <Box dangerouslySetInnerHTML={{ __html: values.responsibilities }} /> : null}
+          </>
+        )}
+      </Box>
+
+      {mode !== "create" && profileId ? (
+        <SiteStaffCredentialEditor
+          siteId={siteId}
+          profileId={profileId}
+          canEdit={Boolean(record?.can_edit_canonical)}
+          readOnly={mode === "preview"}
+        />
       ) : null}
 
       <Box component="section" aria-labelledby="staff-contact-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 560 }}>

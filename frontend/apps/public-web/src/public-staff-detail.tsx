@@ -75,6 +75,70 @@ export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfil
           ) : null}
         </Box>
       </Box>
+      {profile.biography ? (
+        <Box component="section" aria-labelledby="staff-biography-heading">
+          <Typography id="staff-biography-heading" component="h2" variant="h6">
+            Biography
+          </Typography>
+          <Box component="div" dangerouslySetInnerHTML={{ __html: profile.biography }} />
+        </Box>
+      ) : null}
+      {profile.teaching_interests ? (
+        <Box component="section" aria-labelledby="staff-teaching-heading">
+          <Typography id="staff-teaching-heading" component="h2" variant="h6">
+            Teaching interests
+          </Typography>
+          <Box component="div" dangerouslySetInnerHTML={{ __html: profile.teaching_interests }} />
+        </Box>
+      ) : null}
+      {profile.responsibilities ? (
+        <Box component="section" aria-labelledby="staff-responsibilities-heading">
+          <Typography id="staff-responsibilities-heading" component="h2" variant="h6">
+            Responsibilities
+          </Typography>
+          <Box component="div" dangerouslySetInnerHTML={{ __html: profile.responsibilities }} />
+        </Box>
+      ) : null}
+      {profile.qualifications?.length ? (
+        <Box component="section" aria-labelledby="staff-qualifications-heading">
+          <Typography id="staff-qualifications-heading" component="h2" variant="h6">
+            Qualifications
+          </Typography>
+          <Stack component="ol" spacing={0.5} sx={{ m: 0, pl: 2 }}>
+            {profile.qualifications.map((row, index) => (
+              <li key={`${row.degree}-${row.sort_order}-${index}`}>
+                <Typography component="span" fontWeight={600}>{row.degree}</Typography>
+                {row.field ? ` — ${row.field}` : ""}
+                {(row.institution || row.year_completed) ? (
+                  <Typography component="span" color="text.secondary">
+                    {` (${[row.institution, row.year_completed].filter(Boolean).join(", ")})`}
+                  </Typography>
+                ) : null}
+              </li>
+            ))}
+          </Stack>
+        </Box>
+      ) : null}
+      {profile.experiences?.length ? (
+        <Box component="section" aria-labelledby="staff-experience-heading">
+          <Typography id="staff-experience-heading" component="h2" variant="h6">
+            Experience
+          </Typography>
+          <Stack component="ol" spacing={0.5} sx={{ m: 0, pl: 2 }}>
+            {profile.experiences.map((row, index) => (
+              <li key={`${row.employer}-${row.sort_order}-${index}`}>
+                <Typography component="span" fontWeight={600}>{row.role_title || row.employer}</Typography>
+                {row.role_title && row.employer ? ` — ${row.employer}` : ""}
+                {(row.starts_on || row.ends_on) ? (
+                  <Typography component="span" color="text.secondary">
+                    {` (${[row.starts_on, row.ends_on || "present"].filter(Boolean).join(" – ")})`}
+                  </Typography>
+                ) : null}
+              </li>
+            ))}
+          </Stack>
+        </Box>
+      ) : null}
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
         {profile.affiliations?.length ? (
           <Box>
