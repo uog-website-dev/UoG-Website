@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.db.models import Prefetch, Q
+from django.db.models import Count, Prefetch, Q
 
 from apps.cms.staff_affiliation_domain import (
     authorized_organization_ids_for_site,
@@ -11,6 +11,7 @@ from apps.cms.staff_affiliation_domain import (
     public_active_affiliation_q,
 )
 from apps.cms.staff_affiliation_models import StaffAffiliation
+from apps.cms.staff_directory_names import parse_directory_letter
 from apps.cms.staff_profile_models import StaffProfileCategory
 from apps.cms.staff_research_models import StaffProfileKeyword
 from apps.organizations.models import OrganizationUnit
@@ -21,6 +22,9 @@ from apps.sites.staff import (
     public_staff_directory_settings_payload,
     resolve_directory_organization_scope,
 )
+
+LATIN_ALPHABET = tuple(chr(code) for code in range(ord("A"), ord("Z") + 1))
+
 
 # Query keys that must never widen Host Site scope (ignored if supplied).
 SCOPE_OVERRIDE_PARAMS = frozenset({
@@ -117,6 +121,10 @@ def apply_public_staff_filters(site: Site, queryset, params) -> Any:
             | Q(keyword_links__keyword__label__icontains=search)
         )
 
+    letter = parse_directory_letter(params.get("letter"))
+    if letter is not None:
+        queryset = queryset.filter(directory_letter=letter)
+
     return queryset.distinct()
 
 
@@ -126,15 +134,16 @@ def _descendant_ids_including_self(org_id: int) -> set[int]:
 
 
 def apply_public_staff_sort(queryset, *, sort: str):
+    # Stable secondary sort is always canonical profile id.
     if sort == StaffDirectorySort.NAME_DESC:
-        return queryset.order_by("-full_name", "-id")
+        return queryset.order_by("-directory_sort_key", "-id")
     if sort == StaffDirectorySort.TITLE_ASC:
-        return queryset.order_by("professional_title", "full_name", "id")
+        return queryset.order_by("professional_title", "directory_sort_key", "id")
     if sort == StaffDirectorySort.DEPARTMENT_ASC:
         return queryset.order_by(
-            "affiliations__organization__name", "full_name", "id",
+            "affiliations__organization__name", "directory_sort_key", "id",
         ).distinct()
-    return queryset.order_by("full_name", "id")
+    return queryset.order_by("directory_sort_key", "id")
 
 
 def prefetch_public_staff(queryset, *, site: Site):
@@ -154,18 +163,49 @@ def prefetch_public_staff(queryset, *, site: Site):
     )
 
 
-def public_staff_directory_queryset(site: Site, params) -> Any:
+def public_staff_directory_base_queryset(site: Site, params, *, apply_letter: bool = True) -> Any:
     settings_values = directory_settings_for_site(site)
     sort = (params.get("sort") or "").strip() or settings_values.get("default_sort") or StaffDirectorySort.NAME_ASC
     if sort not in StaffDirectorySort.values:
         sort = StaffDirectorySort.NAME_ASC
     rows = profiles_public_for_site(site)
-    rows = apply_public_staff_filters(site, rows, params)
-    rows = apply_public_staff_sort(rows, sort=sort)
+    filter_params = params
+    if not apply_letter:
+        filter_params = params.copy()
+        filter_params.pop("letter", None)
+    rows = apply_public_staff_filters(site, rows, filter_params)
+    return apply_public_staff_sort(rows, sort=sort)
+
+
+def public_staff_directory_queryset(site: Site, params, *, apply_letter: bool = True) -> Any:
+    rows = public_staff_directory_base_queryset(site, params, apply_letter=apply_letter)
     return prefetch_public_staff(rows, site=site)
 
 
-def public_staff_filter_facets(site: Site) -> dict[str, Any]:
+def letter_facets_for_queryset(queryset) -> list[dict[str, Any]]:
+    """Eligible Latin A–Z availability/counts; never includes out-of-scope profiles."""
+    # Distinct profile ids already applied by callers; aggregate on denormalized letter.
+    counts = {
+        row["directory_letter"]: row["total"]
+        for row in (
+            queryset.order_by()
+            .exclude(directory_letter="")
+            .values("directory_letter")
+            .annotate(total=Count("id", distinct=True))
+        )
+    }
+    return [
+        {
+            "value": letter,
+            "label": letter,
+            "available": letter in counts,
+            "count": int(counts.get(letter, 0)),
+        }
+        for letter in LATIN_ALPHABET
+    ]
+
+
+def public_staff_filter_facets(site: Site, *, letter_queryset=None) -> dict[str, Any]:
     """Allowed filter choices for the Host Site scope (never client-widened)."""
     scope = resolve_directory_organization_scope(site)
     org_ids = list(scope.get("organization_ids") or [])
@@ -205,6 +245,10 @@ def public_staff_filter_facets(site: Site) -> dict[str, Any]:
         .values_list("keyword__label", flat=True)
         .distinct()[:100]
     ) if org_ids else []
+    letters = letter_facets_for_queryset(letter_queryset) if letter_queryset is not None else [
+        {"value": letter, "label": letter, "available": False, "count": 0}
+        for letter in LATIN_ALPHABET
+    ]
     return {
         "categories": [{"value": value, "label": label} for value, label in StaffProfileCategory.choices],
         "colleges": colleges,
@@ -212,6 +256,7 @@ def public_staff_filter_facets(site: Site) -> dict[str, Any]:
         "ranks": [{"value": rank, "label": rank} for rank in ranks],
         "specializations": [{"value": label, "label": label} for label in specializations],
         "sorts": [{"value": value, "label": label} for value, label in StaffDirectorySort.choices],
+        "letters": letters,
         "scope_mode": scope.get("mode"),
     }
 

@@ -1,0 +1,26 @@
+{
+  "story": "P0-STAFF-008",
+  "title": "Alphabetical public Staff Directory browsing",
+  "branch": "P0-STAFF-008",
+  "base": "P0-STAFF-007",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_all": "PASS — letter omitted returns full eligible directory",
+    "AC02_a_and_b": "PASS — letter=A/B filter matching display names",
+    "AC03_combined_filters": "PASS — letter + search + department",
+    "AC04_page_reset": "PASS — UI navigate resets page when letter changes",
+    "AC05_url_state": "PASS — letter persisted in query string with other filters",
+    "AC06_scope_privacy": "PASS — letter counts from eligible queryset only",
+    "AC07_empty_letter": "PASS — letter=Z returns empty results + UI empty state",
+    "AC08_unicode_honorifics": "PASS — test_directory_name_normalization_honorifics_and_unicode",
+    "AC09_keyboard_mobile": "PASS — A–Z nav buttons with aria-label/current; wrap/scroll styles"
+  },
+  "tests": {
+    "backend": "pytest apps/cms/tests/test_staff_directory_alphabet.py"
+  },
+  "migration": "cms.0064_staff_directory_alphabet",
+  "docs": [
+    "docs/api/public-staff-directory.md",
+    "docs/api/openapi.yaml"
+  ]
+}

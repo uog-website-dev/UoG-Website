@@ -16,9 +16,11 @@ from apps.cms.staff_directory_public import (
     SCOPE_OVERRIDE_PARAMS,
     default_page_size_for_site,
     directory_settings_for_site,
+    public_staff_directory_base_queryset,
     public_staff_directory_queryset,
     public_staff_filter_facets,
 )
+from apps.cms.staff_directory_names import parse_directory_letter
 from apps.cms.staff_profile_access import public_staff_profile
 from apps.cms.staff_profile_models import StaffProfileCategory
 from apps.sites.models.staff_directory_settings import StaffDirectorySort
@@ -68,6 +70,14 @@ class PublicSiteStaffProfiles(APIView):
             OpenApiParameter("organization", int, description="Organization id within Host Site scope."),
             OpenApiParameter("rank", str),
             OpenApiParameter("specialization", str, description="Research keyword / specialization label."),
+            OpenApiParameter(
+                "letter",
+                str,
+                description=(
+                    "Latin A–Z initial of the normalized public display name. "
+                    "Omit or use 'all' for the full eligible directory."
+                ),
+            ),
             OpenApiParameter("sort", str, enum=StaffDirectorySort.values),
             OpenApiParameter("page", int),
             OpenApiParameter("page_size", int),
@@ -76,7 +86,9 @@ class PublicSiteStaffProfiles(APIView):
             "Published Staff profiles for the Host-resolved Site. Scope is determined only from "
             "the trusted hostname and mapped Organizations (plus approved University Main "
             "aggregation). Client Site/Organization override query parameters are ignored. "
-            "Results are deduplicated by canonical Staff profile id before pagination."
+            "Results are deduplicated by canonical Staff profile id before pagination. "
+            "Alphabetical browsing uses normalized display names (honorifics stripped); "
+            "non-Latin initials appear under All only."
         ),
     )
     def get(self, request):
@@ -87,17 +99,23 @@ class PublicSiteStaffProfiles(APIView):
         params = request.query_params.copy()
         for key in SCOPE_OVERRIDE_PARAMS:
             params.pop(key, None)
+        # Normalize invalid letter values to All before querying.
+        if "letter" in params and parse_directory_letter(params.get("letter")) is None:
+            params.pop("letter", None)
 
+        # Letter availability/counts use the same eligible filters without the letter itself.
+        facet_rows = public_staff_directory_base_queryset(site, params, apply_letter=False)
         rows = public_staff_directory_queryset(site, params)
+
         paginator = PublicStaffPagination(default_size=default_page_size_for_site(site))
         page = paginator.paginate_queryset(rows, request, view=self)
         payload = paginator.get_paginated_response([
             serialize_public_staff_profile(row, site=site) for row in page
         ])
-        # Attach filter facets and public settings for the UI (same Host scope).
         data = payload.data
-        data["filters"] = public_staff_filter_facets(site)
+        data["filters"] = public_staff_filter_facets(site, letter_queryset=facet_rows)
         data["settings"] = directory_settings_for_site(site)
+        data["letter"] = parse_directory_letter(request.query_params.get("letter"))
         return Response(data)
 
 

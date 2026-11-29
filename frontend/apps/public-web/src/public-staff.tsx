@@ -20,6 +20,8 @@ import { usePublicBreadcrumbTitle } from "@/public-menus";
 
 type FilterOption = { id?: number; value?: string; label?: string; name?: string; code?: string };
 
+type LetterOption = { value: string; label: string; available?: boolean; count?: number };
+
 type StaffFilters = {
   categories: FilterOption[];
   colleges: FilterOption[];
@@ -27,6 +29,7 @@ type StaffFilters = {
   ranks: FilterOption[];
   specializations: FilterOption[];
   sorts: FilterOption[];
+  letters?: LetterOption[];
   scope_mode?: string;
 };
 
@@ -37,7 +40,10 @@ type StaffListResponse = {
   results: PublicStaffProfile[];
   filters?: StaffFilters;
   settings?: SiteStaffDirectorySettings;
+  letter?: string | null;
 };
+
+const LATIN_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
 function isStaffList(value: unknown): value is StaffListResponse {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -80,6 +86,8 @@ export function PublicStaffDirectoryPage() {
   const rank = searchParams.get("rank") ?? "";
   const specialization = searchParams.get("specialization") ?? "";
   const sort = searchParams.get("sort") ?? "";
+  const rawLetter = (searchParams.get("letter") ?? "").trim().toUpperCase();
+  const letter = rawLetter.length === 1 && LATIN_LETTERS.includes(rawLetter) ? rawLetter : "";
   const page = searchParams.get("page") ?? "1";
   const pageSize = searchParams.get("page_size") ?? "";
 
@@ -92,7 +100,7 @@ export function PublicStaffDirectoryPage() {
   const [draftSort, setDraftSort] = useState(sort);
 
   const identity = JSON.stringify([
-    search, category, college, department, rank, specialization, sort, page, pageSize, attempt, site.id,
+    search, category, college, department, rank, specialization, sort, letter, page, pageSize, attempt, site.id,
   ]);
   const [view, setView] = useState<{
     key: string;
@@ -131,6 +139,7 @@ export function PublicStaffDirectoryPage() {
         if (rank) params.set("rank", rank);
         if (specialization) params.set("specialization", specialization);
         if (sort) params.set("sort", sort);
+        if (letter) params.set("letter", letter);
         if (page && page !== "1") params.set("page", page);
         if (pageSize) params.set("page_size", pageSize);
         const response = await fetch(`/api/v1/site-context/staff/?${params}`, {
@@ -163,7 +172,7 @@ export function PublicStaffDirectoryPage() {
       cancelled = true;
       controller.abort();
     };
-  }, [identity, site, search, category, college, department, rank, specialization, sort, page, pageSize]);
+  }, [identity, site, search, category, college, department, rank, specialization, sort, letter, page, pageSize]);
 
   const settings = useMemo(
     () => staffDirectorySettingsFrom(current?.data?.settings) ?? defaultSiteStaffDirectorySettings(),
@@ -185,6 +194,7 @@ export function PublicStaffDirectoryPage() {
     rank?: string;
     specialization?: string;
     sort?: string;
+    letter?: string;
     page?: number;
     clear?: boolean;
   }) {
@@ -198,6 +208,7 @@ export function PublicStaffDirectoryPage() {
       const nextRank = next.rank ?? rank;
       const nextSpecialization = next.specialization ?? specialization;
       const nextSort = next.sort ?? sort;
+      const nextLetter = next.letter === undefined ? letter : next.letter;
       if (nextSearch.trim()) params.set("search", nextSearch.trim());
       if (nextCategory) params.set("category", nextCategory);
       if (nextCollege) params.set("college", nextCollege);
@@ -205,7 +216,9 @@ export function PublicStaffDirectoryPage() {
       if (nextRank) params.set("rank", nextRank);
       if (nextSpecialization) params.set("specialization", nextSpecialization);
       if (nextSort) params.set("sort", nextSort);
+      if (nextLetter) params.set("letter", nextLetter);
       if (pageSize) params.set("page_size", pageSize);
+      // Letter/filter changes always reset to page 1 unless page is explicitly provided.
       const nextPage = next.page ?? 1;
       if (nextPage > 1) params.set("page", String(nextPage));
     }
@@ -223,11 +236,12 @@ export function PublicStaffDirectoryPage() {
       rank: draftRank,
       specialization: draftSpecialization,
       sort: draftSort,
+      letter,
       page: 1,
     });
   }
 
-  const hasFilters = Boolean(search || category || college || department || rank || specialization || sort);
+  const hasFilters = Boolean(search || category || college || department || rank || specialization || sort || letter);
 
   return (
     <Box
@@ -246,6 +260,51 @@ export function PublicStaffDirectoryPage() {
       >
         Staff Directory
       </Typography>
+
+      <Box
+        component="nav"
+        aria-label="Alphabetical staff index"
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 0.75,
+          alignItems: "center",
+          overflowX: { xs: "auto", sm: "visible" },
+          pb: { xs: 0.5, sm: 0 },
+          maxWidth: "100%",
+        }}
+      >
+        <Button
+          size="small"
+          variant={letter ? "outlined" : "contained"}
+          aria-current={!letter ? "true" : undefined}
+          onClick={() => navigate({ letter: "", page: 1 })}
+        >
+          All
+        </Button>
+        {(filters?.letters?.length ? filters.letters : LATIN_LETTERS.map((value) => ({ value, label: value, available: true }))).map((row) => {
+          const selected = letter === row.value;
+          const available = row.available !== false;
+          return (
+            <Button
+              key={row.value}
+              size="small"
+              variant={selected ? "contained" : "outlined"}
+              aria-current={selected ? "true" : undefined}
+              aria-label={
+                available
+                  ? `Staff whose names start with ${row.value}${typeof row.count === "number" ? `, ${row.count}` : ""}`
+                  : `No staff whose names start with ${row.value}`
+              }
+              disabled={!available && !selected}
+              onClick={() => navigate({ letter: row.value, page: 1 })}
+              sx={{ minWidth: 36 }}
+            >
+              {row.label || row.value}
+            </Button>
+          );
+        })}
+      </Box>
 
       <Box
         component="form"
@@ -343,9 +402,11 @@ export function PublicStaffDirectoryPage() {
         <>
           {data.count === 0 ? (
             <Typography role="status">
-              {hasFilters
-                ? "No staff match these filters. Clear filters or try a different search."
-                : "No published staff profiles are available."}
+              {letter
+                ? `No staff whose names start with “${letter}” match the current filters.`
+                : hasFilters
+                  ? "No staff match these filters. Clear filters or try a different search."
+                  : "No published staff profiles are available."}
             </Typography>
           ) : (
             <Box
@@ -420,13 +481,13 @@ export function PublicStaffDirectoryPage() {
               aria-label="Staff directory pagination"
               sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}
             >
-              <Button disabled={!data.previous} onClick={() => navigate({ page: pageNumber - 1, search, category, college, department, rank, specialization, sort })}>
+              <Button disabled={!data.previous} onClick={() => navigate({ page: pageNumber - 1, search, category, college, department, rank, specialization, sort, letter })}>
                 Previous page
               </Button>
               <Typography role="status">
                 Page {pageNumber} of {totalPages} · {data.count} staff
               </Typography>
-              <Button disabled={!data.next} onClick={() => navigate({ page: pageNumber + 1, search, category, college, department, rank, specialization, sort })}>
+              <Button disabled={!data.next} onClick={() => navigate({ page: pageNumber + 1, search, category, college, department, rank, specialization, sort, letter })}>
                 Next page
               </Button>
             </Box>
