@@ -142,7 +142,7 @@ function targetError(kind: MenuItemKind, value: string, targets: MenuTargets, la
     return targets.pages.some((row) => row.id === value) ? null : "Choose a Page from this Site.";
   }
   if (!targets.postsAvailable) return "Posts are not available for this Site.";
-  if (kind === "news" || kind === "staff") return null;
+  if (kind === "news") return null;
   if (kind === "category") return (targets.categories ?? []).some(row => row.id === value) ? null : "Choose a published category from this Site.";
   return targets.posts.some((row) => row.id === value) ? null : "Choose a Post from this Site.";
 }

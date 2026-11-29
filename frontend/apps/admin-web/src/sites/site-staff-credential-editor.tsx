@@ -1,5 +1,6 @@
 "use client";
 
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
@@ -8,7 +9,8 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
 
 import type { StaffExperience, StaffExperienceInput, StaffQualification, StaffQualificationInput } from "@uog/types";
-import { FormErrorSummary, fieldErrorsFrom, useToast } from "@uog/ui";
+import { FormErrorSummary, useToast } from "@uog/ui";
+import { staffErrorMessage, staffFieldErrors } from "@/sites/staff-error";
 import {
   createStaffExperience,
   createStaffQualification,
@@ -49,7 +51,8 @@ export function SiteStaffCredentialEditor({
   const [expDraft, setExpDraft] = useState<StaffExperienceInput>({ employer: "", role_title: "", starts_on: null, ends_on: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const fields = fieldErrorsFrom(error);
+  const fields = staffFieldErrors(error);
+  const errorMessage = staffErrorMessage(error);
 
   async function reload() {
     const [quals, exps] = await Promise.all([
@@ -170,7 +173,8 @@ export function SiteStaffCredentialEditor({
 
   return (
     <Stack spacing={3}>
-      {error ? <FormErrorSummary error={error} /> : null}
+      {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
+      <FormErrorSummary errors={fields} />
       {!canEdit ? (
         <Typography color="text.secondary" variant="body2">
           Only the stewarding Site may change qualifications and experience.
@@ -204,10 +208,10 @@ export function SiteStaffCredentialEditor({
         </Stack>
         {!disabled ? (
           <Stack spacing={1}>
-            <TextField label="Degree / credential" value={qualDraft.degree ?? ""} onChange={(e) => setQualDraft((p) => ({ ...p, degree: e.target.value }))} error={Boolean(fields.degree)} helperText={fields.degree?.[0]} disabled={busy} fullWidth required />
+            <TextField label="Degree / credential" value={qualDraft.degree ?? ""} onChange={(e) => setQualDraft((p) => ({ ...p, degree: e.target.value }))} error={Boolean(fields.degree)} helperText={fields.degree} disabled={busy} fullWidth required />
             <TextField label="Field of study" value={qualDraft.field ?? ""} onChange={(e) => setQualDraft((p) => ({ ...p, field: e.target.value }))} disabled={busy} fullWidth />
             <TextField label="Institution" value={qualDraft.institution ?? ""} onChange={(e) => setQualDraft((p) => ({ ...p, institution: e.target.value }))} disabled={busy} fullWidth />
-            <TextField label="Completion year" type="number" value={qualDraft.year_completed ?? ""} onChange={(e) => setQualDraft((p) => ({ ...p, year_completed: e.target.value ? Number(e.target.value) : null }))} error={Boolean(fields.year_completed)} helperText={fields.year_completed?.[0]} disabled={busy} fullWidth />
+            <TextField label="Completion year" type="number" value={qualDraft.year_completed ?? ""} onChange={(e) => setQualDraft((p) => ({ ...p, year_completed: e.target.value ? Number(e.target.value) : null }))} error={Boolean(fields.year_completed)} helperText={fields.year_completed} disabled={busy} fullWidth />
             <TextField label="Verification note" value={qualDraft.verification_note ?? ""} onChange={(e) => setQualDraft((p) => ({ ...p, verification_note: e.target.value }))} disabled={busy} fullWidth />
             <Button variant="outlined" disabled={busy || !(qualDraft.degree || "").trim()} onClick={() => void addQualification()}>Add qualification</Button>
           </Stack>
@@ -240,10 +244,10 @@ export function SiteStaffCredentialEditor({
         </Stack>
         {!disabled ? (
           <Stack spacing={1}>
-            <TextField label="Employer" value={expDraft.employer ?? ""} onChange={(e) => setExpDraft((p) => ({ ...p, employer: e.target.value }))} error={Boolean(fields.employer)} helperText={fields.employer?.[0]} disabled={busy} fullWidth required />
+            <TextField label="Employer" value={expDraft.employer ?? ""} onChange={(e) => setExpDraft((p) => ({ ...p, employer: e.target.value }))} error={Boolean(fields.employer)} helperText={fields.employer} disabled={busy} fullWidth required />
             <TextField label="Role" value={expDraft.role_title ?? ""} onChange={(e) => setExpDraft((p) => ({ ...p, role_title: e.target.value }))} disabled={busy} fullWidth />
             <TextField label="Start date" type="date" InputLabelProps={{ shrink: true }} value={expDraft.starts_on ?? ""} onChange={(e) => setExpDraft((p) => ({ ...p, starts_on: e.target.value || null }))} error={Boolean(fields.starts_on)} disabled={busy} fullWidth />
-            <TextField label="End date" type="date" InputLabelProps={{ shrink: true }} value={expDraft.ends_on ?? ""} onChange={(e) => setExpDraft((p) => ({ ...p, ends_on: e.target.value || null }))} error={Boolean(fields.ends_on)} helperText={fields.ends_on?.[0]} disabled={busy} fullWidth />
+            <TextField label="End date" type="date" InputLabelProps={{ shrink: true }} value={expDraft.ends_on ?? ""} onChange={(e) => setExpDraft((p) => ({ ...p, ends_on: e.target.value || null }))} error={Boolean(fields.ends_on)} helperText={fields.ends_on} disabled={busy} fullWidth />
             <Button variant="outlined" disabled={busy || !(expDraft.employer || "").trim()} onClick={() => void addExperience()}>Add experience</Button>
           </Stack>
         ) : null}

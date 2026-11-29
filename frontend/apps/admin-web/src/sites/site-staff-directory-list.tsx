@@ -12,6 +12,7 @@ import { useState } from "react";
 
 import type { SiteStaffProfile } from "@uog/types";
 import { FormErrorSummary, useToast } from "@uog/ui";
+import { staffErrorMessage, staffFieldErrors } from "@/sites/staff-error";
 import { listSiteStaffProfiles, staffProfileWorkflow } from "@/app/sites/staff-profile-actions";
 import { useSiteQuery } from "@/data/query-cache";
 import { staffAdminHref } from "@/sites/site-admin";
@@ -69,11 +70,14 @@ export function SiteStaffDirectoryList() {
 
   const rows = listed.data?.results ?? [];
   const count = listed.data?.count ?? 0;
+  const fields = staffFieldErrors(error);
+  const errorMessage = staffErrorMessage(error);
 
   return (
     <Stack spacing={3}>
       <SiteStaffDirectoryNav title="All Staff" description={`Administer Staff profiles for ${site.name}.`} />
-      {error ? <FormErrorSummary error={error} /> : null}
+      {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
+      <FormErrorSummary errors={fields} />
       <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
         <TextField size="small" label="Search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
         <TextField size="small" select label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} sx={{ minWidth: 140 }}>

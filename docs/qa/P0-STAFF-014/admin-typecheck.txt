@@ -1,0 +1,27 @@
+
+> @uog/admin-web@0.1.0 typecheck /workspace/apps/admin-web
+> tsc --noEmit
+
+src/app/sites/event-record-actions.ts(337,26): error TS2739: Type '{ message: string; }' is missing the following properties from type 'ApiErrorPayload': status, code, details, requestId
+src/app/sites/event-record-actions.ts(430,26): error TS2739: Type '{ message: string; }' is missing the following properties from type 'ApiErrorPayload': status, code, details, requestId
+src/sites/site-event-editor.tsx(147,34): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'ApiError | null | undefined'.
+src/sites/site-event-editor.tsx(198,34): error TS2322: Type '{ error: {}; }' is not assignable to type 'IntrinsicAttributes & FormErrorSummaryProps'.
+  Property 'error' does not exist on type 'IntrinsicAttributes & FormErrorSummaryProps'. Did you mean 'errors'?
+src/sites/site-event-people.tsx(90,34): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'ApiError | null | undefined'.
+src/sites/site-event-people.tsx(197,34): error TS2322: Type '{ error: {}; }' is not assignable to type 'IntrinsicAttributes & FormErrorSummaryProps'.
+  Property 'error' does not exist on type 'IntrinsicAttributes & FormErrorSummaryProps'. Did you mean 'errors'?
+src/sites/site-event-schedule.tsx(101,34): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'ApiError | null | undefined'.
+src/sites/site-event-schedule.tsx(214,34): error TS2322: Type '{ error: {}; }' is not assignable to type 'IntrinsicAttributes & FormErrorSummaryProps'.
+  Property 'error' does not exist on type 'IntrinsicAttributes & FormErrorSummaryProps'. Did you mean 'errors'?
+src/sites/site-event-schedule.tsx(238,166): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string | undefined'.
+  Type 'null' is not assignable to type 'string | undefined'.
+src/sites/site-event-schedule.tsx(239,160): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string | undefined'.
+  Type 'null' is not assignable to type 'string | undefined'.
+src/sites/site-event-settings-panel.tsx(114,34): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'ApiError | null | undefined'.
+src/sites/site-event-settings-panel.tsx(123,34): error TS2322: Type '{ error: {}; }' is not assignable to type 'IntrinsicAttributes & FormErrorSummaryProps'.
+  Property 'error' does not exist on type 'IntrinsicAttributes & FormErrorSummaryProps'. Did you mean 'errors'?
+src/sites/site-events-list.tsx(93,34): error TS2322: Type '{ error: {}; }' is not assignable to type 'IntrinsicAttributes & FormErrorSummaryProps'.
+  Property 'error' does not exist on type 'IntrinsicAttributes & FormErrorSummaryProps'. Did you mean 'errors'?
+/workspace/apps/admin-web:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @uog/admin-web@0.1.0 typecheck: `tsc --noEmit`
+Exit status 2

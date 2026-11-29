@@ -11,9 +11,10 @@ from apps.cms.staff_affiliation_domain import (
     public_active_affiliation_q,
 )
 from apps.cms.staff_affiliation_models import StaffAffiliation
+from apps.cms.staff_credential_models import StaffExperience, StaffQualification
 from apps.cms.staff_directory_names import parse_directory_letter
 from apps.cms.staff_profile_models import StaffProfileCategory
-from apps.cms.staff_research_models import StaffProfileKeyword
+from apps.cms.staff_research_models import StaffProfileKeyword, StaffPublicationAssociation
 from apps.organizations.models import OrganizationUnit
 from apps.sites.models import Site
 from apps.sites.models.staff_directory_settings import StaffDirectorySort
@@ -51,25 +52,36 @@ def _parse_org_id(raw: str | None) -> int | None:
     return value if value > 0 else None
 
 
-def org_filter_within_scope(site: Site, raw: str | None) -> int | None:
+def org_filter_within_scope(
+    site: Site,
+    raw: str | None,
+    *,
+    allowed: set[int] | None = None,
+) -> int | None:
     """Return an organization id only when it is inside the Host Site scope."""
     org_id = _parse_org_id(raw)
     if org_id is None:
         return None
-    allowed = authorized_organization_ids_for_site(site)
-    return org_id if org_id in allowed else None
+    permitted = allowed if allowed is not None else authorized_organization_ids_for_site(site)
+    return org_id if org_id in permitted else None
 
 
-def apply_public_staff_filters(site: Site, queryset, params) -> Any:
+def apply_public_staff_filters(
+    site: Site,
+    queryset,
+    params,
+    *,
+    allowed: set[int] | None = None,
+) -> Any:
     """Apply search/sort/filters. Scope is always Host Site; override params ignored."""
     search = (params.get("search") or params.get("q") or "").strip()
     category = (params.get("category") or "").strip()
     rank = (params.get("rank") or "").strip()
     specialization = (params.get("specialization") or params.get("keyword") or "").strip()
-    college_id = org_filter_within_scope(site, params.get("college"))
-    department_id = org_filter_within_scope(site, params.get("department"))
-    organization_id = org_filter_within_scope(site, params.get("organization"))
-    allowed = authorized_organization_ids_for_site(site)
+    allowed = allowed if allowed is not None else authorized_organization_ids_for_site(site)
+    college_id = org_filter_within_scope(site, params.get("college"), allowed=allowed)
+    department_id = org_filter_within_scope(site, params.get("department"), allowed=allowed)
+    organization_id = org_filter_within_scope(site, params.get("organization"), allowed=allowed)
 
     if category and category in StaffProfileCategory.values:
         queryset = queryset.filter(category=category)
@@ -146,40 +158,82 @@ def apply_public_staff_sort(queryset, *, sort: str):
     return queryset.order_by("directory_sort_key", "id")
 
 
-def prefetch_public_staff(queryset, *, site: Site):
-    allowed = authorized_organization_ids_for_site(site)
+def prefetch_public_staff(queryset, *, site: Site, allowed: set[int] | None = None):
+    permitted = allowed if allowed is not None else authorized_organization_ids_for_site(site)
     affiliation_qs = (
         StaffAffiliation.objects.filter(public_active_affiliation_q())
-        .filter(organization_id__in=allowed)
+        .filter(organization_id__in=permitted)
         .select_related("organization")
         .order_by("-is_primary", "sort_order", "id")
     )
     keyword_qs = StaffProfileKeyword.objects.select_related("keyword").order_by("sort_order", "id")
+    qualification_qs = StaffQualification.objects.order_by("sort_order", "id")
+    experience_qs = StaffExperience.objects.order_by("sort_order", "id")
+    publication_qs = StaffPublicationAssociation.objects.select_related("publication").order_by(
+        "sort_order", "id",
+    )
     return queryset.select_related(
         "home_site", "steward_organization", "photo_asset",
     ).prefetch_related(
-        Prefetch("affiliations", queryset=affiliation_qs),
-        Prefetch("keyword_links", queryset=keyword_qs),
+        Prefetch("affiliations", queryset=affiliation_qs, to_attr="_prefetched_public_affiliations"),
+        Prefetch("keyword_links", queryset=keyword_qs, to_attr="_prefetched_public_keywords"),
+        Prefetch("qualifications", queryset=qualification_qs, to_attr="_prefetched_public_qualifications"),
+        Prefetch("experiences", queryset=experience_qs, to_attr="_prefetched_public_experiences"),
+        Prefetch("publication_links", queryset=publication_qs, to_attr="_prefetched_public_publications"),
     )
 
 
-def public_staff_directory_base_queryset(site: Site, params, *, apply_letter: bool = True) -> Any:
-    settings_values = directory_settings_for_site(site)
-    sort = (params.get("sort") or "").strip() or settings_values.get("default_sort") or StaffDirectorySort.NAME_ASC
+def public_staff_directory_base_queryset(
+    site: Site,
+    params,
+    *,
+    apply_letter: bool = True,
+    settings_values: dict[str, Any] | None = None,
+    scope: dict[str, Any] | None = None,
+) -> Any:
+    resolved_settings = settings_values if settings_values is not None else directory_settings_for_site(site)
+    sort = (params.get("sort") or "").strip() or resolved_settings.get("default_sort") or StaffDirectorySort.NAME_ASC
     if sort not in StaffDirectorySort.values:
         sort = StaffDirectorySort.NAME_ASC
-    rows = profiles_public_for_site(site)
+    resolved_scope = scope if scope is not None else resolve_directory_organization_scope(site)
+    org_ids = list(resolved_scope.get("organization_ids") or [])
+    if not org_ids:
+        rows = profiles_public_for_site(site)
+    else:
+        from apps.cms.staff_profile_models import StaffProfile, StaffProfileStatus
+
+        rows = (
+            StaffProfile.objects.filter(status=StaffProfileStatus.PUBLISHED)
+            .filter(affiliations__organization_id__in=org_ids)
+            .filter(public_active_affiliation_q(prefix="affiliations"))
+            .distinct()
+        )
     filter_params = params
     if not apply_letter:
         filter_params = params.copy()
         filter_params.pop("letter", None)
-    rows = apply_public_staff_filters(site, rows, filter_params)
+    rows = apply_public_staff_filters(site, rows, filter_params, allowed=set(org_ids))
     return apply_public_staff_sort(rows, sort=sort)
 
 
-def public_staff_directory_queryset(site: Site, params, *, apply_letter: bool = True) -> Any:
-    rows = public_staff_directory_base_queryset(site, params, apply_letter=apply_letter)
-    return prefetch_public_staff(rows, site=site)
+def public_staff_directory_queryset(
+    site: Site,
+    params,
+    *,
+    apply_letter: bool = True,
+    settings_values: dict[str, Any] | None = None,
+    scope: dict[str, Any] | None = None,
+) -> Any:
+    resolved_scope = scope if scope is not None else resolve_directory_organization_scope(site)
+    allowed = set(resolved_scope.get("organization_ids") or [])
+    rows = public_staff_directory_base_queryset(
+        site,
+        params,
+        apply_letter=apply_letter,
+        settings_values=settings_values,
+        scope=resolved_scope,
+    )
+    return prefetch_public_staff(rows, site=site, allowed=allowed)
 
 
 def letter_facets_for_queryset(queryset) -> list[dict[str, Any]]:
@@ -205,10 +259,15 @@ def letter_facets_for_queryset(queryset) -> list[dict[str, Any]]:
     ]
 
 
-def public_staff_filter_facets(site: Site, *, letter_queryset=None) -> dict[str, Any]:
+def public_staff_filter_facets(
+    site: Site,
+    *,
+    letter_queryset=None,
+    scope: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Allowed filter choices for the Host Site scope (never client-widened)."""
-    scope = resolve_directory_organization_scope(site)
-    org_ids = list(scope.get("organization_ids") or [])
+    resolved_scope = scope if scope is not None else resolve_directory_organization_scope(site)
+    org_ids = list(resolved_scope.get("organization_ids") or [])
     orgs = (
         OrganizationUnit.objects.filter(pk__in=org_ids)
         .select_related("organization_type")
@@ -257,13 +316,13 @@ def public_staff_filter_facets(site: Site, *, letter_queryset=None) -> dict[str,
         "specializations": [{"value": label, "label": label} for label in specializations],
         "sorts": [{"value": value, "label": label} for value, label in StaffDirectorySort.choices],
         "letters": letters,
-        "scope_mode": scope.get("mode"),
+        "scope_mode": resolved_scope.get("mode"),
     }
 
 
-def default_page_size_for_site(site: Site) -> int:
-    settings_values = directory_settings_for_site(site)
+def default_page_size_for_site(site: Site, *, settings_values: dict[str, Any] | None = None) -> int:
+    resolved_settings = settings_values if settings_values is not None else directory_settings_for_site(site)
     try:
-        return int(settings_values.get("page_size") or 20)
+        return int(resolved_settings.get("page_size") or 20)
     except (TypeError, ValueError):
         return 20
