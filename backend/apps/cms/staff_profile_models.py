@@ -1,0 +1,150 @@
+"""Canonical Staff Directory professional profiles.
+
+Profiles are stewarded by a home Site and Organization. They are not Keycloak
+or HR accounts. Soft archive retains relationships and audit history.
+"""
+from __future__ import annotations
+
+import uuid
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils.text import slugify
+
+
+class StaffProfileStatus(models.TextChoices):
+    DRAFT = "DRAFT", "Draft"
+    PUBLISHED = "PUBLISHED", "Published"
+    ARCHIVED = "ARCHIVED", "Archived"
+
+
+class StaffProfileCategory(models.TextChoices):
+    FACULTY = "FACULTY", "Faculty"
+    ACADEMIC_STAFF = "ACADEMIC_STAFF", "Academic staff"
+    ADMINISTRATIVE = "ADMINISTRATIVE", "Administrative"
+    RESEARCH = "RESEARCH", "Research"
+    OTHER = "OTHER", "Other"
+
+
+CANONICAL_STAFF_PROFILE_FIELDS = (
+    "institutional_identifier",
+    "full_name",
+    "display_name",
+    "slug",
+    "category",
+    "professional_title",
+    "steward_organization",
+)
+
+
+class StaffProfile(models.Model):
+    """One reusable professional profile. Stewardship is Site + Organization scoped."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    home_site = models.ForeignKey(
+        "sites.Site",
+        on_delete=models.PROTECT,
+        related_name="staff_profiles",
+        help_text="Site that stewards this canonical profile. Immutable.",
+    )
+    steward_organization = models.ForeignKey(
+        "organizations.OrganizationUnit",
+        on_delete=models.PROTECT,
+        related_name="staff_profiles",
+        help_text="Organization that owns stewardship of this profile.",
+    )
+    institutional_identifier = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        help_text="Authoritative institutional ID when available. Unique when set.",
+    )
+    full_name = models.CharField(max_length=255, blank=True, default="")
+    display_name = models.CharField(max_length=255, blank=True, default="")
+    slug = models.SlugField(max_length=255, blank=True, default="")
+    category = models.CharField(
+        max_length=32,
+        choices=StaffProfileCategory.choices,
+        default=StaffProfileCategory.OTHER,
+    )
+    professional_title = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(
+        max_length=12,
+        choices=StaffProfileStatus.choices,
+        default=StaffProfileStatus.DRAFT,
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1, editable=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("full_name", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("slug",),
+                condition=~models.Q(slug=""),
+                name="staff_profile_slug_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=("institutional_identifier",),
+                condition=~models.Q(institutional_identifier=""),
+                name="staff_profile_institutional_id_uniq",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("home_site", "status"), name="staff_profile_site_status"),
+            models.Index(fields=("steward_organization", "status"), name="staff_profile_org_status"),
+            models.Index(fields=("full_name",), name="staff_profile_full_name"),
+        ]
+
+    def __str__(self):
+        return self.display_name or self.full_name or str(self.pk)
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        names = set(field_names)
+        if "home_site_id" in names or "home_site" in names:
+            instance._original_home_site_id = instance.home_site_id
+        return instance
+
+    def clean(self):
+        from apps.cms.staff_profile_domain import validate_staff_profile
+
+        validate_staff_profile(self, require_publishable=False)
+
+    def save(self, *args, **kwargs):
+        from apps.audit.context import database_audit_context
+        from apps.organizations.hierarchy_lock import hierarchy_write
+
+        with hierarchy_write(), database_audit_context():
+            if (
+                not self._state.adding
+                and getattr(self, "_original_home_site_id", self.home_site_id) != self.home_site_id
+            ):
+                raise ValidationError({"home_site": "Staff profile stewardship Site cannot be reassigned."})
+            if not self.slug and (self.display_name or self.full_name):
+                self.slug = slugify(self.display_name or self.full_name)[:255]
+            if not self.display_name and self.full_name:
+                self.display_name = self.full_name
+            self.full_clean()
+            super().save(*args, **kwargs)
+            self.refresh_from_db(fields=["version"])
+            self._original_home_site_id = self.home_site_id
