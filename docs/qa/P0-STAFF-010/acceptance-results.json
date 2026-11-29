@@ -1,0 +1,26 @@
+{
+  "story": "P0-STAFF-010",
+  "title": "Staff leadership assignments and public listings",
+  "branch": "P0-STAFF-010",
+  "base": "P0-STAFF-009",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_assign_dean": "PASS — Site Admin POST leadership DEAN in authorized College",
+    "AC02_public_listing": "PASS — /api/v1/site-context/leadership/ returns current Dean",
+    "AC03_department_head_scope": "PASS — organization filter returns Department Head only in dept scope",
+    "AC04_multiple_roles": "PASS — same staff holds DEPARTMENT_HEAD and COORDINATOR",
+    "AC05_expired_hidden_excluded": "PASS — expired/private assignments omitted from public list",
+    "AC06_exclusive_overlap": "PASS — overlapping exclusive DEAN rejected",
+    "AC07_cross_site_rejected": "PASS — out-of-scope Organization assignment rejected",
+    "AC08_profile_links": "PASS — public cards include profile_path to canonical slug"
+  },
+  "tests": {
+    "backend": "pytest apps/cms/tests/test_staff_leadership.py"
+  },
+  "migration": "cms.0065_staff_leadership_assignment",
+  "docs": [
+    "docs/api/site-staff-leadership.md",
+    "docs/api/public-staff-leadership.md",
+    "docs/api/openapi.yaml"
+  ]
+}

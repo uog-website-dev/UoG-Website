@@ -38,6 +38,7 @@ import { SiteImageField } from "@/sites/site-image-field";
 import { SiteStaffAffiliationEditor } from "@/sites/site-staff-affiliation-editor";
 import { SiteStaffCredentialEditor } from "@/sites/site-staff-credential-editor";
 import { SiteStaffDirectoryNav } from "@/sites/site-staff-directory-nav";
+import { SiteStaffLeadershipEditor } from "@/sites/site-staff-leadership-editor";
 import { SiteStaffResearchEditor } from "@/sites/site-staff-research-editor";
 
 const SharedRichTextEditor = dynamic(
@@ -291,6 +292,10 @@ export function SiteStaffProfileEditorPage({
         <SiteStaffAffiliationEditor siteId={siteId} profileId={profileId} readOnly={mode === "preview"} />
       ) : mode === "create" ? (
         <Alert severity="info">Save the draft profile first, then add Organization affiliations on the edit page.</Alert>
+      ) : null}
+
+      {mode !== "create" && profileId ? (
+        <SiteStaffLeadershipEditor siteId={siteId} profileId={profileId} readOnly={mode === "preview"} />
       ) : null}
 
       <Box component="section" aria-labelledby="staff-biography-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>

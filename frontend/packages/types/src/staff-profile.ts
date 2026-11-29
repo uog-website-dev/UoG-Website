@@ -40,6 +40,69 @@ export type StaffAffiliationType =
 
 export type StaffAffiliationVisibility = "PUBLIC" | "HIDDEN";
 
+export type StaffLeadershipRole =
+  | "DEAN"
+  | "VICE_DEAN"
+  | "DIRECTOR"
+  | "DEPARTMENT_HEAD"
+  | "CHAIR"
+  | "COORDINATOR"
+  | "OTHER";
+
+export interface StaffLeadershipAssignment {
+  id: string;
+  staff_profile: string;
+  organization: number;
+  organization_name?: string | null;
+  organization_code?: string | null;
+  role: StaffLeadershipRole;
+  role_title: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  is_public: boolean;
+  is_exclusive: boolean;
+  sort_order: number;
+  version?: number;
+  created_at?: string;
+  updated_at?: string;
+  can_manage?: boolean;
+}
+
+export type StaffLeadershipInput = Partial<
+  Pick<
+    StaffLeadershipAssignment,
+    | "organization"
+    | "role"
+    | "role_title"
+    | "starts_on"
+    | "ends_on"
+    | "is_public"
+    | "is_exclusive"
+    | "sort_order"
+  >
+>;
+
+export interface PublicLeadershipCard {
+  id: string;
+  role: StaffLeadershipRole;
+  role_title: string;
+  organization: number;
+  organization_name?: string | null;
+  organization_code?: string | null;
+  sort_order: number;
+  starts_on: string | null;
+  ends_on: string | null;
+  staff_profile: {
+    id: string;
+    slug: string;
+    display_name: string;
+    professional_title: string;
+    photo_url?: string | null;
+    photo_alt_text?: string;
+    profile_path: string;
+  };
+}
+
 export interface StaffAffiliation {
   id: string;
   staff_profile: string;
