@@ -1,0 +1,236 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Avatar from "@mui/material/Avatar";
+import Box from "@mui/material/Box";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import type { PublicStaffProfile } from "@uog/types";
+import { publicFetchInit, usePublicSiteBranding } from "@uog/ui";
+import { usePublicBreadcrumbTitle } from "@/public-menus";
+
+function FallbackAvatar({ name }: { name: string }) {
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "?";
+  return (
+    <Avatar
+      aria-label={`Staff photograph unavailable for ${name}`}
+      sx={{ width: 120, height: 120, bgcolor: "grey.500", fontSize: "2rem" }}
+    >
+      {initials}
+    </Avatar>
+  );
+}
+
+function isPublicStaffProfile(value: unknown): value is PublicStaffProfile {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "string" &&
+    typeof row.slug === "string" &&
+    typeof row.full_name === "string" &&
+    typeof row.display_name === "string" &&
+    !("contact_visibility" in row) &&
+    !("institutional_identifier" in row)
+  );
+}
+
+export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfile }) {
+  const name = profile.display_name || profile.full_name;
+  return (
+    <Stack spacing={2} component="article" aria-labelledby="staff-profile-heading">
+      <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
+        {profile.photo_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={profile.photo_url}
+            alt={profile.photo_alt_text || name}
+            width={120}
+            height={120}
+            style={{ objectFit: "cover", borderRadius: 8 }}
+          />
+        ) : (
+          <FallbackAvatar name={name} />
+        )}
+        <Box>
+          <Typography id="staff-profile-heading" component="h1" variant="h4" sx={{ fontWeight: 700 }}>
+            {name}
+          </Typography>
+          <Typography color="text.secondary">{profile.professional_title}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {profile.category}
+          </Typography>
+          {profile.affiliations?.length ? (
+            <Typography variant="body2" color="text.secondary">
+              {profile.affiliations
+                .map((row) => row.organization_name || row.organization_code || "Organization")
+                .join(" · ")}
+            </Typography>
+          ) : null}
+        </Box>
+      </Box>
+      <Stack component="dl" spacing={1} sx={{ m: 0 }}>
+        {profile.affiliations?.length ? (
+          <Box>
+            <Typography component="dt" variant="subtitle2">
+              Affiliations
+            </Typography>
+            <Box component="dd" sx={{ m: 0 }}>
+              <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
+                {profile.affiliations.map((row) => (
+                  <li key={`${row.organization}-${row.sort_order}`}>
+                    {row.organization_name || row.organization_code}
+                    {row.position ? ` — ${row.position}` : ""}
+                    {row.is_primary ? " (primary)" : ""}
+                  </li>
+                ))}
+              </Stack>
+            </Box>
+          </Box>
+        ) : null}
+        {profile.office_location ? (
+          <Box>
+            <Typography component="dt" variant="subtitle2">
+              Office
+            </Typography>
+            <Typography component="dd">{profile.office_location}</Typography>
+          </Box>
+        ) : null}
+        {profile.institutional_email ? (
+          <Box>
+            <Typography component="dt" variant="subtitle2">
+              Email
+            </Typography>
+            <Typography component="dd">
+              <Link href={`mailto:${profile.institutional_email}`}>{profile.institutional_email}</Link>
+            </Typography>
+          </Box>
+        ) : null}
+        {profile.office_phone ? (
+          <Box>
+            <Typography component="dt" variant="subtitle2">
+              Phone
+            </Typography>
+            <Typography component="dd">{profile.office_phone}</Typography>
+          </Box>
+        ) : null}
+        {profile.professional_website ? (
+          <Box>
+            <Typography component="dt" variant="subtitle2">
+              Website
+            </Typography>
+            <Typography component="dd">
+              <Link href={profile.professional_website} rel="noopener noreferrer" target="_blank">
+                {profile.professional_website}
+              </Link>
+            </Typography>
+          </Box>
+        ) : null}
+        {profile.approved_external_links?.length ? (
+          <Box>
+            <Typography component="dt" variant="subtitle2">
+              Links
+            </Typography>
+            <Box component="dd" sx={{ m: 0 }}>
+              <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
+                {profile.approved_external_links.map((link) => (
+                  <li key={`${link.label}-${link.url}`}>
+                    <Link href={link.url} rel="noopener noreferrer" target="_blank">
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </Stack>
+            </Box>
+          </Box>
+        ) : null}
+      </Stack>
+    </Stack>
+  );
+}
+
+/** @deprecated Prefer PublicStaffProfileView — kept for existing imports. */
+export function PublicStaffDetail({
+  profile,
+}: {
+  site?: unknown;
+  profile: PublicStaffProfile;
+}) {
+  return <PublicStaffProfileView profile={profile} />;
+}
+
+export function PublicStaffDetailPage({
+  slug,
+  initialProfile = null,
+}: {
+  slug: string;
+  initialProfile?: PublicStaffProfile | null;
+}) {
+  const site = usePublicSiteBranding();
+  const [profile, setProfile] = useState<PublicStaffProfile | null>(initialProfile);
+  const [phase, setPhase] = useState<"loading" | "ready" | "disabled" | "error" | "missing">(
+    initialProfile ? "ready" : "loading",
+  );
+  const [message, setMessage] = useState("");
+  const title = profile?.display_name || profile?.full_name || null;
+  usePublicBreadcrumbTitle(title);
+
+  useEffect(() => {
+    if (initialProfile) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    async function load() {
+      if (!site.modules.staffDirectory || site.id == null) {
+        if (!cancelled) setPhase("disabled");
+        return;
+      }
+      try {
+        const response = await fetch(`/api/v1/site-context/staff/${encodeURIComponent(slug)}/`, {
+          ...publicFetchInit(),
+          signal: controller.signal,
+        });
+        if (response.status === 404) {
+          if (!cancelled) setPhase("missing");
+          return;
+        }
+        if (!response.ok) throw new Error("Staff profile is temporarily unavailable.");
+        const body = await response.json();
+        if (!isPublicStaffProfile(body)) throw new Error("Staff profile could not be loaded safely.");
+        if (!cancelled) {
+          setProfile(body);
+          setPhase("ready");
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setPhase("error");
+          setMessage(error instanceof Error ? error.message : "Staff profile is temporarily unavailable.");
+        }
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [site, slug, initialProfile]);
+
+  if (phase === "disabled") {
+    return <Typography role="status">Staff Directory is not available on this Site.</Typography>;
+  }
+  if (phase === "missing") {
+    return <Typography role="status">Staff profile not found.</Typography>;
+  }
+  if (phase === "error") {
+    return <Typography role="alert">{message}</Typography>;
+  }
+  if (phase === "loading" || !profile) {
+    return <Typography role="status">Loading staff profile…</Typography>;
+  }
+  return <PublicStaffProfileView profile={profile} />;
+}

@@ -1,0 +1,24 @@
+{
+  "story": "P0-STAFF-004",
+  "title": "Staff Organization affiliations and positions",
+  "branch": "P0-STAFF-004",
+  "base": "P0-STAFF-003",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_department_on_college": "PASS — test_department_staff_on_college_and_isolation",
+    "AC02_college_isolation": "PASS — College B-only staff absent from College A public list",
+    "AC03_multiple_affiliations": "PASS — test_multiple_affiliations_one_profile_and_main_dedupe",
+    "AC04_main_dedupe": "PASS — Main public list returns one row per StaffProfile id",
+    "AC05_research_center": "PASS — research Site affiliation makes profile visible on that Site",
+    "AC06_unauthorized_org": "PASS — out-of-scope organization ID rejected with 400",
+    "AC07_expired_hidden": "PASS — ended/hidden affiliations excluded from public listings",
+    "AC08_end_preserves_profile": "PASS — delete/end keeps StaffProfile and sibling affiliations",
+    "AC09_primary_conflict": "PASS — second active primary rejected",
+    "AC10_audit": "PASS — STAFF_AFFILIATION_CREATED/UPDATED audited"
+  },
+  "tests": {
+    "backend": "pytest apps/cms/tests/test_staff_affiliations.py"
+  },
+  "migration": "cms.0060_staff_affiliation",
+  "docs": ["docs/api/site-staff-affiliations.md", "docs/api/public-staff-profiles.md"]
+}

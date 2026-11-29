@@ -1,0 +1,22 @@
+{
+  "story": "P0-STAFF-003",
+  "title": "Staff photographs and approved professional contacts",
+  "branch": "P0-STAFF-003",
+  "base": "P0-STAFF-002",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_photo_select_preview": "PASS — admin photo_url after attaching READY Site image",
+    "AC02_foreign_media_rejected": "PASS — test_photo_picker_preview_and_foreign_media_rejected",
+    "AC03_remove_photo_keeps_asset": "PASS — test_removing_photo_preserves_media_asset",
+    "AC04_fallback_avatar": "PASS — public omits photo_url when hidden; UI FallbackAvatar",
+    "AC05_hidden_contacts_absent": "PASS — institutional_email/office_phone absent from public JSON",
+    "AC06_invalid_email_url_type": "PASS — test_invalid_email_url_and_file_types_rejected",
+    "AC07_public_display": "PASS — public staff detail includes approved photo/location/website",
+    "AC08_no_public_cache_index": "PASS — Cache-Control private, no-store; search does not index staff contacts"
+  },
+  "tests": {
+    "backend": "pytest apps/cms/tests/test_staff_profile_media.py"
+  },
+  "migration": "cms.0059_staff_profile_photo_contacts",
+  "docs": ["docs/api/public-staff-profiles.md", "docs/api/site-staff-profiles.md"]
+}

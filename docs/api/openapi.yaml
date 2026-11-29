@@ -9403,10 +9403,9 @@ paths:
   /api/v1/site-context/media/{asset_id}/:
     get:
       operationId: v1_site_context_media_retrieve
-      description: Host-resolved Site only, effective MEDIA and a current published
-        Page/PAGES or Post/POSTS reference required. READY images only. Missing derivatives
-        regenerate bounded WebP from verified private original; missing/invalid original
-        is 404. No public original or storage keys. No-store, Vary Host.
+      description: Host-resolved Site delivery for READY published images. Same-Site
+        MEDIA references and approved Staff profile photos (including eligible cross-Site
+        display) are allowed. No public original or storage keys. No-store, Vary Host.
       parameters:
       - in: path
         name: asset_id
@@ -10584,6 +10583,226 @@ paths:
                   details:
                     detail: You do not have permission to perform this action.
                 request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '405':
+          description: Method is not supported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '406':
+          description: Requested response format is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+  /api/v1/site-context/staff/:
+    get:
+      operationId: v1_site_context_staff_list
+      description: Published Staff profiles for the Host-resolved Site. Only explicitly
+        public photo/contact fields are included. Private values are omitted from
+        the payload.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - ACADEMIC_STAFF
+          - ADMINISTRATIVE
+          - FACULTY
+          - OTHER
+          - RESEARCH
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      - name: X-Request-ID
+        in: header
+        required: false
+        description: Optional UUID correlation ID. Invalid values are replaced.
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Public Staff Directory
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicStaffProfileListResponse'
+          description: ''
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Missing, expired or invalid Keycloak credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: not_authenticated
+                  message: Authentication failed or credentials are missing.
+                  details:
+                    detail: Authentication failed or credentials are missing.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Authenticated caller lacks permission, or session CSRF failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: permission_denied
+                  message: You do not have permission to perform this action.
+                  details:
+                    detail: You do not have permission to perform this action.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '405':
+          description: Method is not supported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '406':
+          description: Requested response format is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+  /api/v1/site-context/staff/{slug}/:
+    get:
+      operationId: v1_site_context_staff_retrieve
+      description: Published Staff profile for the Host-resolved Site. Hidden contact
+        fields are absent from the JSON body.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - name: X-Request-ID
+        in: header
+        required: false
+        description: Optional UUID correlation ID. Invalid values are replaced.
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Public Staff Directory
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicStaffProfile'
+          description: ''
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Missing, expired or invalid Keycloak credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: not_authenticated
+                  message: Authentication failed or credentials are missing.
+                  details:
+                    detail: Authentication failed or credentials are missing.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Authenticated caller lacks permission, or session CSRF failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: permission_denied
+                  message: You do not have permission to perform this action.
+                  details:
+                    detail: You do not have permission to perform this action.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '404':
+          description: Resource or requested page does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
           headers:
             X-Request-ID:
               description: Correlation ID for this request.
@@ -54354,6 +54573,802 @@ paths:
               schema:
                 type: string
                 format: uuid
+  /api/v1/sites/{site_pk}/staff-profiles/{profile_id}/affiliations/:
+    get:
+      operationId: v1_sites_staff_affiliations_list
+      description: List Organization affiliations for a Staff profile visible to this
+        Site.
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: site_pk
+        schema:
+          type: integer
+        required: true
+      - name: X-Request-ID
+        in: header
+        required: false
+        description: Optional UUID correlation ID. Invalid values are replaced.
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Staff Affiliations
+      security:
+      - keycloakBearer: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAffiliationListResponse'
+          description: ''
+          headers:
+            ETag:
+              description: Strong representation validator. Echo exactly in If-Match
+                for mutations.
+              schema:
+                type: string
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Missing, expired or invalid Keycloak credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: not_authenticated
+                  message: Authentication failed or credentials are missing.
+                  details:
+                    detail: Authentication failed or credentials are missing.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Authenticated caller lacks permission, or session CSRF failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: permission_denied
+                  message: You do not have permission to perform this action.
+                  details:
+                    detail: You do not have permission to perform this action.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '404':
+          description: Resource or requested page does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '405':
+          description: Method is not supported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '406':
+          description: Requested response format is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+    post:
+      operationId: v1_sites_staff_affiliations_create
+      description: Create an Organization affiliation within this Site's authorized
+        scope. Does not clone the Staff profile. Unauthorized Organization IDs are
+        rejected.
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: site_pk
+        schema:
+          type: integer
+        required: true
+      - name: X-Request-ID
+        in: header
+        required: false
+        description: Optional UUID correlation ID. Invalid values are replaced.
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Staff Affiliations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffAffiliationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffAffiliationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffAffiliationRequest'
+      security:
+      - keycloakBearer: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAffiliation'
+          description: ''
+          headers:
+            ETag:
+              description: Strong representation validator. Echo exactly in If-Match
+                for mutations.
+              schema:
+                type: string
+            Location:
+              description: Created resource URL.
+              schema:
+                type: string
+                format: uri-reference
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid body, malformed input, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: validation_error
+                  message: The request is invalid.
+                  details:
+                    title:
+                    - This field is required.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Missing, expired or invalid Keycloak credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: not_authenticated
+                  message: Authentication failed or credentials are missing.
+                  details:
+                    detail: Authentication failed or credentials are missing.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Authenticated caller lacks permission, or session CSRF failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: permission_denied
+                  message: You do not have permission to perform this action.
+                  details:
+                    detail: You do not have permission to perform this action.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '404':
+          description: Resource or requested page does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '405':
+          description: Method is not supported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '406':
+          description: Requested response format is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '409':
+          description: A unique-resource, transaction or optimistic-concurrency conflict
+            occurred. Retrieve current state and reconcile before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '412':
+          description: If-Match does not match the current strong ETag. Retrieve and
+            reconcile changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '415':
+          description: Unsupported request content type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '428':
+          description: If-Match header is required for this mutation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '503':
+          description: Required storage or audit infrastructure is unavailable. Failed
+            mutations are rolled back; no provider or SQL details are exposed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+  /api/v1/sites/{site_pk}/staff-profiles/{profile_id}/affiliations/{affiliation_id}/:
+    get:
+      operationId: v1_sites_staff_affiliations_retrieve
+      parameters:
+      - in: path
+        name: affiliation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: site_pk
+        schema:
+          type: integer
+        required: true
+      - name: X-Request-ID
+        in: header
+        required: false
+        description: Optional UUID correlation ID. Invalid values are replaced.
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Staff Affiliations
+      security:
+      - keycloakBearer: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAffiliation'
+          description: ''
+          headers:
+            ETag:
+              description: Strong representation validator. Echo exactly in If-Match
+                for mutations.
+              schema:
+                type: string
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Missing, expired or invalid Keycloak credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: not_authenticated
+                  message: Authentication failed or credentials are missing.
+                  details:
+                    detail: Authentication failed or credentials are missing.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Authenticated caller lacks permission, or session CSRF failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: permission_denied
+                  message: You do not have permission to perform this action.
+                  details:
+                    detail: You do not have permission to perform this action.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '404':
+          description: Resource or requested page does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '405':
+          description: Method is not supported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '406':
+          description: Requested response format is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+    patch:
+      operationId: v1_sites_staff_affiliations_partial_update
+      parameters:
+      - in: path
+        name: affiliation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: site_pk
+        schema:
+          type: integer
+        required: true
+      - name: X-Request-ID
+        in: header
+        required: false
+        description: Optional UUID correlation ID. Invalid values are replaced.
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Staff Affiliations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffAffiliationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffAffiliationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffAffiliationRequest'
+      security:
+      - keycloakBearer: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAffiliation'
+          description: ''
+          headers:
+            ETag:
+              description: Strong representation validator. Echo exactly in If-Match
+                for mutations.
+              schema:
+                type: string
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid body, malformed input, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: validation_error
+                  message: The request is invalid.
+                  details:
+                    title:
+                    - This field is required.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Missing, expired or invalid Keycloak credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: not_authenticated
+                  message: Authentication failed or credentials are missing.
+                  details:
+                    detail: Authentication failed or credentials are missing.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Authenticated caller lacks permission, or session CSRF failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: permission_denied
+                  message: You do not have permission to perform this action.
+                  details:
+                    detail: You do not have permission to perform this action.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '404':
+          description: Resource or requested page does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '405':
+          description: Method is not supported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '406':
+          description: Requested response format is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '409':
+          description: A unique-resource, transaction or optimistic-concurrency conflict
+            occurred. Retrieve current state and reconcile before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '412':
+          description: If-Match does not match the current strong ETag. Retrieve and
+            reconcile changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '415':
+          description: Unsupported request content type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '428':
+          description: If-Match header is required for this mutation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '503':
+          description: Required storage or audit infrastructure is unavailable. Failed
+            mutations are rolled back; no provider or SQL details are exposed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+    delete:
+      operationId: v1_sites_staff_affiliations_destroy
+      description: Remove one affiliation. Does not delete the Staff profile or other
+        affiliations.
+      parameters:
+      - in: path
+        name: affiliation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: site_pk
+        schema:
+          type: integer
+        required: true
+      - name: X-Request-ID
+        in: header
+        required: false
+        description: Optional UUID correlation ID. Invalid values are replaced.
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Staff Affiliations
+      security:
+      - keycloakBearer: []
+      responses:
+        '204':
+          description: No response body
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Missing, expired or invalid Keycloak credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: not_authenticated
+                  message: Authentication failed or credentials are missing.
+                  details:
+                    detail: Authentication failed or credentials are missing.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Authenticated caller lacks permission, or session CSRF failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+              example:
+                error:
+                  code: permission_denied
+                  message: You do not have permission to perform this action.
+                  details:
+                    detail: You do not have permission to perform this action.
+                request_id: 1ea47c51-f2d7-402b-ad9a-4df619d03055
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '404':
+          description: Resource or requested page does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '405':
+          description: Method is not supported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
+        '406':
+          description: Requested response format is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          headers:
+            X-Request-ID:
+              description: Correlation ID for this request.
+              schema:
+                type: string
+                format: uuid
   /api/v1/sites/{site_pk}/staff-profiles/{profile_id}/preview/:
     get:
       operationId: v1_sites_staff_profiles_preview
@@ -55893,6 +56908,24 @@ components:
       required:
       - email
       - participant_name
+    AffiliationTypeEnum:
+      enum:
+      - PRIMARY_APPOINTMENT
+      - JOINT
+      - SECONDARY
+      - VISITING
+      - ADJUNCT
+      - RESEARCH
+      - OTHER
+      type: string
+      description: |-
+        * `PRIMARY_APPOINTMENT` - Primary appointment
+        * `JOINT` - Joint
+        * `SECONDARY` - Secondary
+        * `VISITING` - Visiting
+        * `ADJUNCT` - Adjunct
+        * `RESEARCH` - Research center
+        * `OTHER` - Other
     ApplyInputModeEnum:
       enum:
       - new
@@ -71213,6 +72246,34 @@ components:
           nullable: true
           description: Template whose defaults were copied at provisioning. Later
             template edits do not change this Site.
+    PatchedStaffAffiliationRequest:
+      type: object
+      properties:
+        organization:
+          type: integer
+        is_primary:
+          type: boolean
+        position:
+          type: string
+          maxLength: 255
+        rank:
+          type: string
+          maxLength: 128
+        affiliation_type:
+          $ref: '#/components/schemas/AffiliationTypeEnum'
+        starts_on:
+          type: string
+          format: date
+          nullable: true
+        ends_on:
+          type: string
+          format: date
+          nullable: true
+        visibility:
+          $ref: '#/components/schemas/SessionVisibilityEnum'
+        sort_order:
+          type: integer
+          minimum: 0
     PatchedStaffDirectorySettingsRequest:
       type: object
       properties:
@@ -71256,6 +72317,34 @@ components:
         professional_title:
           type: string
           maxLength: 255
+        photo_asset:
+          type: string
+          format: uuid
+          nullable: true
+        photo_alt_text:
+          type: string
+          maxLength: 255
+        institutional_email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        office_phone:
+          type: string
+          maxLength: 64
+        office_location:
+          type: string
+          maxLength: 255
+        professional_website:
+          type: string
+          maxLength: 2048
+        approved_external_links:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffExternalLinkRequest'
+        contact_visibility:
+          $ref: '#/components/schemas/StaffContactVisibilityRequest'
     Permission:
       type: object
       properties:
@@ -82792,6 +83881,106 @@ components:
       - event
       - results
       - slug
+    PublicStaffAffiliation:
+      type: object
+      properties:
+        organization:
+          type: integer
+        organization_name:
+          type: string
+          nullable: true
+        organization_code:
+          type: string
+          nullable: true
+        is_primary:
+          type: boolean
+        position:
+          type: string
+        rank:
+          type: string
+        affiliation_type:
+          type: string
+        sort_order:
+          type: integer
+      required:
+      - affiliation_type
+      - is_primary
+      - organization
+      - sort_order
+    PublicStaffProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        display_name:
+          type: string
+        full_name:
+          type: string
+        category:
+          type: string
+        professional_title:
+          type: string
+        photo_url:
+          type: string
+          nullable: true
+        photo_alt_text:
+          type: string
+        institutional_email:
+          type: string
+          format: email
+        office_phone:
+          type: string
+        office_location:
+          type: string
+        professional_website:
+          type: string
+        approved_external_links:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffExternalLink'
+        affiliations:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicStaffAffiliation'
+        home_site:
+          type: integer
+        home_site_code:
+          type: string
+          nullable: true
+      required:
+      - category
+      - display_name
+      - full_name
+      - home_site
+      - id
+      - professional_title
+      - slug
+    PublicStaffProfileListResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicStaffProfile'
+      required:
+      - count
+      - next
+      - previous
+      - results
     PublicTaxonomy:
       type: object
       properties:
@@ -84862,6 +86051,140 @@ components:
         * `global` - global
         * `inherited` - inherited
         * `local` - local
+    StaffAffiliation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        staff_profile:
+          type: string
+          format: uuid
+          readOnly: true
+        organization:
+          type: integer
+        organization_name:
+          type: string
+          readOnly: true
+          nullable: true
+        organization_code:
+          type: string
+          readOnly: true
+          nullable: true
+        is_primary:
+          type: boolean
+        position:
+          type: string
+          maxLength: 255
+        rank:
+          type: string
+          maxLength: 128
+        affiliation_type:
+          $ref: '#/components/schemas/AffiliationTypeEnum'
+        starts_on:
+          type: string
+          format: date
+          nullable: true
+        ends_on:
+          type: string
+          format: date
+          nullable: true
+        visibility:
+          $ref: '#/components/schemas/SessionVisibilityEnum'
+        sort_order:
+          type: integer
+          minimum: 0
+        version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        can_manage:
+          type: boolean
+          readOnly: true
+      required:
+      - can_manage
+      - created_at
+      - id
+      - organization_code
+      - organization_name
+      - staff_profile
+      - updated_at
+      - version
+    StaffAffiliationListResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffAffiliation'
+      required:
+      - results
+    StaffAffiliationRequest:
+      type: object
+      properties:
+        organization:
+          type: integer
+        is_primary:
+          type: boolean
+        position:
+          type: string
+          maxLength: 255
+        rank:
+          type: string
+          maxLength: 128
+        affiliation_type:
+          $ref: '#/components/schemas/AffiliationTypeEnum'
+        starts_on:
+          type: string
+          format: date
+          nullable: true
+        ends_on:
+          type: string
+          format: date
+          nullable: true
+        visibility:
+          $ref: '#/components/schemas/SessionVisibilityEnum'
+        sort_order:
+          type: integer
+          minimum: 0
+    StaffContactVisibility:
+      type: object
+      properties:
+        photo:
+          type: boolean
+        institutional_email:
+          type: boolean
+        office_phone:
+          type: boolean
+        office_location:
+          type: boolean
+        professional_website:
+          type: boolean
+        approved_external_links:
+          type: boolean
+    StaffContactVisibilityRequest:
+      type: object
+      properties:
+        photo:
+          type: boolean
+        institutional_email:
+          type: boolean
+        office_phone:
+          type: boolean
+        office_location:
+          type: boolean
+        professional_website:
+          type: boolean
+        approved_external_links:
+          type: boolean
     StaffDirectoryScope:
       type: object
       properties:
@@ -84927,6 +86250,32 @@ components:
       - site
       - updated_at
       - version
+    StaffExternalLink:
+      type: object
+      properties:
+        label:
+          type: string
+          maxLength: 120
+        url:
+          type: string
+          maxLength: 2048
+      required:
+      - label
+      - url
+    StaffExternalLinkRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+      required:
+      - label
+      - url
     StaffProfile:
       type: object
       properties:
@@ -84968,6 +86317,38 @@ components:
         professional_title:
           type: string
           maxLength: 255
+        photo_asset:
+          type: string
+          format: uuid
+          nullable: true
+        photo_alt_text:
+          type: string
+          maxLength: 255
+        photo_url:
+          type: string
+          readOnly: true
+          nullable: true
+        institutional_email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        office_phone:
+          type: string
+          maxLength: 64
+        office_location:
+          type: string
+          maxLength: 255
+        professional_website:
+          type: string
+          maxLength: 2048
+        approved_external_links:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffExternalLink'
+        contact_visibility:
+          $ref: '#/components/schemas/StaffContactVisibility'
         status:
           allOf:
           - $ref: '#/components/schemas/StaffProfileStatusEnum'
@@ -85013,6 +86394,7 @@ components:
       - home_site
       - home_site_code
       - id
+      - photo_url
       - preview
       - published_at
       - status
@@ -85081,6 +86463,34 @@ components:
         professional_title:
           type: string
           maxLength: 255
+        photo_asset:
+          type: string
+          format: uuid
+          nullable: true
+        photo_alt_text:
+          type: string
+          maxLength: 255
+        institutional_email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        office_phone:
+          type: string
+          maxLength: 64
+        office_location:
+          type: string
+          maxLength: 255
+        professional_website:
+          type: string
+          maxLength: 2048
+        approved_external_links:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffExternalLinkRequest'
+        contact_visibility:
+          $ref: '#/components/schemas/StaffContactVisibilityRequest'
     StaffProfileStatusEnum:
       enum:
       - DRAFT

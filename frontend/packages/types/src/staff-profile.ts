@@ -15,6 +15,77 @@ export interface StaffProfileDuplicateWarning {
   status?: string;
 }
 
+export interface StaffExternalLink {
+  label: string;
+  url: string;
+}
+
+export interface StaffContactVisibility {
+  photo: boolean;
+  institutional_email: boolean;
+  office_phone: boolean;
+  office_location: boolean;
+  professional_website: boolean;
+  approved_external_links: boolean;
+}
+
+export type StaffAffiliationType =
+  | "PRIMARY_APPOINTMENT"
+  | "JOINT"
+  | "SECONDARY"
+  | "VISITING"
+  | "ADJUNCT"
+  | "RESEARCH"
+  | "OTHER";
+
+export type StaffAffiliationVisibility = "PUBLIC" | "HIDDEN";
+
+export interface StaffAffiliation {
+  id: string;
+  staff_profile: string;
+  organization: number;
+  organization_name?: string | null;
+  organization_code?: string | null;
+  is_primary: boolean;
+  position: string;
+  rank: string;
+  affiliation_type: StaffAffiliationType;
+  starts_on: string | null;
+  ends_on: string | null;
+  visibility: StaffAffiliationVisibility;
+  sort_order: number;
+  version?: number;
+  created_at?: string;
+  updated_at?: string;
+  can_manage?: boolean;
+}
+
+export interface PublicStaffAffiliation {
+  organization: number;
+  organization_name?: string | null;
+  organization_code?: string | null;
+  is_primary: boolean;
+  position?: string;
+  rank?: string;
+  affiliation_type: string;
+  sort_order: number;
+}
+
+export type StaffAffiliationInput = Partial<
+  Pick<
+    StaffAffiliation,
+    | "organization"
+    | "is_primary"
+    | "position"
+    | "rank"
+    | "affiliation_type"
+    | "starts_on"
+    | "ends_on"
+    | "visibility"
+    | "sort_order"
+  >
+>;
+
 export interface SiteStaffProfile {
   id: string;
   home_site: number;
@@ -27,6 +98,16 @@ export interface SiteStaffProfile {
   slug: string;
   category: StaffProfileCategory;
   professional_title: string;
+  photo_asset: string | null;
+  photo_alt_text: string;
+  photo_url?: string | null;
+  institutional_email: string;
+  office_phone: string;
+  office_location: string;
+  professional_website: string;
+  approved_external_links: StaffExternalLink[];
+  contact_visibility: StaffContactVisibility;
+  affiliations?: StaffAffiliation[];
   status: StaffProfileStatus;
   can_edit_canonical: boolean;
   duplicate_warnings?: StaffProfileDuplicateWarning[];
@@ -36,6 +117,26 @@ export interface SiteStaffProfile {
   created_at: string;
   updated_at: string;
   preview?: boolean;
+}
+
+/** Public payload: private contact keys are omitted entirely when not public. */
+export interface PublicStaffProfile {
+  id: string;
+  slug: string;
+  display_name: string;
+  full_name: string;
+  category: string;
+  professional_title: string;
+  home_site: number;
+  home_site_code?: string | null;
+  photo_url?: string;
+  photo_alt_text?: string;
+  institutional_email?: string;
+  office_phone?: string;
+  office_location?: string;
+  professional_website?: string;
+  approved_external_links?: StaffExternalLink[];
+  affiliations?: PublicStaffAffiliation[];
 }
 
 export type SiteStaffProfileInput = Partial<
@@ -48,8 +149,27 @@ export type SiteStaffProfileInput = Partial<
     | "category"
     | "professional_title"
     | "steward_organization"
+    | "photo_asset"
+    | "photo_alt_text"
+    | "institutional_email"
+    | "office_phone"
+    | "office_location"
+    | "professional_website"
+    | "approved_external_links"
+    | "contact_visibility"
   >
 >;
+
+export function defaultStaffContactVisibility(): StaffContactVisibility {
+  return {
+    photo: true,
+    institutional_email: false,
+    office_phone: false,
+    office_location: true,
+    professional_website: true,
+    approved_external_links: true,
+  };
+}
 
 export function emptyStaffProfileInput(): SiteStaffProfileInput {
   return {
@@ -59,5 +179,13 @@ export function emptyStaffProfileInput(): SiteStaffProfileInput {
     slug: "",
     category: "OTHER",
     professional_title: "",
+    photo_asset: null,
+    photo_alt_text: "",
+    institutional_email: "",
+    office_phone: "",
+    office_location: "",
+    professional_website: "",
+    approved_external_links: [],
+    contact_visibility: defaultStaffContactVisibility(),
   };
 }

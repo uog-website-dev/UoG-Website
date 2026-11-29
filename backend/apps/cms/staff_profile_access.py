@@ -32,6 +32,28 @@ def admin_staff_profile(request, site_pk, profile_id) -> tuple[Site, StaffProfil
     return site, profile
 
 
+def admin_staff_profile_for_affiliation(request, site_pk, profile_id) -> tuple[Site, StaffProfile]:
+    """Load a profile for affiliation management.
+
+    Prefer Site-scoped visibility. Published profiles may be referenced for
+    cross-Site research-center affiliations without granting canonical edit.
+    """
+    site = load_site(site_pk)
+    require_staff_directory_admin(request.user, site)
+    profile = profiles_visible_for_site(site).filter(pk=profile_id).first()
+    if profile is not None:
+        return site, profile
+    profile = (
+        StaffProfile.objects.select_related("home_site", "steward_organization", "photo_asset")
+        .exclude(status=StaffProfileStatus.ARCHIVED)
+        .filter(pk=profile_id, status=StaffProfileStatus.PUBLISHED)
+        .first()
+    )
+    if profile is None:
+        raise NotFound("Staff profile not found.")
+    return site, profile
+
+
 def admin_staff_profile_only(request, site_pk, profile_id) -> StaffProfile:
     return admin_staff_profile(request, site_pk, profile_id)[1]
 
@@ -40,12 +62,9 @@ def public_staff_profile(request, slug: str) -> StaffProfile:
     site = getattr(request, "site", None)
     if site is None or not module_is_available(site.pk, STAFF_DIRECTORY_MODULE_CODE):
         raise NotFound("Staff Directory is not available for this Site.")
-    from apps.cms.staff_profile_domain import profiles_visible_for_site
+    from apps.cms.staff_affiliation_domain import profiles_public_for_site
 
-    profile = profiles_visible_for_site(site).filter(
-        slug=slug,
-        status=StaffProfileStatus.PUBLISHED,
-    ).first()
+    profile = profiles_public_for_site(site).filter(slug=slug).first()
     if profile is None:
         raise NotFound("Staff profile not found.")
     return profile

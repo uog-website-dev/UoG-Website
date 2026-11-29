@@ -12,20 +12,32 @@ from rest_framework.views import APIView
 
 from apps.accounts.authentication import KeycloakBearerAuthentication
 from apps.cms.staff_profile_access import admin_staff_profile, load_site
+from apps.cms.staff_affiliation_domain import (
+    affiliations_for_profile,
+    public_affiliations_for_profile,
+    serialize_staff_affiliation,
+)
 from apps.cms.staff_profile_domain import (
     StaffProfileConflict,
     StaffProfilePreconditionRequired,
     archive_staff_profile,
     can_edit_canonical_fields,
+    contact_is_public,
     create_staff_profile,
     find_duplicate_warnings,
+    normalize_contact_visibility,
     profiles_visible_for_site,
     publish_staff_profile,
     require_staff_directory_admin,
     staff_profile_etag,
     update_staff_profile,
 )
-from apps.cms.staff_profile_models import StaffProfile, StaffProfileCategory, StaffProfileStatus
+from apps.cms.staff_profile_models import (
+    DEFAULT_CONTACT_VISIBILITY,
+    StaffProfile,
+    StaffProfileCategory,
+    StaffProfileStatus,
+)
 from apps.sites.api.access import PreconditionFailed, PreconditionRequired, translate_domain_errors
 
 
@@ -41,6 +53,20 @@ class StrictFields:
         return super().to_internal_value(data)
 
 
+class StaffContactVisibilitySerializer(serializers.Serializer):
+    photo = serializers.BooleanField(required=False)
+    institutional_email = serializers.BooleanField(required=False)
+    office_phone = serializers.BooleanField(required=False)
+    office_location = serializers.BooleanField(required=False)
+    professional_website = serializers.BooleanField(required=False)
+    approved_external_links = serializers.BooleanField(required=False)
+
+
+class StaffExternalLinkSerializer(serializers.Serializer):
+    label = serializers.CharField(max_length=120)
+    url = serializers.CharField(max_length=2048)
+
+
 class StaffProfileSerializer(StrictFields, serializers.Serializer):
     id = serializers.UUIDField(read_only=True)
     home_site = serializers.IntegerField(read_only=True)
@@ -53,6 +79,15 @@ class StaffProfileSerializer(StrictFields, serializers.Serializer):
     slug = serializers.SlugField(required=False, allow_blank=True, max_length=255)
     category = serializers.ChoiceField(choices=StaffProfileCategory.choices, required=False)
     professional_title = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    photo_asset = serializers.UUIDField(required=False, allow_null=True)
+    photo_alt_text = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    photo_url = serializers.CharField(read_only=True, allow_null=True, required=False)
+    institutional_email = serializers.EmailField(required=False, allow_blank=True)
+    office_phone = serializers.CharField(required=False, allow_blank=True, max_length=64)
+    office_location = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    professional_website = serializers.CharField(required=False, allow_blank=True, max_length=2048)
+    approved_external_links = StaffExternalLinkSerializer(many=True, required=False)
+    contact_visibility = StaffContactVisibilitySerializer(required=False)
     status = serializers.ChoiceField(choices=StaffProfileStatus.choices, read_only=True)
     can_edit_canonical = serializers.BooleanField(read_only=True)
     duplicate_warnings = serializers.ListField(child=serializers.DictField(), read_only=True, required=False)
@@ -62,6 +97,36 @@ class StaffProfileSerializer(StrictFields, serializers.Serializer):
     created_at = serializers.DateTimeField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
     preview = serializers.BooleanField(read_only=True, required=False)
+
+
+class PublicStaffAffiliationSerializer(serializers.Serializer):
+    organization = serializers.IntegerField()
+    organization_name = serializers.CharField(allow_null=True, required=False)
+    organization_code = serializers.CharField(allow_null=True, required=False)
+    is_primary = serializers.BooleanField()
+    position = serializers.CharField(required=False, allow_blank=True)
+    rank = serializers.CharField(required=False, allow_blank=True)
+    affiliation_type = serializers.CharField()
+    sort_order = serializers.IntegerField()
+
+
+class PublicStaffProfileSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    slug = serializers.SlugField()
+    display_name = serializers.CharField()
+    full_name = serializers.CharField()
+    category = serializers.CharField()
+    professional_title = serializers.CharField()
+    photo_url = serializers.CharField(allow_null=True, required=False)
+    photo_alt_text = serializers.CharField(required=False)
+    institutional_email = serializers.EmailField(required=False)
+    office_phone = serializers.CharField(required=False)
+    office_location = serializers.CharField(required=False)
+    professional_website = serializers.CharField(required=False)
+    approved_external_links = StaffExternalLinkSerializer(many=True, required=False)
+    affiliations = PublicStaffAffiliationSerializer(many=True, required=False)
+    home_site = serializers.IntegerField()
+    home_site_code = serializers.CharField(allow_null=True, required=False)
 
 
 class StaffProfileListResponse(serializers.Serializer):
@@ -75,6 +140,14 @@ class StaffProfilePagination(PageNumberPagination):
     page_size = 20
     page_size_query_param = "page_size"
     max_page_size = 100
+
+
+def _photo_url(profile: StaffProfile, *, public: bool = False) -> str | None:
+    if not profile.photo_asset_id:
+        return None
+    if public:
+        return f"/api/v1/site-context/media/{profile.photo_asset_id}/?variant=display"
+    return f"/api/v1/sites/{profile.home_site_id}/assets/{profile.photo_asset_id}/image/?variant=display"
 
 
 def serialize_staff_profile(
@@ -96,6 +169,15 @@ def serialize_staff_profile(
         "slug": profile.slug,
         "category": profile.category,
         "professional_title": profile.professional_title,
+        "photo_asset": profile.photo_asset_id,
+        "photo_alt_text": profile.photo_alt_text,
+        "photo_url": _photo_url(profile, public=False),
+        "institutional_email": profile.institutional_email,
+        "office_phone": profile.office_phone,
+        "office_location": profile.office_location,
+        "professional_website": profile.professional_website,
+        "approved_external_links": list(profile.approved_external_links or []),
+        "contact_visibility": normalize_contact_visibility(profile.contact_visibility),
         "status": profile.status,
         "can_edit_canonical": can_edit_canonical_fields(site, profile) if site is not None else False,
         "published_at": profile.published_at,
@@ -104,10 +186,54 @@ def serialize_staff_profile(
         "created_at": profile.created_at,
         "updated_at": profile.updated_at,
     }
+    payload["affiliations"] = [
+        serialize_staff_affiliation(row) for row in affiliations_for_profile(profile)
+    ]
     if include_warnings:
         payload["duplicate_warnings"] = find_duplicate_warnings(profile)
     if preview:
         payload["preview"] = True
+    return payload
+
+
+def serialize_public_staff_profile(profile: StaffProfile, *, site=None) -> dict:
+    """Public payload: omit non-public contact fields entirely (not null placeholders)."""
+    payload = {
+        "id": profile.pk,
+        "slug": profile.slug,
+        "display_name": profile.display_name or profile.full_name,
+        "full_name": profile.full_name,
+        "category": profile.category,
+        "professional_title": profile.professional_title,
+        "home_site": profile.home_site_id,
+        "home_site_code": getattr(profile.home_site, "code", None),
+        "affiliations": [
+            {
+                "organization": row.organization_id,
+                "organization_name": getattr(row.organization, "name", None),
+                "organization_code": getattr(row.organization, "code", None),
+                "is_primary": row.is_primary,
+                "position": row.position,
+                "rank": row.rank,
+                "affiliation_type": row.affiliation_type,
+                "sort_order": row.sort_order,
+            }
+            for row in public_affiliations_for_profile(profile, site=site)
+        ],
+    }
+    if contact_is_public(profile, "photo") and profile.photo_asset_id:
+        payload["photo_url"] = _photo_url(profile, public=True)
+        payload["photo_alt_text"] = profile.photo_alt_text or profile.display_name or profile.full_name
+    if contact_is_public(profile, "institutional_email") and profile.institutional_email:
+        payload["institutional_email"] = profile.institutional_email
+    if contact_is_public(profile, "office_phone") and profile.office_phone:
+        payload["office_phone"] = profile.office_phone
+    if contact_is_public(profile, "office_location") and profile.office_location:
+        payload["office_location"] = profile.office_location
+    if contact_is_public(profile, "professional_website") and profile.professional_website:
+        payload["professional_website"] = profile.professional_website
+    if contact_is_public(profile, "approved_external_links") and profile.approved_external_links:
+        payload["approved_external_links"] = list(profile.approved_external_links)
     return payload
 
 
