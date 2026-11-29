@@ -42,7 +42,11 @@ const informatics = {
   site: { id: 2, code: "INFORMATICS", name: "Informatics" },
   domain: "informatics.uog.edu.et",
   canonical_domain: "informatics.uog.edu.et",
-  configuration: { ...{ display_name: "College of Informatics", theme: "institutional" }, logo_url: "/api/v1/site-context/identity/logo/" },
+  configuration: {
+    ...{ display_name: "College of Informatics", theme: "institutional" },
+    logo_url: "/api/v1/site-context/identity/logo/",
+    staff_directory: { public_list_path: "/people" },
+  },
   modules: ["PAGES", "POSTS", "MENUS"],
 };
 
@@ -84,6 +88,7 @@ describe("siteFromContext", () => {
     expect(hosts[2]?.theme).toBe("high-contrast");
     expect(hosts[1]?.modules.posts).toBe(true);
     expect(hosts[2]?.modules.posts).toBe(false);
+    expect(hosts[1]?.staffDirectory?.publicListPath).toBe("/people");
     expect(siteFromContext(404, { site: informatics.site })).toEqual(EMPTY_SITE);
     expect(siteFromContext(200, { site: null, modules: ["PAGES"] }).id).toBeNull();
   });

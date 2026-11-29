@@ -151,7 +151,12 @@ export async function publicEventPayload(slug: string): Promise<PublicApiRespons
 /** Published Staff profile payload for the request Host — seeds detail first paint. */
 export async function publicStaffPayload(slug: string): Promise<PublicApiResponse | null> {
   const resolved = await resolvedSite();
-  if (!resolved || !resolved.site.modules.staffDirectory || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+  if (
+    !resolved
+    || !resolved.site.modules.staffDirectory
+    || !/^[a-z0-9-]+$/.test(slug)
+    || slug.length > 255
+  ) {
     return null;
   }
   const host = (await headers()).get("host");
@@ -160,7 +165,12 @@ export async function publicStaffPayload(slug: string): Promise<PublicApiRespons
 
 export async function staffRouteMetadata(slug: string): Promise<Metadata> {
   const resolved = await resolvedSite();
-  if (!resolved || !resolved.site.modules.staffDirectory || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+  if (
+    !resolved
+    || !resolved.site.modules.staffDirectory
+    || !/^[a-z0-9-]+$/.test(slug)
+    || slug.length > 255
+  ) {
     return {};
   }
   const response = await publicDocument(`staff/${encodeURIComponent(slug)}/`);

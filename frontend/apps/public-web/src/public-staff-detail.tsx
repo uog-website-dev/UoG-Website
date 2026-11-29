@@ -42,9 +42,16 @@ function isPublicStaffProfile(value: unknown): value is PublicStaffProfile {
 }
 
 export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfile }) {
+  const site = usePublicSiteBranding();
   const name = profile.display_name || profile.full_name;
+  const directoryPath = site.staffDirectory?.publicListPath || "/staff";
+  const primaryAffiliations = (profile.affiliations ?? []).filter((row) => row.is_primary);
+  const secondaryAffiliations = (profile.affiliations ?? []).filter((row) => !row.is_primary);
   return (
     <Stack spacing={2} component="article" aria-labelledby="staff-profile-heading">
+      <Box component="nav" aria-label="Staff profile navigation" sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+        <Link href={directoryPath}>Staff Directory</Link>
+      </Box>
       <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
         {profile.photo_url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -66,9 +73,9 @@ export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfil
           <Typography variant="body2" color="text.secondary">
             {profile.category}
           </Typography>
-          {profile.affiliations?.length ? (
+          {primaryAffiliations.length ? (
             <Typography variant="body2" color="text.secondary">
-              {profile.affiliations
+              {primaryAffiliations
                 .map((row) => row.organization_name || row.organization_code || "Organization")
                 .join(" · ")}
             </Typography>
@@ -187,9 +194,11 @@ export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfil
             </Typography>
             <Box component="dd" sx={{ m: 0 }}>
               <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
-                {profile.affiliations.map((row) => (
+                {[...primaryAffiliations, ...secondaryAffiliations].map((row) => (
                   <li key={`${row.organization}-${row.sort_order}`}>
-                    {row.organization_name || row.organization_code}
+                    <Link href={`${directoryPath}?organization=${encodeURIComponent(String(row.organization))}`}>
+                      {row.organization_name || row.organization_code}
+                    </Link>
                     {row.position ? ` — ${row.position}` : ""}
                     {row.is_primary ? " (primary)" : ""}
                   </li>

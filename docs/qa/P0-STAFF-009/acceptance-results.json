@@ -1,0 +1,25 @@
+{
+  "story": "P0-STAFF-009",
+  "title": "Public professional Staff profile",
+  "branch": "P0-STAFF-009",
+  "base": "P0-STAFF-008",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_directory_card_opens_profile": "PASS — /staff/{slug} SSR loads PublicStaffDetailPage",
+    "AC02_approved_fields_only": "PASS — public serializer omits hidden contacts; empty sections omitted in UI",
+    "AC03_ordered_credentials_publications": "PASS — existing ordered qualifications/publications retained",
+    "AC04_empty_private_absent": "PASS — PublicStaffProfileView hides empty/hidden sections",
+    "AC05_multi_site_branding": "PASS — host-resolved site branding + Site Appearance tokens",
+    "AC06_direct_url_privacy": "PASS — unpublished/out-of-scope return 404; SSR notFound()",
+    "AC07_breadcrumbs_site_local": "PASS — breadcrumb title + Site directory path links",
+    "AC08_responsive_accessible": "PASS — semantic sections, directory back link, affiliation links",
+    "AC09_canonical_metadata": "PASS — host-local canonical URL; UUID paths redirect to slug"
+  },
+  "tests": {
+    "backend": "pytest apps/cms/tests/test_staff_profile_media.py",
+    "frontend": "vitest run src/public-site.test.tsx (packages/ui)"
+  },
+  "docs": [
+    "docs/api/public-staff-profiles.md"
+  ]
+}
