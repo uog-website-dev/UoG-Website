@@ -68,13 +68,13 @@ def can_edit_canonical_fields(site: Site, profile: StaffProfile) -> bool:
 
 
 def profiles_visible_for_site(site: Site):
-    """Profiles stewarded by this Site, plus org-/affiliation-scoped read visibility."""
+    """Profiles stewarded by this Site, plus published org-/affiliation-scoped visibility."""
     scope = resolve_directory_organization_scope(site)
     org_ids = scope["organization_ids"] or []
     query = Q(home_site_id=site.pk)
     if org_ids:
-        query |= Q(steward_organization_id__in=org_ids)
-        query |= Q(affiliations__organization_id__in=org_ids)
+        related = Q(steward_organization_id__in=org_ids) | Q(affiliations__organization_id__in=org_ids)
+        query |= Q(status=StaffProfileStatus.PUBLISHED) & related
     return StaffProfile.objects.filter(query).select_related(
         "home_site", "steward_organization", "photo_asset",
     ).distinct()
@@ -315,6 +315,18 @@ def validate_staff_profile(profile: StaffProfile, *, require_publishable: bool =
         raise ValidationError(errors)
 
 
+def require_publishable_staff_profile(profile: StaffProfile) -> None:
+    from apps.cms.staff_affiliation_domain import public_active_affiliation_q
+
+    validate_staff_profile(profile, require_publishable=True)
+    if not StaffProfile.objects.filter(pk=profile.pk).filter(public_active_affiliation_q(prefix="affiliations")).exists():
+        raise ValidationError({
+            "status": [
+                "A Staff profile needs at least one active public affiliation before it can be published.",
+            ],
+        })
+
+
 def _snapshot(profile: StaffProfile) -> dict[str, Any]:
     return {
         "institutional_identifier": profile.institutional_identifier,
@@ -487,7 +499,7 @@ def publish_staff_profile(site: Site, profile: StaffProfile, *, actor, expected:
         raise StaffProfileConflict()
     if profile.status == StaffProfileStatus.ARCHIVED:
         raise ValidationError({"status": ["Archived profiles cannot be published."]})
-    validate_staff_profile(profile, require_publishable=True)
+    require_publishable_staff_profile(profile)
     before = _snapshot(profile)
     profile.status = StaffProfileStatus.PUBLISHED
     if profile.published_at is None:
@@ -501,6 +513,37 @@ def publish_staff_profile(site: Site, profile: StaffProfile, *, actor, expected:
             after = _snapshot(profile)
             record_event(
                 action="STAFF_PROFILE_PUBLISHED",
+                entity_type="cms.staff_profile",
+                entity_id=profile.pk,
+                before=before,
+                after=after,
+                changed_fields=["status"],
+            )
+    return profile
+
+
+def unpublish_staff_profile(site: Site, profile: StaffProfile, *, actor, expected: str | None) -> StaffProfile:
+    require_staff_directory_admin(actor, site)
+    if not can_edit_canonical_fields(site, profile):
+        raise PermissionDenied(
+            "Only the stewarding Site Administrator may unpublish this Staff profile.",
+        )
+    if not expected:
+        raise StaffProfilePreconditionRequired()
+    if expected != staff_profile_etag(profile):
+        raise StaffProfileConflict()
+    if profile.status == StaffProfileStatus.ARCHIVED:
+        raise ValidationError({"status": ["Archived profiles cannot be unpublished."]})
+    before = _snapshot(profile)
+    profile.status = StaffProfileStatus.DRAFT
+    profile.updated_by = actor
+    with hierarchy_write():
+        context = current_audit_context()
+        with audit_context(actor_kind="USER", actor_id=str(actor.pk), request_id=context.request_id):
+            profile.save()
+            after = _snapshot(profile)
+            record_event(
+                action="STAFF_PROFILE_UNPUBLISHED",
                 entity_type="cms.staff_profile",
                 entity_id=profile.pk,
                 before=before,

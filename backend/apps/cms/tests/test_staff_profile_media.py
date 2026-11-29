@@ -197,13 +197,6 @@ def test_public_payload_omits_private_contacts_and_shows_fallback_fields(client,
         HTTP_IF_MATCH=created["ETag"],
     )
     assert saved.status_code == 200, saved.content
-    published = client.post(
-        f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/publish/",
-        {},
-        content_type="application/json",
-        HTTP_IF_MATCH=saved["ETag"],
-    )
-    assert published.status_code == 200, published.content
     # Public eligibility requires an active public Organization affiliation.
     affiliation = client.post(
         f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/affiliations/",
@@ -211,6 +204,13 @@ def test_public_payload_omits_private_contacts_and_shows_fallback_fields(client,
         content_type="application/json",
     )
     assert affiliation.status_code == 201, affiliation.content
+    published = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/publish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=saved["ETag"],
+    )
+    assert published.status_code == 200, published.content
 
     client.defaults.clear()
     public = client.get("/api/v1/site-context/staff/public-ada/", HTTP_HOST="staff-media.uog.edu.et")
@@ -246,7 +246,30 @@ def test_public_payload_omits_private_contacts_and_shows_fallback_fields(client,
     assert public_hidden.status_code == 200
     assert "photo_url" not in public_hidden.json()
     assert StaffProfile.objects.get(pk=profile_id).photo_asset_id == asset.pk
+    _site_admin_client(client, oidc, site)
+    unpublished = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/unpublish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=hidden["ETag"],
+    )
+    assert unpublished.status_code == 200, unpublished.content
+    client.defaults.clear()
+    removed = client.get("/api/v1/site-context/staff/public-ada/", HTTP_HOST="staff-media.uog.edu.et")
+    assert removed.status_code == 404
+    listed_after_unpublish = client.get("/api/v1/site-context/staff/", HTTP_HOST="staff-media.uog.edu.et")
+    assert listed_after_unpublish.status_code == 200
+    assert listed_after_unpublish.json()["count"] == 0
     # Canonical id/slug resolver: UUID-prefixed route resolves but does not widen scope.
+    _site_admin_client(client, oidc, site)
+    restored = client.post(
+        f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/publish/",
+        {},
+        content_type="application/json",
+        HTTP_IF_MATCH=unpublished["ETag"],
+    )
+    assert restored.status_code == 200, restored.content
+    client.defaults.clear()
     by_id = client.get(f"/api/v1/site-context/staff/{profile_id}-anything/", HTTP_HOST="staff-media.uog.edu.et")
     assert by_id.status_code == 200, by_id.content
     assert by_id.json()["slug"] == "public-ada"

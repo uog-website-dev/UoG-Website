@@ -101,10 +101,10 @@ def test_college_descendants_filters_search_pagination_and_scope_guard(client, o
     _site_admin_client(client, oidc, college)
     ada = _create_profile(client, college, slug="ada-dir", category="FACULTY", professional_title="Professor of Computing")
     ada_id = ada.json()["id"]
-    _publish(client, college, ada_id, ada["ETag"])
     assert _affiliate(
         client, college, ada_id, dept.pk, is_primary=True, rank="Professor", position="Chair",
     ).status_code == 201
+    _publish(client, college, ada_id, ada["ETag"])
     client.put(
         f"/api/v1/sites/{college.pk}/staff-profiles/{ada_id}/research-keywords/",
         {"keywords": ["Symbolic Logic"]},
@@ -116,8 +116,8 @@ def test_college_descendants_filters_search_pagination_and_scope_guard(client, o
         category="ADMINISTRATIVE", professional_title="Analyst",
     )
     bob_id = bob.json()["id"]
-    _publish(client, college, bob_id, bob["ETag"])
     assert _affiliate(client, college, bob_id, owner.pk, is_primary=True, rank="Staff").status_code == 201
+    _publish(client, college, bob_id, bob["ETag"])
 
     draft = _create_profile(client, college, slug="draft-dir", full_name="Draft Person", display_name="Draft")
     assert _affiliate(client, college, draft.json()["id"], dept.pk).status_code == 201
@@ -127,8 +127,8 @@ def test_college_descendants_filters_search_pagination_and_scope_guard(client, o
         client, outsider, slug="other-dir", full_name="Other College Only", display_name="Other",
     )
     other_id = other.json()["id"]
-    _publish(client, outsider, other_id, other["ETag"])
     assert _affiliate(client, outsider, other_id, other_dept.pk).status_code == 201
+    _publish(client, outsider, other_id, other["ETag"])
 
     _host(college, "dir-college.staff.test")
     _host(outsider, "dir-other.staff.test")
@@ -211,24 +211,30 @@ def test_main_aggregation_dedupe_excludes_ineligible_and_hidden(client, oidc, ow
     _site_admin_client(client, oidc, college)
     ada = _create_profile(client, college, slug="ada-main-dir")
     ada_id = ada.json()["id"]
-    _publish(client, college, ada_id, ada["ETag"])
     assert _affiliate(client, college, ada_id, dept.pk, is_primary=True).status_code == 201
     assert _affiliate(
         client, college, ada_id, owner.pk, is_primary=False, affiliation_type="JOINT",
     ).status_code == 201
+    _publish(client, college, ada_id, ada["ETag"])
 
     hidden = _create_profile(client, college, slug="hidden-main", full_name="Hidden Aff", display_name="Hidden")
     hidden_id = hidden.json()["id"]
+    hidden_aff = _affiliate(client, college, hidden_id, dept.pk, is_primary=True)
+    assert hidden_aff.status_code == 201, hidden_aff.content
     _publish(client, college, hidden_id, hidden["ETag"])
-    assert _affiliate(
-        client, college, hidden_id, dept.pk, visibility="HIDDEN",
-    ).status_code == 201
+    hidden_saved = client.patch(
+        f"/api/v1/sites/{college.pk}/staff-profiles/{hidden_id}/affiliations/{hidden_aff.json()['id']}/",
+        {"visibility": "HIDDEN"},
+        content_type="application/json",
+        HTTP_IF_MATCH=hidden_aff["ETag"],
+    )
+    assert hidden_saved.status_code == 200, hidden_saved.content
 
     expired = _create_profile(client, college, slug="expired-main", full_name="Expired Aff", display_name="Expired")
     expired_id = expired.json()["id"]
-    _publish(client, college, expired_id, expired["ETag"])
     expired_aff = _affiliate(client, college, expired_id, dept.pk, is_primary=True)
     assert expired_aff.status_code == 201, expired_aff.content
+    _publish(client, college, expired_id, expired["ETag"])
     yesterday = (timezone.localdate() - timedelta(days=1)).isoformat()
     ended = client.patch(
         f"/api/v1/sites/{college.pk}/staff-profiles/{expired_id}/affiliations/{expired_aff.json()['id']}/",
@@ -241,8 +247,8 @@ def test_main_aggregation_dedupe_excludes_ineligible_and_hidden(client, oidc, ow
     _site_admin_client(client, oidc, ineligible)
     other = _create_profile(client, ineligible, slug="ineligible-main", full_name="Ineligible Only", display_name="Ineligible")
     other_id = other.json()["id"]
-    _publish(client, ineligible, other_id, other["ETag"])
     assert _affiliate(client, ineligible, other_id, other_dept.pk).status_code == 201
+    _publish(client, ineligible, other_id, other["ETag"])
 
     _host(main, "dir-main.staff.test")
     client.defaults.clear()

@@ -82,8 +82,8 @@ def test_loop_grid_staff_and_leadership_sources(client, oidc, owner, settings):
 
     created = _create_profile(client, site, slug="widget-ada", full_name="Ada Widget")
     profile_id = created.json()["id"]
-    _publish(client, site, profile_id, created["ETag"])
     _affiliate(client, site, profile_id, owner.pk)
+    _publish(client, site, profile_id, created["ETag"])
     lead = client.post(
         f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/leadership/",
         {"organization": owner.pk, "role": "DEAN", "is_public": True},
@@ -95,8 +95,8 @@ def test_loop_grid_staff_and_leadership_sources(client, oidc, owner, settings):
     _site_admin_client(client, oidc, other)
     foreign = _create_profile(client, other, slug="foreign-widget", full_name="Foreign Widget")
     foreign_id = foreign.json()["id"]
-    _publish(client, other, foreign_id, foreign["ETag"])
     _affiliate(client, other, foreign_id, other_org.pk)
+    _publish(client, other, foreign_id, foreign["ETag"])
 
     staff = client.get(
         "/api/v1/site-context/widgets/?source=staff&limit=5",

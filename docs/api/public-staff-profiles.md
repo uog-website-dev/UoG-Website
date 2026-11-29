@@ -20,6 +20,8 @@ Public detail accepts the canonical slug. The first 36 characters of the path se
 
 Public listings require a published canonical profile **and** at least one active public Organization affiliation whose unit falls in the Host Site's directory organization scope (mapped Organization + descendants). University Main results are deduplicated by Staff profile ID while retaining multiple affiliation labels.
 
+When a steward unpublishes a profile, directory listings, detail payloads, and UUID-prefixed slug resolution stop returning it immediately from the public API; hidden or expired affiliations also keep the profile out of public results even if the canonical record still exists.
+
 ## Privacy
 
 `contact_visibility` flags control which photo/contact fields appear on public payloads. Private values are **absent** from the response body (not returned as `null`). Public search does not index Staff contact fields. Public staff responses are never shared-cacheable.

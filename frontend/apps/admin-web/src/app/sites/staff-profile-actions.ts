@@ -95,7 +95,7 @@ export async function updateSiteStaffProfile(
 export async function staffProfileWorkflow(
   site: number,
   profileId: string,
-  action: "publish" | "archive",
+  action: "publish" | "unpublish" | "archive",
   etag: string,
 ): Promise<ActionResult<{data: SiteStaffProfile; etag: string | null}>> {
   try {

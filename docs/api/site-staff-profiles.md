@@ -11,7 +11,8 @@ Canonical Staff profiles are mounted under `/api/v1/sites/{site_pk}/staff-profil
 | GET | `/api/v1/sites/{site_pk}/staff-profiles/{id}/` | Strong ETag. Includes duplicate warnings. |
 | PATCH | `/api/v1/sites/{site_pk}/staff-profiles/{id}/` | Requires `If-Match`. Steward home Site only. |
 | GET | `/api/v1/sites/{site_pk}/staff-profiles/{id}/preview/` | Authenticated preview. |
-| POST | `/api/v1/sites/{site_pk}/staff-profiles/{id}/publish/` | Requires `If-Match`. Validates publishable fields. |
+| POST | `/api/v1/sites/{site_pk}/staff-profiles/{id}/publish/` | Requires `If-Match`. Validates publishable fields and an active public affiliation. |
+| POST | `/api/v1/sites/{site_pk}/staff-profiles/{id}/unpublish/` | Requires `If-Match`. Steward-only return from `PUBLISHED` to `DRAFT`. |
 | POST | `/api/v1/sites/{site_pk}/staff-profiles/{id}/archive/` | Soft archive; retains row and audit history. |
 
 ## Canonical fields
@@ -31,7 +32,19 @@ Organization affiliations are documented in [site-staff-affiliations.md](./site-
 
 ## Stewardship
 
-The creating Site becomes `home_site` and stewards the profile. Only that Site's administrators may change canonical fields, publish, or archive. Other Sites with overlapping Organization scope may list/view profiles (`can_edit_canonical: false`) for affiliation workflows without mutating canonical data.
+The creating Site becomes `home_site` and stewards the profile. Only that Site's administrators may change canonical fields, publish, unpublish, or archive. Other Sites with overlapping Organization scope may list/view related **published** profiles (`can_edit_canonical: false`) for affiliation workflows without mutating canonical data.
+
+## Authorization matrix
+
+- `site-administrator` with `STAFF_DIRECTORY` enabled: may administer Staff APIs, subject to steward-only canonical fields and Organization-scope checks on affiliations/leadership.
+- Non-admin Site roles (`editor`, `publisher`, `reviewer`, `viewer`): rejected from Staff admin endpoints even if they can view other Site content.
+- Steward Site: may see its own draft/published/archived profiles and manage canonical data.
+- Non-steward related Site: may see only published profiles already related by steward Organization or in-scope affiliation; direct UUID guessing does not bootstrap a new relationship.
+- Unrelated Site: receives `404`/empty results for foreign profile identifiers and cannot use nested/bulk routes to bypass scope.
+
+## Publication workflow
+
+Publishing revalidates canonical required fields and requires at least one active `PUBLIC` affiliation at request time, so stale drafts cannot be published after concurrent affiliation changes. Unpublishing is explicit and non-destructive: it moves `PUBLISHED` back to `DRAFT`, preserves affiliations/media/history, and records a `STAFF_PROFILE_UNPUBLISHED` audit event. Archived profiles cannot be re-published or unpublished in this story.
 
 ## Duplicates
 

@@ -39,6 +39,7 @@ def _host(site, hostname):
 
 
 def _create_and_publish(client, site, **fields):
+    organization_id = fields.pop("organization_id", None)
     payload = {
         "full_name": fields.pop("full_name", "Ada Lovelace"),
         "display_name": fields.pop("display_name", "Ada Lovelace"),
@@ -54,6 +55,13 @@ def _create_and_publish(client, site, **fields):
     )
     assert created.status_code == 201, created.content
     profile_id = created.json()["id"]
+    if organization_id is not None:
+        affiliated = client.post(
+            f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/affiliations/",
+            {"organization": organization_id, "is_primary": True, "visibility": "PUBLIC"},
+            content_type="application/json",
+        )
+        assert affiliated.status_code == 201, affiliated.content
     published = client.post(
         f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/publish/",
         {},
@@ -86,22 +94,15 @@ def test_letter_filter_combines_with_search_and_resets_scope(client, oidc, owner
     _site_admin_client(client, oidc, site)
 
     ada = _create_and_publish(
-        client, site, slug="ada-alpha", display_name="Dr. Ada Lovelace", full_name="Ada Lovelace",
+        client, site, slug="ada-alpha", display_name="Dr. Ada Lovelace", full_name="Ada Lovelace", organization_id=dept.pk,
     )
     bob = _create_and_publish(
         client, site, slug="bob-alpha", display_name="Bob Analyst", full_name="Bob Analyst",
-        category="ADMINISTRATIVE", professional_title="Analyst",
+        category="ADMINISTRATIVE", professional_title="Analyst", organization_id=dept.pk,
     )
     amharic = _create_and_publish(
-        client, site, slug="amharic-alpha", display_name="አዳ ተስፋ", full_name="Ada Tesfa",
+        client, site, slug="amharic-alpha", display_name="አዳ ተስፋ", full_name="Ada Tesfa", organization_id=dept.pk,
     )
-    for profile_id in (ada.json()["id"], bob.json()["id"], amharic.json()["id"]):
-        aff = client.post(
-            f"/api/v1/sites/{site.pk}/staff-profiles/{profile_id}/affiliations/",
-            {"organization": dept.pk, "is_primary": True, "visibility": "PUBLIC"},
-            content_type="application/json",
-        )
-        assert aff.status_code == 201, aff.content
 
     row = StaffProfile.objects.get(pk=ada.json()["id"])
     assert row.directory_letter == "A"

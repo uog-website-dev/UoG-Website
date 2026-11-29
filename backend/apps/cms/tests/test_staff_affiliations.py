@@ -96,9 +96,9 @@ def test_department_staff_on_college_and_isolation(client, oidc, owner, settings
     _site_admin_client(client, oidc, site_a)
     created = _create_profile(client, site_a, slug="ada-college-a")
     profile_id = created.json()["id"]
-    published = _publish(client, site_a, profile_id, created["ETag"])
     aff = _affiliate(client, site_a, profile_id, dept_a.pk, is_primary=True)
     assert aff.status_code == 201, aff.content
+    published = _publish(client, site_a, profile_id, created["ETag"])
 
     _host(site_a, "college-a.staff.test")
     _host(site_b, "college-b.staff.test")
@@ -116,8 +116,8 @@ def test_department_staff_on_college_and_isolation(client, oidc, owner, settings
     _site_admin_client(client, oidc, site_b)
     other = _create_profile(client, site_b, slug="bob-college-b", full_name="Bob College B", display_name="Bob")
     other_id = other.json()["id"]
-    other_pub = _publish(client, site_b, other_id, other["ETag"])
     assert _affiliate(client, site_b, other_id, dept_b.pk).status_code == 201
+    other_pub = _publish(client, site_b, other_id, other["ETag"])
     listed_a2 = client.get("/api/v1/site-context/staff/", HTTP_HOST="college-a.staff.test")
     assert other_id not in [row["id"] for row in listed_a2.json()["results"]]
     assert published.json()["status"] == "PUBLISHED"
@@ -152,7 +152,6 @@ def test_multiple_affiliations_one_profile_and_main_dedupe(client, oidc, owner, 
     _site_admin_client(client, oidc, college)
     created = _create_profile(client, college, slug="ada-multi-aff")
     profile_id = created.json()["id"]
-    _publish(client, college, profile_id, created["ETag"])
     primary = _affiliate(client, college, profile_id, dept.pk, is_primary=True, position="Chair")
     assert primary.status_code == 201, primary.content
     second = _affiliate(
@@ -160,16 +159,17 @@ def test_multiple_affiliations_one_profile_and_main_dedupe(client, oidc, owner, 
         is_primary=False, affiliation_type="JOINT", position="Faculty",
     )
     assert second.status_code == 201, second.content
+    _publish(client, college, profile_id, created["ETag"])
 
-    # Research-center Site can add cross affiliation without cloning.
+    # Non-steward Sites can no longer bootstrap a new cross-site affiliation by direct profile id.
     _site_admin_client(client, oidc, research_site)
     research_aff = _affiliate(
         client, research_site, profile_id, research.pk,
         is_primary=False, affiliation_type="RESEARCH", position="Fellow",
     )
-    assert research_aff.status_code == 201, research_aff.content
+    assert research_aff.status_code == 404, research_aff.content
     assert StaffProfile.objects.filter(pk=profile_id).count() == 1
-    assert StaffAffiliation.objects.filter(staff_profile_id=profile_id).count() == 3
+    assert StaffAffiliation.objects.filter(staff_profile_id=profile_id).count() == 2
 
     _host(main, "main.staff-aff.test")
     _host(research_site, "research.staff-aff.test")
@@ -179,10 +179,10 @@ def test_multiple_affiliations_one_profile_and_main_dedupe(client, oidc, owner, 
     matches = [row for row in results if row["id"] == profile_id]
     assert len(matches) == 1
     labels = {row["organization_name"] for row in matches[0]["affiliations"]}
-    assert "Multi Dept" in labels or "Informatics" in labels or "AI Center" in labels
+    assert "Multi Dept" in labels or "Informatics" in labels
 
     research_list = client.get("/api/v1/site-context/staff/", HTTP_HOST="research.staff-aff.test")
-    assert profile_id in [row["id"] for row in research_list.json()["results"]]
+    assert profile_id not in [row["id"] for row in research_list.json()["results"]]
 
 
 def test_unauthorized_org_and_primary_and_expiry(client, oidc, owner, settings):
@@ -198,8 +198,6 @@ def test_unauthorized_org_and_primary_and_expiry(client, oidc, owner, settings):
     _site_admin_client(client, oidc, site)
     created = _create_profile(client, site, slug="ada-validation")
     profile_id = created.json()["id"]
-    etag = _publish(client, site, profile_id, created["ETag"])["ETag"]
-
     rejected = _affiliate(client, site, profile_id, other_college.pk)
     assert rejected.status_code == 400, rejected.content
     assert "organization" in rejected.json()["error"]["details"]
@@ -212,6 +210,7 @@ def test_unauthorized_org_and_primary_and_expiry(client, oidc, owner, settings):
 
     second = _affiliate(client, site, profile_id, owner.pk, is_primary=False)
     assert second.status_code == 201, second.content
+    etag = _publish(client, site, profile_id, created["ETag"])["ETag"]
     aff_id = first.json()["id"]
     aff_etag = first["ETag"]
     yesterday = (timezone.localdate() - timedelta(days=1)).isoformat()
@@ -259,10 +258,10 @@ def test_affiliation_changes_are_audited(client, oidc, owner, settings):
     _site_admin_client(client, oidc, site)
     created = _create_profile(client, site, slug="ada-audit-aff")
     profile_id = created.json()["id"]
-    _publish(client, site, profile_id, created["ETag"])
     before = AuditEvent.objects.filter(action="STAFF_AFFILIATION_CREATED").count()
     aff = _affiliate(client, site, profile_id, dept.pk)
     assert aff.status_code == 201, aff.content
+    _publish(client, site, profile_id, created["ETag"])
     # Domain writer and DB trigger both record the create.
     assert AuditEvent.objects.filter(action="STAFF_AFFILIATION_CREATED").count() >= before + 1
     patched = client.patch(
