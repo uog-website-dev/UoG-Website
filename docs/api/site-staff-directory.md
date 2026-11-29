@@ -24,7 +24,7 @@ Validated settings fields:
 Scope is resolved exclusively from the authenticated Site record and Organization hierarchy. Client-supplied Site or Organization identifiers are never treated as authority.
 
 - College / child Sites: `mode=mapped_organization` with the mapped Organization and its descendants.
-- University Main (`is_main`): may use `mode=main_with_eligible_aggregation` when other Sites have `public_aggregation_eligible=true` and an enabled `STAFF_DIRECTORY` module. Otherwise Main also uses mapped organization scope.
+- University Main (`is_main`): when other Sites have `public_aggregation_eligible=true` and an enabled `STAFF_DIRECTORY` module, scope is `main_with_eligible_aggregation` — the union of those Sites' mapped Organizations (plus descendants) and Main's own Organization unit. Otherwise Main falls back to its mapped Organization tree.
 
 ## Public context
 

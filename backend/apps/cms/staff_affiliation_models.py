@@ -91,6 +91,8 @@ class StaffAffiliation(models.Model):
             models.Index(fields=("staff_profile", "sort_order"), name="staff_aff_profile_order"),
             models.Index(fields=("organization", "sort_order"), name="staff_aff_org_order"),
             models.Index(fields=("staff_profile", "is_primary"), name="staff_aff_profile_primary"),
+            models.Index(fields=("organization", "visibility", "rank"), name="staff_aff_org_vis_rank"),
+            models.Index(fields=("rank",), name="staff_aff_rank"),
         ]
 
     def __str__(self):

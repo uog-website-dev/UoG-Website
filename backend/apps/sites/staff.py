@@ -173,8 +173,10 @@ def resolve_directory_organization_scope(site: Site) -> dict[str, Any]:
     """Resolve authorized organizational scope for this Site's directory.
 
     Never trusts a client-supplied Site or Organization ID. College Sites
-    always use the mapped Organization plus descendants. University Main may
-    additionally surface eligible child Sites when those Sites opted in.
+    always use the mapped Organization plus descendants. University Main lists
+    staff from Sites that opted in with ``public_aggregation_eligible`` (their
+    mapped Organizations plus descendants), falling back to Main's mapped
+    Organization tree when no Sites have opted in.
     """
     org_id = site.organization_unit_id
     organization_ids = organization_ids_in_scope(org_id) if org_id else []
@@ -187,16 +189,39 @@ def resolve_directory_organization_scope(site: Site) -> dict[str, Any]:
     if not getattr(site, "is_main", False):
         return payload
 
-    eligible_ids = list(
+    eligible_rows = list(
         SiteStaffDirectorySettings.objects.filter(public_aggregation_eligible=True)
         .exclude(site_id=site.pk)
-        .values_list("site_id", flat=True)
+        .select_related("site")
     )
     aggregation_site_ids = [
-        sid for sid in eligible_ids if STAFF_DIRECTORY_MODULE_CODE in available_module_codes(sid)
+        row.site_id
+        for row in eligible_rows
+        if STAFF_DIRECTORY_MODULE_CODE in available_module_codes(row.site_id)
     ]
-    payload["mode"] = "main_with_eligible_aggregation" if aggregation_site_ids else "mapped_organization"
     payload["aggregation_site_ids"] = aggregation_site_ids
+    if not aggregation_site_ids:
+        return payload
+
+    # Approved Main aggregation: union eligible Sites' org trees (not the full
+    # university tree), plus Main's own Organization unit when mapped.
+    approved: list[int] = []
+    seen: set[int] = set()
+    if org_id and org_id not in seen:
+        approved.append(org_id)
+        seen.add(org_id)
+    for row in eligible_rows:
+        if row.site_id not in aggregation_site_ids:
+            continue
+        mapped = getattr(row.site, "organization_unit_id", None)
+        if not mapped:
+            continue
+        for item in organization_ids_in_scope(mapped):
+            if item not in seen:
+                approved.append(item)
+                seen.add(item)
+    payload["organization_ids"] = approved
+    payload["mode"] = "main_with_eligible_aggregation"
     return payload
 
 
