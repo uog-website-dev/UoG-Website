@@ -21,8 +21,13 @@ Canonical Staff profiles are mounted under `/api/v1/sites/{site_pk}/staff-profil
 - `category` — `FACULTY`, `ACADEMIC_STAFF`, `ADMINISTRATIVE`, `RESEARCH`, `OTHER`
 - `professional_title`
 - `steward_organization` — must fall within the home Site's Organization scope
+- `photo_asset`, `photo_alt_text` — Site-owned READY Media Library image; clearing the FK retains the asset
+- `institutional_email`, `office_phone`, `office_location`, `professional_website`, `approved_external_links`
+- `contact_visibility` — per-field public flags (`photo`, `institutional_email`, `office_phone`, `office_location`, `professional_website`, `approved_external_links`)
 
 `home_site`, `status`, and `version` are server-managed. Optimistic concurrency uses ETag `"site-staff-profile-{home_site}-{id}-v{version}"` (428 without `If-Match`, 412 on stale).
+
+Public directory behaviour is documented in [public-staff-profiles.md](./public-staff-profiles.md). Migration `cms.0059_staff_profile_photo_contacts` adds photo/contact columns; rollback drops those fields only.
 
 ## Stewardship
 

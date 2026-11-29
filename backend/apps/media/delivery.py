@@ -100,7 +100,45 @@ def is_published(asset):
             approved_revision__media_references__asset=asset,
         ).exists():
             return True
-    return is_event_public_media(asset)
+    return is_event_public_media(asset) or is_staff_public_media(asset)
+
+
+def is_staff_public_media(asset):
+    """True when the asset is the public photo of a published Staff profile."""
+    from apps.cms.staff_profile_domain import contact_is_public
+    from apps.cms.staff_profile_models import StaffProfile, StaffProfileStatus
+    from apps.sites.selectors.modules import module_is_available
+    from apps.sites.staff import STAFF_DIRECTORY_MODULE_CODE
+
+    if not module_is_available(asset.site_id, STAFF_DIRECTORY_MODULE_CODE):
+        return False
+    rows = StaffProfile.objects.filter(
+        home_site_id=asset.site_id,
+        photo_asset_id=asset.pk,
+        status=StaffProfileStatus.PUBLISHED,
+    )
+    return any(contact_is_public(row, "photo") for row in rows)
+
+
+def is_staff_public_media_for_viewer(asset, *, viewer_site):
+    """Allow Host Sites to display approved canonical photos without edit access.
+
+    The owning Site retains Media Library stewardship. Viewer Sites only receive
+    binary delivery when the profile is published, photo visibility is public,
+    and the profile is in the viewer Site's directory scope (including Main aggregation).
+    """
+    from apps.cms.staff_profile_domain import contact_is_public, profiles_visible_for_site
+    from apps.cms.staff_profile_models import StaffProfileStatus
+    from apps.sites.selectors.modules import module_is_available
+    from apps.sites.staff import STAFF_DIRECTORY_MODULE_CODE
+
+    if viewer_site is None or not module_is_available(viewer_site.pk, STAFF_DIRECTORY_MODULE_CODE):
+        return False
+    profile = profiles_visible_for_site(viewer_site).filter(
+        photo_asset_id=asset.pk,
+        status=StaffProfileStatus.PUBLISHED,
+    ).first()
+    return profile is not None and contact_is_public(profile, "photo")
 
 
 def is_event_public_media(asset):
@@ -146,12 +184,28 @@ class PublicMediaImage(ImageDeliveryMixin, APIView):
         response["Vary"] = "Host, Authorization, Cookie"
         return response
 
-    @extend_schema(tags=["Media"], parameters=[OpenApiParameter("variant", str, enum=list(VARIANTS))], responses={(200, "image/webp"): {"type": "string", "format": "binary"}}, description="Host-resolved Site only, effective MEDIA and a current published Page/PAGES or Post/POSTS reference required. READY images only. Missing derivatives regenerate bounded WebP from verified private original; missing/invalid original is 404. No public original or storage keys. No-store, Vary Host.")
+    @extend_schema(tags=["Media"], parameters=[OpenApiParameter("variant", str, enum=list(VARIANTS))], responses={(200, "image/webp"): {"type": "string", "format": "binary"}}, description="Host-resolved Site delivery for READY published images. Same-Site MEDIA references and approved Staff profile photos (including eligible cross-Site display) are allowed. No public original or storage keys. No-store, Vary Host.")
     def get(self, request, asset_id):
         site = getattr(request, "site", None)
-        if site is None or not module_available_on_request(request, "MEDIA"):
+        if site is None:
             raise Http404("Image unavailable.")
-        asset = MediaAsset.objects.select_related("site", "processing").filter(pk=asset_id, site=site, status="READY").first()
-        if asset is None or not is_published(asset):
+        asset = MediaAsset.objects.select_related("site", "processing").filter(
+            pk=asset_id, status="READY", deleted_at__isnull=True,
+        ).first()
+        if asset is None:
             raise Http404("Image unavailable.")
-        return image_response(asset, request.query_params.get("variant", "display"), eligible=lambda: is_published(asset))
+
+        def eligible():
+            if asset.site_id == site.pk:
+                if module_available_on_request(request, "MEDIA") and is_published(asset):
+                    return True
+                return is_staff_public_media(asset)
+            return is_staff_public_media_for_viewer(asset, viewer_site=site)
+
+        if not eligible():
+            raise Http404("Image unavailable.")
+        return image_response(
+            asset,
+            request.query_params.get("variant", "display"),
+            eligible=eligible,
+        )
