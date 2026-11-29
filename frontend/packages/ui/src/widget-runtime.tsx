@@ -241,15 +241,43 @@ function asEvent(row:Record<string,unknown>,siteId:number|null) {
   };
 }
 
-export function LoopGridWidget({source,limit,category,presentation="grid",carousel=false,display="grid",columns,image_hover="zoom"}:{source:"posts"|"pages"|"events";limit:number;category?:string;presentation?:"grid"|"list"|"featured";carousel?:boolean;display?:"grid"|"slider";columns?:number;image_hover?:"none"|"zoom"}) {
+function asStaffCard(row:Record<string,unknown>,siteId:number|null) {
+  if(row.site!==siteId || typeof row.id!=="string" || typeof row.display_name!=="string" || typeof row.href!=="string")return null;
+  if(!row.href.startsWith("/staff/"))return null;
+  return {
+    id:row.id,
+    href:row.href,
+    display_name:row.display_name,
+    professional_title:typeof row.professional_title==="string"?row.professional_title:"",
+    role_title:typeof row.role_title==="string"?row.role_title:"",
+    organization_name:typeof row.organization_name==="string"?row.organization_name:"",
+    photo_url:typeof row.photo_url==="string"&&row.photo_url.startsWith("/")?row.photo_url:"",
+    photo_alt_text:typeof row.photo_alt_text==="string"?row.photo_alt_text:"",
+  };
+}
+
+function StaffFallbackAvatar({name}:{name:string}) {
+  const initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]?.toUpperCase()??"").join("")||"?";
+  return <Box aria-hidden sx={{width:"100%",height:"100%",display:"grid",placeItems:"center",bgcolor:"grey.400",color:"common.white",fontWeight:700}}>{initials}</Box>;
+}
+
+export function LoopGridWidget({source,limit,category,presentation="grid",carousel=false,display="grid",columns,image_hover="zoom",organization,role,sort,profile_ids}:{source:"posts"|"pages"|"events"|"staff"|"leadership";limit:number;category?:string;presentation?:"grid"|"list"|"featured";carousel?:boolean;display?:"grid"|"slider";columns?:number;image_hover?:"none"|"zoom";organization?:number;role?:string;sort?:string;profile_ids?:string[]}) {
   const scope=useContext(ScopeContext);
   const query:Record<string,string>={source,limit:String(limit)};
   if(category || scope?.filters.category)query.category=category || scope!.filters.category;
-  if(scope?.filters.tag && source!=="events")query.tag=scope.filters.tag;
+  if(scope?.filters.tag && source!=="events" && source!=="staff" && source!=="leadership")query.tag=scope.filters.tag;
   if(source==="events")query.lifecycle="upcoming";
+  if(organization!=null)query.organization=String(organization);
+  if(role)query.role=role;
+  if(sort)query.sort=sort;
+  if(profile_ids?.length)query.profile_ids=profile_ids.join(",");
   const state=useWidgetData(query);
   if(scope?.siteId===null){
-    const preview=source==="posts"?"Site news preview: published articles will appear here.":source==="events"?"Site events preview: published Events will appear here.":"Site pages preview: published Pages will appear here.";
+    const preview=source==="posts"?"Site news preview: published articles will appear here."
+      :source==="events"?"Site events preview: published Events will appear here."
+      :source==="staff"?"Staff Directory preview: published Staff will appear here."
+      :source==="leadership"?"Leadership preview: current role holders will appear here."
+      :"Site pages preview: published Pages will appear here.";
     return <Typography role="status" color="text.secondary">{preview}</Typography>;
   }
   if(!state.data)return <DataState {...state}/>;
@@ -273,6 +301,29 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
           </Box>
         </Box>}];
     }
+    if(source==="staff"||source==="leadership"){
+      const person=asStaffCard(row,scope?.siteId??null);if(!person)return [];
+      const compact=display!=='slider'&&(presentation==='list'||(presentation==='featured'&&index>0));
+      const subtitle=source==="leadership"
+        ? [person.role_title, person.organization_name].filter(Boolean).join(" · ")
+        : person.professional_title;
+      return [{id:person.id,content:
+        <Box component="article" sx={{...newsCardHover,display:'grid',gridTemplateColumns:compact?{xs:'minmax(0,1fr)',sm:'minmax(96px,28%) minmax(0,1fr)'}:'minmax(0,1fr)',gap:2,pb:3,borderBottom:1,borderColor:'divider',height:'100%',minWidth:0}}>
+          <Box data-image-hover={image_hover} sx={{...(image_hover==='zoom'?containedImageHover:{overflow:'hidden',borderRadius:2}),width:compact?96:140,height:compact?96:140,justifySelf:compact?'start':'stretch'}}>
+            <Link href={person.href} aria-label={`Open profile for ${person.display_name}`} sx={{display:'block',width:'100%',height:'100%'}}>
+              {person.photo_url
+                ? <Box component="img" src={person.photo_url} alt={person.photo_alt_text || person.display_name} loading="lazy" sx={{width:'100%',height:'100%',objectFit:'cover',display:'block',borderRadius:2}}/>
+                : <StaffFallbackAvatar name={person.display_name}/>}
+            </Link>
+          </Box>
+          <Box sx={{display:'grid',alignContent:'start',gap:1,minWidth:0}}>
+            <Typography component="h3" variant={compact?'h6':'h5'} sx={{lineHeight:1.4,fontWeight:750}}>
+              <Link href={person.href} color="inherit" underline="hover">{person.display_name}</Link>
+            </Typography>
+            {subtitle?<Typography variant="body2" color="text.secondary">{subtitle}</Typography>:null}
+          </Box>
+        </Box>}];
+    }
     const post=asPost(row,scope?.siteId??null);if(!post)return [];
     const compact=display!=='slider'&&(presentation==='list'||(presentation==='featured'&&index>0));
     return [{id:post.id,content:<VisualPostProvider post={post} siteId={scope?.siteId??null}>
@@ -285,10 +336,10 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
       </Box>
     </VisualPostProvider>}];
   });
-  const label=source==='posts'?'News':source==='events'?'Events':'Pages';
+  const label=source==='posts'?'News':source==='events'?'Events':source==='staff'?'Staff':source==='leadership'?'Leadership':'Pages';
   if(display==='slider')return <HorizontalCards items={cards} columns={columns??3} label={`${label} slider`}/>;
   if(carousel)return <ContentCarousel items={cards} label={`${label} carousel`}/>;
-  return <Box aria-label="Published content grid" data-news-presentation={presentation} sx={{display:'grid',gridTemplateColumns:presentation==='list'?'minmax(0,1fr)':{xs:'minmax(0,1fr)',md:`repeat(${presentation==='featured'?2:columns??2},minmax(0,1fr))`},gap:3}}>{cards.map((card,index)=><Box key={card.id} sx={{minWidth:0,...(presentation==='featured'&&index===0?{gridRow:{md:`span ${Math.max(1,cards.length-1)}`}}:{})}}>{card.content}</Box>)}</Box>;
+  return <Box aria-label={`${label} content grid`} data-news-presentation={presentation} sx={{display:'grid',gridTemplateColumns:presentation==='list'?'minmax(0,1fr)':{xs:'minmax(0,1fr)',md:`repeat(${presentation==='featured'?2:columns??2},minmax(0,1fr))`},gap:3}}>{cards.map((card,index)=><Box key={card.id} sx={{minWidth:0,...(presentation==='featured'&&index===0?{gridRow:{md:`span ${Math.max(1,cards.length-1)}`}}:{})}}>{card.content}</Box>)}</Box>;
 }
 
 export function TaxonomyWidget({taxonomy_code,limit}:{taxonomy_code:string;limit:number}) {

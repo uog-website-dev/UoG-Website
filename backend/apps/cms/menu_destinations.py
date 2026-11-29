@@ -68,7 +68,7 @@ def resolve_destinations(items):
         if kind in {"external", "custom"}:
             resolved[_item_key(item)] = _static_target(item)
             continue
-        if kind in {"docs", "events"}:
+        if kind in {"docs", "events", "staff"}:
             site_ids.add(item.site_id)
             continue
         if kind not in {"page", "post", "news", "category"}:
@@ -96,6 +96,17 @@ def resolve_destinations(items):
         for row in SiteEventSettings.objects.filter(site_id__in=events_sites).only("site_id", "public_list_path"):
             path = (row.public_list_path or "/events").strip() or "/events"
             event_paths[row.site_id] = path if CUSTOM_PATH.fullmatch(path) else "/events"
+    staff_paths = {}
+    staff_sites = {
+        item.site_id for item in items
+        if item.item_type == "staff" and "STAFF_DIRECTORY" in modules_by_site.get(item.site_id, ())
+    }
+    if staff_sites:
+        from apps.sites.models.staff_directory_settings import SiteStaffDirectorySettings
+
+        for row in SiteStaffDirectorySettings.objects.filter(site_id__in=staff_sites).only("site_id", "public_list_path"):
+            path = (row.public_list_path or "/staff").strip() or "/staff"
+            staff_paths[row.site_id] = path if CUSTOM_PATH.fullmatch(path) else "/staff"
     for item in items:
         key = _item_key(item)
         if key in resolved:
@@ -108,6 +119,12 @@ def resolve_destinations(items):
             resolved[key] = (
                 event_paths.get(item.site_id, "/events")
                 if "EVENTS" in modules_by_site.get(item.site_id, ())
+                else None
+            )
+        elif item.item_type == "staff":
+            resolved[key] = (
+                staff_paths.get(item.site_id, "/staff")
+                if "STAFF_DIRECTORY" in modules_by_site.get(item.site_id, ())
                 else None
             )
     pages = {
