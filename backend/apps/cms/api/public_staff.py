@@ -1,7 +1,6 @@
 """Host-resolved public Staff Directory list and detail."""
 from __future__ import annotations
 
-from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -13,6 +12,18 @@ from apps.cms.api.staff_profiles import (
     PublicStaffProfileSerializer,
     serialize_public_staff_profile,
 )
+from apps.cms.staff_directory_public import (
+    SCOPE_OVERRIDE_PARAMS,
+    default_page_size_for_site,
+    directory_settings_for_site,
+    public_staff_directory_queryset,
+    public_staff_filter_facets,
+)
+from apps.cms.staff_profile_access import public_staff_profile
+from apps.cms.staff_profile_models import StaffProfileCategory
+from apps.sites.models.staff_directory_settings import StaffDirectorySort
+from apps.sites.selectors.modules import module_is_available
+from apps.sites.staff import STAFF_DIRECTORY_MODULE_CODE
 
 
 class PublicStaffProfileListResponse(serializers.Serializer):
@@ -20,17 +31,18 @@ class PublicStaffProfileListResponse(serializers.Serializer):
     next = serializers.URLField(allow_null=True)
     previous = serializers.URLField(allow_null=True)
     results = PublicStaffProfileSerializer(many=True)
-from apps.cms.staff_affiliation_domain import profiles_public_for_site
-from apps.cms.staff_profile_access import public_staff_profile
-from apps.cms.staff_profile_models import StaffProfileCategory
-from apps.sites.selectors.modules import module_is_available
-from apps.sites.staff import STAFF_DIRECTORY_MODULE_CODE
+    filters = serializers.DictField(required=False)
+    settings = serializers.DictField(required=False)
 
 
 class PublicStaffPagination(PageNumberPagination):
     page_size = 20
     page_size_query_param = "page_size"
     max_page_size = 100
+
+    def __init__(self, *, default_size: int = 20):
+        super().__init__()
+        self.page_size = max(5, min(100, int(default_size or 20)))
 
 
 class PublicSiteStaffProfiles(APIView):
@@ -39,7 +51,6 @@ class PublicSiteStaffProfiles(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        # Never cache public staff payloads that may omit private contact fields.
         response["Cache-Control"] = "private, no-store"
         response["Vary"] = "Host"
         return response
@@ -49,39 +60,45 @@ class PublicSiteStaffProfiles(APIView):
         tags=["Public Staff Directory"],
         responses={200: PublicStaffProfileListResponse},
         parameters=[
-            OpenApiParameter("search", str),
+            OpenApiParameter("search", str, description="Keyword search across name, title, affiliation and specialization."),
+            OpenApiParameter("q", str, description="Alias for search."),
             OpenApiParameter("category", str, enum=StaffProfileCategory.values),
+            OpenApiParameter("college", int, description="Organization id within Host Site scope (college)."),
+            OpenApiParameter("department", int, description="Organization id within Host Site scope (department)."),
+            OpenApiParameter("organization", int, description="Organization id within Host Site scope."),
+            OpenApiParameter("rank", str),
+            OpenApiParameter("specialization", str, description="Research keyword / specialization label."),
+            OpenApiParameter("sort", str, enum=StaffDirectorySort.values),
             OpenApiParameter("page", int),
             OpenApiParameter("page_size", int),
         ],
         description=(
-            "Published Staff profiles for the Host-resolved Site. Only explicitly public "
-            "photo/contact fields are included. Private values are omitted from the payload."
+            "Published Staff profiles for the Host-resolved Site. Scope is determined only from "
+            "the trusted hostname and mapped Organizations (plus approved University Main "
+            "aggregation). Client Site/Organization override query parameters are ignored. "
+            "Results are deduplicated by canonical Staff profile id before pagination."
         ),
     )
     def get(self, request):
         site = getattr(request, "site", None)
         if site is None or not module_is_available(site.pk, STAFF_DIRECTORY_MODULE_CODE):
             raise NotFound("Staff Directory is not available for this Site.")
-        rows = profiles_public_for_site(site)
-        search = request.query_params.get("search", "").strip()
-        category = request.query_params.get("category", "").strip()
-        if search:
-            rows = rows.filter(
-                Q(full_name__icontains=search)
-                | Q(display_name__icontains=search)
-                | Q(professional_title__icontains=search)
-                | Q(slug__icontains=search)
-            )
-        if category:
-            rows = rows.filter(category=category)
-        # Distinct already applied; order after for stable Main dedupe by profile id.
-        rows = rows.order_by("full_name", "id")
-        paginator = PublicStaffPagination()
+        # Explicitly ignore any attempt to widen Site/Organization scope via query params.
+        params = request.query_params.copy()
+        for key in SCOPE_OVERRIDE_PARAMS:
+            params.pop(key, None)
+
+        rows = public_staff_directory_queryset(site, params)
+        paginator = PublicStaffPagination(default_size=default_page_size_for_site(site))
         page = paginator.paginate_queryset(rows, request, view=self)
-        return paginator.get_paginated_response([
+        payload = paginator.get_paginated_response([
             serialize_public_staff_profile(row, site=site) for row in page
         ])
+        # Attach filter facets and public settings for the UI (same Host scope).
+        data = payload.data
+        data["filters"] = public_staff_filter_facets(site)
+        data["settings"] = directory_settings_for_site(site)
+        return Response(data)
 
 
 class PublicSiteStaffProfileDetail(APIView):

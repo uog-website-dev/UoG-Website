@@ -1,0 +1,30 @@
+{
+  "story": "P0-STAFF-007",
+  "title": "Public Staff Directory search and organization filters",
+  "branch": "P0-STAFF-007",
+  "base": "P0-STAFF-006",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_college_descendants": "PASS — college filter includes descendant department staff",
+    "AC02_other_college_excluded": "PASS — other-college-only staff absent from Host listing",
+    "AC03_main_aggregation_dedupe": "PASS — eligible Main aggregation, canonical id once",
+    "AC04_keyword_and_filters": "PASS — search+category+rank combined",
+    "AC05_pagination_totals": "PASS — count and pages after distinct",
+    "AC06_draft_hidden_expired_excluded": "PASS — draft/hidden/expired omitted",
+    "AC07_scope_override_ignored": "PASS — site_id/out-of-scope college ignored",
+    "AC08_empty_mobile": "PASS — empty/loading states and responsive grid in public-staff.tsx",
+    "AC09_url_state": "PASS — search/filters driven by URL query params",
+    "AC10_indexes": "PASS — cms.0063 affiliation rank indexes for filter lookups"
+  },
+  "tests": {
+    "backend": "pytest apps/cms/tests/test_public_staff_directory.py apps/cms/tests/test_staff_affiliations.py",
+    "frontend": "vitest src/public-staff.test.tsx"
+  },
+  "migration": "cms.0063_staff_directory_public_indexes",
+  "docs": [
+    "docs/api/public-staff-directory.md",
+    "docs/api/public-staff-profiles.md",
+    "docs/api/site-staff-directory.md",
+    "docs/api/openapi.yaml"
+  ]
+}
