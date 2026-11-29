@@ -1,0 +1,273 @@
+"""Authenticated Staff profile CRUD and lifecycle APIs."""
+from __future__ import annotations
+
+from django.db.models import Q
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import serializers
+from rest_framework.exceptions import NotFound
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.authentication import KeycloakBearerAuthentication
+from apps.cms.staff_profile_access import admin_staff_profile, load_site
+from apps.cms.staff_profile_domain import (
+    StaffProfileConflict,
+    StaffProfilePreconditionRequired,
+    archive_staff_profile,
+    can_edit_canonical_fields,
+    create_staff_profile,
+    find_duplicate_warnings,
+    profiles_visible_for_site,
+    publish_staff_profile,
+    require_staff_directory_admin,
+    staff_profile_etag,
+    update_staff_profile,
+)
+from apps.cms.staff_profile_models import StaffProfile, StaffProfileCategory, StaffProfileStatus
+from apps.sites.api.access import PreconditionFailed, PreconditionRequired, translate_domain_errors
+
+
+class StrictFields:
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            writable = {name for name, field in self.fields.items() if not field.read_only}
+            forbidden = set(data) - writable
+            if forbidden:
+                raise serializers.ValidationError({
+                    key: ["Unknown, read-only, or immutable field."] for key in sorted(forbidden)
+                })
+        return super().to_internal_value(data)
+
+
+class StaffProfileSerializer(StrictFields, serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    home_site = serializers.IntegerField(read_only=True)
+    home_site_code = serializers.CharField(read_only=True, allow_null=True, required=False)
+    steward_organization = serializers.IntegerField(required=False)
+    steward_organization_name = serializers.CharField(read_only=True, allow_null=True, required=False)
+    institutional_identifier = serializers.CharField(required=False, allow_blank=True, max_length=64)
+    full_name = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    display_name = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    slug = serializers.SlugField(required=False, allow_blank=True, max_length=255)
+    category = serializers.ChoiceField(choices=StaffProfileCategory.choices, required=False)
+    professional_title = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    status = serializers.ChoiceField(choices=StaffProfileStatus.choices, read_only=True)
+    can_edit_canonical = serializers.BooleanField(read_only=True)
+    duplicate_warnings = serializers.ListField(child=serializers.DictField(), read_only=True, required=False)
+    published_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    archived_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    version = serializers.IntegerField(read_only=True)
+    created_at = serializers.DateTimeField(read_only=True)
+    updated_at = serializers.DateTimeField(read_only=True)
+    preview = serializers.BooleanField(read_only=True, required=False)
+
+
+class StaffProfileListResponse(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = StaffProfileSerializer(many=True)
+
+
+class StaffProfilePagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
+def serialize_staff_profile(
+    profile: StaffProfile,
+    *,
+    site=None,
+    include_warnings: bool = False,
+    preview: bool = False,
+) -> dict:
+    payload = {
+        "id": profile.pk,
+        "home_site": profile.home_site_id,
+        "home_site_code": getattr(profile.home_site, "code", None),
+        "steward_organization": profile.steward_organization_id,
+        "steward_organization_name": getattr(profile.steward_organization, "name", None),
+        "institutional_identifier": profile.institutional_identifier,
+        "full_name": profile.full_name,
+        "display_name": profile.display_name,
+        "slug": profile.slug,
+        "category": profile.category,
+        "professional_title": profile.professional_title,
+        "status": profile.status,
+        "can_edit_canonical": can_edit_canonical_fields(site, profile) if site is not None else False,
+        "published_at": profile.published_at,
+        "archived_at": profile.archived_at,
+        "version": profile.version,
+        "created_at": profile.created_at,
+        "updated_at": profile.updated_at,
+    }
+    if include_warnings:
+        payload["duplicate_warnings"] = find_duplicate_warnings(profile)
+    if preview:
+        payload["preview"] = True
+    return payload
+
+
+class SiteStaffProfiles(APIView):
+    authentication_classes = [KeycloakBearerAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="v1_sites_staff_profiles_list",
+        tags=["Staff Directory"],
+        responses={200: StaffProfileListResponse},
+        parameters=[
+            OpenApiParameter("search", str),
+            OpenApiParameter("status", str, enum=StaffProfileStatus.values),
+            OpenApiParameter("category", str, enum=StaffProfileCategory.values),
+            OpenApiParameter("page", int),
+            OpenApiParameter("page_size", int),
+        ],
+        description=(
+            "List Staff profiles visible to this Site. Requires Site Administrator "
+            "(`sites.update`) and an enabled STAFF_DIRECTORY module. Canonical edits "
+            "remain limited to the stewarding home Site."
+        ),
+    )
+    def get(self, request, site_pk):
+        site = load_site(site_pk)
+        require_staff_directory_admin(request.user, site)
+        rows = profiles_visible_for_site(site)
+        search = request.query_params.get("search", "").strip()
+        status = request.query_params.get("status")
+        category = request.query_params.get("category")
+        if search:
+            rows = rows.filter(
+                Q(full_name__icontains=search)
+                | Q(display_name__icontains=search)
+                | Q(slug__icontains=search)
+                | Q(professional_title__icontains=search)
+                | Q(institutional_identifier__icontains=search)
+            )
+        if status:
+            rows = rows.filter(status=status)
+        if category:
+            rows = rows.filter(category=category)
+        rows = rows.order_by("full_name", "id")
+        paginator = StaffProfilePagination()
+        page = paginator.paginate_queryset(rows, request, view=self)
+        return paginator.get_paginated_response([
+            serialize_staff_profile(row, site=site) for row in page
+        ])
+
+    @extend_schema(
+        operation_id="v1_sites_staff_profiles_create",
+        tags=["Staff Directory"],
+        request=StaffProfileSerializer,
+        responses={201: StaffProfileSerializer},
+        description=(
+            "Create a draft Staff profile stewarded by this Site. Does not provision a "
+            "Keycloak/CMS account. Potential name duplicates are returned as warnings."
+        ),
+    )
+    def post(self, request, site_pk):
+        site = load_site(site_pk)
+        require_staff_directory_admin(request.user, site)
+        serializer = StaffProfileSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with translate_domain_errors():
+            profile = create_staff_profile(site, serializer.validated_data, actor=request.user)
+        response = Response(
+            serialize_staff_profile(profile, site=site, include_warnings=True),
+            status=201,
+        )
+        response["ETag"] = staff_profile_etag(profile)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class SiteStaffProfileDetail(APIView):
+    authentication_classes = [KeycloakBearerAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(operation_id="v1_sites_staff_profiles_retrieve", tags=["Staff Directory"], responses={200: StaffProfileSerializer})
+    def get(self, request, site_pk, profile_id):
+        site, profile = admin_staff_profile(request, site_pk, profile_id)
+        response = Response(serialize_staff_profile(profile, site=site, include_warnings=True))
+        response["ETag"] = staff_profile_etag(profile)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    @extend_schema(
+        operation_id="v1_sites_staff_profiles_partial_update",
+        tags=["Staff Directory"],
+        request=StaffProfileSerializer,
+        responses={200: StaffProfileSerializer},
+        description=(
+            "Update canonical fields for a profile stewarded by this Site. Requires "
+            "If-Match. Non-steward Sites receive 403."
+        ),
+    )
+    def patch(self, request, site_pk, profile_id):
+        site, profile = admin_staff_profile(request, site_pk, profile_id)
+        serializer = StaffProfileSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        with translate_domain_errors():
+            try:
+                profile = update_staff_profile(
+                    site,
+                    profile,
+                    serializer.validated_data,
+                    actor=request.user,
+                    expected=request.headers.get("If-Match"),
+                )
+            except StaffProfilePreconditionRequired as error:
+                raise PreconditionRequired() from error
+            except StaffProfileConflict as error:
+                raise PreconditionFailed() from error
+        response = Response(serialize_staff_profile(profile, site=site, include_warnings=True))
+        response["ETag"] = staff_profile_etag(profile)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class SiteStaffProfileAction(APIView):
+    authentication_classes = [KeycloakBearerAuthentication]
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["post", "head", "options"]
+
+    @extend_schema(
+        operation_id="v1_sites_staff_profiles_action",
+        tags=["Staff Directory"],
+        request=serializers.Serializer,
+        responses={200: StaffProfileSerializer},
+    )
+    def post(self, request, site_pk, profile_id, action):
+        site, profile = admin_staff_profile(request, site_pk, profile_id)
+        expected = request.headers.get("If-Match")
+        with translate_domain_errors():
+            try:
+                if action == "publish":
+                    profile = publish_staff_profile(site, profile, actor=request.user, expected=expected)
+                elif action == "archive":
+                    profile = archive_staff_profile(site, profile, actor=request.user, expected=expected)
+                else:
+                    raise NotFound("Unknown Staff profile action.")
+            except StaffProfilePreconditionRequired as error:
+                raise PreconditionRequired() from error
+            except StaffProfileConflict as error:
+                raise PreconditionFailed() from error
+        response = Response(serialize_staff_profile(profile, site=site, include_warnings=True))
+        response["ETag"] = staff_profile_etag(profile)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class SiteStaffProfilePreview(APIView):
+    authentication_classes = [KeycloakBearerAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(operation_id="v1_sites_staff_profiles_preview", tags=["Staff Directory"], responses={200: StaffProfileSerializer})
+    def get(self, request, site_pk, profile_id):
+        site, profile = admin_staff_profile(request, site_pk, profile_id)
+        response = Response(serialize_staff_profile(profile, site=site, include_warnings=True, preview=True))
+        response["Cache-Control"] = "private, no-store"
+        return response
