@@ -22,6 +22,10 @@ Nested under `/api/v1/sites/{site_pk}/staff-profiles/{profile_id}/affiliations/`
 
 Active = date window includes today. Public eligibility additionally requires `visibility=PUBLIC`.
 
+## Authorization
+
+Only Site Administrators may call these endpoints. Steward Sites may manage their own profiles; non-steward Sites may manage affiliation rows only for profiles already visible through their authorized scope. Supplying a foreign profile UUID alone does not create a new cross-Site relationship, and Organization IDs outside Site scope are rejected.
+
 ## Public eligibility
 
 A profile appears on a public Site directory when:

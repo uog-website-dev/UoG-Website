@@ -7621,7 +7621,9 @@
                                 "enum": [
                                   "posts",
                                   "pages",
-                                  "events"
+                                  "events",
+                                  "staff",
+                                  "leadership"
                                 ]
                               },
                               "limit": {
@@ -7659,6 +7661,37 @@
                                   "list",
                                   "featured"
                                 ]
+                              },
+                              "organization": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "role": {
+                                "enum": [
+                                  "DEAN",
+                                  "VICE_DEAN",
+                                  "DIRECTOR",
+                                  "DEPARTMENT_HEAD",
+                                  "CHAIR",
+                                  "COORDINATOR",
+                                  "OTHER"
+                                ]
+                              },
+                              "sort": {
+                                "enum": [
+                                  "NAME_ASC",
+                                  "NAME_DESC",
+                                  "TITLE_ASC",
+                                  "DEPARTMENT_ASC"
+                                ]
+                              },
+                              "profile_ids": {
+                                "type": "array",
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                                }
                               }
                             },
                             "required": [
@@ -7867,7 +7900,9 @@
                                 "enum": [
                                   "posts",
                                   "pages",
-                                  "events"
+                                  "events",
+                                  "staff",
+                                  "leadership"
                                 ]
                               },
                               "limit": {
@@ -7905,6 +7940,37 @@
                                   "list",
                                   "featured"
                                 ]
+                              },
+                              "organization": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "role": {
+                                "enum": [
+                                  "DEAN",
+                                  "VICE_DEAN",
+                                  "DIRECTOR",
+                                  "DEPARTMENT_HEAD",
+                                  "CHAIR",
+                                  "COORDINATOR",
+                                  "OTHER"
+                                ]
+                              },
+                              "sort": {
+                                "enum": [
+                                  "NAME_ASC",
+                                  "NAME_DESC",
+                                  "TITLE_ASC",
+                                  "DEPARTMENT_ASC"
+                                ]
+                              },
+                              "profile_ids": {
+                                "type": "array",
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                                }
                               }
                             },
                             "required": [
@@ -8113,7 +8179,9 @@
                                 "enum": [
                                   "posts",
                                   "pages",
-                                  "events"
+                                  "events",
+                                  "staff",
+                                  "leadership"
                                 ]
                               },
                               "limit": {
@@ -8151,6 +8219,37 @@
                                   "list",
                                   "featured"
                                 ]
+                              },
+                              "organization": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "role": {
+                                "enum": [
+                                  "DEAN",
+                                  "VICE_DEAN",
+                                  "DIRECTOR",
+                                  "DEPARTMENT_HEAD",
+                                  "CHAIR",
+                                  "COORDINATOR",
+                                  "OTHER"
+                                ]
+                              },
+                              "sort": {
+                                "enum": [
+                                  "NAME_ASC",
+                                  "NAME_DESC",
+                                  "TITLE_ASC",
+                                  "DEPARTMENT_ASC"
+                                ]
+                              },
+                              "profile_ids": {
+                                "type": "array",
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                                }
                               }
                             },
                             "required": [
@@ -11178,7 +11277,9 @@
                                 "enum": [
                                   "posts",
                                   "pages",
-                                  "events"
+                                  "events",
+                                  "staff",
+                                  "leadership"
                                 ]
                               },
                               "limit": {
@@ -11216,6 +11317,37 @@
                                   "list",
                                   "featured"
                                 ]
+                              },
+                              "organization": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "role": {
+                                "enum": [
+                                  "DEAN",
+                                  "VICE_DEAN",
+                                  "DIRECTOR",
+                                  "DEPARTMENT_HEAD",
+                                  "CHAIR",
+                                  "COORDINATOR",
+                                  "OTHER"
+                                ]
+                              },
+                              "sort": {
+                                "enum": [
+                                  "NAME_ASC",
+                                  "NAME_DESC",
+                                  "TITLE_ASC",
+                                  "DEPARTMENT_ASC"
+                                ]
+                              },
+                              "profile_ids": {
+                                "type": "array",
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                                }
                               }
                             },
                             "required": [
@@ -11424,7 +11556,9 @@
                                 "enum": [
                                   "posts",
                                   "pages",
-                                  "events"
+                                  "events",
+                                  "staff",
+                                  "leadership"
                                 ]
                               },
                               "limit": {
@@ -11462,6 +11596,37 @@
                                   "list",
                                   "featured"
                                 ]
+                              },
+                              "organization": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "role": {
+                                "enum": [
+                                  "DEAN",
+                                  "VICE_DEAN",
+                                  "DIRECTOR",
+                                  "DEPARTMENT_HEAD",
+                                  "CHAIR",
+                                  "COORDINATOR",
+                                  "OTHER"
+                                ]
+                              },
+                              "sort": {
+                                "enum": [
+                                  "NAME_ASC",
+                                  "NAME_DESC",
+                                  "TITLE_ASC",
+                                  "DEPARTMENT_ASC"
+                                ]
+                              },
+                              "profile_ids": {
+                                "type": "array",
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                                }
                               }
                             },
                             "required": [

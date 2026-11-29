@@ -45,6 +45,7 @@ const EMPTY_TARGETS: MenuTargets = {
   postsAvailable: true,
   documentsAvailable: true,
   eventsAvailable: true,
+  staffAvailable: true,
 };
 
 function siblings(items: MenuItemRecord[], parent: string | null): MenuItemRecord[] {
@@ -115,6 +116,7 @@ function targetText(item: MenuItemRecord, targets: MenuTargets, language="en"): 
   if (item.item_type === "news") return "Site news listing";
   if (item.item_type === "docs") return documentsCopy(language).menuTarget;
   if (item.item_type === "events") return "Site Events & Calendar";
+  if (item.item_type === "staff") return "Site Staff Directory";
   if (item.item_type === "category") return (targets.categories ?? []).find(row => row.id === item.category)?.label ?? "Unavailable category";
   if (item.item_type === "page") {
     const page = targets.pages.find((row) => row.id === item.page);
@@ -130,6 +132,7 @@ function targetText(item: MenuItemRecord, targets: MenuTargets, language="en"): 
 function targetError(kind: MenuItemKind, value: string, targets: MenuTargets, language="en"): string | null {
   if (kind === "docs") return targets.documentsAvailable ? null : documentsCopy(language).unavailable;
   if (kind === "events") return targets.eventsAvailable ? null : "Events are not available for this Site.";
+  if (kind === "staff") return targets.staffAvailable ? null : "Staff Directory is not available for this Site.";
   if (kind === "custom") {
     return PATH.test(value) ? null : "Use a same-site path such as /about.";
   }
@@ -139,7 +142,7 @@ function targetError(kind: MenuItemKind, value: string, targets: MenuTargets, la
     return targets.pages.some((row) => row.id === value) ? null : "Choose a Page from this Site.";
   }
   if (!targets.postsAvailable) return "Posts are not available for this Site.";
-  if (kind === "news") return null;
+  if (kind === "news" || kind === "staff") return null;
   if (kind === "category") return (targets.categories ?? []).some(row => row.id === value) ? null : "Choose a published category from this Site.";
   return targets.posts.some((row) => row.id === value) ? null : "Choose a Post from this Site.";
 }
@@ -389,6 +392,9 @@ export function MenuItemTree({
       {showAvailability && !targets.eventsAvailable ? (
         <Alert severity="info">Events are not available for this Site. Events & Calendar targets stay blocked.</Alert>
       ) : null}
+      {showAvailability && !targets.staffAvailable ? (
+        <Alert severity="info">Staff Directory is not available for this Site. Staff targets stay blocked.</Alert>
+      ) : null}
       {items.length === 0 ? (
         <Typography variant="body2" color="text.secondary">This menu has no items yet.</Typography>
       ) : renderItems(null, 0)}
@@ -424,7 +430,7 @@ function ItemForm({
   onSubmit: (input: MenuItemInput) => void;
   language?: string;
 }) {
-  const initialKind: MenuItemKind = initial?.item_type === "page" || initial?.item_type === "post" || initial?.item_type === "category" || initial?.item_type === "news" || initial?.item_type === "external" || initial?.item_type === "docs" || initial?.item_type === "events"
+  const initialKind: MenuItemKind = initial?.item_type === "page" || initial?.item_type === "post" || initial?.item_type === "category" || initial?.item_type === "news" || initial?.item_type === "external" || initial?.item_type === "docs" || initial?.item_type === "events" || initial?.item_type === "staff"
     ? initial.item_type
     : "custom";
   const [label, setLabel] = useState(initial?.label ?? "");
@@ -497,6 +503,7 @@ function ItemForm({
         <option value="news" disabled={!targets.postsAvailable}>News listing</option>
         <option value="docs" disabled={!targets.documentsAvailable}>{copy.menuLabel}</option>
         <option value="events" disabled={!targets.eventsAvailable}>Events & Calendar</option>
+        <option value="staff" disabled={!targets.staffAvailable}>Staff Directory</option>
         <option value="category" disabled={!targets.postsAvailable}>News category</option>
         <option value="external">External URL</option>
       </TextField>

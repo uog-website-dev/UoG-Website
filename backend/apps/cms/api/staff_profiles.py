@@ -45,6 +45,7 @@ from apps.cms.staff_profile_domain import (
     publish_staff_profile,
     require_staff_directory_admin,
     staff_profile_etag,
+    unpublish_staff_profile,
     update_staff_profile,
 )
 from apps.cms.staff_profile_models import (
@@ -443,6 +444,15 @@ class SiteStaffProfileAction(APIView):
         tags=["Staff Directory"],
         request=serializers.Serializer,
         responses={200: StaffProfileSerializer},
+        parameters=[
+            OpenApiParameter("action", str, OpenApiParameter.PATH, enum=["publish", "unpublish", "archive"]),
+        ],
+        description=(
+            "Advance the canonical workflow state for a profile stewarded by this Site. "
+            "`publish` requires If-Match, canonical stewardship, publishable fields, and at least one "
+            "active public affiliation. `unpublish` returns a published profile to DRAFT without "
+            "deleting history. `archive` soft-archives the canonical record."
+        ),
     )
     def post(self, request, site_pk, profile_id, action):
         site, profile = admin_staff_profile(request, site_pk, profile_id)
@@ -451,6 +461,8 @@ class SiteStaffProfileAction(APIView):
             try:
                 if action == "publish":
                     profile = publish_staff_profile(site, profile, actor=request.user, expected=expected)
+                elif action == "unpublish":
+                    profile = unpublish_staff_profile(site, profile, actor=request.user, expected=expected)
                 elif action == "archive":
                     profile = archive_staff_profile(site, profile, actor=request.user, expected=expected)
                 else:

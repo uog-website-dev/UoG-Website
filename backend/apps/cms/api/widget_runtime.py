@@ -33,7 +33,12 @@ from ..selectors.pages import public_pages
 
 
 class WidgetQuery(StrictFields, serializers.Serializer):
-    source = serializers.ChoiceField(choices=("identity", "posts", "pages", "taxonomy", "menu", "breadcrumbs", "documents", "events"))
+    source = serializers.ChoiceField(
+        choices=(
+            "identity", "posts", "pages", "taxonomy", "menu", "breadcrumbs",
+            "documents", "events", "staff", "leadership",
+        ),
+    )
     page_id = serializers.UUIDField(required=False)
     menu_code = serializers.ChoiceField(choices=("header","footer","sidebar","primary","secondary"),default="header")
     limit = serializers.IntegerField(default=12, min_value=1, max_value=50)
@@ -48,6 +53,10 @@ class WidgetQuery(StrictFields, serializers.Serializer):
         required=False,
         default="upcoming",
     )
+    organization = serializers.IntegerField(required=False, min_value=1)
+    role = serializers.CharField(required=False, max_length=32)
+    sort = serializers.CharField(required=False, max_length=32)
+    profile_ids = serializers.CharField(required=False, max_length=2000)
 
     def to_internal_value(self, data):
         if hasattr(data, "getlist") and any(len(data.getlist(key)) != 1 for key in data):
@@ -187,6 +196,18 @@ def widget_data(site, parameters):
                 "href": f"/events/{payload['slug']}",
             })
         return {"site": site.pk, "source": source, "results": data}
+    if source in {"staff", "leadership"}:
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from apps.cms.staff_widget_public import leadership_widget_results, staff_widget_results
+
+        if parameters.get("tag"):
+            raise serializers.ValidationError({"tag": ["Staff widgets do not support tag filters."]})
+        try:
+            if source == "staff":
+                return staff_widget_results(site, parameters)
+            return leadership_widget_results(site, parameters)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(getattr(error, "message_dict", error.messages)) from error
     if not module_is_available(site.pk, "POSTS"):
         raise NotFound()
     from ..selectors.posts import published_posts

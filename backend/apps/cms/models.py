@@ -1275,3 +1275,7 @@ from apps.cms.staff_research_models import (  # noqa: E402,F401
     StaffPublicationType,
     StaffResearchKeyword,
 )
+from apps.cms.staff_leadership_models import (  # noqa: E402,F401
+    StaffLeadershipAssignment,
+    StaffLeadershipRole,
+)

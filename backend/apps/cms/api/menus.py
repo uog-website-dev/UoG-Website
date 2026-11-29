@@ -365,6 +365,7 @@ class MenuViewSet(MenuAPIBase):
         "categories": serializers.ListField(child=serializers.DictField()),
         "pagesAvailable": serializers.BooleanField(), "postsAvailable": serializers.BooleanField(), "documentsAvailable": serializers.BooleanField(),
         "eventsAvailable": serializers.BooleanField(),
+        "staffAvailable": serializers.BooleanField(),
     }), description="menu.read. Published eligible same-Site destination choices; disabled modules return empty choices.")
     @action(detail=False, methods=["get"])
     def targets(self, request, *args, **kwargs):
@@ -381,6 +382,7 @@ class MenuViewSet(MenuAPIBase):
                 "postsAvailable": module_is_available(site.pk, "POSTS"),
                 "documentsAvailable": module_is_available(site.pk, "DOCUMENTS"),
                 "eventsAvailable": module_is_available(site.pk, "EVENTS"),
+                "staffAvailable": module_is_available(site.pk, "STAFF_DIRECTORY"),
             }
             for kind, model, output in (("page",Page,"pages"),("post",Post,"posts"),("category",Category,"categories")):
                 if not result["pagesAvailable" if kind == "page" else "postsAvailable"]: continue

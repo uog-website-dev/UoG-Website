@@ -38,6 +38,7 @@ import { SiteImageField } from "@/sites/site-image-field";
 import { SiteStaffAffiliationEditor } from "@/sites/site-staff-affiliation-editor";
 import { SiteStaffCredentialEditor } from "@/sites/site-staff-credential-editor";
 import { SiteStaffDirectoryNav } from "@/sites/site-staff-directory-nav";
+import { SiteStaffLeadershipEditor } from "@/sites/site-staff-leadership-editor";
 import { SiteStaffResearchEditor } from "@/sites/site-staff-research-editor";
 
 const SharedRichTextEditor = dynamic(
@@ -215,6 +216,22 @@ export function SiteStaffProfileEditorPage({
     toast.success("Staff profile archived.");
   }
 
+  async function unpublish() {
+    if (!profileId || !etag) return;
+    setBusy(true);
+    setError(null);
+    const result = await staffProfileWorkflow(siteId, profileId, "unpublish", etag);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setRecord(result.data.data);
+    setEtag(result.data.etag);
+    setValues(fromRecord(result.data.data));
+    toast.success("Staff profile moved back to draft.");
+  }
+
   return (
     <Stack spacing={3}>
       <SiteStaffDirectoryNav
@@ -291,6 +308,10 @@ export function SiteStaffProfileEditorPage({
         <SiteStaffAffiliationEditor siteId={siteId} profileId={profileId} readOnly={mode === "preview"} />
       ) : mode === "create" ? (
         <Alert severity="info">Save the draft profile first, then add Organization affiliations on the edit page.</Alert>
+      ) : null}
+
+      {mode !== "create" && profileId ? (
+        <SiteStaffLeadershipEditor siteId={siteId} profileId={profileId} readOnly={mode === "preview"} />
       ) : null}
 
       <Box component="section" aria-labelledby="staff-biography-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
@@ -431,6 +452,9 @@ export function SiteStaffProfileEditorPage({
         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
           <Button variant="contained" disabled={busy} onClick={() => void save(false)}>Save Draft</Button>
           <Button variant="outlined" disabled={busy} onClick={() => void save(true)}>Save and Publish</Button>
+          {mode === "edit" && record?.status === "PUBLISHED" ? (
+            <Button disabled={busy || !etag} onClick={() => void unpublish()}>Unpublish</Button>
+          ) : null}
           {mode === "edit" && record?.status !== "ARCHIVED" ? (
             <Button color="warning" disabled={busy || !etag} onClick={() => void archive()}>Archive</Button>
           ) : null}

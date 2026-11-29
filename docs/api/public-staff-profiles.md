@@ -6,6 +6,8 @@ Host-resolved public Staff endpoints:
 | --- | --- | --- |
 | GET | `/api/v1/site-context/staff/` | Published profiles for the Host Site with search/filters. `Cache-Control: private, no-store`. |
 | GET | `/api/v1/site-context/staff/{slug}/` | Published profile detail. Hidden contacts are omitted from JSON. |
+| GET | `/api/v1/site-context/leadership/` | Current public leadership assignments. See [public-staff-leadership.md](./public-staff-leadership.md). |
+| GET | `/api/v1/site-context/widgets/?source=staff\|leadership` | Loop Grid widget data. See [staff-menu-widgets.md](./staff-menu-widgets.md). |
 | GET | `/api/v1/site-context/media/{asset_id}/` | Serves approved Staff photographs (same-Site or eligible cross-Site display). |
 
 Search, organization filters, pagination, URL state and University Main aggregation behaviour are documented in [public-staff-directory.md](./public-staff-directory.md).
@@ -17,6 +19,8 @@ Public detail accepts the canonical slug. The first 36 characters of the path se
 ## Eligibility
 
 Public listings require a published canonical profile **and** at least one active public Organization affiliation whose unit falls in the Host Site's directory organization scope (mapped Organization + descendants). University Main results are deduplicated by Staff profile ID while retaining multiple affiliation labels.
+
+When a steward unpublishes a profile, directory listings, detail payloads, and UUID-prefixed slug resolution stop returning it immediately from the public API; hidden or expired affiliations also keep the profile out of public results even if the canonical record still exists.
 
 ## Privacy
 

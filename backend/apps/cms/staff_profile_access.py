@@ -6,7 +6,7 @@ from uuid import UUID
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.cms.staff_profile_domain import profiles_visible_for_site, require_staff_directory_admin
-from apps.cms.staff_profile_models import StaffProfile, StaffProfileStatus
+from apps.cms.staff_profile_models import StaffProfile
 from apps.sites.models import Site
 from apps.sites.selectors.modules import module_is_available
 from apps.sites.staff import STAFF_DIRECTORY_MODULE_CODE
@@ -34,25 +34,13 @@ def admin_staff_profile(request, site_pk, profile_id) -> tuple[Site, StaffProfil
 
 
 def admin_staff_profile_for_affiliation(request, site_pk, profile_id) -> tuple[Site, StaffProfile]:
-    """Load a profile for affiliation management.
-
-    Prefer Site-scoped visibility. Published profiles may be referenced for
-    cross-Site research-center affiliations without granting canonical edit.
-    """
+    """Load a profile for affiliation/leadership management within Site scope."""
     site = load_site(site_pk)
     require_staff_directory_admin(request.user, site)
     profile = profiles_visible_for_site(site).filter(pk=profile_id).first()
     if profile is not None:
         return site, profile
-    profile = (
-        StaffProfile.objects.select_related("home_site", "steward_organization", "photo_asset")
-        .exclude(status=StaffProfileStatus.ARCHIVED)
-        .filter(pk=profile_id, status=StaffProfileStatus.PUBLISHED)
-        .first()
-    )
-    if profile is None:
-        raise NotFound("Staff profile not found.")
-    return site, profile
+    raise NotFound("Staff profile not found.")
 
 
 def admin_staff_profile_only(request, site_pk, profile_id) -> StaffProfile:

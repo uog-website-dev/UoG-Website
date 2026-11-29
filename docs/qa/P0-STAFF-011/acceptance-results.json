@@ -1,0 +1,30 @@
+{
+  "story": "P0-STAFF-011",
+  "title": "Staff Directory menus and page widgets",
+  "branch": "P0-STAFF-011",
+  "base": "P0-STAFF-010",
+  "executed_at": "2026-11-29",
+  "results": {
+    "AC01_menu_add_staff": "PASS — item_type=staff createable when STAFF_DIRECTORY enabled",
+    "AC02_menu_resolves_directory": "PASS — published menu href=/staff (Site public_list_path)",
+    "AC03_staff_widget_eligible": "PASS — widgets?source=staff returns published eligible only",
+    "AC04_leadership_widget_eligible": "PASS — widgets?source=leadership returns current public roles",
+    "AC05_filters_limits_order": "PASS — organization/role/limit/profile selection validated server-side",
+    "AC06_module_disable": "PASS — menu destination unavailable; widget source 404",
+    "AC07_invalid_config": "PASS — out-of-scope organization empty; invalid module create rejected",
+    "AC08_responsive_a11y": "PASS — Loop Grid staff/leadership cards use semantic article/link markup and fallback photos"
+  },
+  "tests": {
+    "backend": "pytest apps/cms/tests/test_staff_navigation_widgets.py"
+  },
+  "migration": [
+    "cms.0066_staff_menu_destination",
+    "cms.0067_staff_loop_grid_source"
+  ],
+  "docs": [
+    "docs/api/staff-menu-widgets.md",
+    "docs/architecture/staff-widget-proposal.md",
+    "docs/api/openapi.yaml"
+  ],
+  "notes": "Dedicated staff_grid/staff_list/leadership widgets proposed only; not auto-approved into palette."
+}
