@@ -16,8 +16,8 @@ from apps.cms.staff_directory_public import (
     SCOPE_OVERRIDE_PARAMS,
     default_page_size_for_site,
     directory_settings_for_site,
+    prefetch_public_staff,
     public_staff_directory_base_queryset,
-    public_staff_directory_queryset,
     public_staff_filter_facets,
 )
 from apps.cms.staff_directory_names import parse_directory_letter
@@ -25,7 +25,7 @@ from apps.cms.staff_profile_access import public_staff_profile
 from apps.cms.staff_profile_models import StaffProfileCategory
 from apps.sites.models.staff_directory_settings import StaffDirectorySort
 from apps.sites.selectors.modules import module_is_available
-from apps.sites.staff import STAFF_DIRECTORY_MODULE_CODE
+from apps.sites.staff import STAFF_DIRECTORY_MODULE_CODE, resolve_directory_organization_scope
 
 
 class PublicStaffProfileListResponse(serializers.Serializer):
@@ -100,22 +100,37 @@ class PublicSiteStaffProfiles(APIView):
         for key in SCOPE_OVERRIDE_PARAMS:
             params.pop(key, None)
         # Normalize invalid letter values to All before querying.
-        if "letter" in params and parse_directory_letter(params.get("letter")) is None:
+        letter = parse_directory_letter(params.get("letter"))
+        if "letter" in params and letter is None:
             params.pop("letter", None)
 
-        # Letter availability/counts use the same eligible filters without the letter itself.
-        facet_rows = public_staff_directory_base_queryset(site, params, apply_letter=False)
-        rows = public_staff_directory_queryset(site, params)
+        # Resolve Site directory scope and settings once per request.
+        settings_values = directory_settings_for_site(site)
+        scope = resolve_directory_organization_scope(site)
+        allowed = set(scope.get("organization_ids") or [])
 
-        paginator = PublicStaffPagination(default_size=default_page_size_for_site(site))
+        # Letter availability/counts use the same eligible filters without the letter itself.
+        facet_rows = public_staff_directory_base_queryset(
+            site,
+            params,
+            apply_letter=False,
+            settings_values=settings_values,
+            scope=scope,
+        )
+        rows = facet_rows.filter(directory_letter=letter) if letter is not None else facet_rows
+        rows = prefetch_public_staff(rows, site=site, allowed=allowed)
+
+        paginator = PublicStaffPagination(
+            default_size=default_page_size_for_site(site, settings_values=settings_values)
+        )
         page = paginator.paginate_queryset(rows, request, view=self)
         payload = paginator.get_paginated_response([
             serialize_public_staff_profile(row, site=site) for row in page
         ])
         data = payload.data
-        data["filters"] = public_staff_filter_facets(site, letter_queryset=facet_rows)
-        data["settings"] = directory_settings_for_site(site)
-        data["letter"] = parse_directory_letter(request.query_params.get("letter"))
+        data["filters"] = public_staff_filter_facets(site, letter_queryset=facet_rows, scope=scope)
+        data["settings"] = settings_values
+        data["letter"] = letter
         return Response(data)
 
 

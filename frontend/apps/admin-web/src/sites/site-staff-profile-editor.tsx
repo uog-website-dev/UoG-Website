@@ -23,7 +23,8 @@ import type {
   StaffExternalLink,
   StaffProfileCategory,
 } from "@uog/types";
-import { FormErrorSummary, fieldErrorsFrom, useToast } from "@uog/ui";
+import { FormErrorSummary, useToast } from "@uog/ui";
+import { staffErrorMessage, staffFieldErrors } from "@/sites/staff-error";
 import {
   createSiteStaffProfile,
   getSiteStaffProfile,
@@ -157,7 +158,8 @@ export function SiteStaffProfileEditorPage({
         [key]: value,
       },
     }));
-  const fields = fieldErrorsFrom(error);
+  const fields = staffFieldErrors(error);
+  const errorMessage = staffErrorMessage(error);
   const readOnly = mode === "preview" || (record ? !record.can_edit_canonical : false);
   const warnings = record?.duplicate_warnings ?? [];
   const mediaSiteId = record?.home_site ?? siteId;
@@ -238,7 +240,8 @@ export function SiteStaffProfileEditorPage({
         title={mode === "create" ? "Add New" : mode === "preview" ? "Preview" : "Edit Staff"}
         description={`Canonical professional profile for ${site.name}. This does not create a CMS login.`}
       />
-      {error ? <FormErrorSummary error={error} /> : null}
+      {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
+      <FormErrorSummary errors={fields} />
       {warnings.map((warning) => (
         <Alert key={`${warning.code}-${warning.profile_id}`} severity="warning">
           {warning.message}
@@ -272,10 +275,10 @@ export function SiteStaffProfileEditorPage({
         <Typography id="staff-profile-form" variant="h6" component="h2">
           {record ? `${record.status} · v${record.version}` : "Draft"}
         </Typography>
-        <TextField label="Full name" value={values.full_name ?? ""} onChange={(e) => set("full_name", e.target.value)} error={Boolean(fields.full_name)} helperText={fields.full_name?.[0]} disabled={busy || readOnly} required fullWidth />
-        <TextField label="Display name" value={values.display_name ?? ""} onChange={(e) => set("display_name", e.target.value)} error={Boolean(fields.display_name)} helperText={fields.display_name?.[0]} disabled={busy || readOnly} fullWidth />
-        <TextField label="URL slug" value={values.slug ?? ""} onChange={(e) => set("slug", e.target.value)} error={Boolean(fields.slug)} helperText={fields.slug?.[0]} disabled={busy || readOnly} fullWidth />
-        <TextField label="Institutional identifier" value={values.institutional_identifier ?? ""} onChange={(e) => set("institutional_identifier", e.target.value)} error={Boolean(fields.institutional_identifier)} helperText={fields.institutional_identifier?.[0]} disabled={busy || readOnly} fullWidth />
+        <TextField label="Full name" value={values.full_name ?? ""} onChange={(e) => set("full_name", e.target.value)} error={Boolean(fields.full_name)} helperText={fields.full_name} disabled={busy || readOnly} required fullWidth />
+        <TextField label="Display name" value={values.display_name ?? ""} onChange={(e) => set("display_name", e.target.value)} error={Boolean(fields.display_name)} helperText={fields.display_name} disabled={busy || readOnly} fullWidth />
+        <TextField label="URL slug" value={values.slug ?? ""} onChange={(e) => set("slug", e.target.value)} error={Boolean(fields.slug)} helperText={fields.slug} disabled={busy || readOnly} fullWidth />
+        <TextField label="Institutional identifier" value={values.institutional_identifier ?? ""} onChange={(e) => set("institutional_identifier", e.target.value)} error={Boolean(fields.institutional_identifier)} helperText={fields.institutional_identifier} disabled={busy || readOnly} fullWidth />
         <TextField select label="Category" value={values.category ?? "OTHER"} onChange={(e) => set("category", e.target.value as StaffProfileCategory)} error={Boolean(fields.category)} disabled={busy || readOnly} fullWidth>
           {CATEGORIES.map((row) => <MenuItem key={row.value} value={row.value}>{row.label}</MenuItem>)}
         </TextField>
@@ -324,7 +327,7 @@ export function SiteStaffProfileEditorPage({
               onChange={(html) => set("biography", html)}
               onSave={() => undefined}
               disabled={busy || readOnly}
-              error={fields.biography?.[0] ?? ""}
+              error={fields.biography ?? ""}
               placeholder="Professional biography…"
             />
             <SharedRichTextEditor
@@ -333,7 +336,7 @@ export function SiteStaffProfileEditorPage({
               onChange={(html) => set("teaching_interests", html)}
               onSave={() => undefined}
               disabled={busy || readOnly}
-              error={fields.teaching_interests?.[0] ?? ""}
+              error={fields.teaching_interests ?? ""}
               placeholder="Optional teaching interests…"
             />
             <SharedRichTextEditor
@@ -342,7 +345,7 @@ export function SiteStaffProfileEditorPage({
               onChange={(html) => set("responsibilities", html)}
               onSave={() => undefined}
               disabled={busy || readOnly}
-              error={fields.responsibilities?.[0] ?? ""}
+              error={fields.responsibilities ?? ""}
               placeholder="Optional responsibilities…"
             />
             <Typography variant="caption" color="text.secondary">
@@ -374,7 +377,7 @@ export function SiteStaffProfileEditorPage({
           value={values.orcid ?? ""}
           onChange={(e) => set("orcid", e.target.value)}
           error={Boolean(fields.orcid)}
-          helperText={fields.orcid?.[0] ?? "0000-0000-0000-0000 or https://orcid.org/…"}
+          helperText={fields.orcid ?? "0000-0000-0000-0000 or https://orcid.org/…"}
           disabled={busy || readOnly || (mode !== "create" && !record?.can_edit_canonical)}
           fullWidth
         />
@@ -383,7 +386,7 @@ export function SiteStaffProfileEditorPage({
           value={values.google_scholar_url ?? ""}
           onChange={(e) => set("google_scholar_url", e.target.value)}
           error={Boolean(fields.google_scholar_url)}
-          helperText={fields.google_scholar_url?.[0] ?? "https://scholar.google.com/…"}
+          helperText={fields.google_scholar_url ?? "https://scholar.google.com/…"}
           disabled={busy || readOnly || (mode !== "create" && !record?.can_edit_canonical)}
           fullWidth
         />
@@ -392,7 +395,7 @@ export function SiteStaffProfileEditorPage({
           value={values.research_url ?? ""}
           onChange={(e) => set("research_url", e.target.value)}
           error={Boolean(fields.research_url)}
-          helperText={fields.research_url?.[0] ?? "http(s) only"}
+          helperText={fields.research_url ?? "http(s) only"}
           disabled={busy || readOnly || (mode !== "create" && !record?.can_edit_canonical)}
           fullWidth
         />
@@ -410,13 +413,13 @@ export function SiteStaffProfileEditorPage({
 
       <Box component="section" aria-labelledby="staff-contact-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 560 }}>
         <Typography id="staff-contact-form" variant="h6" component="h2">Professional contacts</Typography>
-        <TextField label="Institutional email" value={values.institutional_email ?? ""} onChange={(e) => set("institutional_email", e.target.value)} error={Boolean(fields.institutional_email)} helperText={fields.institutional_email?.[0]} disabled={busy || readOnly} fullWidth />
+        <TextField label="Institutional email" value={values.institutional_email ?? ""} onChange={(e) => set("institutional_email", e.target.value)} error={Boolean(fields.institutional_email)} helperText={fields.institutional_email} disabled={busy || readOnly} fullWidth />
         <FormControlLabel control={<Switch checked={visibility.institutional_email} onChange={(e) => setVisibility("institutional_email", e.target.checked)} disabled={busy || readOnly} />} label="Show email publicly" />
         <TextField label="Office phone" value={values.office_phone ?? ""} onChange={(e) => set("office_phone", e.target.value)} disabled={busy || readOnly} fullWidth />
         <FormControlLabel control={<Switch checked={visibility.office_phone} onChange={(e) => setVisibility("office_phone", e.target.checked)} disabled={busy || readOnly} />} label="Show phone publicly" />
         <TextField label="Office location" value={values.office_location ?? ""} onChange={(e) => set("office_location", e.target.value)} disabled={busy || readOnly} fullWidth />
         <FormControlLabel control={<Switch checked={visibility.office_location} onChange={(e) => setVisibility("office_location", e.target.checked)} disabled={busy || readOnly} />} label="Show location publicly" />
-        <TextField label="Professional website" value={values.professional_website ?? ""} onChange={(e) => set("professional_website", e.target.value)} error={Boolean(fields.professional_website)} helperText={fields.professional_website?.[0] ?? "http(s) only"} disabled={busy || readOnly} fullWidth />
+        <TextField label="Professional website" value={values.professional_website ?? ""} onChange={(e) => set("professional_website", e.target.value)} error={Boolean(fields.professional_website)} helperText={fields.professional_website ?? "http(s) only"} disabled={busy || readOnly} fullWidth />
         <FormControlLabel control={<Switch checked={visibility.professional_website} onChange={(e) => setVisibility("professional_website", e.target.checked)} disabled={busy || readOnly} />} label="Show website publicly" />
         <FormControlLabel control={<Switch checked={visibility.approved_external_links} onChange={(e) => setVisibility("approved_external_links", e.target.checked)} disabled={busy || readOnly} />} label="Show approved links publicly" />
         {(values.approved_external_links ?? []).map((link, index) => (

@@ -248,6 +248,9 @@ def serialize_staff_profile(
 
 def serialize_public_staff_profile(profile: StaffProfile, *, site=None) -> dict:
     """Public payload: omit non-public contact fields entirely (not null placeholders)."""
+    affiliations = getattr(profile, "_prefetched_public_affiliations", None)
+    if affiliations is None:
+        affiliations = public_affiliations_for_profile(profile, site=site)
     payload = {
         "id": profile.pk,
         "slug": profile.slug,
@@ -268,7 +271,7 @@ def serialize_public_staff_profile(profile: StaffProfile, *, site=None) -> dict:
                 "affiliation_type": row.affiliation_type,
                 "sort_order": row.sort_order,
             }
-            for row in public_affiliations_for_profile(profile, site=site)
+            for row in affiliations
         ],
     }
     if (profile.biography or "").strip():
@@ -277,17 +280,29 @@ def serialize_public_staff_profile(profile: StaffProfile, *, site=None) -> dict:
         payload["teaching_interests"] = profile.teaching_interests
     if (profile.responsibilities or "").strip():
         payload["responsibilities"] = profile.responsibilities
-    qualifications = [serialize_public_qualification(row) for row in qualifications_for_profile(profile)]
+    qual_rows = getattr(profile, "_prefetched_public_qualifications", None)
+    if qual_rows is None:
+        qual_rows = qualifications_for_profile(profile)
+    qualifications = [serialize_public_qualification(row) for row in qual_rows]
     if qualifications:
         payload["qualifications"] = qualifications
-    experiences = [serialize_public_experience(row) for row in experiences_for_profile(profile)]
+    exp_rows = getattr(profile, "_prefetched_public_experiences", None)
+    if exp_rows is None:
+        exp_rows = experiences_for_profile(profile)
+    experiences = [serialize_public_experience(row) for row in exp_rows]
     if experiences:
         payload["experiences"] = experiences
-    keywords = [row.keyword.label for row in keywords_for_profile(profile)]
+    kw_rows = getattr(profile, "_prefetched_public_keywords", None)
+    if kw_rows is None:
+        kw_rows = keywords_for_profile(profile)
+    keywords = [row.keyword.label for row in kw_rows]
     if keywords:
         payload["research_keywords"] = keywords
+    pub_rows = getattr(profile, "_prefetched_public_publications", None)
+    if pub_rows is None:
+        pub_rows = associations_for_profile(profile)
     publications = []
-    for index, link in enumerate(associations_for_profile(profile)):
+    for index, link in enumerate(pub_rows):
         item = serialize_public_publication(link.publication)
         item["sort_order"] = link.sort_order if link.sort_order is not None else index
         publications.append(item)

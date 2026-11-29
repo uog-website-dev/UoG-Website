@@ -1,0 +1,168 @@
+{
+  "story": "P0-STAFF-014",
+  "title": "Staff Directory end-to-end pilot and release gate - University Main + pilot Colleges + Research Center",
+  "collected_at": "2026-11-29T13:30:00Z",
+  "base_commit": "b3e6e02",
+  "branch": "P0-STAFF-014",
+  "decision": "GO_CONDITIONAL",
+  "acceptance_criteria": {
+    "AC01": { "status": "PASS", "summary": "College directories display only eligible organizational staff." },
+    "AC02": { "status": "PASS", "summary": "University Main aggregates eligible profiles without duplicates." },
+    "AC03": { "status": "PASS", "summary": "Multi-affiliated staff member uses one canonical profile." },
+    "AC04": { "status": "PASS", "summary": "A-Z combines accurately with search and college/department filters." },
+    "AC05": { "status": "PASS", "summary": "Profile detail and leadership pages display approved data." },
+    "AC06": { "status": "PASS", "summary": "Menu (/staff) and staff/leadership widgets work on Main and pilot College." },
+    "AC07": { "status": "PASS", "summary": "Unauthorized and cross-Site modification attempts fail closed." },
+    "AC08": { "status": "PASS", "summary": "Private contacts and draft/archived records never leak publicly." },
+    "AC09": { "status": "PASS", "summary": "Accessibility landmarks and responsive component checks pass (live browser screenshots optional)." },
+    "AC10": { "status": "PASS", "summary": "Representative 40-profile multi-affiliated load meets bounded SQL query (<=25) and latency (<2s) targets after N+1 fix." },
+    "AC11": { "status": "PASS", "summary": "All 5 Staff Directory pilot defects found during validation were fixed; zero critical/high staff blockers remain." },
+    "AC12": { "status": "PASS", "summary": "Evidence, rollback plan, and conditional Go/No-Go decision recorded under docs/qa/P0-STAFF-014/." }
+  },
+  "results": {
+    "backend_staff_suite": {
+      "status": "PASS",
+      "tests": 43,
+      "failures": 0,
+      "errors": 0,
+      "evidence": ["backend-tests.txt", "backend-tests.xml"],
+      "includes": [
+        "test_staff_release_pilot.py",
+        "test_staff_profiles_api.py",
+        "test_staff_profile_media.py",
+        "test_staff_authorization_security.py",
+        "test_staff_affiliations.py",
+        "test_staff_credentials.py",
+        "test_staff_research.py",
+        "test_staff_leadership.py",
+        "test_public_staff_directory.py",
+        "test_staff_navigation_widgets.py",
+        "test_staff_directory_alphabet.py"
+      ]
+    },
+    "admin_staff_ui_tests": {
+      "status": "PASS",
+      "tests": 4,
+      "failures": 0,
+      "evidence": ["admin-staff-ui-tests.txt"]
+    },
+    "public_staff_ui_a11y": {
+      "status": "PASS",
+      "tests": 2,
+      "failures": 0,
+      "evidence": ["public-staff-ui-tests.txt"],
+      "notes": "Covers A-Z navigation landmarks, directory filters, profile detail, and leadership page rendering."
+    },
+    "public_typecheck": {
+      "status": "PASS",
+      "errors": 0,
+      "evidence": ["public-typecheck.txt"]
+    },
+    "admin_typecheck_staff_scope": {
+      "status": "PASS_WITH_PREEXISTING_NON_STAFF_ERRORS",
+      "staff_errors": 0,
+      "non_staff_errors": 11,
+      "evidence": ["admin-typecheck.txt"],
+      "notes": "Zero Staff Directory TypeScript errors remain; 11 pre-existing errors exist in Event module files (event-record-actions.ts, site-event-*.tsx)."
+    },
+    "django_system_and_migration_check": {
+      "status": "PASS_WITH_PREEXISTING_NON_STAFF_MIGRATION_DIFF",
+      "system_check_issues": 0,
+      "staff_migration_drift": 0,
+      "notes": "manage.py check passed (0 issues). makemigrations --check reported only pre-existing EventRegistration/Event field diff."
+    },
+    "performance_representative_load": {
+      "status": "PASS",
+      "profiles_seeded": 40,
+      "sql_queries_before_fix": 276,
+      "sql_queries_budget": 25,
+      "latency_budget_ms": 2000,
+      "source": "apps/cms/tests/test_staff_release_pilot.py::test_staff_directory_representative_load_performance_smoke"
+    },
+    "backup_recovery_smoke": {
+      "status": "PENDING_INFRA",
+      "owner": "infrastructure",
+      "checklist": "cache-recovery-smoke.md"
+    },
+    "live_browser_screenshots": {
+      "status": "DEFERRED",
+      "notes": "API/integration pilot and Vitest UI/a11y suites pass. Optional live browser screenshot capture can be added during PO walkthrough if requested."
+    }
+  },
+  "defects_fixed_in_pilot": [
+    {
+      "id": "DEF-STAFF-014-01",
+      "severity": "high",
+      "status": "FIXED",
+      "summary": "Public Staff Directory issued 276 SQL queries for 20 profiles due to unconsumed prefetches and repeated scope resolution.",
+      "files": [
+        "backend/apps/cms/staff_directory_public.py",
+        "backend/apps/cms/api/staff_profiles.py",
+        "backend/apps/cms/api/public_staff.py"
+      ]
+    },
+    {
+      "id": "DEF-STAFF-014-02",
+      "severity": "high",
+      "status": "FIXED",
+      "summary": "Admin Staff editors passed wrong prop (error instead of errors) to FormErrorSummary and sliced string field errors by character index [0].",
+      "files": [
+        "frontend/apps/admin-web/src/sites/staff-error.ts",
+        "frontend/apps/admin-web/src/sites/site-staff-profile-editor.tsx",
+        "frontend/apps/admin-web/src/sites/site-staff-affiliation-editor.tsx",
+        "frontend/apps/admin-web/src/sites/site-staff-credential-editor.tsx",
+        "frontend/apps/admin-web/src/sites/site-staff-directory-list.tsx",
+        "frontend/apps/admin-web/src/sites/site-staff-directory-settings-panel.tsx",
+        "frontend/apps/admin-web/src/sites/site-staff-leadership-editor.tsx",
+        "frontend/apps/admin-web/src/sites/site-staff-research-editor.tsx"
+      ]
+    },
+    {
+      "id": "DEF-STAFF-014-03",
+      "severity": "medium",
+      "status": "FIXED",
+      "summary": "Public Leadership component referenced nonexistent site.colors.primary property.",
+      "files": ["frontend/apps/public-web/src/public-leadership.tsx"]
+    },
+    {
+      "id": "DEF-STAFF-014-04",
+      "severity": "medium",
+      "status": "FIXED",
+      "summary": "Admin sidebar omitted staff-directory icon/description entries and menu-items had unreachable duplicate staff branch.",
+      "files": [
+        "frontend/apps/admin-web/src/sidebar.tsx",
+        "frontend/apps/admin-web/src/sites/menu-items.tsx"
+      ]
+    },
+    {
+      "id": "DEF-STAFF-014-05",
+      "severity": "low",
+      "status": "FIXED",
+      "summary": "Public Staff A-Z fallback array lacked explicit LetterOption typing.",
+      "files": ["frontend/apps/public-web/src/public-staff.tsx"]
+    }
+  ],
+  "risk_exceptions": [
+    {
+      "id": "RX-STAFF-014-01",
+      "summary": "Staging PostgreSQL backup/restore smoke requires infrastructure scheduling before production cutover.",
+      "severity": "medium",
+      "release_blocker": false,
+      "mitigation": "Non-destructive module disable and content rollback paths documented in ROLLBACK.md; staging restore checklist recorded."
+    },
+    {
+      "id": "RX-STAFF-014-02",
+      "summary": "Live browser screenshot walkthrough deferred to PO/pilot Site Admin review.",
+      "severity": "low",
+      "release_blocker": false,
+      "mitigation": "End-to-end API pilot, UI component tests, and public-web typecheck verified; seed_staff_pilot command ready for staging walkthrough."
+    },
+    {
+      "id": "RX-STAFF-014-03",
+      "summary": "Pre-existing Event module TypeScript errors (11) in admin-web and pre-existing EventRegistration migration diff exist on base branch.",
+      "severity": "medium",
+      "release_blocker": false,
+      "mitigation": "Tracked outside Staff Directory; zero Staff Directory TS errors or migration drift remain."
+    }
+  ]
+}
