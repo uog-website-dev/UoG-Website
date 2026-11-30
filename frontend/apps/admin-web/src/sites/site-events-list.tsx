@@ -12,7 +12,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import type { SiteEventRecord } from "@uog/types";
-import { FormErrorSummary, useToast } from "@uog/ui";
+import type { ApiError } from "@uog/api-client";
+import { FormErrorSummary, fieldErrorsFrom, useToast } from "@uog/ui";
+import { normalizeApiError } from "@/organizations/contract";
 import { listSiteEventCategories } from "@/app/sites/event-actions";
 import { eventWorkflow, listSiteEvents } from "@/app/sites/event-record-actions";
 import { useSiteQuery } from "@/data/query-cache";
@@ -38,7 +40,7 @@ export function SiteEventsList() {
   const [page, setPage] = useState(1);
   const [refresh, setRefresh] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
+  const [error, setError] = useState<ApiError | null>(null);
 
   const categories = useSiteQuery(site.id, "event-categories", {}, async () =>
     unwrap(await listSiteEventCategories(site.id)),
@@ -72,7 +74,7 @@ export function SiteEventsList() {
     );
     setBusyId(null);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     if (action === "duplicate") {
@@ -86,11 +88,16 @@ export function SiteEventsList() {
 
   const rows = listed.data?.results ?? [];
   const count = listed.data?.count ?? 0;
+  const fields = fieldErrorsFrom(error);
 
   return (
     <Stack spacing={3}>
       <SiteEventsNav title="All Events" description={`Administer Events for ${site.name}.`} />
-      {error ? <FormErrorSummary error={error} /> : null}
+      {error ? (
+        Object.keys(fields).length > 0
+          ? <FormErrorSummary errors={fields} />
+          : <Alert severity="error">{error.message}</Alert>
+      ) : null}
       <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
         <TextField size="small" label="Search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
         <TextField size="small" select label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} sx={{ minWidth: 140 }}>

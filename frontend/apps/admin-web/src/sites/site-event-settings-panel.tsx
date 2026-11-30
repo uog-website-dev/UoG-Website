@@ -11,8 +11,10 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
 
 import { defaultSiteEventSettings, eventSettingsFrom } from "@uog/types";
+import type { ApiError } from "@uog/api-client";
 import type { SiteEventCategory, SiteEventSettings } from "@uog/types";
 import { FormErrorSummary, fieldErrorsFrom } from "@uog/ui";
+import { normalizeApiError } from "@/organizations/contract";
 import {
   deactivateSiteEventCategory,
   getSiteEventSettings,
@@ -42,7 +44,7 @@ function EventSettingsEditor({ siteId, siteName }: { siteId: number; siteName: s
   const [categoryName, setCategoryName] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
+  const [error, setError] = useState<ApiError | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -58,7 +60,7 @@ function EventSettingsEditor({ siteId, siteName }: { siteId: number; siteName: s
         setValues(eventSettingsFrom(settings.data.settings));
         setCategories(unwrap(categoriesResult));
       })
-      .catch((cause) => { if (active) setError(cause); })
+      .catch((cause) => { if (active) setError(normalizeApiError(cause)); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [siteId]);
@@ -71,7 +73,7 @@ function EventSettingsEditor({ siteId, siteName }: { siteId: number; siteName: s
     const result = await updateSiteEventSettings(siteId, etag, values);
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     setLoaded(result.data.data);
@@ -88,7 +90,7 @@ function EventSettingsEditor({ siteId, siteName }: { siteId: number; siteName: s
     const result = await saveSiteEventCategory(siteId, { name });
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     setCategoryName("");
@@ -102,7 +104,7 @@ function EventSettingsEditor({ siteId, siteName }: { siteId: number; siteName: s
     const result = await deactivateSiteEventCategory(siteId, categoryId);
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     setCategories((previous) => previous.map((row) => row.id === categoryId ? { ...row, is_active: false } : row));
@@ -120,7 +122,11 @@ function EventSettingsEditor({ siteId, siteName }: { siteId: number; siteName: s
         description={`Default timezone, public list route, registration defaults and categories for ${siteName}.`}
       />
       {notice ? <Alert severity="success">{notice}</Alert> : null}
-      {error ? <FormErrorSummary error={error} /> : null}
+      {error ? (
+        Object.keys(fields).length > 0
+          ? <FormErrorSummary errors={fields} />
+          : <Alert severity="error">{error.message}</Alert>
+      ) : null}
       {!loaded && !error ? <Typography role="status">Loading Event settings…</Typography> : null}
       {loaded ? (
         <Box component="section" aria-labelledby="event-settings-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 560 }}>
@@ -130,7 +136,7 @@ function EventSettingsEditor({ siteId, siteName }: { siteId: number; siteName: s
             value={values.timezone}
             onChange={(event) => set("timezone", event.target.value)}
             error={Boolean(fields.timezone)}
-            helperText={fields.timezone?.[0] ?? "IANA timezone such as Africa/Addis_Ababa"}
+            helperText={fields.timezone ?? "IANA timezone such as Africa/Addis_Ababa"}
             disabled={busy}
             fullWidth
           />
@@ -139,7 +145,7 @@ function EventSettingsEditor({ siteId, siteName }: { siteId: number; siteName: s
             value={values.public_list_path}
             onChange={(event) => set("public_list_path", event.target.value)}
             error={Boolean(fields.public_list_path)}
-            helperText={fields.public_list_path?.[0] ?? "Same-site path visitors use for the Event list"}
+            helperText={fields.public_list_path ?? "Same-site path visitors use for the Event list"}
             disabled={busy}
             fullWidth
           />
@@ -162,7 +168,7 @@ function EventSettingsEditor({ siteId, siteName }: { siteId: number; siteName: s
               set("registration_default_capacity", raw === "" ? null : Number(raw));
             }}
             error={Boolean(fields.registration_default_capacity)}
-            helperText={fields.registration_default_capacity?.[0] ?? "Leave blank for unlimited"}
+            helperText={fields.registration_default_capacity ?? "Leave blank for unlimited"}
             disabled={busy}
             fullWidth
             inputProps={{ min: 1, step: 1 }}

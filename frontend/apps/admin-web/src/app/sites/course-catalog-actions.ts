@@ -198,13 +198,14 @@ export interface CourseCatalogCourse {
 
 export async function listCourseCatalogCourses(
   site: number,
-  params: {search?: string; organization?: number; status?: string; page?: number; page_size?: number} = {},
+  params: {search?: string; organization?: number; status?: string; page?: number; page_size?: number; for_curriculum?: boolean} = {},
 ): Promise<ActionResult<{count: number; next: number | null; previous: number | null; warnings: string[]; results: CourseCatalogCourse[]}>> {
   try {
     const query = new URLSearchParams();
     if (params.search) query.set("search", params.search);
     if (params.organization) query.set("organization", String(params.organization));
     if (params.status) query.set("status", params.status);
+    if (params.for_curriculum) query.set("for_curriculum", "true");
     query.set("page", String(params.page ?? 1));
     query.set("page_size", String(params.page_size ?? 20));
     return {ok: true, data: await (await api()).get(`/v1/sites/${site}/course-catalog/courses/?${query}`)};
@@ -382,6 +383,154 @@ export async function deleteCourseCatalogAssignment(
       `/v1/sites/${site}/course-catalog/programs/${program}/assignments/${assignmentId}/`,
     );
     return {ok: true, data: null};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export interface CurriculumAssignmentInput {
+  course_id: number;
+  ects: string;
+  classification: "CORE" | "ELECTIVE";
+  elective_group?: string;
+  local_notes?: string;
+}
+
+export interface CourseCatalogCurriculumAssignmentRow extends Omit<CurriculumAssignmentInput, "ects"> {
+  id: number;
+  code: string;
+  title: string;
+  contact_hours: CourseCatalogCourse["contact_hours"];
+  position: number;
+  ects: string | null;
+}
+
+export interface CourseCatalogCurriculumTerm {
+  id: number;
+  title: string;
+  position: number;
+  assignments: CourseCatalogCurriculumAssignmentRow[];
+  total_ects: string;
+  classification_ects: Record<"CORE" | "ELECTIVE", string>;
+  validation_messages: string[];
+}
+
+export interface CourseCatalogCurriculumYear {
+  id: number;
+  title: string;
+  position: number;
+  terms: CourseCatalogCurriculumTerm[];
+  total_ects: string;
+  classification_ects: Record<"CORE" | "ELECTIVE", string>;
+  validation_messages: string[];
+}
+
+export interface CourseCatalogCurriculum {
+  id: number;
+  program: number;
+  number: number;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  revision: number;
+  published_at: string | null;
+  years: CourseCatalogCurriculumYear[];
+  total_ects: string;
+  classification_ects: Record<"CORE" | "ELECTIVE", string>;
+  validation_messages: string[];
+}
+
+export interface CurriculumDocumentInput {
+  years: Array<{
+    title: string;
+    position: number;
+    terms: Array<{
+      title: string;
+      position: number;
+      assignments: CurriculumAssignmentInput[];
+    }>;
+  }>;
+}
+
+const curriculumPath = (site: number, program: number) =>
+  `/v1/sites/${site}/course-catalog/programs/${program}/curriculum/`;
+
+export async function listCourseCatalogCurricula(
+  site: number,
+  program: number,
+): Promise<ActionResult<CourseCatalogCurriculum[]>> {
+  try {
+    const response = await (await api()).get<{results: CourseCatalogCurriculum[]}>(
+      curriculumPath(site, program),
+    );
+    return {ok: true, data: response.results};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function createCourseCatalogCurriculum(
+  site: number,
+  program: number,
+): Promise<ActionResult<{data: CourseCatalogCurriculum; etag: string | null}>> {
+  try {
+    const response = await (await api()).postDetailed<CourseCatalogCurriculum>(
+      curriculumPath(site, program),
+      {},
+    );
+    return {ok: true, data: {data: response.data, etag: response.etag}};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function getCourseCatalogCurriculum(
+  site: number,
+  program: number,
+  curriculumId: number,
+): Promise<ActionResult<{data: CourseCatalogCurriculum; etag: string | null}>> {
+  try {
+    const response = await (await api()).getDetailed<CourseCatalogCurriculum>(
+      `${curriculumPath(site, program)}${curriculumId}/`,
+    );
+    return {ok: true, data: {data: response.data, etag: response.etag}};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function saveCourseCatalogCurriculum(
+  site: number,
+  program: number,
+  curriculumId: number,
+  etag: string,
+  document: CurriculumDocumentInput,
+): Promise<ActionResult<{data: CourseCatalogCurriculum; etag: string | null}>> {
+  try {
+    const response = await (await api()).patchDetailed<CourseCatalogCurriculum>(
+      `${curriculumPath(site, program)}${curriculumId}/`,
+      document,
+      {ifMatch: etag},
+    );
+    return {ok: true, data: {data: response.data, etag: response.etag}};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function publishCourseCatalogCurriculum(
+  site: number,
+  program: number,
+  curriculumId: number,
+  etag: string,
+): Promise<ActionResult<CourseCatalogCurriculum>> {
+  try {
+    return {
+      ok: true,
+      data: await (await api()).post<CourseCatalogCurriculum>(
+        `${curriculumPath(site, program)}${curriculumId}/publish/`,
+        {},
+        {headers: {"If-Match": etag}},
+      ),
+    };
   } catch (cause) {
     return {ok: false, error: serializeApiError(cause)};
   }

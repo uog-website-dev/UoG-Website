@@ -302,6 +302,78 @@ class CourseCatalogCourseRelationship(models.Model):
             stack.extend(graph.get(current, set()))
 
 
+class CourseCatalogCurriculumVersion(models.Model):
+    program = models.ForeignKey(
+        CourseCatalogProgram, on_delete=models.PROTECT, related_name="curriculum_versions",
+    )
+    number = models.PositiveIntegerField()
+    status = models.CharField(max_length=16, choices=CatalogRecordStatus.choices, default=CatalogRecordStatus.DRAFT)
+    revision = models.PositiveIntegerField(default=1)
+    published_at = models.DateTimeField(null=True, blank=True, editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-number",)
+        constraints = [
+            models.UniqueConstraint(fields=("program", "number"), name="course_catalog_curriculum_version_uniq"),
+            models.CheckConstraint(condition=models.Q(number__gte=1), name="course_catalog_curriculum_version_number"),
+            models.CheckConstraint(condition=models.Q(revision__gte=1), name="course_catalog_curriculum_revision"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).values("status").first()
+            if previous and previous["status"] == CatalogRecordStatus.PUBLISHED:
+                raise ValidationError("Published curriculum versions cannot be changed in place. Create a new draft version.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.status == CatalogRecordStatus.PUBLISHED:
+            raise ValidationError("Published curriculum versions cannot be deleted.")
+        return super().delete(*args, **kwargs)
+
+
+class CourseCatalogCurriculumYear(models.Model):
+    curriculum = models.ForeignKey(
+        CourseCatalogCurriculumVersion, on_delete=models.CASCADE, related_name="years",
+    )
+    title = models.CharField(max_length=128)
+    position = models.PositiveSmallIntegerField()
+
+    class Meta:
+        ordering = ("position", "pk")
+        constraints = [
+            models.UniqueConstraint(fields=("curriculum", "position"), name="course_catalog_curriculum_year_position_uniq"),
+            models.CheckConstraint(condition=models.Q(position__gte=1), name="course_catalog_curriculum_year_position"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.curriculum.status == CatalogRecordStatus.PUBLISHED:
+            raise ValidationError("Published curriculum years cannot be changed in place.")
+        return super().save(*args, **kwargs)
+
+
+class CourseCatalogCurriculumTerm(models.Model):
+    year = models.ForeignKey(CourseCatalogCurriculumYear, on_delete=models.CASCADE, related_name="terms")
+    title = models.CharField(max_length=128)
+    position = models.PositiveSmallIntegerField()
+
+    class Meta:
+        ordering = ("position", "pk")
+        constraints = [
+            models.UniqueConstraint(fields=("year", "position"), name="course_catalog_curriculum_term_position_uniq"),
+            models.CheckConstraint(condition=models.Q(position__gte=1), name="course_catalog_curriculum_term_position"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.year.curriculum.status == CatalogRecordStatus.PUBLISHED:
+            raise ValidationError("Published curriculum terms cannot be changed in place.")
+        return super().save(*args, **kwargs)
+
+
 class CourseCatalogCurriculumAssignment(models.Model):
     class Classification(models.TextChoices):
         CORE = "CORE", "Core"
@@ -310,6 +382,11 @@ class CourseCatalogCurriculumAssignment(models.Model):
     site = models.ForeignKey("sites.Site", on_delete=models.PROTECT, related_name="course_catalog_assignments")
     program = models.ForeignKey(CourseCatalogProgram, on_delete=models.PROTECT, related_name="curriculum_assignments")
     course = models.ForeignKey(CourseCatalogCourse, on_delete=models.PROTECT, related_name="program_assignments")
+    term = models.ForeignKey(
+        CourseCatalogCurriculumTerm, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="assignments",
+    )
+    position = models.PositiveSmallIntegerField(default=1)
     classification = models.CharField(max_length=16, choices=Classification.choices, default=Classification.CORE)
     semester = models.PositiveSmallIntegerField(null=True, blank=True)
     elective_group = models.CharField(max_length=64, blank=True, default="")
@@ -348,6 +425,18 @@ class CourseCatalogCurriculumAssignment(models.Model):
                 raise ValidationError({"course": "Archived Courses cannot be newly assigned. Existing published history remains readable."})
             if self.program.status == CatalogRecordStatus.ARCHIVED:
                 raise ValidationError({"program": "Archived Programs cannot receive new curriculum assignments."})
+        if self.term_id and self.program_id:
+            if self.term.year.curriculum.program_id != self.program_id:
+                raise ValidationError({"term": "Choose a term from this Program's curriculum."})
+            if self.curriculum_version != self.term.year.curriculum.number:
+                raise ValidationError({"curriculum_version": "Assignment version must match the selected curriculum."})
+        curriculum = CourseCatalogCurriculumVersion.objects.filter(
+            program_id=self.program_id, number=self.curriculum_version,
+        ).first()
+        if curriculum and curriculum.status == CatalogRecordStatus.PUBLISHED:
+            raise ValidationError({"curriculum_version": "Published curriculum versions cannot receive assignments."})
+        if curriculum and self.term_id is None:
+            raise ValidationError({"term": "Choose a term in the selected curriculum version."})
         if self.ects is not None:
             try:
                 ects = Decimal(str(self.ects))

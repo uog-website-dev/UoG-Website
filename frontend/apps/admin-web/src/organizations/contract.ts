@@ -60,6 +60,27 @@ export function deserializeApiError(payload: ApiErrorPayload): ApiError {
   });
 }
 
+/** Rebuild errors that may have crossed a server-action serialization boundary. */
+export function normalizeApiError(cause: unknown): ApiError {
+  if (cause instanceof ApiError) return cause;
+  if (
+    typeof cause === "object" &&
+    cause !== null &&
+    "status" in cause &&
+    typeof cause.status === "number" &&
+    "code" in cause &&
+    typeof cause.code === "string" &&
+    "message" in cause &&
+    typeof cause.message === "string" &&
+    "details" in cause &&
+    "requestId" in cause &&
+    (typeof cause.requestId === "string" || cause.requestId === null)
+  ) {
+    return deserializeApiError(cause as ApiErrorPayload);
+  }
+  return ApiError.fromUnknown(cause);
+}
+
 /** Discriminate a successful action result. */
 export function isOk<T>(
   result: ActionResult<T>,

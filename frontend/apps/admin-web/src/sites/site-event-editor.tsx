@@ -15,7 +15,9 @@ import { useEffect, useState } from "react";
 
 import { emptyEventInput } from "@uog/types";
 import type { EventFormat, SiteEventInput, SiteEventRecord } from "@uog/types";
+import type { ApiError } from "@uog/api-client";
 import { FormErrorSummary, fieldErrorsFrom, useToast } from "@uog/ui";
+import { normalizeApiError } from "@/organizations/contract";
 import { listSiteEventCategories } from "@/app/sites/event-actions";
 import {
   createSiteEvent,
@@ -73,7 +75,7 @@ export function SiteEventEditorPage({
   const [etag, setEtag] = useState<string | null>(null);
   const [categories, setCategories] = useState<{ id: string; name: string; is_active: boolean }[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
+  const [error, setError] = useState<ApiError | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -137,7 +139,7 @@ export function SiteEventEditorPage({
           waitlist_enabled: false,
         }));
       }
-    }).catch((cause) => { if (active) setError(cause); })
+    }).catch((cause) => { if (active) setError(normalizeApiError(cause)); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [siteId, mode, eventId]);
@@ -162,7 +164,7 @@ export function SiteEventEditorPage({
       : await updateSiteEvent(siteId, eventId!, etag ?? "", payload);
     if (!result.ok) {
       setBusy(false);
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     setRecord(result.data.data);
@@ -171,7 +173,7 @@ export function SiteEventEditorPage({
       const published = await eventWorkflow(siteId, result.data.data.id, "publish", result.data.etag ?? undefined);
       setBusy(false);
       if (!published.ok) {
-        setError(published.error);
+        setError(normalizeApiError(published.error));
         return;
       }
       toast.success("Event published.");
@@ -195,13 +197,17 @@ export function SiteEventEditorPage({
       {mode === "preview" ? (
         <Alert severity="info">This preview is authenticated and never available on public anonymous routes.</Alert>
       ) : null}
-      {error ? <FormErrorSummary error={error} /> : null}
+      {error ? (
+        Object.keys(fields).length > 0
+          ? <FormErrorSummary errors={fields} />
+          : <Alert severity="error">{error.message}</Alert>
+      ) : null}
       <Box component="section" aria-labelledby="event-identity" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
         <Typography id="event-identity" variant="h6" component="h2">Identity</Typography>
-        <TextField label="Title" value={values.title ?? ""} onChange={(e) => set("title", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.title)} helperText={fields.title?.[0]} fullWidth />
-        <TextField label="Slug" value={values.slug ?? ""} onChange={(e) => set("slug", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.slug)} helperText={fields.slug?.[0] ?? "Unique within this Site"} fullWidth />
-        <TextField label="Summary" value={values.summary ?? ""} onChange={(e) => set("summary", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.summary)} helperText={fields.summary?.[0]} fullWidth multiline minRows={2} />
-        <TextField label="Description" value={values.description ?? ""} onChange={(e) => set("description", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.description)} helperText={fields.description?.[0] ?? "HTML is sanitized on save"} fullWidth multiline minRows={5} />
+        <TextField label="Title" value={values.title ?? ""} onChange={(e) => set("title", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.title)} helperText={fields.title} fullWidth />
+        <TextField label="Slug" value={values.slug ?? ""} onChange={(e) => set("slug", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.slug)} helperText={fields.slug ?? "Unique within this Site"} fullWidth />
+        <TextField label="Summary" value={values.summary ?? ""} onChange={(e) => set("summary", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.summary)} helperText={fields.summary} fullWidth multiline minRows={2} />
+        <TextField label="Description" value={values.description ?? ""} onChange={(e) => set("description", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.description)} helperText={fields.description ?? "HTML is sanitized on save"} fullWidth multiline minRows={5} />
         <TextField select label="Category" value={values.category ?? ""} onChange={(e) => set("category", e.target.value || null)} disabled={busy || readOnly} fullWidth>
           <MenuItem value="">No category</MenuItem>
           {categories.filter((row) => row.is_active).map((row) => <MenuItem key={row.id} value={row.id}>{row.name}</MenuItem>)}
@@ -209,9 +215,9 @@ export function SiteEventEditorPage({
       </Box>
       <Box component="section" aria-labelledby="event-timing" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
         <Typography id="event-timing" variant="h6" component="h2">Timing</Typography>
-        <TextField label="Timezone" value={values.timezone ?? ""} onChange={(e) => set("timezone", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.timezone)} helperText={fields.timezone?.[0]} fullWidth />
-        <TextField label="Starts" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.starts_at)} onChange={(e) => set("starts_at", fromLocalInput(e.target.value))} disabled={busy || readOnly} error={Boolean(fields.starts_at)} helperText={fields.starts_at?.[0]} fullWidth />
-        <TextField label="Ends" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.ends_at)} onChange={(e) => set("ends_at", fromLocalInput(e.target.value))} disabled={busy || readOnly} error={Boolean(fields.ends_at)} helperText={fields.ends_at?.[0]} fullWidth />
+        <TextField label="Timezone" value={values.timezone ?? ""} onChange={(e) => set("timezone", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.timezone)} helperText={fields.timezone} fullWidth />
+        <TextField label="Starts" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.starts_at)} onChange={(e) => set("starts_at", fromLocalInput(e.target.value))} disabled={busy || readOnly} error={Boolean(fields.starts_at)} helperText={fields.starts_at} fullWidth />
+        <TextField label="Ends" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.ends_at)} onChange={(e) => set("ends_at", fromLocalInput(e.target.value))} disabled={busy || readOnly} error={Boolean(fields.ends_at)} helperText={fields.ends_at} fullWidth />
       </Box>
       <Box component="section" aria-labelledby="event-location" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
         <Typography id="event-location" variant="h6" component="h2">Location and format</Typography>
@@ -220,9 +226,9 @@ export function SiteEventEditorPage({
           <MenuItem value="ONLINE">Online</MenuItem>
           <MenuItem value="HYBRID">Hybrid</MenuItem>
         </TextField>
-        <TextField label="Venue" value={values.venue ?? ""} onChange={(e) => set("venue", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.venue)} helperText={fields.venue?.[0]} fullWidth />
-        <TextField label="Online URL" value={values.online_url ?? ""} onChange={(e) => set("online_url", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.online_url)} helperText={fields.online_url?.[0]} fullWidth />
-        <TextField label="Banner media asset ID" value={values.banner_asset ?? ""} onChange={(e) => set("banner_asset", e.target.value || null)} disabled={busy || readOnly} error={Boolean(fields.banner_asset)} helperText={fields.banner_asset?.[0] ?? "Paste a Site Media Library image asset UUID"} fullWidth />
+        <TextField label="Venue" value={values.venue ?? ""} onChange={(e) => set("venue", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.venue)} helperText={fields.venue} fullWidth />
+        <TextField label="Online URL" value={values.online_url ?? ""} onChange={(e) => set("online_url", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.online_url)} helperText={fields.online_url} fullWidth />
+        <TextField label="Banner media asset ID" value={values.banner_asset ?? ""} onChange={(e) => set("banner_asset", e.target.value || null)} disabled={busy || readOnly} error={Boolean(fields.banner_asset)} helperText={fields.banner_asset ?? "Paste a Site Media Library image asset UUID"} fullWidth />
         {record?.banner_url ? <Box component="img" src={record.banner_url} alt="" sx={{ maxWidth: 360, borderRadius: 1 }} /> : null}
       </Box>
       <Box component="section" aria-labelledby="event-organizer" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>

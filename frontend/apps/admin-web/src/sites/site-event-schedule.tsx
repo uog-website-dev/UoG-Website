@@ -10,8 +10,10 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useState } from "react";
 
 import { emptySessionInput } from "@uog/types";
+import type { ApiError } from "@uog/api-client";
 import type { EventSessionInput, EventSessionRecord, SessionStatus, SessionType, SessionVisibility } from "@uog/types";
 import { FormErrorSummary, fieldErrorsFrom, useToast } from "@uog/ui";
+import { normalizeApiError } from "@/organizations/contract";
 import {
   createEventSession,
   duplicateEventSession,
@@ -63,7 +65,7 @@ export function SiteEventSchedule({
   const [conflicts, setConflicts] = useState<EventSessionListConflicts>({ room_conflicts: [], speaker_warnings: [] });
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
+  const [error, setError] = useState<ApiError | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<EventSessionInput>(emptySessionInput());
   const [etags, setEtags] = useState<Record<string, string>>({});
@@ -74,7 +76,7 @@ export function SiteEventSchedule({
     const result = await listEventSessions(siteId, eventId, { search: nextSearch || undefined });
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     setRows(result.data.results);
@@ -141,7 +143,7 @@ export function SiteEventSchedule({
       : await updateEventSession(siteId, eventId, editingId!, etags[editingId!] ?? "", payload);
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     toast.success(editingId === "new" ? "Session added." : "Session updated.");
@@ -154,7 +156,7 @@ export function SiteEventSchedule({
     const result = await duplicateEventSession(siteId, eventId, row.id);
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     toast.success("Session duplicated.");
@@ -166,7 +168,7 @@ export function SiteEventSchedule({
     const result = await removeEventSession(siteId, eventId, row.id, etags[row.id] ?? sessionEtag(row));
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     toast.success("Session removed.");
@@ -183,7 +185,7 @@ export function SiteEventSchedule({
     const result = await reorderEventSessions(siteId, eventId, eventEtag, order);
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     setRows(result.data.data.results);
@@ -211,7 +213,11 @@ export function SiteEventSchedule({
           {conflicts.speaker_warnings.map((item) => String(item.message ?? "Speaker warning")).join(" ")}
         </Alert>
       ) : null}
-      {error ? <FormErrorSummary error={error} /> : null}
+      {error ? (
+        Object.keys(fields).length > 0
+          ? <FormErrorSummary errors={fields} />
+          : <Alert severity="error">{error.message}</Alert>
+      ) : null}
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }}>
         <TextField
           label="Search sessions"
@@ -228,15 +234,15 @@ export function SiteEventSchedule({
       {editingId ? (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
           <Typography variant="subtitle1">{editingId === "new" ? "New session" : "Edit session"}</Typography>
-          <TextField label="Title" value={draft.title ?? ""} onChange={(e) => set("title", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.title)} helperText={fields.title?.[0]} fullWidth />
-          <TextField label="Description" value={draft.description ?? ""} onChange={(e) => set("description", e.target.value)} disabled={busy || readOnly} multiline minRows={3} fullWidth helperText={fields.description?.[0] ?? "HTML is sanitized on save"} />
+          <TextField label="Title" value={draft.title ?? ""} onChange={(e) => set("title", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.title)} helperText={fields.title} fullWidth />
+          <TextField label="Description" value={draft.description ?? ""} onChange={(e) => set("description", e.target.value)} disabled={busy || readOnly} multiline minRows={3} fullWidth helperText={fields.description ?? "HTML is sanitized on save"} />
           <TextField select label="Type" value={draft.session_type ?? "OTHER"} onChange={(e) => set("session_type", e.target.value as SessionType)} disabled={busy || readOnly} fullWidth>
             {(["KEYNOTE", "PANEL", "WORKSHOP", "BREAK", "OTHER"] as SessionType[]).map((value) => (
               <MenuItem key={value} value={value}>{value}</MenuItem>
             ))}
           </TextField>
-          <TextField label="Starts" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(draft.starts_at)} onChange={(e) => set("starts_at", fromLocalInput(e.target.value))} disabled={busy || readOnly} error={Boolean(fields.starts_at)} helperText={fields.starts_at?.[0]} fullWidth />
-          <TextField label="Ends" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(draft.ends_at)} onChange={(e) => set("ends_at", fromLocalInput(e.target.value))} disabled={busy || readOnly} error={Boolean(fields.ends_at)} helperText={fields.ends_at?.[0]} fullWidth />
+          <TextField label="Starts" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(draft.starts_at)} onChange={(e) => set("starts_at", fromLocalInput(e.target.value) ?? undefined)} disabled={busy || readOnly} error={Boolean(fields.starts_at)} helperText={fields.starts_at} fullWidth />
+          <TextField label="Ends" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(draft.ends_at)} onChange={(e) => set("ends_at", fromLocalInput(e.target.value) ?? undefined)} disabled={busy || readOnly} error={Boolean(fields.ends_at)} helperText={fields.ends_at} fullWidth />
           <TextField label="Room / venue" value={draft.venue_room ?? ""} onChange={(e) => set("venue_room", e.target.value)} disabled={busy || readOnly} fullWidth />
           <TextField label="Track" value={draft.track ?? ""} onChange={(e) => set("track", e.target.value)} disabled={busy || readOnly} fullWidth />
           <TextField select label="Visibility" value={draft.visibility ?? "PUBLIC"} onChange={(e) => set("visibility", e.target.value as SessionVisibility)} disabled={busy || readOnly} fullWidth>

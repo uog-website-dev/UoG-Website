@@ -10,8 +10,10 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
 
 import { emptyPersonInput } from "@uog/types";
+import type { ApiError } from "@uog/api-client";
 import type { EventPersonInput, EventPersonRecord, PersonVisibility, SessionPersonRole } from "@uog/types";
 import { FormErrorSummary, fieldErrorsFrom, useToast } from "@uog/ui";
+import { normalizeApiError } from "@/organizations/contract";
 import {
   assignSessionPerson,
   createEventPerson,
@@ -41,7 +43,7 @@ export function SiteEventPeople({
   const [sessions, setSessions] = useState<{ id: string; title: string }[]>([]);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
+  const [error, setError] = useState<ApiError | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<EventPersonInput>(emptyPersonInput());
   const [etags, setEtags] = useState<Record<string, string>>({});
@@ -59,11 +61,11 @@ export function SiteEventPeople({
     ]);
     setBusy(false);
     if (!peopleResult.ok) {
-      setError(peopleResult.error);
+      setError(normalizeApiError(peopleResult.error));
       return;
     }
     if (!sessionsResult.ok) {
-      setError(sessionsResult.error);
+      setError(normalizeApiError(sessionsResult.error));
       return;
     }
     setPeople(peopleResult.data.results);
@@ -131,7 +133,7 @@ export function SiteEventPeople({
       : await updateEventPerson(siteId, eventId, editingId!, etags[editingId!] ?? "", payload);
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     toast.success(editingId === "new" ? "Speaker added." : "Speaker updated.");
@@ -144,7 +146,7 @@ export function SiteEventPeople({
     const result = await removeEventPerson(siteId, eventId, row.id, etags[row.id] ?? personEtag(row));
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     toast.success("Speaker profile removed.");
@@ -160,7 +162,7 @@ export function SiteEventPeople({
     });
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(normalizeApiError(result.error));
       return;
     }
     toast.success("Assignment saved.");
@@ -172,14 +174,14 @@ export function SiteEventPeople({
     const listed = await listSessionPeople(siteId, eventId, sessionId);
     if (!listed.ok) {
       setBusy(false);
-      setError(listed.error);
+      setError(normalizeApiError(listed.error));
       return;
     }
     for (const row of listed.data.results) {
       const removed = await unassignSessionPerson(siteId, eventId, sessionId, row.id);
       if (!removed.ok) {
         setBusy(false);
-        setError(removed.error);
+        setError(normalizeApiError(removed.error));
         return;
       }
     }
@@ -194,7 +196,11 @@ export function SiteEventPeople({
       <Typography variant="body2" color="text.secondary">
         Maintain Event-scoped speaker profiles and assign them to sessions. Profiles are independent from registration accounts.
       </Typography>
-      {error ? <FormErrorSummary error={error} /> : null}
+      {error ? (
+        Object.keys(fields).length > 0
+          ? <FormErrorSummary errors={fields} />
+          : <Alert severity="error">{error.message}</Alert>
+      ) : null}
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }}>
         <TextField label="Search people" value={search} onChange={(e) => setSearch(e.target.value)} disabled={busy} size="small" sx={{ minWidth: 240 }} />
         <Button variant="outlined" disabled={busy} onClick={() => void reload(search)}>Search</Button>
@@ -204,10 +210,10 @@ export function SiteEventPeople({
       {editingId ? (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
           <Typography variant="subtitle1">{editingId === "new" ? "New person" : "Edit person"}</Typography>
-          <TextField label="Display name" value={draft.display_name ?? ""} onChange={(e) => set("display_name", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.display_name)} helperText={fields.display_name?.[0]} fullWidth />
+          <TextField label="Display name" value={draft.display_name ?? ""} onChange={(e) => set("display_name", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.display_name)} helperText={fields.display_name} fullWidth />
           <TextField label="Affiliation" value={draft.affiliation ?? ""} onChange={(e) => set("affiliation", e.target.value)} disabled={busy || readOnly} fullWidth />
-          <TextField label="Biography" value={draft.biography ?? ""} onChange={(e) => set("biography", e.target.value)} disabled={busy || readOnly} multiline minRows={3} fullWidth helperText={fields.biography?.[0] ?? "HTML is sanitized on save"} />
-          <TextField label="Profile photo asset ID" value={draft.profile_photo ?? ""} onChange={(e) => set("profile_photo", e.target.value || null)} disabled={busy || readOnly} fullWidth helperText={fields.profile_photo?.[0] ?? "Ready Site Media Library image UUID"} />
+          <TextField label="Biography" value={draft.biography ?? ""} onChange={(e) => set("biography", e.target.value)} disabled={busy || readOnly} multiline minRows={3} fullWidth helperText={fields.biography ?? "HTML is sanitized on save"} />
+          <TextField label="Profile photo asset ID" value={draft.profile_photo ?? ""} onChange={(e) => set("profile_photo", e.target.value || null)} disabled={busy || readOnly} fullWidth helperText={fields.profile_photo ?? "Ready Site Media Library image UUID"} />
           <TextField
             label="Public links"
             value={(draft.public_links ?? []).map((link) => `${link.label}|${link.url}`).join("\n")}
@@ -228,7 +234,7 @@ export function SiteEventPeople({
             fullWidth
             multiline
             minRows={2}
-            helperText={fields.public_links?.[0] ?? "One per line as Label|https://example.com"}
+            helperText={fields.public_links ?? "One per line as Label|https://example.com"}
           />
           <TextField select label="Visibility" value={draft.visibility ?? "PUBLIC"} onChange={(e) => set("visibility", e.target.value as PersonVisibility)} disabled={busy || readOnly} fullWidth>
             <MenuItem value="PUBLIC">Public</MenuItem>
