@@ -16,11 +16,15 @@ from .course_catalog import (
     CourseCatalogProgramRedirect,
     CourseCatalogCurriculumAssignment,
     CourseCatalogCourseRelationship,
+    CourseCatalogCurriculumVersion,
+    CourseCatalogCurriculumYear,
+    CourseCatalogCurriculumTerm,
 )
 
 __all__ = [
     "SiteEventSettings", "SiteStaffDirectorySettings", "SiteFooter", "SiteHeader", "Module", "ModuleDependency",
     "Site", "SiteDomain", "SiteModule", "SiteModuleOperation", "SiteModuleOperationChange", "SiteTemplate",
     "SiteCourseCatalogSettings", "CourseCatalogProgram", "CourseCatalogProgramRedirect", "CourseCatalogCourse",
-    "CourseCatalogCurriculumAssignment", "CourseCatalogCourseRelationship",
+    "CourseCatalogCurriculumAssignment", "CourseCatalogCourseRelationship", "CourseCatalogCurriculumVersion",
+    "CourseCatalogCurriculumYear", "CourseCatalogCurriculumTerm",
 ]

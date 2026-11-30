@@ -17,9 +17,11 @@ from apps.sites.models.course_catalog import (
     CourseCatalogCourse,
     CourseCatalogCurriculumAssignment,
     CourseCatalogCourseRelationship,
+    CourseCatalogCurriculumVersion,
 )
 from apps.authorization.models import AuthorizationAuditEvent
 from apps.authorization.services import record_decision
+from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
 
@@ -434,3 +436,176 @@ def test_assignment_duplicate_published_and_invalid_ects(hierarchy):
     )
     with pytest.raises(ValidationError):
         invalid.full_clean(exclude={"created_by", "updated_by"})
+
+
+def test_curriculum_editor_reorders_terms_calculates_totals_and_rejects_stale_writes(hierarchy, monkeypatch):
+    from apps.sites.api import course_catalog as curriculum_api
+
+    root, college, department = hierarchy
+    site = Site.objects.create(code="CURRICULUM_API_TEST", name="Curriculum API", organization_unit=college)
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="CURRICULUM",
+        slug="curriculum", title="Curriculum", academic_level="UNDERGRADUATE",
+    )
+    courses = [
+        CourseCatalogCourse.objects.create(
+            site=site, organization_unit=college, code=f"CURR{index}",
+            slug=f"curr-{index}", title=f"Curriculum Course {index}",
+            status=CatalogRecordStatus.PUBLISHED,
+            contact_hours={"lecture": index, "practical": 1},
+        )
+        for index in range(1, 4)
+    ]
+    actor = get_user_model().objects.create_user(username="curriculum-editor")
+    client = APIClient()
+    client.force_authenticate(actor)
+    monkeypatch.setattr(curriculum_api, "_catalog_site", lambda request, site_pk: site)
+    monkeypatch.setattr(curriculum_api, "_authorized_program_org_ids", lambda request, scoped_site: {college.pk})
+    monkeypatch.setattr(curriculum_api, "record_event", lambda **kwargs: None)
+
+    collection_url = f"/api/v1/sites/{site.pk}/course-catalog/programs/{program.pk}/curriculum/"
+    created = client.post(collection_url, {}, format="json")
+    assert created.status_code == 201, created.content
+    curriculum_id = created.json()["id"]
+    detail_url = f"{collection_url}{curriculum_id}/"
+    original_etag = created["ETag"]
+    document = {
+        "years": [
+            {
+                "title": "Foundation Year",
+                "position": 1,
+                "terms": [
+                    {"title": "Autumn", "position": 1, "assignments": [
+                        {"course_id": courses[0].pk, "ects": "3.25", "classification": "CORE"},
+                    ]},
+                    {"title": "Spring", "position": 2, "assignments": [
+                        {"course_id": courses[1].pk, "ects": "4.00", "classification": "ELECTIVE", "elective_group": "A"},
+                    ]},
+                ],
+            },
+            {
+                "title": "Advanced Year",
+                "position": 2,
+                "terms": [
+                    {"title": "Trimester", "position": 1, "assignments": [
+                        {"course_id": courses[2].pk, "ects": "5.00", "classification": "CORE"},
+                    ]},
+                ],
+            },
+        ],
+    }
+    saved = client.patch(detail_url, document, format="json", HTTP_IF_MATCH=original_etag)
+    assert saved.status_code == 200, saved.content
+    data = saved.json()
+    assert len(data["years"][0]["terms"]) == 2
+    assert len(data["years"][1]["terms"]) == 1
+    assert data["total_ects"] == "12.25"
+    assert data["years"][0]["total_ects"] == "7.25"
+    assert data["years"][0]["terms"][1]["classification_ects"]["ELECTIVE"] == "4.00"
+    assert data["years"][1]["terms"][0]["assignments"][0]["contact_hours"]["lecture"] == 3
+    assert data["years"][0]["terms"][1]["assignments"][0]["local_notes"] == ""
+
+    stale = client.patch(detail_url, document, format="json", HTTP_IF_MATCH=original_etag)
+    assert stale.status_code == 412
+    assert CourseCatalogCurriculumVersion.objects.get(pk=curriculum_id).revision == 2
+    reordered = {
+        "years": [
+            {
+                "title": "Foundation Year",
+                "position": 1,
+                "terms": [
+                    {"title": "Spring", "position": 1, "assignments": []},
+                    {"title": "Autumn", "position": 2, "assignments": [
+                        {"course_id": courses[0].pk, "ects": "3.25", "classification": "CORE"},
+                    ]},
+                ],
+            },
+            {
+                "title": "Advanced Year",
+                "position": 2,
+                "terms": [
+                    {"title": "Trimester", "position": 1, "assignments": [
+                        {"course_id": courses[1].pk, "ects": "4.00", "classification": "ELECTIVE", "elective_group": "A"},
+                    ]},
+                ],
+            },
+        ],
+    }
+    changed = client.patch(detail_url, reordered, format="json", HTTP_IF_MATCH=saved["ETag"])
+    assert changed.status_code == 200, changed.content
+    assert [term["title"] for term in changed.json()["years"][0]["terms"]] == ["Spring", "Autumn"]
+    assert changed.json()["years"][1]["terms"][0]["assignments"][0]["course_id"] == courses[1].pk
+    assert changed.json()["total_ects"] == "7.25"
+
+
+def test_curriculum_publication_is_immutable_and_public_payload_hides_notes(hierarchy, monkeypatch):
+    from apps.sites.api import course_catalog as curriculum_api
+    from apps.sites.api.course_catalog import PublicCourseCatalogProgramSerializer
+
+    root, college, department = hierarchy
+    site = Site.objects.create(code="CURRICULUM_PUBLISH_TEST", name="Curriculum Publish", organization_unit=college)
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="CURRICULUMPUB",
+        slug="curriculum-pub", title="Curriculum Publish", academic_level="UNDERGRADUATE",
+        status=CatalogRecordStatus.PUBLISHED,
+    )
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="PUB101",
+        slug="pub-101", title="Published course", status=CatalogRecordStatus.PUBLISHED,
+        contact_hours={"lecture": 2, "practical": 3},
+    )
+    actor = get_user_model().objects.create_user(username="curriculum-publisher")
+    client = APIClient()
+    client.force_authenticate(actor)
+    monkeypatch.setattr(curriculum_api, "_catalog_site", lambda request, site_pk: site)
+    monkeypatch.setattr(curriculum_api, "_authorized_program_org_ids", lambda request, scoped_site: {college.pk})
+    monkeypatch.setattr(curriculum_api, "record_event", lambda **kwargs: None)
+    collection_url = f"/api/v1/sites/{site.pk}/course-catalog/programs/{program.pk}/curriculum/"
+    created = client.post(collection_url, {}, format="json")
+    curriculum_id = created.json()["id"]
+    detail_url = f"{collection_url}{curriculum_id}/"
+    saved = client.patch(detail_url, {
+        "years": [{
+            "title": "Year One", "position": 1, "terms": [{
+                "title": "Semester A", "position": 1, "assignments": [{
+                    "course_id": course.pk, "ects": "6.00", "classification": "CORE",
+                    "local_notes": "Internal mapping note",
+                }],
+            }],
+        }],
+    }, format="json", HTTP_IF_MATCH=created["ETag"])
+    assert saved.status_code == 200, saved.content
+    published = client.post(
+        f"{detail_url}publish/", {}, format="json", HTTP_IF_MATCH=saved["ETag"],
+    )
+    assert published.status_code == 200, published.content
+    assert published.json()["status"] == CatalogRecordStatus.PUBLISHED
+    blocked = client.patch(detail_url, {"years": []}, format="json", HTTP_IF_MATCH=published["ETag"])
+    assert blocked.status_code == 400
+    public = PublicCourseCatalogProgramSerializer(program).data
+    assert public["curriculum"]["total_ects"] == "6.00"
+    public_assignment = public["curriculum"]["years"][0]["terms"][0]["assignments"][0]
+    assert public_assignment["contact_hours"] == {"lecture": 2, "practical": 3, "lab": 0, "tutorial": 0, "other": 0}
+    assert "local_notes" not in public_assignment
+
+
+def test_curriculum_editor_enforces_program_scope(hierarchy, monkeypatch):
+    from apps.sites.api import course_catalog as curriculum_api
+    from rest_framework.exceptions import PermissionDenied
+
+    root, college, department = hierarchy
+    site = Site.objects.create(code="CURRICULUM_SCOPE_TEST", name="Curriculum Scope", organization_unit=college)
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="CURRSCOPED",
+        slug="curriculum-scoped", title="Curriculum Scope", academic_level="UNDERGRADUATE",
+    )
+    curriculum = CourseCatalogCurriculumVersion.objects.create(program=program, number=1)
+    actor = get_user_model().objects.create_user(username="curriculum-outsider")
+    client = APIClient()
+    client.force_authenticate(actor)
+    monkeypatch.setattr(curriculum_api, "_catalog_site", lambda request, site_pk: site)
+    monkeypatch.setattr(curriculum_api, "_authorized_program_org_ids", lambda request, scoped_site: set())
+    response = client.get(
+        f"/api/v1/sites/{site.pk}/course-catalog/programs/{program.pk}/curriculum/{curriculum.pk}/",
+    )
+    assert response.status_code == 403

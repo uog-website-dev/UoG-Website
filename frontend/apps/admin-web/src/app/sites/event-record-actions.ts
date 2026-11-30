@@ -334,7 +334,7 @@ export async function exportSiteEventParticipantsCsv(
       },
     );
     if (!response.ok) {
-      return {ok: false, error: {message: `Export failed (${response.status})`}};
+      return {ok: false, error: serializeApiError(new Error(`Export failed (${response.status})`))};
     }
     const disposition = response.headers.get("Content-Disposition") || "";
     const match = /filename="([^"]+)"/.exec(disposition);
@@ -427,7 +427,7 @@ export async function exportSiteEventReportCsv(
       {headers: token ? {Authorization: `Bearer ${token}`} : undefined},
     );
     if (!response.ok) {
-      return {ok: false, error: {message: `Report export failed (${response.status})`}};
+      return {ok: false, error: serializeApiError(new Error(`Report export failed (${response.status})`))};
     }
     const disposition = response.headers.get("Content-Disposition") || "";
     const match = /filename="([^"]+)"/.exec(disposition);
