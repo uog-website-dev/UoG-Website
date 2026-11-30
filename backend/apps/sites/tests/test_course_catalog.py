@@ -438,6 +438,46 @@ def test_assignment_duplicate_published_and_invalid_ects(hierarchy):
         invalid.full_clean(exclude={"created_by", "updated_by"})
 
 
+def test_assignment_update_rejects_course_outside_authorized_scope(hierarchy, monkeypatch):
+    from apps.sites.api import course_catalog as curriculum_api
+
+    root, college, department = hierarchy
+    site = Site.objects.create(code="ASSIGN_SCOPE_TEST", name="Assignment Scope", organization_unit=college)
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="SCOPEDPA",
+        slug="scoped-pa", title="Scoped Program", academic_level="UNDERGRADUATE",
+    )
+    owned_course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="OWNED101",
+        slug="owned-101", title="Owned Course",
+    )
+    other_course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=department, code="OTHER101",
+        slug="other-101", title="Other Course",
+    )
+    assignment = CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program, course=owned_course,
+        curriculum_version=1, semester=1, ects="3.00",
+        classification="CORE",
+    )
+    actor = get_user_model().objects.create_user(username="assignment-scope-editor")
+    client = APIClient()
+    client.force_authenticate(actor)
+    monkeypatch.setattr(curriculum_api, "_catalog_site", lambda request, site_pk: site)
+    monkeypatch.setattr(curriculum_api, "_authorized_program_org_ids", lambda request, scoped_site: {college.pk})
+    monkeypatch.setattr(curriculum_api, "record_event", lambda **kwargs: None)
+
+    response = client.patch(
+        f"/api/v1/sites/{site.pk}/course-catalog/programs/{program.pk}/assignments/{assignment.pk}/",
+        {"course": other_course.pk},
+        format="json",
+    )
+
+    assert response.status_code == 403
+    assignment.refresh_from_db()
+    assert assignment.course_id == owned_course.pk
+
+
 def test_curriculum_editor_reorders_terms_calculates_totals_and_rejects_stale_writes(hierarchy, monkeypatch):
     from apps.sites.api import course_catalog as curriculum_api
 

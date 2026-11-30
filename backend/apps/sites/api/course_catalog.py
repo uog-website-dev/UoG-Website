@@ -995,6 +995,14 @@ class CourseCatalogAssignmentDetail(APIView):
             raise serializers.ValidationError({"curriculum": ["Edit structured assignments through the draft curriculum endpoint."]})
         serializer = CourseCatalogAssignmentSerializer(assignment, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        course = serializer.validated_data.get("course")
+        if course is not None:
+            if course.site_id != site.pk:
+                raise serializers.ValidationError({"course": ["Choose a Course from this Site."]})
+            if course.organization_unit_id not in allowed and course.status != CatalogRecordStatus.PUBLISHED:
+                raise PermissionDenied("The canonical Course is outside the authorized borrowing scope.")
+            if course.status == CatalogRecordStatus.ARCHIVED:
+                raise serializers.ValidationError({"course": ["Archived Courses cannot receive new curriculum assignments."]})
         for field, value in serializer.validated_data.items():
             if field in {"program", "site"}:
                 continue
