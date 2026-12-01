@@ -1,0 +1,431 @@
+"""Authenticated Site-scoped Job Vacancy CRUD, preview, duplicate, archive, and history APIs."""
+from __future__ import annotations
+
+from django.db.models import Q
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import serializers
+from rest_framework.exceptions import NotFound
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.authentication import KeycloakBearerAuthentication
+from apps.cms.blocks import sanitize_rich_text
+from apps.cms.job_vacancy_access import admin_vacancy_only, load_site
+from apps.cms.job_vacancy_domain import (
+    VacancyConflict,
+    VacancyPreconditionRequired,
+    allowed_organization_ids_for_vacancy_site,
+    create_vacancy,
+    duplicate_vacancy,
+    require_job_notice_admin,
+    transition_vacancy,
+    update_vacancy,
+    vacancy_etag,
+)
+from apps.cms.job_vacancy_models import (
+    Vacancy,
+    VacancyEmploymentCategory,
+    VacancyEmploymentType,
+    VacancyRevision,
+    VacancyStatus,
+)
+from apps.organizations.models import OrganizationUnit
+from apps.sites.api.access import PreconditionFailed, PreconditionRequired, translate_domain_errors
+
+
+class StrictFields:
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            writable = {name for name, field in self.fields.items() if not field.read_only}
+            forbidden = set(data) - writable
+            if forbidden:
+                raise serializers.ValidationError({
+                    key: ["Unknown, read-only, or immutable field."] for key in sorted(forbidden)
+                })
+        return super().to_internal_value(data)
+
+
+class VacancySerializer(StrictFields, serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    site = serializers.IntegerField(read_only=True)
+    site_code = serializers.CharField(read_only=True, required=False)
+    organization = serializers.IntegerField(required=False, allow_null=True)
+    organization_name = serializers.CharField(read_only=True, required=False)
+    organization_code = serializers.CharField(read_only=True, required=False)
+    reference_number = serializers.CharField(required=False, allow_blank=True, max_length=80)
+    title = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    slug = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    summary = serializers.CharField(required=False, allow_blank=True, max_length=600)
+    description = serializers.CharField(required=False, allow_blank=True)
+    duties = serializers.CharField(required=False, allow_blank=True)
+    requirements = serializers.CharField(required=False, allow_blank=True)
+    positions_count = serializers.IntegerField(required=False)
+    location = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    employment_category = serializers.ChoiceField(
+        choices=VacancyEmploymentCategory.choices, required=False
+    )
+    employment_type = serializers.ChoiceField(
+        choices=VacancyEmploymentType.choices, required=False
+    )
+    opens_at = serializers.DateTimeField(required=False, allow_null=True)
+    closes_at = serializers.DateTimeField(required=False, allow_null=True)
+    status = serializers.ChoiceField(choices=VacancyStatus.choices, read_only=True)
+    published_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    archived_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    duplicated_from = serializers.UUIDField(read_only=True, allow_null=True)
+    version = serializers.IntegerField(read_only=True)
+    created_by = serializers.IntegerField(read_only=True, allow_null=True)
+    updated_by = serializers.IntegerField(read_only=True, allow_null=True)
+    created_at = serializers.DateTimeField(read_only=True)
+    updated_at = serializers.DateTimeField(read_only=True)
+
+
+class VacancyDuplicateSerializer(StrictFields, serializers.Serializer):
+    reference_number = serializers.CharField(required=False, allow_blank=True, max_length=80)
+
+
+class VacancyRevisionSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    vacancy = serializers.UUIDField(read_only=True)
+    site = serializers.IntegerField(read_only=True)
+    version = serializers.IntegerField(read_only=True)
+    event_type = serializers.CharField(read_only=True)
+    status = serializers.CharField(read_only=True)
+    changed_fields = serializers.ListField(child=serializers.CharField(), read_only=True)
+    snapshot = serializers.DictField(read_only=True)
+    actor = serializers.IntegerField(read_only=True, allow_null=True)
+    actor_email = serializers.CharField(read_only=True, allow_null=True)
+    created_at = serializers.DateTimeField(read_only=True)
+
+
+class VacancyPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
+def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False) -> dict:
+    payload = {
+        "id": str(vacancy.pk),
+        "site": vacancy.site_id,
+        "site_code": vacancy.site.code if vacancy.site_id else None,
+        "organization": vacancy.organization_id,
+        "organization_name": vacancy.organization.name if vacancy.organization_id else None,
+        "organization_code": vacancy.organization.code if vacancy.organization_id else None,
+        "reference_number": vacancy.reference_number,
+        "title": vacancy.title,
+        "slug": vacancy.slug,
+        "summary": vacancy.summary,
+        "description": sanitize_rich_text(vacancy.description),
+        "duties": sanitize_rich_text(vacancy.duties),
+        "requirements": sanitize_rich_text(vacancy.requirements),
+        "positions_count": vacancy.positions_count,
+        "location": vacancy.location,
+        "employment_category": vacancy.employment_category,
+        "employment_type": vacancy.employment_type,
+        "opens_at": vacancy.opens_at.isoformat() if vacancy.opens_at else None,
+        "closes_at": vacancy.closes_at.isoformat() if vacancy.closes_at else None,
+        "status": vacancy.status,
+        "published_at": vacancy.published_at.isoformat() if vacancy.published_at else None,
+        "archived_at": vacancy.archived_at.isoformat() if vacancy.archived_at else None,
+        "duplicated_from": str(vacancy.duplicated_from_id) if vacancy.duplicated_from_id else None,
+        "version": vacancy.version,
+        "created_by": vacancy.created_by_id,
+        "updated_by": vacancy.updated_by_id,
+        "created_at": vacancy.created_at.isoformat() if vacancy.created_at else None,
+        "updated_at": vacancy.updated_at.isoformat() if vacancy.updated_at else None,
+    }
+    if include_etag:
+        payload["etag"] = vacancy_etag(vacancy)
+    return payload
+
+
+def serialize_revision(rev: VacancyRevision) -> dict:
+    return {
+        "id": str(rev.pk),
+        "vacancy": str(rev.vacancy_id),
+        "site": rev.site_id,
+        "version": rev.version,
+        "event_type": rev.event_type,
+        "status": rev.status,
+        "changed_fields": list(rev.changed_fields or []),
+        "snapshot": dict(rev.snapshot or {}),
+        "actor": rev.actor_id,
+        "actor_email": getattr(rev.actor, "email", None) if rev.actor_id else None,
+        "created_at": rev.created_at.isoformat() if rev.created_at else None,
+    }
+
+
+def _expected_etag(request) -> str | None:
+    raw = request.META.get("HTTP_IF_MATCH")
+    return raw.strip() if raw else None
+
+
+class _VacancyAdminAPIView(APIView):
+    authentication_classes = [KeycloakBearerAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class SiteVacancyOrganizations(_VacancyAdminAPIView):
+    @extend_schema(
+        operation_id="v1_sites_vacancies_organizations_list",
+        tags=["Site Job Vacancies"],
+        responses={200: serializers.DictField()},
+    )
+    def get(self, request, site_pk: int):
+        site = load_site(site_pk)
+        require_job_notice_admin(request.user, site, request=request)
+        org_ids = allowed_organization_ids_for_vacancy_site(site)
+        units = [
+            {
+                "id": unit.pk,
+                "code": unit.code,
+                "name": unit.name,
+                "unit_type": unit.organization_type.code if unit.organization_type_id else "",
+            }
+            for unit in OrganizationUnit.objects.select_related("organization_type")
+            .filter(pk__in=org_ids)
+            .order_by("name", "id")
+        ]
+        return Response({"results": units})
+
+
+class SiteVacancies(_VacancyAdminAPIView):
+    @extend_schema(
+        operation_id="v1_sites_vacancies_list",
+        tags=["Site Job Vacancies"],
+        parameters=[
+            OpenApiParameter("search", str, OpenApiParameter.QUERY),
+            OpenApiParameter("status", str, OpenApiParameter.QUERY),
+            OpenApiParameter("include_archived", bool, OpenApiParameter.QUERY),
+            OpenApiParameter("organization", int, OpenApiParameter.QUERY),
+            OpenApiParameter("employment_category", str, OpenApiParameter.QUERY),
+            OpenApiParameter("employment_type", str, OpenApiParameter.QUERY),
+            OpenApiParameter("ordering", str, OpenApiParameter.QUERY),
+            OpenApiParameter("page", int, OpenApiParameter.QUERY),
+            OpenApiParameter("page_size", int, OpenApiParameter.QUERY),
+        ],
+        responses={200: VacancySerializer(many=True)},
+    )
+    def get(self, request, site_pk: int):
+        site = load_site(site_pk)
+        require_job_notice_admin(request.user, site, request=request)
+
+        qs = Vacancy.objects.select_related("site", "organization").filter(site_id=site.pk)
+
+        status_param = (request.query_params.get("status") or "").strip().upper()
+        include_archived = (request.query_params.get("include_archived") or "").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+        if status_param:
+            if status_param not in VacancyStatus.values:
+                raise serializers.ValidationError({"status": ["Invalid vacancy status filter."]})
+            qs = qs.filter(status=status_param)
+        elif not include_archived:
+            # AC06: Archived records are excluded from current listings by default.
+            qs = qs.exclude(status=VacancyStatus.ARCHIVED)
+
+        org_param = (request.query_params.get("organization") or "").strip()
+        if org_param:
+            try:
+                qs = qs.filter(organization_id=int(org_param))
+            except ValueError as error:
+                raise serializers.ValidationError({"organization": ["Invalid organization ID."]}) from error
+
+        category = (request.query_params.get("employment_category") or "").strip().upper()
+        if category:
+            if category not in VacancyEmploymentCategory.values:
+                raise serializers.ValidationError({"employment_category": ["Invalid employment category."]})
+            qs = qs.filter(employment_category=category)
+
+        emp_type = (request.query_params.get("employment_type") or "").strip().upper()
+        if emp_type:
+            if emp_type not in VacancyEmploymentType.values:
+                raise serializers.ValidationError({"employment_type": ["Invalid employment type."]})
+            qs = qs.filter(employment_type=emp_type)
+
+        search = (request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(
+                Q(reference_number__icontains=search)
+                | Q(title__icontains=search)
+                | Q(summary__icontains=search)
+                | Q(location__icontains=search)
+                | Q(organization__name__icontains=search)
+            )
+
+        ordering_map = {
+            "-updated_at": ("-updated_at", "id"),
+            "updated_at": ("updated_at", "id"),
+            "closes_at": ("closes_at", "-updated_at", "id"),
+            "-closes_at": ("-closes_at", "-updated_at", "id"),
+            "title": ("title", "id"),
+            "-title": ("-title", "id"),
+            "reference_number": ("reference_number", "id"),
+        }
+        ordering = ordering_map.get(
+            (request.query_params.get("ordering") or "").strip(), ("-updated_at", "id")
+        )
+        qs = qs.order_by(*ordering)
+
+        paginator = VacancyPagination()
+        page = paginator.paginate_queryset(qs, request)
+        return paginator.get_paginated_response(
+            [serialize_vacancy(item, include_etag=True) for item in page]
+        )
+
+    @extend_schema(
+        operation_id="v1_sites_vacancies_create",
+        tags=["Site Job Vacancies"],
+        request=VacancySerializer,
+        responses={201: VacancySerializer},
+    )
+    def post(self, request, site_pk: int):
+        site = load_site(site_pk)
+        require_job_notice_admin(request.user, site, request=request)
+        serializer = VacancySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with translate_domain_errors():
+            vacancy = create_vacancy(site, serializer.validated_data, actor=request.user, request=request)
+        response = Response(serialize_vacancy(vacancy, include_etag=True), status=201)
+        response["ETag"] = vacancy_etag(vacancy)
+        return response
+
+
+class SiteVacancyDetail(_VacancyAdminAPIView):
+    @extend_schema(
+        operation_id="v1_sites_vacancies_retrieve",
+        tags=["Site Job Vacancies"],
+        responses={200: VacancySerializer},
+    )
+    def get(self, request, site_pk: int, vacancy_id):
+        site = load_site(site_pk)
+        vacancy = admin_vacancy_only(request.user, site, vacancy_id, request=request)
+        response = Response(serialize_vacancy(vacancy, include_etag=True))
+        response["ETag"] = vacancy_etag(vacancy)
+        return response
+
+    @extend_schema(
+        operation_id="v1_sites_vacancies_partial_update",
+        tags=["Site Job Vacancies"],
+        request=VacancySerializer,
+        responses={200: VacancySerializer},
+    )
+    def patch(self, request, site_pk: int, vacancy_id):
+        site = load_site(site_pk)
+        vacancy = admin_vacancy_only(request.user, site, vacancy_id, request=request)
+        serializer = VacancySerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        try:
+            with translate_domain_errors():
+                updated = update_vacancy(
+                    vacancy,
+                    serializer.validated_data,
+                    actor=request.user,
+                    expected=_expected_etag(request),
+                    request=request,
+                )
+        except VacancyPreconditionRequired as error:
+            raise PreconditionRequired() from error
+        except VacancyConflict as error:
+            raise PreconditionFailed() from error
+        response = Response(serialize_vacancy(updated, include_etag=True))
+        response["ETag"] = vacancy_etag(updated)
+        return response
+
+
+class SiteVacancyPreview(_VacancyAdminAPIView):
+    @extend_schema(
+        operation_id="v1_sites_vacancies_preview",
+        tags=["Site Job Vacancies"],
+        responses={200: VacancySerializer},
+    )
+    def get(self, request, site_pk: int, vacancy_id):
+        site = load_site(site_pk)
+        vacancy = admin_vacancy_only(request.user, site, vacancy_id, request=request)
+        payload = serialize_vacancy(vacancy, include_etag=True)
+        payload["preview"] = True
+        response = Response(payload)
+        response["ETag"] = vacancy_etag(vacancy)
+        return response
+
+
+class SiteVacancyHistory(_VacancyAdminAPIView):
+    @extend_schema(
+        operation_id="v1_sites_vacancies_history",
+        tags=["Site Job Vacancies"],
+        responses={200: VacancyRevisionSerializer(many=True)},
+    )
+    def get(self, request, site_pk: int, vacancy_id):
+        site = load_site(site_pk)
+        vacancy = admin_vacancy_only(request.user, site, vacancy_id, request=request)
+        revisions = (
+            VacancyRevision.objects.select_related("actor")
+            .filter(vacancy_id=vacancy.pk, site_id=site.pk)
+            .order_by("-version", "-created_at")
+        )
+        return Response({"results": [serialize_revision(r) for r in revisions]})
+
+
+class SiteVacancyDuplicate(_VacancyAdminAPIView):
+    @extend_schema(
+        operation_id="v1_sites_vacancies_duplicate",
+        tags=["Site Job Vacancies"],
+        request=VacancyDuplicateSerializer,
+        responses={201: VacancySerializer},
+    )
+    def post(self, request, site_pk: int, vacancy_id):
+        site = load_site(site_pk)
+        vacancy = admin_vacancy_only(request.user, site, vacancy_id, request=request)
+        serializer = VacancyDuplicateSerializer(data=request.data or {})
+        serializer.is_valid(raise_exception=True)
+        with translate_domain_errors():
+            copy = duplicate_vacancy(
+                vacancy,
+                actor=request.user,
+                reference_number=serializer.validated_data.get("reference_number"),
+                request=request,
+            )
+        response = Response(serialize_vacancy(copy, include_etag=True), status=201)
+        response["ETag"] = vacancy_etag(copy)
+        return response
+
+
+class SiteVacancyAction(_VacancyAdminAPIView):
+    ALLOWED_ACTIONS = {"publish", "unpublish", "archive", "restore"}
+
+    @extend_schema(
+        operation_id="v1_sites_vacancies_action",
+        tags=["Site Job Vacancies"],
+        responses={200: VacancySerializer},
+    )
+    def post(self, request, site_pk: int, vacancy_id, action: str):
+        if action not in self.ALLOWED_ACTIONS:
+            raise NotFound("Vacancy action was not found.")
+        site = load_site(site_pk)
+        vacancy = admin_vacancy_only(request.user, site, vacancy_id, request=request)
+        try:
+            with translate_domain_errors():
+                updated = transition_vacancy(
+                    vacancy,
+                    action,
+                    actor=request.user,
+                    expected=_expected_etag(request),
+                    request=request,
+                )
+        except VacancyPreconditionRequired as error:
+            raise PreconditionRequired() from error
+        except VacancyConflict as error:
+            raise PreconditionFailed() from error
+        response = Response(serialize_vacancy(updated, include_etag=True))
+        response["ETag"] = vacancy_etag(updated)
+        return response

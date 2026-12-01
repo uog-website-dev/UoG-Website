@@ -1,0 +1,87 @@
+{
+  "story_id": "P0-JOB-002",
+  "title": "Create and Manage Vacancy Records",
+  "branch": "P0-JOB-002",
+  "verified_at": "2026-12-01",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Site Admin can create a complete draft and reopen it for editing.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_vacancies_api.py::test_create_reopen_edit_search_and_paginate_vacancies",
+        "frontend/apps/admin-web/src/sites/site-job-vacancies.test.tsx"
+      ]
+    },
+    {
+      "id": "AC02",
+      "description": "Missing title, reference, Organization or invalid values produce field-level errors.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_vacancies_api.py::test_validation_produces_field_level_errors",
+        "frontend/apps/admin-web/src/sites/site-job-vacancies.test.tsx"
+      ]
+    },
+    {
+      "id": "AC03",
+      "description": "Reference numbers cannot collide within a Site; duplicates across unrelated Sites are allowed.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_vacancies_api.py::test_reference_uniqueness_per_site_and_allowed_across_sites",
+        "backend/apps/cms/migrations/0068_job_vacancies.py (cms_vacancy_site_ref_ci_uniq)"
+      ]
+    },
+    {
+      "id": "AC04",
+      "description": "Duplicating creates a new draft and new identity, never silently republishes.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_vacancies_api.py::test_duplicate_creates_new_draft_and_never_silently_publishes",
+        "frontend/apps/admin-web/src/sites/site-job-vacancies.test.tsx"
+      ]
+    },
+    {
+      "id": "AC05",
+      "description": "Rich text is sanitized and safe in admin preview/public rendering.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_vacancies_api.py::test_rich_text_sanitized_in_admin_preview_and_public_rendering",
+        "frontend/apps/admin-web/src/sites/site-job-vacancies.test.tsx",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ]
+    },
+    {
+      "id": "AC06",
+      "description": "Archived records remain in authorized admin history but are not current listings.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_vacancies_api.py::test_archive_retains_admin_history_and_excludes_from_current_and_public_listings",
+        "backend/apps/cms/migrations/0068_job_vacancies.py (cms_vacancy_revision_immutable)"
+      ]
+    },
+    {
+      "id": "AC07",
+      "description": "Unauthorized cross-Site reads or mutations fail.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_vacancies_api.py::test_cross_site_idor_and_module_gate_denied_and_audited"
+      ]
+    },
+    {
+      "id": "AC08",
+      "description": "Concurrent edits cannot silently overwrite each other.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_vacancies_api.py::test_concurrent_edits_cannot_silently_overwrite_each_other"
+      ]
+    }
+  ],
+  "checks": {
+    "django_system_check": "PASS (0 issues)",
+    "backend_pytest": "PASS (14/14: 8 P0-JOB-002 + 6 P0-JOB-001)",
+    "admin_web_vitest": "PASS (5/5)",
+    "public_web_vitest": "PASS (3/3)",
+    "types_and_public_web_tsc": "PASS (0 errors)",
+    "admin_web_job_vacancy_tsc": "PASS (0 errors)"
+  }
+}

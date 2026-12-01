@@ -1,0 +1,177 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { VacancyRecord } from "@uog/types";
+
+const pushMock = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/sites/14/admin/job-notices",
+  useRouter: () => ({ push: pushMock }),
+}));
+
+vi.mock("@/sites/site-admin-frame", () => ({
+  useSiteAdmin: () => ({
+    site: { id: 14, name: "College of Informatics" },
+    enabledModuleCodes: ["JOB_NOTICE_BOARD"],
+    permissions: ["sites.update"],
+  }),
+}));
+
+const listSiteVacanciesMock = vi.fn();
+const duplicateSiteVacancyMock = vi.fn();
+const transitionSiteVacancyMock = vi.fn();
+const listSiteVacancyOrganizationsMock = vi.fn();
+const createSiteVacancyMock = vi.fn();
+const getSiteVacancyMock = vi.fn();
+const updateSiteVacancyMock = vi.fn();
+const getSiteVacancyPreviewMock = vi.fn();
+const getSiteVacancyHistoryMock = vi.fn();
+
+vi.mock("@/app/sites/job-vacancy-actions", () => ({
+  listSiteVacancies: (...args: unknown[]) => listSiteVacanciesMock(...args),
+  duplicateSiteVacancy: (...args: unknown[]) => duplicateSiteVacancyMock(...args),
+  transitionSiteVacancy: (...args: unknown[]) => transitionSiteVacancyMock(...args),
+  listSiteVacancyOrganizations: (...args: unknown[]) => listSiteVacancyOrganizationsMock(...args),
+  createSiteVacancy: (...args: unknown[]) => createSiteVacancyMock(...args),
+  getSiteVacancy: (...args: unknown[]) => getSiteVacancyMock(...args),
+  updateSiteVacancy: (...args: unknown[]) => updateSiteVacancyMock(...args),
+  getSiteVacancyPreview: (...args: unknown[]) => getSiteVacancyPreviewMock(...args),
+  getSiteVacancyHistory: (...args: unknown[]) => getSiteVacancyHistoryMock(...args),
+}));
+
+import { SiteJobVacanciesList } from "./site-job-vacancies-list";
+import { SiteJobVacancyEditor } from "./site-job-vacancy-editor";
+import { SiteJobVacancyPreview } from "./site-job-vacancy-preview";
+
+const SAMPLE_VACANCY: VacancyRecord = {
+  id: "11111111-1111-4111-8111-111111111111",
+  site: 14,
+  site_code: "COI",
+  organization: 7,
+  organization_name: "Department of Computer Science",
+  organization_code: "CS",
+  reference_number: "UOG-CS-2026-01",
+  title: "Lecturer in Distributed Systems",
+  slug: "lecturer-in-distributed-systems",
+  summary: "Teach core distributed computing courses.",
+  description: "<p>Sanitized <strong>description</strong></p>",
+  duties: "<ul><li>Deliver lectures</li></ul>",
+  requirements: "<p>MSc or PhD</p>",
+  positions_count: 2,
+  location: "Gondar",
+  employment_category: "ACADEMIC",
+  employment_type: "FULL_TIME",
+  opens_at: "2026-12-01T08:00:00Z",
+  closes_at: "2026-12-31T17:00:00Z",
+  status: "DRAFT",
+  published_at: null,
+  archived_at: null,
+  duplicated_from: null,
+  version: 1,
+  created_by: 1,
+  updated_by: 1,
+  created_at: "2026-12-01T08:00:00Z",
+  updated_at: "2026-12-01T08:00:00Z",
+  etag: '"site-vacancy-14-11111111-1111-4111-8111-111111111111-v1"',
+};
+
+describe("Job Vacancies admin UI", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders list with search, duplicate-as-draft and archive actions", async () => {
+    listSiteVacanciesMock.mockResolvedValue({
+      ok: true,
+      data: { count: 1, next: null, previous: null, results: [SAMPLE_VACANCY] },
+    });
+    duplicateSiteVacancyMock.mockResolvedValue({
+      ok: true,
+      data: {
+        data: {
+          ...SAMPLE_VACANCY,
+          id: "22222222-2222-4222-8222-222222222222",
+          reference_number: "UOG-CS-2026-01-COPY",
+          status: "DRAFT",
+        },
+        etag: '"etag-copy"',
+      },
+    });
+    transitionSiteVacancyMock.mockResolvedValue({
+      ok: true,
+      data: { data: { ...SAMPLE_VACANCY, status: "ARCHIVED" }, etag: '"etag-v2"' },
+    });
+
+    render(<SiteJobVacanciesList />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Lecturer in Distributed Systems")).toBeTruthy();
+    });
+    expect(screen.getByText("UOG-CS-2026-01")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    await waitFor(() => {
+      expect(duplicateSiteVacancyMock).toHaveBeenCalledWith(14, SAMPLE_VACANCY.id);
+    });
+    expect(pushMock).toHaveBeenCalledWith(
+      "/sites/14/admin/job-notices/22222222-2222-4222-8222-222222222222/edit",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    await waitFor(() => {
+      expect(transitionSiteVacancyMock).toHaveBeenCalledWith(
+        14,
+        SAMPLE_VACANCY.id,
+        "archive",
+        SAMPLE_VACANCY.etag,
+      );
+    });
+  });
+
+  it("surfaces field-level validation errors on create form", async () => {
+    listSiteVacancyOrganizationsMock.mockResolvedValue({
+      ok: true,
+      data: [{ id: 7, code: "CS", name: "Department of Computer Science", unit_type: "DEPARTMENT" }],
+    });
+    createSiteVacancyMock.mockResolvedValue({
+      ok: false,
+      error: {
+        status: 400,
+        code: "validation_error",
+        message: "Please fix the highlighted fields.",
+        details: {
+          title: ["Vacancy title is required."],
+          reference_number: ["Reference number is required."],
+        },
+      },
+    });
+
+    render(<SiteJobVacancyEditor mode="create" />);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Create draft vacancy" })).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Create draft vacancy" }));
+    await waitFor(() => {
+      expect(screen.getByText("Could not save vacancy")).toBeTruthy();
+    });
+    expect(screen.getAllByText(/Vacancy title is required/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Reference number is required/i).length).toBeGreaterThan(0);
+  });
+
+  it("renders sanitized rich text safely in admin preview", async () => {
+    getSiteVacancyPreviewMock.mockResolvedValue({
+      ok: true,
+      data: SAMPLE_VACANCY,
+    });
+
+    render(<SiteJobVacancyPreview vacancyId={SAMPLE_VACANCY.id} />);
+    await waitFor(() => {
+      expect(screen.getByText("Lecturer in Distributed Systems")).toBeTruthy();
+    });
+    expect(screen.getByTestId("vacancy-preview-description").innerHTML).toContain(
+      "<strong>description</strong>",
+    );
+    expect(screen.getByTestId("vacancy-preview-duties").innerHTML).toContain("Deliver lectures");
+  });
+});

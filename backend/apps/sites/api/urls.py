@@ -36,6 +36,15 @@ from apps.cms.api.staff_leadership import (
     SiteStaffLeadership,
     SiteStaffLeadershipDetail,
 )
+from apps.cms.api.job_vacancies import (
+    SiteVacancies,
+    SiteVacancyAction,
+    SiteVacancyDetail,
+    SiteVacancyDuplicate,
+    SiteVacancyHistory,
+    SiteVacancyOrganizations,
+    SiteVacancyPreview,
+)
 from apps.cms.api.event_sessions import (
     SiteEventSessions,
     SiteEventSessionDetail,
@@ -229,6 +238,13 @@ urlpatterns = [
         name="site-staff-profile-publication-detail",
     ),
     path("<int:site_pk>/staff-profiles/<uuid:profile_id>/<str:action>/", SiteStaffProfileAction.as_view(), name="site-staff-profile-action"),
+    path("<int:site_pk>/vacancies/", SiteVacancies.as_view(), name="site-vacancies"),
+    path("<int:site_pk>/vacancies/organizations/", SiteVacancyOrganizations.as_view(), name="site-vacancy-organizations"),
+    path("<int:site_pk>/vacancies/<uuid:vacancy_id>/", SiteVacancyDetail.as_view(), name="site-vacancy-detail"),
+    path("<int:site_pk>/vacancies/<uuid:vacancy_id>/preview/", SiteVacancyPreview.as_view(), name="site-vacancy-preview"),
+    path("<int:site_pk>/vacancies/<uuid:vacancy_id>/history/", SiteVacancyHistory.as_view(), name="site-vacancy-history"),
+    path("<int:site_pk>/vacancies/<uuid:vacancy_id>/duplicate/", SiteVacancyDuplicate.as_view(), name="site-vacancy-duplicate"),
+    path("<int:site_pk>/vacancies/<uuid:vacancy_id>/<str:action>/", SiteVacancyAction.as_view(), name="site-vacancy-action"),
     path("<int:site_pk>/events/<uuid:event_id>/registrations/", SiteEventRegistrations.as_view(), name="site-event-registrations"),
     path(
         "<int:site_pk>/events/<uuid:event_id>/registrations/export/",

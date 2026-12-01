@@ -1,14 +1,14 @@
 "use client";
 
 import { SiteSection, useSiteAdmin } from "@/sites/site-admin-frame";
-import { SiteJobNoticesSectionView } from "@/sites/site-job-notices-section-view";
+import { SiteJobVacancyEditor } from "@/sites/site-job-vacancy-editor";
 
 export default function NewJobNoticePage() {
   const { enabledModuleCodes } = useSiteAdmin();
   return (
     <SiteSection sectionKey="job-notices">
       {enabledModuleCodes.includes("JOB_NOTICE_BOARD") ? (
-        <SiteJobNoticesSectionView mode="new" />
+        <SiteJobVacancyEditor mode="create" />
       ) : null}
     </SiteSection>
   );

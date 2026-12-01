@@ -184,7 +184,13 @@ export const JOB_NOTICE_NAV_ITEMS = [
 
 export function jobNoticesAdminHref(
   siteId: number,
-  suffix: "" | "/new" | "/categories" | "/settings" = "",
+  suffix:
+    | ""
+    | "/new"
+    | "/categories"
+    | "/settings"
+    | `/${string}/edit`
+    | `/${string}/preview` = "",
 ): string {
   return `${siteAdminHref(siteId, "job-notices")}${suffix}`;
 }
