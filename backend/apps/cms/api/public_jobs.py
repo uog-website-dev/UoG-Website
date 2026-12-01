@@ -1,5 +1,7 @@
-"""Host-resolved public Job Notice Board routes enforcing module activation, scope and sanitization."""
+"""Host-resolved public Job Notice Board routes enforcing module activation, scope, categories and sanitization."""
 from __future__ import annotations
+
+from uuid import UUID
 
 from django.db.models import F, Q
 from drf_spectacular.utils import extend_schema
@@ -9,9 +11,16 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.api.models import Category
 from apps.cms.blocks import sanitize_rich_text
+from apps.cms.job_category_domain import public_applicable_vacancy_categories
 from apps.cms.job_vacancy_access import public_vacancies_for_site, public_vacancy_by_slug
-from apps.cms.job_vacancy_models import Vacancy
+from apps.cms.job_vacancy_models import (
+    Vacancy,
+    VacancyEmploymentType,
+    VacancySalaryDisclosure,
+    VacancyWorkplaceMode,
+)
 from apps.sites.jobs import (
     JOB_NOTICE_BOARD_MODULE_CODE,
     public_job_notice_settings_payload,
@@ -26,6 +35,7 @@ class PublicJobNoticeBoardResponse(serializers.Serializer):
     next = serializers.URLField(allow_null=True)
     previous = serializers.URLField(allow_null=True)
     results = serializers.ListField(child=serializers.DictField())
+    categories = serializers.ListField(child=serializers.DictField())
     settings = serializers.DictField()
     scope_mode = serializers.CharField()
 
@@ -34,6 +44,7 @@ class PublicVacancyDetailResponse(serializers.Serializer):
     id = serializers.UUIDField()
     site_code = serializers.CharField(allow_null=True)
     organization_name = serializers.CharField(allow_null=True)
+    categories = serializers.ListField(child=serializers.DictField())
     reference_number = serializers.CharField()
     title = serializers.CharField()
     slug = serializers.CharField()
@@ -43,18 +54,63 @@ class PublicVacancyDetailResponse(serializers.Serializer):
     requirements = serializers.CharField()
     positions_count = serializers.IntegerField()
     location = serializers.CharField()
+    workplace_mode = serializers.CharField()
     employment_category = serializers.CharField()
     employment_type = serializers.CharField()
+    experience_level = serializers.CharField()
+    experience_years_min = serializers.IntegerField(allow_null=True)
+    experience_years_max = serializers.IntegerField(allow_null=True)
+    salary_disclosure = serializers.CharField()
+    salary_min = serializers.CharField(allow_null=True)
+    salary_max = serializers.CharField(allow_null=True)
+    salary_currency = serializers.CharField(allow_null=True)
+    salary_period = serializers.CharField(allow_null=True)
+    salary_note = serializers.CharField()
     opens_at = serializers.DateTimeField(allow_null=True)
     closes_at = serializers.DateTimeField(allow_null=True)
     published_at = serializers.DateTimeField(allow_null=True)
 
 
+def filter_public_vacancies_by_category(qs, category_identifier: str):
+    """Filter a Site-scoped public vacancy queryset by category UUID or slug (active JOBS only)."""
+    ident = (category_identifier or "").strip()
+    if not ident:
+        return qs
+    try:
+        uid = UUID(ident)
+        return qs.filter(
+            categories__pk=uid,
+            categories__kind=Category.Kind.JOBS,
+            categories__is_active=True,
+            categories__site_id=F("site_id"),
+        ).distinct()
+    except ValueError:
+        return qs.filter(
+            categories__slug=ident.lower(),
+            categories__kind=Category.Kind.JOBS,
+            categories__is_active=True,
+            categories__site_id=F("site_id"),
+        ).distinct()
+
+
 def serialize_public_vacancy(vacancy: Vacancy) -> dict:
+    disclosed = vacancy.salary_disclosure != VacancySalaryDisclosure.NOT_DISCLOSED
+    cats = [
+        {
+            "id": str(cat.pk),
+            "code": cat.code,
+            "name": cat.name,
+            "slug": cat.slug,
+        }
+        for cat in vacancy.categories.filter(kind=Category.Kind.JOBS).order_by(
+            "position", "name", "id"
+        )
+    ]
     return {
         "id": str(vacancy.pk),
         "site_code": vacancy.site.code if vacancy.site_id else None,
         "organization_name": vacancy.organization.name if vacancy.organization_id else None,
+        "categories": cats,
         "reference_number": vacancy.reference_number,
         "title": vacancy.title,
         "slug": vacancy.slug,
@@ -64,12 +120,44 @@ def serialize_public_vacancy(vacancy: Vacancy) -> dict:
         "requirements": sanitize_rich_text(vacancy.requirements),
         "positions_count": vacancy.positions_count,
         "location": vacancy.location,
+        "workplace_mode": vacancy.workplace_mode,
         "employment_category": vacancy.employment_category,
         "employment_type": vacancy.employment_type,
+        "experience_level": vacancy.experience_level,
+        "experience_years_min": vacancy.experience_years_min,
+        "experience_years_max": vacancy.experience_years_max,
+        "salary_disclosure": vacancy.salary_disclosure,
+        "salary_min": str(vacancy.salary_min) if (disclosed and vacancy.salary_min is not None) else None,
+        "salary_max": str(vacancy.salary_max) if (disclosed and vacancy.salary_max is not None) else None,
+        "salary_currency": vacancy.salary_currency if disclosed else None,
+        "salary_period": vacancy.salary_period if disclosed else None,
+        "salary_note": vacancy.salary_note if disclosed else "",
         "opens_at": vacancy.opens_at.isoformat() if vacancy.opens_at else None,
         "closes_at": vacancy.closes_at.isoformat() if vacancy.closes_at else None,
         "published_at": vacancy.published_at.isoformat() if vacancy.published_at else None,
     }
+
+
+class PublicSiteJobNoticeCategories(APIView):
+    authentication_classes = []
+    permission_classes = []
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "private, no-store"
+        response["Vary"] = "Host"
+        return response
+
+    @extend_schema(
+        operation_id="v1_site_context_jobs_categories_list",
+        tags=["Public Job Notice Board"],
+        responses={200: serializers.DictField()},
+    )
+    def get(self, request):
+        site = getattr(request, "site", None)
+        if site is None or not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
+            raise NotFound("Job Notice Board is not available for this Site.")
+        return Response({"results": public_applicable_vacancy_categories(site)})
 
 
 class PublicSiteJobNotices(APIView):
@@ -103,7 +191,19 @@ class PublicSiteJobNotices(APIView):
         scope = resolve_job_notice_organization_scope(site)
         version = settings_payload.get("version", 0)
 
-        qs = public_vacancies_for_site(site)
+        qs = public_vacancies_for_site(site).prefetch_related("categories")
+
+        cat_param = (request.query_params.get("category") or "").strip()
+        if cat_param:
+            qs = filter_public_vacancies_by_category(qs, cat_param)
+
+        emp_type = (request.query_params.get("employment_type") or "").strip().upper()
+        if emp_type and emp_type in VacancyEmploymentType.values:
+            qs = qs.filter(employment_type=emp_type)
+
+        workplace = (request.query_params.get("workplace_mode") or "").strip().upper()
+        if workplace and workplace in VacancyWorkplaceMode.values:
+            qs = qs.filter(workplace_mode=workplace)
 
         search = (request.query_params.get("search") or "").strip()
         if search:
@@ -134,6 +234,7 @@ class PublicSiteJobNotices(APIView):
             [serialize_public_vacancy(item) for item in page]
         )
         data = dict(paginated.data)
+        data["categories"] = public_applicable_vacancy_categories(site)
         data["settings"] = {k: v for k, v in settings_payload.items() if k != "version"}
         data["scope_mode"] = scope["mode"]
         response = Response(data)

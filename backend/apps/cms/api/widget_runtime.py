@@ -209,7 +209,10 @@ def widget_data(site, parameters):
         except DjangoValidationError as error:
             raise serializers.ValidationError(getattr(error, "message_dict", error.messages)) from error
     if source == "jobs":
-        from apps.cms.api.public_jobs import serialize_public_vacancy
+        from apps.cms.api.public_jobs import (
+            filter_public_vacancies_by_category,
+            serialize_public_vacancy,
+        )
         from apps.cms.job_vacancy_access import public_vacancies_for_site
         from apps.sites.jobs import JOB_NOTICE_BOARD_MODULE_CODE
 
@@ -217,9 +220,11 @@ def widget_data(site, parameters):
             raise NotFound()
         if parameters.get("tag"):
             raise serializers.ValidationError({"tag": ["Job Notice Board widgets do not support tag filters."]})
+        qs = public_vacancies_for_site(site).prefetch_related("categories")
+        if parameters.get("category"):
+            qs = filter_public_vacancies_by_category(qs, str(parameters["category"]))
         vacancies = list(
-            public_vacancies_for_site(site)
-            .order_by("-published_at", "-updated_at", "id")[: min(limit, 20)]
+            qs.order_by("-published_at", "-updated_at", "id")[: min(limit, 20)]
         )
         return {
             "site": site.pk,

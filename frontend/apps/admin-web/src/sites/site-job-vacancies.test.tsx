@@ -18,6 +18,7 @@ vi.mock("@/sites/site-admin-frame", () => ({
 }));
 
 const listSiteVacanciesMock = vi.fn();
+const listSiteVacancyCategoriesMock = vi.fn();
 const duplicateSiteVacancyMock = vi.fn();
 const transitionSiteVacancyMock = vi.fn();
 const listSiteVacancyOrganizationsMock = vi.fn();
@@ -29,6 +30,7 @@ const getSiteVacancyHistoryMock = vi.fn();
 
 vi.mock("@/app/sites/job-vacancy-actions", () => ({
   listSiteVacancies: (...args: unknown[]) => listSiteVacanciesMock(...args),
+  listSiteVacancyCategories: (...args: unknown[]) => listSiteVacancyCategoriesMock(...args),
   duplicateSiteVacancy: (...args: unknown[]) => duplicateSiteVacancyMock(...args),
   transitionSiteVacancy: (...args: unknown[]) => transitionSiteVacancyMock(...args),
   listSiteVacancyOrganizations: (...args: unknown[]) => listSiteVacancyOrganizationsMock(...args),
@@ -50,6 +52,17 @@ const SAMPLE_VACANCY: VacancyRecord = {
   organization: 7,
   organization_name: "Department of Computer Science",
   organization_code: "CS",
+  categories: ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"],
+  category_items: [
+    {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      code: "JOB_ACADEMIC",
+      name: "Academic",
+      slug: "academic",
+      position: 10,
+      is_active: true,
+    },
+  ],
   reference_number: "UOG-CS-2026-01",
   title: "Lecturer in Distributed Systems",
   slug: "lecturer-in-distributed-systems",
@@ -59,8 +72,18 @@ const SAMPLE_VACANCY: VacancyRecord = {
   requirements: "<p>MSc or PhD</p>",
   positions_count: 2,
   location: "Gondar",
+  workplace_mode: "ON_SITE",
   employment_category: "ACADEMIC",
   employment_type: "FULL_TIME",
+  experience_level: "MID",
+  experience_years_min: 2,
+  experience_years_max: 5,
+  salary_disclosure: "RANGE",
+  salary_min: "20000.00",
+  salary_max: "30000.00",
+  salary_currency: "ETB",
+  salary_period: "MONTHLY",
+  salary_note: "",
   opens_at: "2026-12-01T08:00:00Z",
   closes_at: "2026-12-31T17:00:00Z",
   status: "DRAFT",
@@ -78,9 +101,27 @@ const SAMPLE_VACANCY: VacancyRecord = {
 describe("Job Vacancies admin UI", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    listSiteVacancyCategoriesMock.mockResolvedValue({
+      ok: true,
+      data: [
+        {
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          site: 14,
+          code: "JOB_ACADEMIC",
+          name: "Academic",
+          slug: "academic",
+          description: "",
+          position: 10,
+          is_active: true,
+          vacancy_count: 1,
+          created_at: null,
+          updated_at: null,
+        },
+      ],
+    });
   });
 
-  it("renders list with search, duplicate-as-draft and archive actions", async () => {
+  it("renders list with search, category chip, duplicate-as-draft and archive actions", async () => {
     listSiteVacanciesMock.mockResolvedValue({
       ok: true,
       data: { count: 1, next: null, previous: null, results: [SAMPLE_VACANCY] },
@@ -108,6 +149,7 @@ describe("Job Vacancies admin UI", () => {
       expect(screen.getByText("Lecturer in Distributed Systems")).toBeTruthy();
     });
     expect(screen.getByText("UOG-CS-2026-01")).toBeTruthy();
+    expect(screen.getByText("Academic")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
     await waitFor(() => {
@@ -128,7 +170,7 @@ describe("Job Vacancies admin UI", () => {
     });
   });
 
-  it("surfaces field-level validation errors on create form", async () => {
+  it("surfaces field-level validation errors on create form and renders category checkboxes", async () => {
     listSiteVacancyOrganizationsMock.mockResolvedValue({
       ok: true,
       data: [{ id: 7, code: "CS", name: "Department of Computer Science", unit_type: "DEPARTMENT" }],
@@ -150,6 +192,7 @@ describe("Job Vacancies admin UI", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Create draft vacancy" })).toBeTruthy();
     });
+    expect(screen.getByRole("checkbox", { name: "Academic" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Create draft vacancy" }));
     await waitFor(() => {
@@ -159,7 +202,7 @@ describe("Job Vacancies admin UI", () => {
     expect(screen.getAllByText(/Reference number is required/i).length).toBeGreaterThan(0);
   });
 
-  it("renders sanitized rich text safely in admin preview", async () => {
+  it("renders sanitized rich text and employment attributes in admin preview", async () => {
     getSiteVacancyPreviewMock.mockResolvedValue({
       ok: true,
       data: SAMPLE_VACANCY,
@@ -172,6 +215,7 @@ describe("Job Vacancies admin UI", () => {
     expect(screen.getByTestId("vacancy-preview-description").innerHTML).toContain(
       "<strong>description</strong>",
     );
-    expect(screen.getByTestId("vacancy-preview-duties").innerHTML).toContain("Deliver lectures");
+    expect(screen.getByText("Academic")).toBeTruthy();
+    expect(screen.getByText(/ETB 20000.00/)).toBeTruthy();
   });
 });

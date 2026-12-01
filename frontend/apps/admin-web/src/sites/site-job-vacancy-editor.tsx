@@ -3,8 +3,11 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import FormGroup from "@mui/material/FormGroup";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
@@ -15,13 +18,25 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { VACANCY_EMPLOYMENT_CATEGORIES, VACANCY_EMPLOYMENT_TYPES } from "@uog/types";
+import {
+  VACANCY_EMPLOYMENT_CATEGORIES,
+  VACANCY_EMPLOYMENT_TYPES,
+  VACANCY_EXPERIENCE_LEVELS,
+  VACANCY_SALARY_DISCLOSURES,
+  VACANCY_SALARY_PERIODS,
+  VACANCY_WORKPLACE_MODES,
+} from "@uog/types";
 import type {
+  VacancyCategoryRecord,
   VacancyEmploymentCategory,
   VacancyEmploymentType,
+  VacancyExperienceLevel,
   VacancyOrganizationOption,
   VacancyRecord,
   VacancyRevisionRecord,
+  VacancySalaryDisclosure,
+  VacancySalaryPeriod,
+  VacancyWorkplaceMode,
 } from "@uog/types";
 import { FormErrorSummary } from "@uog/ui";
 import Link from "next/link";
@@ -33,6 +48,7 @@ import {
   duplicateSiteVacancy,
   getSiteVacancy,
   getSiteVacancyHistory,
+  listSiteVacancyCategories,
   listSiteVacancyOrganizations,
   transitionSiteVacancy,
   updateSiteVacancy,
@@ -46,6 +62,7 @@ interface FormState {
   reference_number: string;
   title: string;
   organization: string;
+  categories: string[];
   slug: string;
   summary: string;
   description: string;
@@ -53,8 +70,18 @@ interface FormState {
   requirements: string;
   positions_count: string;
   location: string;
+  workplace_mode: VacancyWorkplaceMode;
   employment_category: VacancyEmploymentCategory;
   employment_type: VacancyEmploymentType;
+  experience_level: VacancyExperienceLevel;
+  experience_years_min: string;
+  experience_years_max: string;
+  salary_disclosure: VacancySalaryDisclosure;
+  salary_min: string;
+  salary_max: string;
+  salary_currency: string;
+  salary_period: VacancySalaryPeriod;
+  salary_note: string;
   opens_at: string;
   closes_at: string;
 }
@@ -74,11 +101,19 @@ function toIsoOrNull(local: string): string | null {
   return Number.isNaN(d.getTime()) ? trimmed : d.toISOString();
 }
 
+function optionalInt(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : -1;
+}
+
 function formFromVacancy(v: VacancyRecord): FormState {
   return {
     reference_number: v.reference_number,
     title: v.title,
     organization: String(v.organization),
+    categories: v.categories ?? [],
     slug: v.slug,
     summary: v.summary,
     description: v.description,
@@ -86,8 +121,24 @@ function formFromVacancy(v: VacancyRecord): FormState {
     requirements: v.requirements,
     positions_count: String(v.positions_count),
     location: v.location,
+    workplace_mode: v.workplace_mode ?? "ON_SITE",
     employment_category: v.employment_category,
     employment_type: v.employment_type,
+    experience_level: v.experience_level ?? "",
+    experience_years_min:
+      v.experience_years_min !== null && v.experience_years_min !== undefined
+        ? String(v.experience_years_min)
+        : "",
+    experience_years_max:
+      v.experience_years_max !== null && v.experience_years_max !== undefined
+        ? String(v.experience_years_max)
+        : "",
+    salary_disclosure: v.salary_disclosure ?? "NOT_DISCLOSED",
+    salary_min: v.salary_min ?? "",
+    salary_max: v.salary_max ?? "",
+    salary_currency: v.salary_currency || "ETB",
+    salary_period: v.salary_period || "MONTHLY",
+    salary_note: v.salary_note ?? "",
     opens_at: toDatetimeLocal(v.opens_at),
     closes_at: toDatetimeLocal(v.closes_at),
   };
@@ -97,6 +148,7 @@ const EMPTY_FORM: FormState = {
   reference_number: "",
   title: "",
   organization: "",
+  categories: [],
   slug: "",
   summary: "",
   description: "",
@@ -104,8 +156,18 @@ const EMPTY_FORM: FormState = {
   requirements: "",
   positions_count: "1",
   location: "",
+  workplace_mode: "ON_SITE",
   employment_category: "ACADEMIC",
   employment_type: "FULL_TIME",
+  experience_level: "",
+  experience_years_min: "",
+  experience_years_max: "",
+  salary_disclosure: "NOT_DISCLOSED",
+  salary_min: "",
+  salary_max: "",
+  salary_currency: "ETB",
+  salary_period: "MONTHLY",
+  salary_note: "",
   opens_at: "",
   closes_at: "",
 };
@@ -120,6 +182,7 @@ export function SiteJobVacancyEditor({
   const { site } = useSiteAdmin();
   const router = useRouter();
   const [organizations, setOrganizations] = useState<VacancyOrganizationOption[]>([]);
+  const [siteCategories, setSiteCategories] = useState<VacancyCategoryRecord[]>([]);
   const [vacancy, setVacancy] = useState<VacancyRecord | null>(null);
   const [etag, setEtag] = useState<string | null>(null);
   const [history, setHistory] = useState<VacancyRevisionRecord[]>([]);
@@ -132,14 +195,23 @@ export function SiteJobVacancyEditor({
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const orgsResult = await listSiteVacancyOrganizations(site.id);
+    const [orgsResult, catsResult] = await Promise.all([
+      listSiteVacancyOrganizations(site.id),
+      listSiteVacancyCategories(site.id, { includeInactive: true }),
+    ]);
     if (orgsResult.ok) {
       setOrganizations(orgsResult.data);
       if (mode === "create" && orgsResult.data.length === 1) {
-        setForm((prev) => (prev.organization ? prev : { ...prev, organization: String(orgsResult.data[0].id) }));
+        setForm((prev) =>
+          prev.organization ? prev : { ...prev, organization: String(orgsResult.data[0].id) },
+        );
       }
     } else {
       setError(orgsResult.error);
+    }
+
+    if (catsResult.ok) {
+      setSiteCategories(catsResult.data);
     }
 
     if (mode === "edit" && vacancyId) {
@@ -165,6 +237,15 @@ export function SiteJobVacancyEditor({
     void loadData();
   }, [loadData]);
 
+  function toggleCategory(catId: string) {
+    setForm((prev) => ({
+      ...prev,
+      categories: prev.categories.includes(catId)
+        ? prev.categories.filter((id) => id !== catId)
+        : [...prev.categories, catId],
+    }));
+  }
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setSaving(true);
@@ -177,6 +258,7 @@ export function SiteJobVacancyEditor({
       reference_number: form.reference_number,
       title: form.title,
       organization: Number.isFinite(parsedOrg) ? parsedOrg : undefined,
+      categories: form.categories,
       ...(form.slug.trim() ? { slug: form.slug.trim() } : {}),
       summary: form.summary,
       description: form.description,
@@ -184,8 +266,18 @@ export function SiteJobVacancyEditor({
       requirements: form.requirements,
       positions_count: Number.isFinite(parsedPositions) ? parsedPositions : -1,
       location: form.location,
+      workplace_mode: form.workplace_mode,
       employment_category: form.employment_category,
       employment_type: form.employment_type,
+      experience_level: form.experience_level,
+      experience_years_min: optionalInt(form.experience_years_min),
+      experience_years_max: optionalInt(form.experience_years_max),
+      salary_disclosure: form.salary_disclosure,
+      salary_min: form.salary_min.trim() ? form.salary_min.trim() : null,
+      salary_max: form.salary_max.trim() ? form.salary_max.trim() : null,
+      salary_currency: form.salary_currency.trim() || "ETB",
+      salary_period: form.salary_period,
+      salary_note: form.salary_note,
       opens_at: toIsoOrNull(form.opens_at),
       closes_at: toIsoOrNull(form.closes_at),
     };
@@ -255,11 +347,19 @@ export function SiteJobVacancyEditor({
 
   const fieldErrors = staffFieldErrors(error);
   const errorMessage = staffErrorMessage(error);
+  const existingCategoryIds = new Set(vacancy?.categories ?? []);
+  const selectableCategories = siteCategories.filter(
+    (cat) => cat.is_active || existingCategoryIds.has(cat.id),
+  );
 
   return (
     <Stack spacing={3}>
       <SiteJobNoticesNav
-        title={mode === "create" ? "Add Vacancy" : `Edit Vacancy${vacancy ? ` — ${vacancy.reference_number}` : ""}`}
+        title={
+          mode === "create"
+            ? "Add Vacancy"
+            : `Edit Vacancy${vacancy ? ` — ${vacancy.reference_number}` : ""}`
+        }
         description={`Maintain structured vacancy notices owned by ${site.name}. Rich text is sanitized server-side.`}
       />
 
@@ -273,7 +373,10 @@ export function SiteJobVacancyEditor({
 
       {vacancy ? (
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-          <Chip label={`Status: ${vacancy.status}`} color={vacancy.status === "PUBLISHED" ? "success" : "default"} />
+          <Chip
+            label={`Status: ${vacancy.status}`}
+            color={vacancy.status === "PUBLISHED" ? "success" : "default"}
+          />
           <Chip label={`Version: v${vacancy.version}`} variant="outlined" />
           <Chip label={`ID: ${vacancy.id}`} variant="outlined" size="small" />
           <Box sx={{ flexGrow: 1 }} />
@@ -289,21 +392,43 @@ export function SiteJobVacancyEditor({
             Duplicate as draft
           </Button>
           {vacancy.status === "DRAFT" ? (
-            <Button variant="contained" color="success" size="small" disabled={saving} onClick={() => void onTransition("publish")}>
+            <Button
+              variant="contained"
+              color="success"
+              size="small"
+              disabled={saving}
+              onClick={() => void onTransition("publish")}
+            >
               Publish
             </Button>
           ) : null}
           {vacancy.status === "PUBLISHED" ? (
-            <Button variant="outlined" size="small" disabled={saving} onClick={() => void onTransition("unpublish")}>
+            <Button
+              variant="outlined"
+              size="small"
+              disabled={saving}
+              onClick={() => void onTransition("unpublish")}
+            >
               Unpublish
             </Button>
           ) : null}
           {vacancy.status !== "ARCHIVED" ? (
-            <Button variant="outlined" color="warning" size="small" disabled={saving} onClick={() => void onTransition("archive")}>
+            <Button
+              variant="outlined"
+              color="warning"
+              size="small"
+              disabled={saving}
+              onClick={() => void onTransition("archive")}
+            >
               Archive
             </Button>
           ) : (
-            <Button variant="outlined" size="small" disabled={saving} onClick={() => void onTransition("restore")}>
+            <Button
+              variant="outlined"
+              size="small"
+              disabled={saving}
+              onClick={() => void onTransition("restore")}
+            >
               Restore to draft
             </Button>
           )}
@@ -322,7 +447,9 @@ export function SiteJobVacancyEditor({
                 value={form.reference_number}
                 onChange={(e) => setForm({ ...form, reference_number: e.target.value })}
                 error={Boolean(fieldErrors.reference_number)}
-                helperText={fieldErrors.reference_number ?? "Unique within this Site (e.g. UOG-CS-2026-01)."}
+                helperText={
+                  fieldErrors.reference_number ?? "Unique within this Site (e.g. UOG-CS-2026-01)."
+                }
                 fullWidth
               />
               <TextField
@@ -332,7 +459,10 @@ export function SiteJobVacancyEditor({
                 value={form.organization}
                 onChange={(e) => setForm({ ...form, organization: e.target.value })}
                 error={Boolean(fieldErrors.organization)}
-                helperText={fieldErrors.organization ?? "Scoped to this Site's authorized Organization hierarchy."}
+                helperText={
+                  fieldErrors.organization ??
+                  "Scoped to this Site's authorized Organization hierarchy."
+                }
                 fullWidth
               >
                 {organizations.map((org) => (
@@ -353,23 +483,80 @@ export function SiteJobVacancyEditor({
               fullWidth
             />
 
+            <Box>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
+                <Typography variant="subtitle2">Site Vacancy Categories</Typography>
+                <Button
+                  component={Link}
+                  href={jobNoticesAdminHref(site.id, "/categories")}
+                  size="small"
+                >
+                  Manage categories
+                </Button>
+              </Stack>
+              {selectableCategories.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  No active categories configured yet. Add categories in the Categories tab.
+                </Typography>
+              ) : (
+                <FormGroup row>
+                  {selectableCategories.map((cat) => (
+                    <FormControlLabel
+                      key={cat.id}
+                      control={
+                        <Checkbox
+                          checked={form.categories.includes(cat.id)}
+                          onChange={() => toggleCategory(cat.id)}
+                        />
+                      }
+                      label={cat.is_active ? cat.name : `${cat.name} (Inactive — preserved)`}
+                    />
+                  ))}
+                </FormGroup>
+              )}
+              {fieldErrors.categories ? (
+                <Typography variant="caption" color="error">
+                  {fieldErrors.categories}
+                </Typography>
+              ) : null}
+            </Box>
+
             <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
               <TextField
                 label="URL slug"
                 value={form.slug}
                 onChange={(e) => setForm({ ...form, slug: e.target.value })}
                 error={Boolean(fieldErrors.slug)}
-                helperText={fieldErrors.slug ?? "Optional on create; lowercase letters, digits, and hyphens."}
+                helperText={
+                  fieldErrors.slug ?? "Optional on create; lowercase letters, digits, and hyphens."
+                }
                 fullWidth
               />
               <TextField
-                label="Location"
+                label="Workplace / location"
                 value={form.location}
                 onChange={(e) => setForm({ ...form, location: e.target.value })}
                 error={Boolean(fieldErrors.location)}
                 helperText={fieldErrors.location}
                 fullWidth
               />
+              <TextField
+                select
+                label="Workplace mode"
+                value={form.workplace_mode}
+                onChange={(e) =>
+                  setForm({ ...form, workplace_mode: e.target.value as VacancyWorkplaceMode })
+                }
+                error={Boolean(fieldErrors.workplace_mode)}
+                helperText={fieldErrors.workplace_mode}
+                sx={{ minWidth: 160 }}
+              >
+                {VACANCY_WORKPLACE_MODES.map((item) => (
+                  <MenuItem key={item.value} value={item.value}>
+                    {item.label}
+                  </MenuItem>
+                ))}
+              </TextField>
               <TextField
                 label="Positions count"
                 type="number"
@@ -378,28 +565,11 @@ export function SiteJobVacancyEditor({
                 onChange={(e) => setForm({ ...form, positions_count: e.target.value })}
                 error={Boolean(fieldErrors.positions_count)}
                 helperText={fieldErrors.positions_count ?? "Nonnegative integer."}
-                sx={{ minWidth: 170 }}
+                sx={{ minWidth: 150 }}
               />
             </Stack>
 
             <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-              <TextField
-                select
-                label="Employment category"
-                value={form.employment_category}
-                onChange={(e) =>
-                  setForm({ ...form, employment_category: e.target.value as VacancyEmploymentCategory })
-                }
-                error={Boolean(fieldErrors.employment_category)}
-                helperText={fieldErrors.employment_category}
-                fullWidth
-              >
-                {VACANCY_EMPLOYMENT_CATEGORIES.map((item) => (
-                  <MenuItem key={item.value} value={item.value}>
-                    {item.label}
-                  </MenuItem>
-                ))}
-              </TextField>
               <TextField
                 select
                 label="Employment type"
@@ -417,7 +587,153 @@ export function SiteJobVacancyEditor({
                   </MenuItem>
                 ))}
               </TextField>
+              <TextField
+                select
+                label="Classification group"
+                value={form.employment_category}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    employment_category: e.target.value as VacancyEmploymentCategory,
+                  })
+                }
+                error={Boolean(fieldErrors.employment_category)}
+                helperText={fieldErrors.employment_category}
+                fullWidth
+              >
+                {VACANCY_EMPLOYMENT_CATEGORIES.map((item) => (
+                  <MenuItem key={item.value} value={item.value}>
+                    {item.label}
+                  </MenuItem>
+                ))}
+              </TextField>
             </Stack>
+
+            <Divider />
+            <Typography variant="subtitle2">Experience &amp; Optional Salary Disclosure</Typography>
+
+            <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+              <TextField
+                select
+                label="Experience level"
+                value={form.experience_level}
+                onChange={(e) =>
+                  setForm({ ...form, experience_level: e.target.value as VacancyExperienceLevel })
+                }
+                error={Boolean(fieldErrors.experience_level)}
+                helperText={fieldErrors.experience_level}
+                fullWidth
+              >
+                {VACANCY_EXPERIENCE_LEVELS.map((item) => (
+                  <MenuItem key={item.value || "unspecified"} value={item.value}>
+                    {item.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                label="Min experience (years)"
+                type="number"
+                inputProps={{ min: 0 }}
+                value={form.experience_years_min}
+                onChange={(e) => setForm({ ...form, experience_years_min: e.target.value })}
+                error={Boolean(fieldErrors.experience_years_min)}
+                helperText={fieldErrors.experience_years_min}
+                fullWidth
+              />
+              <TextField
+                label="Max experience (years)"
+                type="number"
+                inputProps={{ min: 0 }}
+                value={form.experience_years_max}
+                onChange={(e) => setForm({ ...form, experience_years_max: e.target.value })}
+                error={Boolean(fieldErrors.experience_years_max)}
+                helperText={fieldErrors.experience_years_max}
+                fullWidth
+              />
+            </Stack>
+
+            <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+              <TextField
+                select
+                label="Salary disclosure"
+                value={form.salary_disclosure}
+                onChange={(e) =>
+                  setForm({ ...form, salary_disclosure: e.target.value as VacancySalaryDisclosure })
+                }
+                error={Boolean(fieldErrors.salary_disclosure)}
+                helperText={fieldErrors.salary_disclosure}
+                fullWidth
+              >
+                {VACANCY_SALARY_DISCLOSURES.map((item) => (
+                  <MenuItem key={item.value} value={item.value}>
+                    {item.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+              {form.salary_disclosure !== "NOT_DISCLOSED" ? (
+                <>
+                  <TextField
+                    label={form.salary_disclosure === "FIXED" ? "Salary amount" : "Min salary"}
+                    type="number"
+                    inputProps={{ min: 0, step: "0.01" }}
+                    value={form.salary_min}
+                    onChange={(e) => setForm({ ...form, salary_min: e.target.value })}
+                    error={Boolean(fieldErrors.salary_min)}
+                    helperText={fieldErrors.salary_min}
+                    fullWidth
+                  />
+                  {form.salary_disclosure === "RANGE" ? (
+                    <TextField
+                      label="Max salary"
+                      type="number"
+                      inputProps={{ min: 0, step: "0.01" }}
+                      value={form.salary_max}
+                      onChange={(e) => setForm({ ...form, salary_max: e.target.value })}
+                      error={Boolean(fieldErrors.salary_max)}
+                      helperText={fieldErrors.salary_max}
+                      fullWidth
+                    />
+                  ) : null}
+                  <TextField
+                    label="Currency"
+                    value={form.salary_currency}
+                    onChange={(e) => setForm({ ...form, salary_currency: e.target.value })}
+                    error={Boolean(fieldErrors.salary_currency)}
+                    helperText={fieldErrors.salary_currency}
+                    sx={{ minWidth: 110 }}
+                  />
+                  <TextField
+                    select
+                    label="Period"
+                    value={form.salary_period}
+                    onChange={(e) =>
+                      setForm({ ...form, salary_period: e.target.value as VacancySalaryPeriod })
+                    }
+                    sx={{ minWidth: 140 }}
+                  >
+                    {VACANCY_SALARY_PERIODS.map((item) => (
+                      <MenuItem key={item.value} value={item.value}>
+                        {item.label}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </>
+              ) : null}
+            </Stack>
+
+            {form.salary_disclosure !== "NOT_DISCLOSED" ? (
+              <TextField
+                label="Salary note (optional)"
+                placeholder="e.g. As per University academic scale plus housing allowance"
+                value={form.salary_note}
+                onChange={(e) => setForm({ ...form, salary_note: e.target.value })}
+                error={Boolean(fieldErrors.salary_note)}
+                helperText={fieldErrors.salary_note}
+                fullWidth
+              />
+            ) : null}
+
+            <Divider />
 
             <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
               <TextField
@@ -460,7 +776,10 @@ export function SiteJobVacancyEditor({
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               error={Boolean(fieldErrors.description)}
-              helperText={fieldErrors.description ?? "Sanitized server-side for safe preview and public rendering."}
+              helperText={
+                fieldErrors.description ??
+                "Sanitized server-side for safe preview and public rendering."
+              }
               fullWidth
             />
 

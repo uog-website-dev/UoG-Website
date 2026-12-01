@@ -18,6 +18,17 @@ import { useSiteAdmin } from "@/sites/site-admin-frame";
 import { SiteJobNoticesNav } from "@/sites/site-job-notices-nav";
 import { staffErrorMessage } from "@/sites/staff-error";
 
+function formatSalary(vacancy: VacancyRecord): string | null {
+  if (!vacancy.salary_disclosure || vacancy.salary_disclosure === "NOT_DISCLOSED") return null;
+  if (vacancy.salary_disclosure === "RANGE" && (vacancy.salary_min || vacancy.salary_max)) {
+    return `${vacancy.salary_currency} ${vacancy.salary_min ?? "—"} – ${vacancy.salary_max ?? "—"} (${vacancy.salary_period})`;
+  }
+  if (vacancy.salary_disclosure === "FIXED" && vacancy.salary_min) {
+    return `${vacancy.salary_currency} ${vacancy.salary_min} (${vacancy.salary_period})`;
+  }
+  return vacancy.salary_note || vacancy.salary_disclosure;
+}
+
 export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
   const { site } = useSiteAdmin();
   const [vacancy, setVacancy] = useState<VacancyRecord | null>(null);
@@ -43,6 +54,7 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
   }, [site.id, vacancyId]);
 
   const errorMessage = staffErrorMessage(error);
+  const salaryLabel = vacancy ? formatSalary(vacancy) : null;
 
   return (
     <Stack spacing={3}>
@@ -59,7 +71,8 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
         ) : vacancy ? (
           <Stack spacing={2.5}>
             <Alert severity={vacancy.status === "PUBLISHED" ? "success" : "info"}>
-              Previewing <strong>{vacancy.status}</strong> vacancy ({vacancy.reference_number}). Rich text has been sanitized server-side.
+              Previewing <strong>{vacancy.status}</strong> vacancy ({vacancy.reference_number}).
+              Rich text has been sanitized server-side.
             </Alert>
             <Box>
               <Typography variant="h4" fontWeight={700} gutterBottom>
@@ -67,11 +80,24 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
               </Typography>
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                 <Chip size="small" label={`Ref: ${vacancy.reference_number}`} />
-                <Chip size="small" label={vacancy.organization_name ?? `Org #${vacancy.organization}`} variant="outlined" />
-                <Chip size="small" label={vacancy.employment_category} variant="outlined" />
+                <Chip
+                  size="small"
+                  label={vacancy.organization_name ?? `Org #${vacancy.organization}`}
+                  variant="outlined"
+                />
+                {(vacancy.category_items ?? []).map((cat) => (
+                  <Chip key={cat.id} size="small" label={cat.name} color="primary" variant="outlined" />
+                ))}
                 <Chip size="small" label={vacancy.employment_type} variant="outlined" />
+                {vacancy.workplace_mode ? (
+                  <Chip size="small" label={vacancy.workplace_mode} variant="outlined" />
+                ) : null}
                 <Chip size="small" label={`Positions: ${vacancy.positions_count}`} variant="outlined" />
                 {vacancy.location ? <Chip size="small" label={vacancy.location} variant="outlined" /> : null}
+                {vacancy.experience_level ? (
+                  <Chip size="small" label={`Experience: ${vacancy.experience_level}`} variant="outlined" />
+                ) : null}
+                {salaryLabel ? <Chip size="small" label={`Salary: ${salaryLabel}`} variant="outlined" /> : null}
               </Stack>
             </Box>
 

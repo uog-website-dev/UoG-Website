@@ -1283,7 +1283,11 @@ from apps.cms.job_vacancy_models import (  # noqa: E402,F401
     Vacancy,
     VacancyEmploymentCategory,
     VacancyEmploymentType,
+    VacancyExperienceLevel,
     VacancyRevision,
     VacancyRevisionEvent,
+    VacancySalaryDisclosure,
+    VacancySalaryPeriod,
     VacancyStatus,
+    VacancyWorkplaceMode,
 )

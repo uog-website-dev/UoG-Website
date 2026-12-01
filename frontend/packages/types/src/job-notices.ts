@@ -29,6 +29,50 @@ export type VacancyEmploymentType =
   | "INTERNSHIP"
   | "OTHER";
 
+export type VacancyWorkplaceMode = "ON_SITE" | "HYBRID" | "REMOTE";
+
+export type VacancyExperienceLevel =
+  | ""
+  | "ENTRY"
+  | "MID"
+  | "SENIOR"
+  | "LEAD"
+  | "EXECUTIVE"
+  | "ACADEMIC_RANK";
+
+export type VacancySalaryDisclosure =
+  | "NOT_DISCLOSED"
+  | "RANGE"
+  | "FIXED"
+  | "NEGOTIABLE"
+  | "INSTITUTIONAL_SCALE";
+
+export type VacancySalaryPeriod = "MONTHLY" | "ANNUAL" | "HOURLY" | "CONTRACT";
+
+export interface VacancyCategoryRecord {
+  id: string;
+  site: number;
+  code: string;
+  name: string;
+  slug: string;
+  description: string;
+  position: number;
+  is_active: boolean;
+  vacancy_count: number;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface VacancyCategorySummary {
+  id: string;
+  code: string;
+  name: string;
+  slug: string;
+  position?: number;
+  is_active?: boolean;
+  vacancy_count?: number;
+}
+
 export interface VacancyOrganizationOption {
   id: number;
   code: string;
@@ -43,6 +87,8 @@ export interface VacancyRecord {
   organization: number;
   organization_name: string | null;
   organization_code: string | null;
+  categories: string[];
+  category_items: VacancyCategorySummary[];
   reference_number: string;
   title: string;
   slug: string;
@@ -52,8 +98,18 @@ export interface VacancyRecord {
   requirements: string;
   positions_count: number;
   location: string;
+  workplace_mode: VacancyWorkplaceMode;
   employment_category: VacancyEmploymentCategory;
   employment_type: VacancyEmploymentType;
+  experience_level: VacancyExperienceLevel;
+  experience_years_min: number | null;
+  experience_years_max: number | null;
+  salary_disclosure: VacancySalaryDisclosure;
+  salary_min: string | null;
+  salary_max: string | null;
+  salary_currency: string;
+  salary_period: VacancySalaryPeriod;
+  salary_note: string;
   opens_at: string | null;
   closes_at: string | null;
   status: VacancyStatus;
@@ -84,6 +140,7 @@ export interface VacancyRevisionRecord {
 
 export interface VacancyWriteInput {
   organization?: number;
+  categories?: string[];
   reference_number?: string;
   title?: string;
   slug?: string;
@@ -93,8 +150,18 @@ export interface VacancyWriteInput {
   requirements?: string;
   positions_count?: number;
   location?: string;
+  workplace_mode?: VacancyWorkplaceMode;
   employment_category?: VacancyEmploymentCategory;
   employment_type?: VacancyEmploymentType;
+  experience_level?: VacancyExperienceLevel;
+  experience_years_min?: number | null;
+  experience_years_max?: number | null;
+  salary_disclosure?: VacancySalaryDisclosure;
+  salary_min?: string | number | null;
+  salary_max?: string | number | null;
+  salary_currency?: string;
+  salary_period?: VacancySalaryPeriod;
+  salary_note?: string;
   opens_at?: string | null;
   closes_at?: string | null;
 }
@@ -103,6 +170,7 @@ export interface PublicVacancyRecord {
   id: string;
   site_code: string | null;
   organization_name: string | null;
+  categories: VacancyCategorySummary[];
   reference_number: string;
   title: string;
   slug: string;
@@ -112,8 +180,18 @@ export interface PublicVacancyRecord {
   requirements: string;
   positions_count: number;
   location: string;
+  workplace_mode: VacancyWorkplaceMode;
   employment_category: VacancyEmploymentCategory;
   employment_type: VacancyEmploymentType;
+  experience_level: VacancyExperienceLevel;
+  experience_years_min: number | null;
+  experience_years_max: number | null;
+  salary_disclosure: VacancySalaryDisclosure;
+  salary_min: string | null;
+  salary_max: string | null;
+  salary_currency: string | null;
+  salary_period: VacancySalaryPeriod | null;
+  salary_note: string;
   opens_at: string | null;
   closes_at: string | null;
   published_at: string | null;
@@ -154,6 +232,37 @@ export const VACANCY_EMPLOYMENT_TYPES: readonly { value: VacancyEmploymentType; 
   { value: "VISITING", label: "Visiting" },
   { value: "INTERNSHIP", label: "Internship" },
   { value: "OTHER", label: "Other" },
+];
+
+export const VACANCY_WORKPLACE_MODES: readonly { value: VacancyWorkplaceMode; label: string }[] = [
+  { value: "ON_SITE", label: "On-site" },
+  { value: "HYBRID", label: "Hybrid" },
+  { value: "REMOTE", label: "Remote" },
+];
+
+export const VACANCY_EXPERIENCE_LEVELS: readonly { value: VacancyExperienceLevel; label: string }[] = [
+  { value: "", label: "Not specified" },
+  { value: "ENTRY", label: "Entry level" },
+  { value: "MID", label: "Mid level" },
+  { value: "SENIOR", label: "Senior level" },
+  { value: "LEAD", label: "Lead / Principal" },
+  { value: "EXECUTIVE", label: "Executive" },
+  { value: "ACADEMIC_RANK", label: "Academic rank" },
+];
+
+export const VACANCY_SALARY_DISCLOSURES: readonly { value: VacancySalaryDisclosure; label: string }[] = [
+  { value: "NOT_DISCLOSED", label: "Not disclosed" },
+  { value: "RANGE", label: "Salary range" },
+  { value: "FIXED", label: "Fixed amount" },
+  { value: "NEGOTIABLE", label: "Negotiable" },
+  { value: "INSTITUTIONAL_SCALE", label: "Institutional scale" },
+];
+
+export const VACANCY_SALARY_PERIODS: readonly { value: VacancySalaryPeriod; label: string }[] = [
+  { value: "MONTHLY", label: "Monthly" },
+  { value: "ANNUAL", label: "Annual" },
+  { value: "HOURLY", label: "Hourly" },
+  { value: "CONTRACT", label: "Per contract" },
 ];
 
 const SORTS: readonly JobNoticeSort[] = [

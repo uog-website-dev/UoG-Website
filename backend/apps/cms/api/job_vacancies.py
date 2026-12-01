@@ -1,6 +1,8 @@
 """Authenticated Site-scoped Job Vacancy CRUD, preview, duplicate, archive, and history APIs."""
 from __future__ import annotations
 
+from uuid import UUID
+
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
@@ -11,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.authentication import KeycloakBearerAuthentication
+from apps.api.models import Category
 from apps.cms.blocks import sanitize_rich_text
 from apps.cms.job_vacancy_access import admin_vacancy_only, load_site
 from apps.cms.job_vacancy_domain import (
@@ -28,8 +31,12 @@ from apps.cms.job_vacancy_models import (
     Vacancy,
     VacancyEmploymentCategory,
     VacancyEmploymentType,
+    VacancyExperienceLevel,
     VacancyRevision,
+    VacancySalaryDisclosure,
+    VacancySalaryPeriod,
     VacancyStatus,
+    VacancyWorkplaceMode,
 )
 from apps.organizations.models import OrganizationUnit
 from apps.sites.api.access import PreconditionFailed, PreconditionRequired, translate_domain_errors
@@ -54,6 +61,12 @@ class VacancySerializer(StrictFields, serializers.Serializer):
     organization = serializers.IntegerField(required=False, allow_null=True)
     organization_name = serializers.CharField(read_only=True, required=False)
     organization_code = serializers.CharField(read_only=True, required=False)
+    categories = serializers.ListField(
+        child=serializers.UUIDField(), required=False, allow_empty=True
+    )
+    category_items = serializers.ListField(
+        child=serializers.DictField(), read_only=True, required=False
+    )
     reference_number = serializers.CharField(required=False, allow_blank=True, max_length=80)
     title = serializers.CharField(required=False, allow_blank=True, max_length=255)
     slug = serializers.CharField(required=False, allow_blank=True, max_length=255)
@@ -63,12 +76,34 @@ class VacancySerializer(StrictFields, serializers.Serializer):
     requirements = serializers.CharField(required=False, allow_blank=True)
     positions_count = serializers.IntegerField(required=False)
     location = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    workplace_mode = serializers.ChoiceField(
+        choices=VacancyWorkplaceMode.choices, required=False
+    )
     employment_category = serializers.ChoiceField(
         choices=VacancyEmploymentCategory.choices, required=False
     )
     employment_type = serializers.ChoiceField(
         choices=VacancyEmploymentType.choices, required=False
     )
+    experience_level = serializers.ChoiceField(
+        choices=VacancyExperienceLevel.choices, required=False, allow_blank=True
+    )
+    experience_years_min = serializers.IntegerField(required=False, allow_null=True)
+    experience_years_max = serializers.IntegerField(required=False, allow_null=True)
+    salary_disclosure = serializers.ChoiceField(
+        choices=VacancySalaryDisclosure.choices, required=False
+    )
+    salary_min = serializers.DecimalField(
+        max_digits=12, decimal_places=2, required=False, allow_null=True
+    )
+    salary_max = serializers.DecimalField(
+        max_digits=12, decimal_places=2, required=False, allow_null=True
+    )
+    salary_currency = serializers.CharField(required=False, allow_blank=True, max_length=8)
+    salary_period = serializers.ChoiceField(
+        choices=VacancySalaryPeriod.choices, required=False, allow_blank=True
+    )
+    salary_note = serializers.CharField(required=False, allow_blank=True, max_length=160)
     opens_at = serializers.DateTimeField(required=False, allow_null=True)
     closes_at = serializers.DateTimeField(required=False, allow_null=True)
     status = serializers.ChoiceField(choices=VacancyStatus.choices, read_only=True)
@@ -107,6 +142,9 @@ class VacancyPagination(PageNumberPagination):
 
 
 def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False) -> dict:
+    cats = list(
+        vacancy.categories.filter(kind=Category.Kind.JOBS).order_by("position", "name", "id")
+    )
     payload = {
         "id": str(vacancy.pk),
         "site": vacancy.site_id,
@@ -114,6 +152,18 @@ def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False) -> dict:
         "organization": vacancy.organization_id,
         "organization_name": vacancy.organization.name if vacancy.organization_id else None,
         "organization_code": vacancy.organization.code if vacancy.organization_id else None,
+        "categories": [str(cat.pk) for cat in cats],
+        "category_items": [
+            {
+                "id": str(cat.pk),
+                "code": cat.code,
+                "name": cat.name,
+                "slug": cat.slug,
+                "position": cat.position,
+                "is_active": cat.is_active,
+            }
+            for cat in cats
+        ],
         "reference_number": vacancy.reference_number,
         "title": vacancy.title,
         "slug": vacancy.slug,
@@ -123,8 +173,18 @@ def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False) -> dict:
         "requirements": sanitize_rich_text(vacancy.requirements),
         "positions_count": vacancy.positions_count,
         "location": vacancy.location,
+        "workplace_mode": vacancy.workplace_mode,
         "employment_category": vacancy.employment_category,
         "employment_type": vacancy.employment_type,
+        "experience_level": vacancy.experience_level,
+        "experience_years_min": vacancy.experience_years_min,
+        "experience_years_max": vacancy.experience_years_max,
+        "salary_disclosure": vacancy.salary_disclosure,
+        "salary_min": str(vacancy.salary_min) if vacancy.salary_min is not None else None,
+        "salary_max": str(vacancy.salary_max) if vacancy.salary_max is not None else None,
+        "salary_currency": vacancy.salary_currency,
+        "salary_period": vacancy.salary_period,
+        "salary_note": vacancy.salary_note,
         "opens_at": vacancy.opens_at.isoformat() if vacancy.opens_at else None,
         "closes_at": vacancy.closes_at.isoformat() if vacancy.closes_at else None,
         "status": vacancy.status,
@@ -206,8 +266,10 @@ class SiteVacancies(_VacancyAdminAPIView):
             OpenApiParameter("status", str, OpenApiParameter.QUERY),
             OpenApiParameter("include_archived", bool, OpenApiParameter.QUERY),
             OpenApiParameter("organization", int, OpenApiParameter.QUERY),
+            OpenApiParameter("category", str, OpenApiParameter.QUERY),
             OpenApiParameter("employment_category", str, OpenApiParameter.QUERY),
             OpenApiParameter("employment_type", str, OpenApiParameter.QUERY),
+            OpenApiParameter("workplace_mode", str, OpenApiParameter.QUERY),
             OpenApiParameter("ordering", str, OpenApiParameter.QUERY),
             OpenApiParameter("page", int, OpenApiParameter.QUERY),
             OpenApiParameter("page_size", int, OpenApiParameter.QUERY),
@@ -218,7 +280,11 @@ class SiteVacancies(_VacancyAdminAPIView):
         site = load_site(site_pk)
         require_job_notice_admin(request.user, site, request=request)
 
-        qs = Vacancy.objects.select_related("site", "organization").filter(site_id=site.pk)
+        qs = (
+            Vacancy.objects.select_related("site", "organization")
+            .prefetch_related("categories")
+            .filter(site_id=site.pk)
+        )
 
         status_param = (request.query_params.get("status") or "").strip().upper()
         include_archived = (request.query_params.get("include_archived") or "").strip().lower() in {
@@ -231,7 +297,6 @@ class SiteVacancies(_VacancyAdminAPIView):
                 raise serializers.ValidationError({"status": ["Invalid vacancy status filter."]})
             qs = qs.filter(status=status_param)
         elif not include_archived:
-            # AC06: Archived records are excluded from current listings by default.
             qs = qs.exclude(status=VacancyStatus.ARCHIVED)
 
         org_param = (request.query_params.get("organization") or "").strip()
@@ -240,6 +305,22 @@ class SiteVacancies(_VacancyAdminAPIView):
                 qs = qs.filter(organization_id=int(org_param))
             except ValueError as error:
                 raise serializers.ValidationError({"organization": ["Invalid organization ID."]}) from error
+
+        cat_param = (request.query_params.get("category") or "").strip()
+        if cat_param:
+            try:
+                cat_uuid = UUID(cat_param)
+                qs = qs.filter(
+                    categories__pk=cat_uuid,
+                    categories__site_id=site.pk,
+                    categories__kind=Category.Kind.JOBS,
+                ).distinct()
+            except ValueError:
+                qs = qs.filter(
+                    categories__slug=cat_param.lower(),
+                    categories__site_id=site.pk,
+                    categories__kind=Category.Kind.JOBS,
+                ).distinct()
 
         category = (request.query_params.get("employment_category") or "").strip().upper()
         if category:
@@ -252,6 +333,12 @@ class SiteVacancies(_VacancyAdminAPIView):
             if emp_type not in VacancyEmploymentType.values:
                 raise serializers.ValidationError({"employment_type": ["Invalid employment type."]})
             qs = qs.filter(employment_type=emp_type)
+
+        workplace = (request.query_params.get("workplace_mode") or "").strip().upper()
+        if workplace:
+            if workplace not in VacancyWorkplaceMode.values:
+                raise serializers.ValidationError({"workplace_mode": ["Invalid workplace mode."]})
+            qs = qs.filter(workplace_mode=workplace)
 
         search = (request.query_params.get("search") or "").strip()
         if search:
