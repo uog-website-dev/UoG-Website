@@ -68,10 +68,16 @@ def _disable(site_id, module_id, *, operation, using):
     return enablement
 
 
-_MENU_DESTINATION_MODULES = frozenset({"MENUS", "PAGES", "POSTS", "DOCUMENTS", "EVENTS", "STAFF_DIRECTORY"})
+_MENU_DESTINATION_MODULES = frozenset(
+    {"MENUS", "PAGES", "POSTS", "DOCUMENTS", "EVENTS", "STAFF_DIRECTORY", "JOB_NOTICE_BOARD"}
+)
 
 
 def _invalidate_menu_delivery(site_id, module_code, *, using):
+    if module_code == "JOB_NOTICE_BOARD":
+        from apps.sites.jobs import invalidate_job_notice_cache
+
+        invalidate_job_notice_cache(site_id, include_main=True, using=using)
     if module_code not in _MENU_DESTINATION_MODULES:
         return
     from apps.cms.menu_cache import invalidate_site_menus

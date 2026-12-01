@@ -16,7 +16,7 @@ pytestmark = pytest.mark.django_db
 
 INITIAL_CODES = {
     "CMS", "MEDIA", "ACADEMICS", "NEWS_ANNOUNCEMENTS",
-    "JOB_NOTICE_BOARD", "SEARCH", "ANALYTICS",
+    "SEARCH", "ANALYTICS",
 }
 
 
@@ -38,7 +38,7 @@ def test_planned_seeded_capabilities_are_not_advertised_as_usable(owner):
     assert not usable_modules().filter(code__in=INITIAL_CODES).exists()
     assert set(usable_modules().values_list("code", flat=True)) == {
         "PAGES", "POSTS", "MENUS", "VISUAL_BUILDER", "DOCUMENTS", "EVENTS",
-        "STAFF_DIRECTORY", "COURSE_CATALOG",
+        "STAFF_DIRECTORY", "COURSE_CATALOG", "JOB_NOTICE_BOARD",
     }
     assert not any(field.name == "module_code" for field in Site._meta.local_fields)
     source = Path(usable_modules.__code__.co_filename).read_text(encoding="utf-8")

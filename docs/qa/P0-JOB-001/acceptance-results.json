@@ -1,0 +1,86 @@
+{
+  "story": "P0-JOB-001",
+  "title": "Activate and Configure Site Job Notice Board",
+  "branch": "P0-JOB-001",
+  "base_commit": "cd3b3c2",
+  "recorded_at": "2026-12-01T08:30:00Z",
+  "acceptance_criteria": {
+    "AC01": {
+      "status": "PASS",
+      "description": "Site Admin can enable and disable only their authorized Site module.",
+      "test": "backend/tests/test_site_job_notice_settings_api.py::test_site_admin_enables_and_disables_only_authorized_site_module"
+    },
+    "AC02": {
+      "status": "PASS",
+      "description": "Disabled module hides its public board, widgets and admin entry points, without deleting records.",
+      "tests": [
+        "backend/tests/test_site_job_notice_settings_api.py::test_disabled_module_hides_public_board_widgets_and_admin_without_deleting_data",
+        "frontend/apps/admin-web/src/sites/site-job-notices-nav.test.tsx",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ]
+    },
+    "AC03": {
+      "status": "PASS",
+      "description": "A College Site resolves only its configured Organization subtree.",
+      "test": "backend/tests/test_site_job_notice_settings_api.py::test_college_scope_resolves_only_configured_organization_subtree"
+    },
+    "AC04": {
+      "status": "PASS",
+      "description": "University Main may aggregate published vacancies from eligible Sites without changing ownership.",
+      "test": "backend/tests/test_site_job_notice_settings_api.py::test_university_main_aggregates_eligible_sites_read_only"
+    },
+    "AC05": {
+      "status": "PASS",
+      "description": "Unauthorized settings updates return 403 and are audited.",
+      "test": "backend/tests/test_site_job_notice_settings_api.py::test_job_notice_settings_validation_preconditions_isolation_and_audit"
+    },
+    "AC06": {
+      "status": "PASS",
+      "description": "All public and admin endpoints consistently enforce module activation.",
+      "tests": [
+        "backend/tests/test_site_job_notice_settings_api.py::test_disabled_module_hides_public_board_widgets_and_admin_without_deleting_data",
+        "backend/apps/sites/tests/test_module_registry.py"
+      ]
+    },
+    "AC07": {
+      "status": "PASS",
+      "description": "Settings changes are reflected after cache invalidation.",
+      "test": "backend/tests/test_site_job_notice_settings_api.py::test_settings_changes_reflected_immediately_after_cache_invalidation"
+    }
+  },
+  "verification": {
+    "django_check": { "status": "PASS", "issues": 0 },
+    "sites_migration_drift_check": { "status": "PASS", "changes_detected": 0 },
+    "backend_pytest": {
+      "status": "PASS",
+      "tests": 11,
+      "failures": 0,
+      "suites": [
+        "tests/test_site_job_notice_settings_api.py (6 passed)",
+        "apps/sites/tests/test_module_registry.py (3 passed)",
+        "apps/sites/tests/test_site_module.py (2 passed)"
+      ]
+    },
+    "admin_web_vitest": {
+      "status": "PASS",
+      "tests": 2,
+      "failures": 0,
+      "suites": ["src/sites/site-job-notices-nav.test.tsx (2 passed)"]
+    },
+    "admin_web_typecheck_job_notices": {
+      "status": "PASS",
+      "job_notice_errors": 0
+    },
+    "public_web_typecheck": {
+      "status": "PASS",
+      "errors": 0
+    },
+    "public_web_vitest": {
+      "status": "PASS",
+      "tests": 2,
+      "failures": 0,
+      "suites": ["src/public-jobs.test.tsx (2 passed)"]
+    },
+    "ide_lints": { "status": "PASS", "errors": 0 }
+  }
+}

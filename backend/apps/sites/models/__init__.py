@@ -9,6 +9,7 @@ from .site_domain import SiteDomain
 from .site_module import SiteModule
 from .site_template import SiteTemplate
 from .staff_directory_settings import SiteStaffDirectorySettings
+from .job_notice_settings import SiteJobNoticeSettings
 from .course_catalog_settings import SiteCourseCatalogSettings
 from .course_catalog import (
     CourseCatalogProgram,
@@ -22,7 +23,7 @@ from .course_catalog import (
 )
 
 __all__ = [
-    "SiteEventSettings", "SiteStaffDirectorySettings", "SiteFooter", "SiteHeader", "Module", "ModuleDependency",
+    "SiteEventSettings", "SiteStaffDirectorySettings", "SiteJobNoticeSettings", "SiteFooter", "SiteHeader", "Module", "ModuleDependency",
     "Site", "SiteDomain", "SiteModule", "SiteModuleOperation", "SiteModuleOperationChange", "SiteTemplate",
     "SiteCourseCatalogSettings", "CourseCatalogProgram", "CourseCatalogProgramRedirect", "CourseCatalogCourse",
     "CourseCatalogCurriculumAssignment", "CourseCatalogCourseRelationship", "CourseCatalogCurriculumVersion",
