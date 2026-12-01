@@ -9,6 +9,116 @@ export type JobNoticeArchiveVisibility =
   | "ARCHIVE_TAB"
   | "HIDE_CLOSED";
 
+export type VacancyStatus = "DRAFT" | "PUBLISHED" | "CLOSED" | "ARCHIVED";
+
+export type VacancyEmploymentCategory =
+  | "ACADEMIC"
+  | "ADMINISTRATIVE"
+  | "TECHNICAL"
+  | "RESEARCH"
+  | "CLINICAL"
+  | "SUPPORT"
+  | "OTHER";
+
+export type VacancyEmploymentType =
+  | "FULL_TIME"
+  | "PART_TIME"
+  | "CONTRACT"
+  | "TEMPORARY"
+  | "VISITING"
+  | "INTERNSHIP"
+  | "OTHER";
+
+export interface VacancyOrganizationOption {
+  id: number;
+  code: string;
+  name: string;
+  unit_type: string;
+}
+
+export interface VacancyRecord {
+  id: string;
+  site: number;
+  site_code: string | null;
+  organization: number;
+  organization_name: string | null;
+  organization_code: string | null;
+  reference_number: string;
+  title: string;
+  slug: string;
+  summary: string;
+  description: string;
+  duties: string;
+  requirements: string;
+  positions_count: number;
+  location: string;
+  employment_category: VacancyEmploymentCategory;
+  employment_type: VacancyEmploymentType;
+  opens_at: string | null;
+  closes_at: string | null;
+  status: VacancyStatus;
+  published_at: string | null;
+  archived_at: string | null;
+  duplicated_from: string | null;
+  version: number;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: string | null;
+  updated_at: string | null;
+  etag?: string;
+}
+
+export interface VacancyRevisionRecord {
+  id: string;
+  vacancy: string;
+  site: number;
+  version: number;
+  event_type: string;
+  status: VacancyStatus;
+  changed_fields: string[];
+  snapshot: Record<string, unknown>;
+  actor: number | null;
+  actor_email: string | null;
+  created_at: string | null;
+}
+
+export interface VacancyWriteInput {
+  organization?: number;
+  reference_number?: string;
+  title?: string;
+  slug?: string;
+  summary?: string;
+  description?: string;
+  duties?: string;
+  requirements?: string;
+  positions_count?: number;
+  location?: string;
+  employment_category?: VacancyEmploymentCategory;
+  employment_type?: VacancyEmploymentType;
+  opens_at?: string | null;
+  closes_at?: string | null;
+}
+
+export interface PublicVacancyRecord {
+  id: string;
+  site_code: string | null;
+  organization_name: string | null;
+  reference_number: string;
+  title: string;
+  slug: string;
+  summary: string;
+  description: string;
+  duties: string;
+  requirements: string;
+  positions_count: number;
+  location: string;
+  employment_category: VacancyEmploymentCategory;
+  employment_type: VacancyEmploymentType;
+  opens_at: string | null;
+  closes_at: string | null;
+  published_at: string | null;
+}
+
 export interface SiteJobNoticeSettings {
   page_size: number;
   default_sort: JobNoticeSort;
@@ -25,6 +135,26 @@ export interface JobNoticeScope {
   aggregation_site_ids: number[];
   aggregation_write_access: boolean;
 }
+
+export const VACANCY_EMPLOYMENT_CATEGORIES: readonly { value: VacancyEmploymentCategory; label: string }[] = [
+  { value: "ACADEMIC", label: "Academic" },
+  { value: "ADMINISTRATIVE", label: "Administrative" },
+  { value: "TECHNICAL", label: "Technical" },
+  { value: "RESEARCH", label: "Research" },
+  { value: "CLINICAL", label: "Clinical" },
+  { value: "SUPPORT", label: "Support" },
+  { value: "OTHER", label: "Other" },
+];
+
+export const VACANCY_EMPLOYMENT_TYPES: readonly { value: VacancyEmploymentType; label: string }[] = [
+  { value: "FULL_TIME", label: "Full-time" },
+  { value: "PART_TIME", label: "Part-time" },
+  { value: "CONTRACT", label: "Contract" },
+  { value: "TEMPORARY", label: "Temporary" },
+  { value: "VISITING", label: "Visiting" },
+  { value: "INTERNSHIP", label: "Internship" },
+  { value: "OTHER", label: "Other" },
+];
 
 const SORTS: readonly JobNoticeSort[] = [
   "CLOSING_SOONEST",

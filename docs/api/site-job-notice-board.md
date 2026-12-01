@@ -54,6 +54,34 @@ Per-Site activation, typed configuration, Organization subtree resolution, read-
 - Section: **Job Notices** (`/sites/{id}/admin/job-notices`) — gated on `JOB_NOTICE_BOARD` enabled + `sites.update`.
   - **All Vacancies**: `/sites/{id}/admin/job-notices`
   - **Add Vacancy**: `/sites/{id}/admin/job-notices/new`
+  - **Edit Vacancy**: `/sites/{id}/admin/job-notices/{vacancyId}/edit`
+  - **Preview Vacancy**: `/sites/{id}/admin/job-notices/{vacancyId}/preview`
   - **Categories**: `/sites/{id}/admin/job-notices/categories`
   - **Settings**: `/sites/{id}/admin/job-notices/settings`
-- Public route: `/jobs` (`frontend/apps/public-web/src/app/jobs/page.tsx`).
+- Public routes: `/jobs` (`frontend/apps/public-web/src/app/jobs/page.tsx`) and `/jobs/[slug]` (`frontend/apps/public-web/src/app/jobs/[slug]/page.tsx`).
+
+## Vacancy Records & Immutable History API (P0-JOB-002)
+
+- **Models & Migration**: `apps/cms/job_vacancy_models.py` (`Vacancy`, `VacancyRevision`), `apps/cms/migrations/0068_job_vacancies.py`
+  - Immutable UUID `id`, immutable owning `site`, `organization` constrained to owning Site's Organization subtree, per-Site case-insensitive unique `reference_number` (`cms_vacancy_site_ref_ci_uniq`), per-Site unique safe `slug`, nonnegative `positions_count`, sanitized rich text (`description`, `duties`, `requirements`), dates (`opens_at`, `closes_at`), status (`DRAFT`, `PUBLISHED`, `CLOSED`, `ARCHIVED`), server-managed `version`, and audit fields.
+  - PostgreSQL triggers enforce immutability/constraints (`cms_vacancy_guard`), database audit logging (`cms_vacancy_audit`), and append-only revision history (`cms_vacancy_revision_immutable`).
+
+### Admin Endpoints
+
+All endpoints require `sites.update` scoped to `{site_pk}` and an enabled `JOB_NOTICE_BOARD` module. Cross-Site requests fail with `403` (audited in `AuthorizationAuditEvent`) or `404` (strict Site-scoped UUID lookup).
+
+- `GET /api/v1/sites/{site_pk}/vacancies/` — Server-side search (`search`), filters (`status`, `include_archived`, `organization`, `employment_category`, `employment_type`), ordering, and pagination (`page`, `page_size`). Current listings exclude `ARCHIVED` by default unless `status=ARCHIVED` or `include_archived=true`.
+- `POST /api/v1/sites/{site_pk}/vacancies/` — Create a new `DRAFT` vacancy (`201` + strong `ETag`).
+- `GET /api/v1/sites/{site_pk}/vacancies/organizations/` — Allowed Organization units inside the Site's hierarchy.
+- `GET /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/` — Retrieve vacancy with strong `ETag`.
+- `PATCH /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/` — Conditional update requiring `If-Match` (`428` missing, `412` stale).
+- `GET /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/preview/` — Safe server-sanitized preview for authorized Site Admins.
+- `GET /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/history/` — Immutable `VacancyRevision` log of material edits and publication/archive events.
+- `POST /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/duplicate/` — Creates a brand-new `DRAFT` vacancy with a new UUID, unique copy reference number, and unique slug (`published_at=null`); never silently republishes.
+- `POST /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/{publish|unpublish|archive|restore}/` — Lifecycle transitions requiring `If-Match` strong ETag and recording an immutable `VacancyRevision`.
+
+### Public Vacancy Endpoints
+
+- `GET /api/v1/site-context/jobs/` — Paginated published, non-archived vacancies in the resolved Site's scope (including eligible child Sites on University Main), with sanitized rich text and `default_sort`/`page_size` from `SiteJobNoticeSettings`.
+- `GET /api/v1/site-context/jobs/{slug}/` — Published, non-archived vacancy detail with sanitized HTML (`404` for drafts, archived, other-Site, or disabled module).
+
