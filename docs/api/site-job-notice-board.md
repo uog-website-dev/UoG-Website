@@ -119,5 +119,22 @@ This platform publishes official vacancy notices and optional external links onl
 - A closing deadline (`closes_at`) is required before publishing (`POST .../publish/`) and cannot be cleared while published.
 - **Inclusive deadline semantics**: A published notice accepts applications when `(opens_at is null or now >= opens_at)` and `now <= closes_at`. Strictly after `closes_at` (`now > closes_at`), or after explicit `POST .../close/` or `POST .../cancel/`, `application_state` becomes `CLOSED` / `CANCELLED`, `cta.apply_enabled` becomes `false`, and `cta.external_url` is withheld (`null`), while `/api/v1/site-context/jobs/<slug>/` retains vacancy details, deadline history, and instructions.
 
+## Publication & Vacancy Lifecycle (`P0-JOB-005`)
+
+- **Separated Editorial vs. Application Status**:
+  - `editorial_status`: `DRAFT`, `PUBLISHED`, or `ARCHIVED`. Drafts and future-scheduled notices (`scheduled_publish_at > now`) return `404` on public APIs and guessed URLs. No destructive `DELETE` endpoint exists.
+  - `application_status` (computed server-side using one request-scoped timestamp across list, detail, and widgets):
+    1. Explicit `CANCELLED` override (`lifecycle_override = "CANCELLED"`) — always overrides date-derived status.
+    2. Manual `CLOSED` override (`lifecycle_override = "CLOSED"`) — disables public Apply CTA even when `closes_at` is in the future.
+    3. `UPCOMING` (`now < opens_at`), `OPEN` (`opens_at <= now <= closes_at`), `CLOSED` (`now > closes_at` or `ARCHIVED`).
+- **Audited Lifecycle Transitions** (`POST /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/{action}/`, requiring `If-Match` ETag):
+  - `publish`: Validates record completeness, required `closes_at`, opening/closing order, and external URL safety; captures immutable `original_closes_at` on first publication.
+  - `unpublish`, `archive`, `restore`, `reopen`: Enforces Site Admin RBAC + row-level lock (`select_for_update`), records `VacancyRevision`, and invalidates public, widget, and search caches.
+  - `close` & `cancel`: Require a non-empty `reason` (max 500 chars), persisted on `Vacancy.lifecycle_reason` and immutable `VacancyRevision.reason`.
+- **Deadline Amendments & Archive Visibility**:
+  - Amending `closes_at` on a published vacancy preserves `original_closes_at`, increments `deadline_amended_count`, records `VacancyRevision(event_type="DEADLINE_AMENDED")` with `previous_closes_at` and optional `amendment_reason`, and immediately invalidates public/widget/search caches.
+  - `ARCHIVED` vacancies are always absent from active public listings and widgets; `?view=archive` and detail URLs honor `SiteJobNoticeSettings.archive_visibility` (`SHOW_CLOSED`, `ARCHIVE_TAB`, `HIDE_CLOSED`).
+
+
 
 

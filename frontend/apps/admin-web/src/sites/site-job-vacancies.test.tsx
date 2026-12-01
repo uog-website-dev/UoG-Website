@@ -273,4 +273,85 @@ describe("Job Vacancies admin UI", () => {
     });
     expect(screen.queryByRole("link", { name: /Apply/i })).toBeNull();
   });
+
+  it("displays separated editorial/application status chips and requires an audit reason when closing", async () => {
+    listSiteVacancyOrganizationsMock.mockResolvedValue({
+      ok: true,
+      data: [{ id: 7, code: "CS", name: "Department of Computer Science", unit_type: "DEPARTMENT" }],
+    });
+    const publishedVacancy: VacancyRecord = {
+      ...SAMPLE_VACANCY,
+      status: "PUBLISHED",
+      editorial_status: "PUBLISHED",
+      application_status: "OPEN",
+      application_state: "OPEN",
+      lifecycle_override: "",
+      published_at: "2026-12-01T08:00:00Z",
+      original_closes_at: "2026-12-31T17:00:00Z",
+      original_closes_at_display: "Dec 31, 2026, 20:00 EAT (Africa/Addis_Ababa)",
+      deadline_amended_count: 0,
+    };
+    getSiteVacancyMock.mockResolvedValue({
+      ok: true,
+      data: { data: publishedVacancy, etag: publishedVacancy.etag! },
+    });
+    getSiteVacancyHistoryMock.mockResolvedValue({
+      ok: true,
+      data: [
+        {
+          id: "rev-1",
+          vacancy: publishedVacancy.id,
+          site: 14,
+          version: 2,
+          event_type: "PUBLISHED",
+          status: "PUBLISHED",
+          reason: "",
+          changed_fields: ["status"],
+          snapshot: {},
+          actor: 1,
+          actor_email: "admin@uog.edu.et",
+          created_at: "2026-12-01T08:00:00Z",
+        },
+      ],
+    });
+    transitionSiteVacancyMock.mockResolvedValue({
+      ok: true,
+      data: {
+        data: {
+          ...publishedVacancy,
+          application_status: "CLOSED",
+          application_state: "CLOSED",
+          lifecycle_override: "CLOSED",
+          lifecycle_reason: "Position filled early",
+          version: 3,
+        },
+        etag: '"etag-v3"',
+      },
+    });
+
+    render(<SiteJobVacancyEditor mode="edit" vacancyId={publishedVacancy.id} />);
+    await waitFor(() => {
+      expect(screen.getByText("Editorial: PUBLISHED")).toBeTruthy();
+    });
+    expect(screen.getByText("Application: OPEN")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close applications" }));
+    expect(screen.getByTestId("vacancy-lifecycle-reason-panel")).toBeTruthy();
+    const confirmBtn = screen.getByRole("button", { name: "Confirm close" }) as HTMLButtonElement;
+    expect(confirmBtn.disabled).toBe(true);
+
+    fireEvent.change(screen.getByLabelText(/Audit reason/i), {
+      target: { value: "Position filled early" },
+    });
+    fireEvent.click(confirmBtn);
+    await waitFor(() => {
+      expect(transitionSiteVacancyMock).toHaveBeenCalledWith(
+        14,
+        publishedVacancy.id,
+        "close",
+        publishedVacancy.etag,
+        "Position filled early",
+      );
+    });
+  });
 });

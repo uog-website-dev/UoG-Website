@@ -11,6 +11,10 @@ export type JobNoticeArchiveVisibility =
 
 export type VacancyStatus = "DRAFT" | "PUBLISHED" | "CLOSED" | "CANCELLED" | "ARCHIVED";
 
+export type VacancyEditorialStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+
+export type VacancyLifecycleOverride = "" | "CLOSED" | "CANCELLED";
+
 export type VacancyApplicationMode =
   | "INSTRUCTIONS_ONLY"
   | "EXTERNAL_LINK_ONLY"
@@ -145,11 +149,22 @@ export interface VacancyRecord {
   effective_timezone?: string;
   opens_at: string | null;
   closes_at: string | null;
+  original_closes_at?: string | null;
+  original_closes_at_display?: string | null;
+  deadline_amended_count?: number;
+  scheduled_publish_at?: string | null;
+  is_scheduled_pending?: boolean;
   opens_at_local?: string | null;
   closes_at_local?: string | null;
   opens_at_display?: string | null;
   closes_at_display?: string | null;
+  editorial_status?: VacancyEditorialStatus;
+  application_status?: VacancyApplicationState;
   application_state?: VacancyApplicationState;
+  lifecycle_override?: VacancyLifecycleOverride;
+  lifecycle_reason?: string;
+  closed_at?: string | null;
+  cancelled_at?: string | null;
   is_accepting_applications?: boolean;
   cta?: VacancyCtaMetadata;
   status: VacancyStatus;
@@ -171,6 +186,7 @@ export interface VacancyRevisionRecord {
   version: number;
   event_type: string;
   status: VacancyStatus;
+  reason?: string;
   changed_fields: string[];
   snapshot: Record<string, unknown>;
   actor: number | null;
@@ -210,6 +226,8 @@ export interface VacancyWriteInput {
   application_timezone?: string;
   opens_at?: string | null;
   closes_at?: string | null;
+  scheduled_publish_at?: string | null;
+  amendment_reason?: string;
 }
 
 export interface PublicVacancyRecord {
@@ -246,11 +264,18 @@ export interface PublicVacancyRecord {
   effective_timezone?: string;
   opens_at: string | null;
   closes_at: string | null;
+  original_closes_at?: string | null;
+  original_closes_at_display?: string | null;
+  deadline_amended_count?: number;
   opens_at_local?: string | null;
   closes_at_local?: string | null;
   opens_at_display?: string | null;
   closes_at_display?: string | null;
+  editorial_status?: VacancyEditorialStatus;
+  application_status?: VacancyApplicationState;
   application_state?: VacancyApplicationState;
+  lifecycle_override?: VacancyLifecycleOverride;
+  lifecycle_reason?: string;
   is_accepting_applications?: boolean;
   cta?: VacancyCtaMetadata;
   status?: VacancyStatus;

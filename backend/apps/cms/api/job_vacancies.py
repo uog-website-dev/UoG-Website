@@ -1,9 +1,14 @@
-"""Authenticated Site-scoped Job Vacancy CRUD, preview, duplicate, archive, and history APIs."""
+"""Authenticated Site-scoped Job Vacancy CRUD, preview, duplicate, lifecycle transitions, and immutable audit history APIs.
+
+No destructive delete endpoint exists: vacancies transition via publish, unpublish,
+close, cancel, reopen, archive, and restore with optimistic concurrency (ETag/If-Match).
+"""
 from __future__ import annotations
 
 from uuid import UUID
 
 from django.db.models import Q
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -34,6 +39,7 @@ from apps.cms.job_vacancy_models import (
     VacancyEmploymentCategory,
     VacancyEmploymentType,
     VacancyExperienceLevel,
+    VacancyLifecycleOverride,
     VacancyRevision,
     VacancySalaryDisclosure,
     VacancySalaryPeriod,
@@ -118,14 +124,30 @@ class VacancySerializer(StrictFields, serializers.Serializer):
     effective_timezone = serializers.CharField(read_only=True, required=False)
     opens_at = serializers.DateTimeField(required=False, allow_null=True)
     closes_at = serializers.DateTimeField(required=False, allow_null=True)
+    original_closes_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    original_closes_at_display = serializers.CharField(read_only=True, allow_null=True, required=False)
+    deadline_amended_count = serializers.IntegerField(read_only=True, required=False)
+    amendment_reason = serializers.CharField(
+        required=False, allow_blank=True, max_length=500, write_only=True
+    )
+    scheduled_publish_at = serializers.DateTimeField(required=False, allow_null=True)
+    is_scheduled_pending = serializers.BooleanField(read_only=True, required=False)
     opens_at_local = serializers.CharField(read_only=True, allow_null=True, required=False)
     closes_at_local = serializers.CharField(read_only=True, allow_null=True, required=False)
     opens_at_display = serializers.CharField(read_only=True, allow_null=True, required=False)
     closes_at_display = serializers.CharField(read_only=True, allow_null=True, required=False)
+    status = serializers.ChoiceField(choices=VacancyStatus.choices, read_only=True)
+    editorial_status = serializers.CharField(read_only=True, required=False)
+    application_status = serializers.CharField(read_only=True, required=False)
     application_state = serializers.CharField(read_only=True, required=False)
+    lifecycle_override = serializers.ChoiceField(
+        choices=VacancyLifecycleOverride.choices, read_only=True
+    )
+    lifecycle_reason = serializers.CharField(read_only=True, required=False)
+    closed_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    cancelled_at = serializers.DateTimeField(read_only=True, allow_null=True)
     is_accepting_applications = serializers.BooleanField(read_only=True, required=False)
     cta = serializers.DictField(read_only=True, required=False)
-    status = serializers.ChoiceField(choices=VacancyStatus.choices, read_only=True)
     published_at = serializers.DateTimeField(read_only=True, allow_null=True)
     archived_at = serializers.DateTimeField(read_only=True, allow_null=True)
     duplicated_from = serializers.UUIDField(read_only=True, allow_null=True)
@@ -140,6 +162,10 @@ class VacancyDuplicateSerializer(StrictFields, serializers.Serializer):
     reference_number = serializers.CharField(required=False, allow_blank=True, max_length=80)
 
 
+class VacancyActionSerializer(StrictFields, serializers.Serializer):
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=500)
+
+
 class VacancyRevisionSerializer(serializers.Serializer):
     id = serializers.UUIDField(read_only=True)
     vacancy = serializers.UUIDField(read_only=True)
@@ -147,6 +173,7 @@ class VacancyRevisionSerializer(serializers.Serializer):
     version = serializers.IntegerField(read_only=True)
     event_type = serializers.CharField(read_only=True)
     status = serializers.CharField(read_only=True)
+    reason = serializers.CharField(read_only=True)
     changed_fields = serializers.ListField(child=serializers.CharField(), read_only=True)
     snapshot = serializers.DictField(read_only=True)
     actor = serializers.IntegerField(read_only=True, allow_null=True)
@@ -160,11 +187,11 @@ class VacancyPagination(PageNumberPagination):
     max_page_size = 100
 
 
-def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False) -> dict:
+def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False, now=None) -> dict:
     cats = list(
         vacancy.categories.filter(kind=Category.Kind.JOBS).order_by("position", "name", "id")
     )
-    app_eval = evaluate_vacancy_application(vacancy)
+    app_eval = evaluate_vacancy_application(vacancy, now=now)
     payload = {
         "id": str(vacancy.pk),
         "site": vacancy.site_id,
@@ -213,6 +240,11 @@ def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False) -> dict:
         "application_timezone": vacancy.application_timezone,
         "opens_at": vacancy.opens_at.isoformat() if vacancy.opens_at else None,
         "closes_at": vacancy.closes_at.isoformat() if vacancy.closes_at else None,
+        "scheduled_publish_at": (
+            vacancy.scheduled_publish_at.isoformat() if vacancy.scheduled_publish_at else None
+        ),
+        "closed_at": vacancy.closed_at.isoformat() if vacancy.closed_at else None,
+        "cancelled_at": vacancy.cancelled_at.isoformat() if vacancy.cancelled_at else None,
         **app_eval,
         "status": vacancy.status,
         "published_at": vacancy.published_at.isoformat() if vacancy.published_at else None,
@@ -237,6 +269,7 @@ def serialize_revision(rev: VacancyRevision) -> dict:
         "version": rev.version,
         "event_type": rev.event_type,
         "status": rev.status,
+        "reason": rev.reason,
         "changed_fields": list(rev.changed_fields or []),
         "snapshot": dict(rev.snapshot or {}),
         "actor": rev.actor_id,
@@ -291,6 +324,7 @@ class SiteVacancies(_VacancyAdminAPIView):
         parameters=[
             OpenApiParameter("search", str, OpenApiParameter.QUERY),
             OpenApiParameter("status", str, OpenApiParameter.QUERY),
+            OpenApiParameter("application_status", str, OpenApiParameter.QUERY),
             OpenApiParameter("include_archived", bool, OpenApiParameter.QUERY),
             OpenApiParameter("organization", int, OpenApiParameter.QUERY),
             OpenApiParameter("category", str, OpenApiParameter.QUERY),
@@ -307,6 +341,7 @@ class SiteVacancies(_VacancyAdminAPIView):
     def get(self, request, site_pk: int):
         site = load_site(site_pk)
         require_job_notice_admin(request.user, site, request=request)
+        now = timezone.now()
 
         qs = (
             Vacancy.objects.select_related("site", "organization")
@@ -323,9 +358,59 @@ class SiteVacancies(_VacancyAdminAPIView):
         if status_param:
             if status_param not in VacancyStatus.values:
                 raise serializers.ValidationError({"status": ["Invalid vacancy status filter."]})
-            qs = qs.filter(status=status_param)
+            if status_param == VacancyStatus.CLOSED:
+                qs = qs.filter(
+                    Q(status=VacancyStatus.CLOSED)
+                    | (
+                        Q(status=VacancyStatus.PUBLISHED)
+                        & (
+                            Q(lifecycle_override=VacancyLifecycleOverride.CLOSED)
+                            | (Q(lifecycle_override="") & Q(closes_at__lt=now))
+                        )
+                    )
+                )
+            elif status_param == VacancyStatus.CANCELLED:
+                qs = qs.filter(
+                    Q(status=VacancyStatus.CANCELLED)
+                    | Q(lifecycle_override=VacancyLifecycleOverride.CANCELLED)
+                )
+            else:
+                qs = qs.filter(status=status_param)
         elif not include_archived:
             qs = qs.exclude(status=VacancyStatus.ARCHIVED)
+
+        app_status_param = (request.query_params.get("application_status") or "").strip().upper()
+        if app_status_param:
+            if app_status_param not in {"DRAFT", "UPCOMING", "OPEN", "CLOSED", "CANCELLED"}:
+                raise serializers.ValidationError(
+                    {"application_status": ["Invalid application status filter."]}
+                )
+            if app_status_param == "CANCELLED":
+                qs = qs.filter(
+                    Q(lifecycle_override=VacancyLifecycleOverride.CANCELLED)
+                    | Q(status=VacancyStatus.CANCELLED)
+                )
+            elif app_status_param == "CLOSED":
+                qs = qs.exclude(lifecycle_override=VacancyLifecycleOverride.CANCELLED).filter(
+                    Q(lifecycle_override=VacancyLifecycleOverride.CLOSED)
+                    | Q(status__in=[VacancyStatus.CLOSED, VacancyStatus.ARCHIVED])
+                    | (Q(status=VacancyStatus.PUBLISHED) & Q(closes_at__lt=now))
+                )
+            elif app_status_param == "UPCOMING":
+                qs = qs.filter(
+                    status=VacancyStatus.PUBLISHED,
+                    lifecycle_override=VacancyLifecycleOverride.NONE,
+                    opens_at__gt=now,
+                ).filter(Q(closes_at__isnull=True) | Q(closes_at__gte=now))
+            elif app_status_param == "OPEN":
+                qs = qs.filter(
+                    status=VacancyStatus.PUBLISHED,
+                    lifecycle_override=VacancyLifecycleOverride.NONE,
+                ).filter(Q(opens_at__isnull=True) | Q(opens_at__lte=now)).filter(
+                    Q(closes_at__isnull=True) | Q(closes_at__gte=now)
+                )
+            elif app_status_param == "DRAFT":
+                qs = qs.filter(status=VacancyStatus.DRAFT, lifecycle_override=VacancyLifecycleOverride.NONE)
 
         org_param = (request.query_params.get("organization") or "").strip()
         if org_param:
@@ -401,7 +486,7 @@ class SiteVacancies(_VacancyAdminAPIView):
         paginator = VacancyPagination()
         page = paginator.paginate_queryset(qs, request)
         return paginator.get_paginated_response(
-            [serialize_vacancy(item, include_etag=True) for item in page]
+            [serialize_vacancy(item, include_etag=True, now=now) for item in page]
         )
 
     @extend_schema(
@@ -522,11 +607,12 @@ class SiteVacancyDuplicate(_VacancyAdminAPIView):
 
 
 class SiteVacancyAction(_VacancyAdminAPIView):
-    ALLOWED_ACTIONS = {"publish", "unpublish", "close", "cancel", "archive", "restore"}
+    ALLOWED_ACTIONS = {"publish", "unpublish", "close", "cancel", "reopen", "archive", "restore"}
 
     @extend_schema(
         operation_id="v1_sites_vacancies_action",
         tags=["Site Job Vacancies"],
+        request=VacancyActionSerializer,
         responses={200: VacancySerializer},
     )
     def post(self, request, site_pk: int, vacancy_id, action: str):
@@ -534,6 +620,8 @@ class SiteVacancyAction(_VacancyAdminAPIView):
             raise NotFound("Vacancy action was not found.")
         site = load_site(site_pk)
         vacancy = admin_vacancy_only(request.user, site, vacancy_id, request=request)
+        serializer = VacancyActionSerializer(data=request.data or {})
+        serializer.is_valid(raise_exception=True)
         try:
             with translate_domain_errors():
                 updated = transition_vacancy(
@@ -541,6 +629,7 @@ class SiteVacancyAction(_VacancyAdminAPIView):
                     action,
                     actor=request.user,
                     expected=_expected_etag(request),
+                    reason=serializer.validated_data.get("reason", ""),
                     request=request,
                 )
         except VacancyPreconditionRequired as error:

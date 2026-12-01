@@ -115,6 +115,7 @@ function formatPublicSalary(vacancy: PublicVacancyRecord): string | null {
 export function PublicJobNoticeBoardPage() {
   usePublicBreadcrumbTitle("Job Notice Board");
   const [data, setData] = useState<JobNoticeBoardResponse | null>(null);
+  const [boardView, setBoardView] = useState<"active" | "archive">("active");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [employmentType, setEmploymentType] = useState("");
   const [workplaceMode, setWorkplaceMode] = useState("");
@@ -128,6 +129,7 @@ export function PublicJobNoticeBoardPage() {
     setDisabled(false);
     setError(null);
     const params = new URLSearchParams();
+    if (boardView === "archive") params.set("view", "archive");
     if (selectedCategory) params.set("category", selectedCategory);
     if (employmentType) params.set("employment_type", employmentType);
     if (workplaceMode) params.set("workplace_mode", workplaceMode);
@@ -162,7 +164,7 @@ export function PublicJobNoticeBoardPage() {
     return () => {
       active = false;
     };
-  }, [employmentType, selectedCategory, workplaceMode]);
+  }, [boardView, employmentType, selectedCategory, workplaceMode]);
 
   if (loading) {
     return (
@@ -211,6 +213,29 @@ export function PublicJobNoticeBoardPage() {
           <Chip size="small" label={`Archive: ${settings.archive_visibility}`} variant="outlined" />
           <Chip size="small" label={`Page size: ${settings.page_size}`} variant="outlined" />
         </Stack>
+
+        {settings.archive_visibility === "ARCHIVE_TAB" ? (
+          <Stack direction="row" spacing={1} role="tablist" aria-label="Vacancy listing view">
+            <Button
+              role="tab"
+              aria-selected={boardView === "active"}
+              variant={boardView === "active" ? "contained" : "outlined"}
+              size="small"
+              onClick={() => setBoardView("active")}
+            >
+              Active Vacancies
+            </Button>
+            <Button
+              role="tab"
+              aria-selected={boardView === "archive"}
+              variant={boardView === "archive" ? "contained" : "outlined"}
+              size="small"
+              onClick={() => setBoardView("archive")}
+            >
+              Closed &amp; Archived
+            </Button>
+          </Stack>
+        ) : null}
 
         {applicableCategories.length > 0 ? (
           <Stack
@@ -281,7 +306,9 @@ export function PublicJobNoticeBoardPage() {
           <Stack spacing={2}>
             {data.results.map((vacancy) => {
               const salaryLabel = formatPublicSalary(vacancy);
-              const stateBadge = applicationStateChip(vacancy.application_state);
+              const stateBadge = applicationStateChip(
+                vacancy.application_status ?? vacancy.application_state,
+              );
               const deadlineDisplay =
                 vacancy.closes_at_display ??
                 formatFallbackTimezoneDate(
@@ -421,10 +448,11 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
     vacancy.opens_at_display ?? formatFallbackTimezoneDate(vacancy.opens_at, effectiveTimezone);
   const closesDisplay =
     vacancy.closes_at_display ?? formatFallbackTimezoneDate(vacancy.closes_at, effectiveTimezone);
-  const stateBadge = applicationStateChip(vacancy.application_state);
-  const isClosed = vacancy.application_state === "CLOSED";
-  const isCancelled = vacancy.application_state === "CANCELLED";
-  const isUpcoming = vacancy.application_state === "UPCOMING";
+  const derivedAppStatus = vacancy.application_status ?? vacancy.application_state;
+  const stateBadge = applicationStateChip(derivedAppStatus);
+  const isClosed = derivedAppStatus === "CLOSED";
+  const isCancelled = derivedAppStatus === "CANCELLED";
+  const isUpcoming = derivedAppStatus === "UPCOMING";
 
   const canShowExternalApply = Boolean(
     !isClosed &&
@@ -480,6 +508,13 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
               {closesDisplay ? (
                 <Typography variant="body2" fontWeight={600}>
                   <strong>Closing deadline:</strong> {closesDisplay}
+                </Typography>
+              ) : null}
+              {vacancy.original_closes_at_display && (vacancy.deadline_amended_count ?? 0) > 0 ? (
+                <Typography variant="caption" color="text.secondary">
+                  Original published deadline: {vacancy.original_closes_at_display} (amended{" "}
+                  {vacancy.deadline_amended_count} time
+                  {vacancy.deadline_amended_count === 1 ? "" : "s"}).
                 </Typography>
               ) : null}
               <Typography variant="caption" color="text.secondary">
@@ -548,12 +583,14 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
             {isCancelled ? (
               <Alert severity="error">
                 This vacancy has been cancelled. Applications are no longer accepted.
+                {vacancy.lifecycle_reason ? ` Reason: ${vacancy.lifecycle_reason}` : ""}
               </Alert>
             ) : null}
             {isClosed ? (
               <Alert severity="warning">
-                This vacancy is closed. The application deadline has passed, and external Apply links
-                are disabled. Instructions are retained below for historical reference.
+                This vacancy is closed and external Apply links are disabled. Instructions are
+                retained below for historical reference.
+                {vacancy.lifecycle_reason ? ` Reason: ${vacancy.lifecycle_reason}` : ""}
               </Alert>
             ) : null}
             {isUpcoming ? (

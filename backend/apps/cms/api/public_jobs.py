@@ -1,14 +1,16 @@
-"""Host-resolved public Job Notice Board routes enforcing module activation, scope, categories, deadlines and safe external links.
+"""Host-resolved public Job Notice Board routes enforcing module activation, scope, categories, lifecycle boundaries, and safe external links.
 
 This module publishes read-only vacancy notices and optional external apply links.
 It never exposes application submission, CV upload, or applicant record endpoints.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
 from django.db.models import F, Q
-from drf_spectacular.utils import extend_schema
+from django.utils import timezone
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
@@ -43,6 +45,7 @@ class PublicJobNoticeBoardResponse(serializers.Serializer):
     categories = serializers.ListField(child=serializers.DictField())
     settings = serializers.DictField()
     scope_mode = serializers.CharField()
+    view = serializers.CharField()
 
 
 class PublicVacancyDetailResponse(serializers.Serializer):
@@ -79,11 +82,18 @@ class PublicVacancyDetailResponse(serializers.Serializer):
     effective_timezone = serializers.CharField()
     opens_at = serializers.DateTimeField(allow_null=True)
     closes_at = serializers.DateTimeField(allow_null=True)
+    original_closes_at = serializers.DateTimeField(allow_null=True)
+    original_closes_at_display = serializers.CharField(allow_null=True)
+    deadline_amended_count = serializers.IntegerField()
     opens_at_local = serializers.CharField(allow_null=True)
     closes_at_local = serializers.CharField(allow_null=True)
     opens_at_display = serializers.CharField(allow_null=True)
     closes_at_display = serializers.CharField(allow_null=True)
+    editorial_status = serializers.CharField()
+    application_status = serializers.CharField()
     application_state = serializers.CharField()
+    lifecycle_override = serializers.CharField()
+    lifecycle_reason = serializers.CharField()
     is_accepting_applications = serializers.BooleanField()
     cta = serializers.DictField()
     status = serializers.CharField()
@@ -112,7 +122,12 @@ def filter_public_vacancies_by_category(qs, category_identifier: str):
         ).distinct()
 
 
-def serialize_public_vacancy(vacancy: Vacancy, *, site_settings=None) -> dict:
+def serialize_public_vacancy(
+    vacancy: Vacancy,
+    *,
+    site_settings=None,
+    now: datetime | None = None,
+) -> dict:
     disclosed = vacancy.salary_disclosure != VacancySalaryDisclosure.NOT_DISCLOSED
     cats = [
         {
@@ -125,7 +140,7 @@ def serialize_public_vacancy(vacancy: Vacancy, *, site_settings=None) -> dict:
             "position", "name", "id"
         )
     ]
-    app_eval = evaluate_vacancy_application(vacancy, site_settings=site_settings)
+    app_eval = evaluate_vacancy_application(vacancy, site_settings=site_settings, now=now)
     return {
         "id": str(vacancy.pk),
         "site_code": vacancy.site.code if vacancy.site_id else None,
@@ -199,12 +214,18 @@ class PublicSiteJobNotices(APIView):
     @extend_schema(
         operation_id="v1_site_context_jobs_list",
         tags=["Public Job Notice Board"],
+        parameters=[
+            OpenApiParameter("view", str, OpenApiParameter.QUERY),
+            OpenApiParameter("category", str, OpenApiParameter.QUERY),
+            OpenApiParameter("employment_type", str, OpenApiParameter.QUERY),
+            OpenApiParameter("workplace_mode", str, OpenApiParameter.QUERY),
+            OpenApiParameter("search", str, OpenApiParameter.QUERY),
+        ],
         responses={200: PublicJobNoticeBoardResponse},
         description=(
             "Public Job Notice Board for the Host-resolved Site. Returns 404 when "
-            "JOB_NOTICE_BOARD is disabled for the resolved Site. Scope is determined "
-            "server-side from the Site's Organization subtree (plus read-only University "
-            "Main aggregation for eligible Sites)."
+            "JOB_NOTICE_BOARD is disabled for the resolved Site. Evaluates deadline "
+            "boundaries using a single server-side timestamp for list/detail consistency."
         ),
     )
     def get(self, request):
@@ -216,8 +237,12 @@ class PublicSiteJobNotices(APIView):
             raise NotFound("Job Notice Board is not available for this Site.")
         scope = resolve_job_notice_organization_scope(site)
         version = settings_payload.get("version", 0)
+        now = timezone.now()
 
-        qs = public_vacancies_for_site(site).prefetch_related("categories")
+        raw_view = (request.query_params.get("view") or "active").strip().lower()
+        view = "archive" if raw_view == "archive" else "active"
+
+        qs = public_vacancies_for_site(site, view=view, now=now).prefetch_related("categories")
 
         cat_param = (request.query_params.get("category") or "").strip()
         if cat_param:
@@ -257,12 +282,13 @@ class PublicSiteJobNotices(APIView):
         paginator.max_page_size = 100
         page = paginator.paginate_queryset(qs, request)
         paginated = paginator.get_paginated_response(
-            [serialize_public_vacancy(item, site_settings=settings_payload) for item in page]
+            [serialize_public_vacancy(item, site_settings=settings_payload, now=now) for item in page]
         )
         data = dict(paginated.data)
         data["categories"] = public_applicable_vacancy_categories(site)
         data["settings"] = {k: v for k, v in settings_payload.items() if k != "version"}
         data["scope_mode"] = scope["mode"]
+        data["view"] = view
         response = Response(data)
         response["X-Job-Notice-Settings-Version"] = str(version)
         return response
@@ -284,7 +310,10 @@ class PublicSiteJobNoticeDetail(APIView):
         responses={200: PublicVacancyDetailResponse},
     )
     def get(self, request, slug: str):
-        vacancy = public_vacancy_by_slug(request, slug)
+        now = timezone.now()
+        vacancy = public_vacancy_by_slug(request, slug, now=now)
         site = getattr(request, "site", None)
         settings_payload = public_job_notice_settings_payload(site) if site is not None else None
-        return Response(serialize_public_vacancy(vacancy, site_settings=settings_payload))
+        return Response(
+            serialize_public_vacancy(vacancy, site_settings=settings_payload, now=now)
+        )

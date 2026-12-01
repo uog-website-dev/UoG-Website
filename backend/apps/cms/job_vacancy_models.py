@@ -1,8 +1,10 @@
-"""Structured Job Vacancy notices, employment attributes, application config and immutable revision history.
+"""Structured Job Vacancy notices, employment attributes, application config, lifecycle and immutable history.
 
 Vacancies are owned by exactly one Site and assigned to an Organization unit
 inside that Site's allowed Organization subtree. Site-scoped categories reuse
 ``apps.api.models.Category`` with ``kind=Category.Kind.JOBS``.
+Editorial status (DRAFT, PUBLISHED, ARCHIVED) is separated from derived
+application status (UPCOMING, OPEN, CLOSED, CANCELLED).
 This platform publishes vacancy notices and optional external apply links only;
 it never collects applications, CVs, or applicant personal data.
 """
@@ -17,11 +19,24 @@ from django.db.models.functions import Lower
 
 
 class VacancyStatus(models.TextChoices):
+    """Editorial publication status (DRAFT, PUBLISHED, ARCHIVED).
+
+    CLOSED/CANCELLED remain in choices for backward migration safety, while
+    active lifecycle overrides are stored in ``lifecycle_override`` so editorial
+    publication state stays cleanly separated from derived application status.
+    """
+
     DRAFT = "DRAFT", "Draft"
     PUBLISHED = "PUBLISHED", "Published"
     CLOSED = "CLOSED", "Closed"
     CANCELLED = "CANCELLED", "Cancelled"
     ARCHIVED = "ARCHIVED", "Archived"
+
+
+class VacancyLifecycleOverride(models.TextChoices):
+    NONE = "", "Date-derived"
+    CLOSED = "CLOSED", "Manually closed"
+    CANCELLED = "CANCELLED", "Explicitly cancelled"
 
 
 class VacancyApplicationMode(models.TextChoices):
@@ -84,11 +99,13 @@ class VacancySalaryPeriod(models.TextChoices):
 class VacancyRevisionEvent(models.TextChoices):
     CREATED = "CREATED", "Created"
     UPDATED = "UPDATED", "Updated"
+    DEADLINE_AMENDED = "DEADLINE_AMENDED", "Deadline amended"
     DUPLICATED = "DUPLICATED", "Duplicated"
     PUBLISHED = "PUBLISHED", "Published"
     UNPUBLISHED = "UNPUBLISHED", "Unpublished"
     CLOSED = "CLOSED", "Closed"
     CANCELLED = "CANCELLED", "Cancelled"
+    REOPENED = "REOPENED", "Reopened"
     ARCHIVED = "ARCHIVED", "Archived"
     RESTORED = "RESTORED", "Restored"
 
@@ -124,6 +141,9 @@ VACANCY_MATERIAL_FIELDS = (
     "application_timezone",
     "opens_at",
     "closes_at",
+    "scheduled_publish_at",
+    "lifecycle_override",
+    "lifecycle_reason",
     "status",
 )
 
@@ -217,11 +237,33 @@ class Vacancy(models.Model):
     )
     opens_at = models.DateTimeField(null=True, blank=True)
     closes_at = models.DateTimeField(null=True, blank=True)
+    original_closes_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        editable=False,
+        help_text="Original closing deadline captured on first publication and preserved across amendments.",
+    )
+    deadline_amended_count = models.PositiveIntegerField(default=0)
+    scheduled_publish_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Optional scheduled public visibility instant for published notices.",
+    )
     status = models.CharField(
         max_length=16,
         choices=VacancyStatus.choices,
         default=VacancyStatus.DRAFT,
     )
+    lifecycle_override = models.CharField(
+        max_length=16,
+        choices=VacancyLifecycleOverride.choices,
+        blank=True,
+        default=VacancyLifecycleOverride.NONE,
+        help_text="Manual CLOSED or CANCELLED override independent of editorial status.",
+    )
+    lifecycle_reason = models.CharField(max_length=500, blank=True, default="")
+    closed_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
     published_at = models.DateTimeField(null=True, blank=True)
     archived_at = models.DateTimeField(null=True, blank=True)
     duplicated_from = models.ForeignKey(
@@ -291,7 +333,7 @@ class Vacancy(models.Model):
 
 
 class VacancyRevision(models.Model):
-    """Append-only immutable history of material Vacancy edits and lifecycle events."""
+    """Append-only immutable history of material Vacancy edits, deadline amendments and lifecycle events."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     vacancy = models.ForeignKey(
@@ -313,6 +355,7 @@ class VacancyRevision(models.Model):
         max_length=16,
         choices=VacancyStatus.choices,
     )
+    reason = models.CharField(max_length=500, blank=True, default="")
     changed_fields = models.JSONField(default=list, blank=True)
     snapshot = models.JSONField(default=dict, blank=True)
     actor = models.ForeignKey(

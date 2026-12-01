@@ -92,6 +92,8 @@ interface FormState {
   application_timezone: string;
   opens_at: string;
   closes_at: string;
+  scheduled_publish_at: string;
+  amendment_reason: string;
 }
 
 function toDatetimeLocal(iso: string | null): string {
@@ -167,6 +169,8 @@ function formFromVacancy(v: VacancyRecord): FormState {
     application_timezone: v.application_timezone ?? "",
     opens_at: toDatetimeLocal(v.opens_at),
     closes_at: toDatetimeLocal(v.closes_at),
+    scheduled_publish_at: toDatetimeLocal(v.scheduled_publish_at ?? null),
+    amendment_reason: "",
   };
 }
 
@@ -202,6 +206,8 @@ const EMPTY_FORM: FormState = {
   application_timezone: "",
   opens_at: "",
   closes_at: "",
+  scheduled_publish_at: "",
+  amendment_reason: "",
 };
 
 export function SiteJobVacancyEditor({
@@ -223,6 +229,8 @@ export function SiteJobVacancyEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pendingReasonAction, setPendingReasonAction] = useState<"close" | "cancel" | null>(null);
+  const [actionReason, setActionReason] = useState("");
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -330,6 +338,8 @@ export function SiteJobVacancyEditor({
       application_timezone: form.application_timezone.trim(),
       opens_at: toIsoOrNull(form.opens_at),
       closes_at: toIsoOrNull(form.closes_at),
+      scheduled_publish_at: toIsoOrNull(form.scheduled_publish_at),
+      ...(form.amendment_reason.trim() ? { amendment_reason: form.amendment_reason.trim() } : {}),
     };
 
     if (mode === "create") {
@@ -377,13 +387,14 @@ export function SiteJobVacancyEditor({
   }
 
   async function onTransition(
-    action: "publish" | "unpublish" | "close" | "cancel" | "archive" | "restore",
+    action: "publish" | "unpublish" | "close" | "cancel" | "reopen" | "archive" | "restore",
+    reason?: string,
   ) {
     if (!vacancyId || !etag) return;
     setSaving(true);
     setError(null);
     setNotice(null);
-    const result = await transitionSiteVacancy(site.id, vacancyId, action, etag);
+    const result = await transitionSiteVacancy(site.id, vacancyId, action, etag, reason);
     setSaving(false);
     if (!result.ok) {
       setError(result.error);
@@ -392,6 +403,8 @@ export function SiteJobVacancyEditor({
     setVacancy(result.data.data);
     setEtag(result.data.etag);
     setForm(formFromVacancy(result.data.data));
+    setPendingReasonAction(null);
+    setActionReason("");
     setNotice(`Vacancy ${action} action completed.`);
     const hist = await getSiteVacancyHistory(site.id, vacancyId);
     if (hist.ok) setHistory(hist.data);
@@ -427,97 +440,177 @@ export function SiteJobVacancyEditor({
       {notice ? <Alert severity="success">{notice}</Alert> : null}
 
       {vacancy ? (
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-          <Chip
-            label={`Status: ${vacancy.status}`}
-            color={
-              vacancy.status === "PUBLISHED"
-                ? "success"
-                : vacancy.status === "CANCELLED"
-                  ? "error"
-                  : "default"
-            }
-          />
-          {vacancy.application_state ? (
-            <Chip label={`Window: ${vacancy.application_state}`} variant="outlined" size="small" />
-          ) : null}
-          <Chip label={`Version: v${vacancy.version}`} variant="outlined" />
-          <Chip label={`ID: ${vacancy.id}`} variant="outlined" size="small" />
-          <Box sx={{ flexGrow: 1 }} />
-          <Button
-            component={Link}
-            href={jobNoticesAdminHref(site.id, `/${vacancy.id}/preview`)}
-            variant="outlined"
-            size="small"
-          >
-            Preview
-          </Button>
-          <Button variant="outlined" size="small" disabled={saving} onClick={() => void onDuplicate()}>
-            Duplicate as draft
-          </Button>
-          {vacancy.status === "DRAFT" || vacancy.status === "CLOSED" ? (
+        <Stack spacing={1.5}>
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Chip
+              label={`Editorial: ${vacancy.editorial_status ?? vacancy.status}`}
+              color={
+                (vacancy.editorial_status ?? vacancy.status) === "PUBLISHED"
+                  ? "success"
+                  : (vacancy.editorial_status ?? vacancy.status) === "ARCHIVED"
+                    ? "warning"
+                    : "default"
+              }
+            />
+            {vacancy.application_status ?? vacancy.application_state ? (
+              <Chip
+                label={`Application: ${vacancy.application_status ?? vacancy.application_state}`}
+                color={
+                  (vacancy.application_status ?? vacancy.application_state) === "OPEN"
+                    ? "success"
+                    : (vacancy.application_status ?? vacancy.application_state) === "CANCELLED"
+                      ? "error"
+                      : (vacancy.application_status ?? vacancy.application_state) === "CLOSED"
+                        ? "warning"
+                        : "info"
+                }
+                variant="outlined"
+              />
+            ) : null}
+            <Chip label={`Version: v${vacancy.version}`} variant="outlined" />
+            <Chip label={`ID: ${vacancy.id}`} variant="outlined" size="small" />
+            <Box sx={{ flexGrow: 1 }} />
             <Button
-              variant="contained"
-              color="success"
+              component={Link}
+              href={jobNoticesAdminHref(site.id, `/${vacancy.id}/preview`)}
+              variant="outlined"
               size="small"
-              disabled={saving}
-              onClick={() => void onTransition("publish")}
             >
-              Publish
+              Preview
             </Button>
-          ) : null}
-          {vacancy.status === "PUBLISHED" ? (
-            <>
+            <Button variant="outlined" size="small" disabled={saving} onClick={() => void onDuplicate()}>
+              Duplicate as draft
+            </Button>
+            {(vacancy.editorial_status ?? vacancy.status) === "DRAFT" ? (
+              <Button
+                variant="contained"
+                color="success"
+                size="small"
+                disabled={saving}
+                onClick={() => void onTransition("publish")}
+              >
+                Publish
+              </Button>
+            ) : null}
+            {(vacancy.editorial_status ?? vacancy.status) === "PUBLISHED" ? (
+              <>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  disabled={saving}
+                  onClick={() => void onTransition("unpublish")}
+                >
+                  Unpublish
+                </Button>
+                {!vacancy.lifecycle_override ? (
+                  <Button
+                    variant="outlined"
+                    color="info"
+                    size="small"
+                    disabled={saving}
+                    onClick={() => {
+                      setPendingReasonAction("close");
+                      setActionReason("");
+                    }}
+                  >
+                    Close applications
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outlined"
+                    color="success"
+                    size="small"
+                    disabled={saving}
+                    onClick={() => void onTransition("reopen", "Reopened by Site Administrator")}
+                  >
+                    Reopen
+                  </Button>
+                )}
+              </>
+            ) : null}
+            {(vacancy.editorial_status ?? vacancy.status) !== "ARCHIVED" &&
+            vacancy.lifecycle_override !== "CANCELLED" ? (
+              <Button
+                variant="outlined"
+                color="error"
+                size="small"
+                disabled={saving}
+                onClick={() => {
+                  setPendingReasonAction("cancel");
+                  setActionReason("");
+                }}
+              >
+                Cancel vacancy
+              </Button>
+            ) : null}
+            {(vacancy.editorial_status ?? vacancy.status) !== "ARCHIVED" ? (
+              <Button
+                variant="outlined"
+                color="warning"
+                size="small"
+                disabled={saving}
+                onClick={() => void onTransition("archive")}
+              >
+                Archive
+              </Button>
+            ) : (
               <Button
                 variant="outlined"
                 size="small"
                 disabled={saving}
-                onClick={() => void onTransition("unpublish")}
+                onClick={() => void onTransition("restore")}
               >
-                Unpublish
+                Restore to draft
               </Button>
-              <Button
-                variant="outlined"
-                color="info"
-                size="small"
-                disabled={saving}
-                onClick={() => void onTransition("close")}
-              >
-                Mark closed
-              </Button>
-            </>
+            )}
+          </Stack>
+
+          {pendingReasonAction ? (
+            <Paper variant="outlined" sx={{ p: 2 }} data-testid="vacancy-lifecycle-reason-panel">
+              <Stack spacing={1.5}>
+                <Typography variant="subtitle2">
+                  {pendingReasonAction === "close"
+                    ? "Close applications early (audit reason required)"
+                    : "Cancel vacancy (audit reason required)"}
+                </Typography>
+                <TextField
+                  label="Audit reason"
+                  required
+                  value={actionReason}
+                  onChange={(e) => setActionReason(e.target.value)}
+                  placeholder={
+                    pendingReasonAction === "close"
+                      ? "e.g. Position filled prior to scheduled deadline"
+                      : "e.g. Position cancelled due to departmental budget revision"
+                  }
+                  size="small"
+                  fullWidth
+                />
+                <Stack direction="row" spacing={1}>
+                  <Button
+                    variant="contained"
+                    color={pendingReasonAction === "cancel" ? "error" : "primary"}
+                    size="small"
+                    disabled={saving || !actionReason.trim()}
+                    onClick={() => void onTransition(pendingReasonAction, actionReason)}
+                  >
+                    Confirm {pendingReasonAction}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    disabled={saving}
+                    onClick={() => {
+                      setPendingReasonAction(null);
+                      setActionReason("");
+                    }}
+                  >
+                    Dismiss
+                  </Button>
+                </Stack>
+              </Stack>
+            </Paper>
           ) : null}
-          {vacancy.status !== "ARCHIVED" && vacancy.status !== "CANCELLED" ? (
-            <Button
-              variant="outlined"
-              color="error"
-              size="small"
-              disabled={saving}
-              onClick={() => void onTransition("cancel")}
-            >
-              Cancel vacancy
-            </Button>
-          ) : null}
-          {vacancy.status !== "ARCHIVED" ? (
-            <Button
-              variant="outlined"
-              color="warning"
-              size="small"
-              disabled={saving}
-              onClick={() => void onTransition("archive")}
-            >
-              Archive
-            </Button>
-          ) : (
-            <Button
-              variant="outlined"
-              size="small"
-              disabled={saving}
-              onClick={() => void onTransition("restore")}
-            >
-              Restore to draft
-            </Button>
-          )}
         </Stack>
       ) : null}
 
@@ -957,6 +1050,36 @@ export function SiteJobVacancyEditor({
               />
             </Stack>
 
+            <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+              <TextField
+                label="Scheduled publish at (optional)"
+                type="datetime-local"
+                InputLabelProps={{ shrink: true }}
+                value={form.scheduled_publish_at}
+                onChange={(e) => setForm({ ...form, scheduled_publish_at: e.target.value })}
+                error={Boolean(fieldErrors.scheduled_publish_at)}
+                helperText={
+                  fieldErrors.scheduled_publish_at ??
+                  "Optional future visibility instant for a published notice."
+                }
+                fullWidth
+              />
+              {mode === "edit" && vacancy?.published_at ? (
+                <TextField
+                  label="Deadline amendment reason (optional)"
+                  placeholder="e.g. Extended deadline by 7 days due to holiday"
+                  value={form.amendment_reason}
+                  onChange={(e) => setForm({ ...form, amendment_reason: e.target.value })}
+                  helperText={
+                    vacancy.original_closes_at_display
+                      ? `Original published deadline: ${vacancy.original_closes_at_display} (${vacancy.deadline_amended_count ?? 0} amendments)`
+                      : "Recorded in immutable audit history when closing deadline changes."
+                  }
+                  fullWidth
+                />
+              ) : null}
+            </Stack>
+
             <Divider />
 
             <TextField
@@ -1035,6 +1158,7 @@ export function SiteJobVacancyEditor({
                 <TableCell>Version</TableCell>
                 <TableCell>Event</TableCell>
                 <TableCell>Status</TableCell>
+                <TableCell>Reason</TableCell>
                 <TableCell>Changed fields</TableCell>
                 <TableCell>Actor</TableCell>
                 <TableCell>Recorded at</TableCell>
@@ -1046,6 +1170,7 @@ export function SiteJobVacancyEditor({
                   <TableCell>v{rev.version}</TableCell>
                   <TableCell>{rev.event_type}</TableCell>
                   <TableCell>{rev.status}</TableCell>
+                  <TableCell>{rev.reason || "—"}</TableCell>
                   <TableCell>{rev.changed_fields.join(", ") || "—"}</TableCell>
                   <TableCell>{rev.actor_email ?? rev.actor ?? "System"}</TableCell>
                   <TableCell>{rev.created_at ?? "—"}</TableCell>
