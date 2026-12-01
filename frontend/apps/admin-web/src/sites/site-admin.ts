@@ -10,12 +10,12 @@
 export const CENTRAL_MODULE_PERMISSION = "platform.sites.manage_registry";
 
 export interface SiteSection {
-  key: "header" | "footer" | "appearance" | "dashboard" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "course-catalog" | "menus" | "media" | "users";
+  key: "header" | "footer" | "appearance" | "dashboard" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "course-catalog" | "job-notices" | "menus" | "media" | "users";
   label: string;
-  segment: "header" | "footer" | "appearance" | "" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "course-catalog" | "menus" | "media" | "users";
-  module: "PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "COURSE_CATALOG" | "MENUS" | "MEDIA" | "VISUAL_BUILDER" | null;
+  segment: "header" | "footer" | "appearance" | "" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "course-catalog" | "job-notices" | "menus" | "media" | "users";
+  module: "PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "COURSE_CATALOG" | "JOB_NOTICE_BOARD" | "MENUS" | "MEDIA" | "VISUAL_BUILDER" | null;
   /** Any one enabled module satisfies the gate; used when two modules qualify. */
-  modules?: readonly ("PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "COURSE_CATALOG" | "MENUS" | "MEDIA" | "VISUAL_BUILDER")[];
+  modules?: readonly ("PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "COURSE_CATALOG" | "JOB_NOTICE_BOARD" | "MENUS" | "MEDIA" | "VISUAL_BUILDER")[];
   permissions: readonly string[];
 }
 
@@ -73,6 +73,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   { key: "events", label: "Events", segment: "events", module: "EVENTS", permissions: ["sites.update"] },
   { key: "staff-directory", label: "Staff Directory", segment: "staff-directory", module: "STAFF_DIRECTORY", permissions: ["sites.update"] },
   { key: "course-catalog", label: "Course Catalog", segment: "course-catalog", module: "COURSE_CATALOG", permissions: ["sites.update"] },
+  { key: "job-notices", label: "Job Notices", segment: "job-notices", module: "JOB_NOTICE_BOARD", permissions: ["sites.update"] },
   { key: "media", label: "Media", segment: "media", module: "MEDIA", permissions: ["content.media.view"] },
   {
     key: "users",
@@ -171,6 +172,21 @@ export function courseCatalogAdminHref(
   suffix: "" | "/courses" | "/settings" = "",
 ): string {
   return `${siteAdminHref(siteId, "course-catalog")}${suffix}`;
+}
+
+/** In-section Job Notices links: All Vacancies, Add Vacancy, Categories, Settings. */
+export const JOB_NOTICE_NAV_ITEMS = [
+  { key: "all", label: "All Vacancies", suffix: "" },
+  { key: "new", label: "Add Vacancy", suffix: "/new" },
+  { key: "categories", label: "Categories", suffix: "/categories" },
+  { key: "settings", label: "Settings", suffix: "/settings" },
+] as const;
+
+export function jobNoticesAdminHref(
+  siteId: number,
+  suffix: "" | "/new" | "/categories" | "/settings" = "",
+): string {
+  return `${siteAdminHref(siteId, "job-notices")}${suffix}`;
 }
 
 /** Preserve only a section, never another Site's object ID, query or draft. */

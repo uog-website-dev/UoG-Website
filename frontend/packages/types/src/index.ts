@@ -558,6 +558,7 @@ export * from "./header";
 export * from "./events";
 export * from "./staff-directory";
 export * from "./staff-profile";
+export * from "./job-notices";
 export * from "./event-record";
 export * from "./event-session";
 export * from "./event-person";

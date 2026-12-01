@@ -36,7 +36,7 @@ class WidgetQuery(StrictFields, serializers.Serializer):
     source = serializers.ChoiceField(
         choices=(
             "identity", "posts", "pages", "taxonomy", "menu", "breadcrumbs",
-            "documents", "events", "staff", "leadership",
+            "documents", "events", "staff", "leadership", "jobs",
         ),
     )
     page_id = serializers.UUIDField(required=False)
@@ -208,6 +208,14 @@ def widget_data(site, parameters):
             return leadership_widget_results(site, parameters)
         except DjangoValidationError as error:
             raise serializers.ValidationError(getattr(error, "message_dict", error.messages)) from error
+    if source == "jobs":
+        from apps.sites.jobs import JOB_NOTICE_BOARD_MODULE_CODE
+
+        if not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
+            raise NotFound()
+        if parameters.get("tag"):
+            raise serializers.ValidationError({"tag": ["Job Notice Board widgets do not support tag filters."]})
+        return {"site": site.pk, "source": source, "results": []}
     if not module_is_available(site.pk, "POSTS"):
         raise NotFound()
     from ..selectors.posts import published_posts

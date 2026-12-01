@@ -35,9 +35,22 @@ from ..staff import (
     save_staff_directory_settings,staff_directory_settings_etag,StaffDirectorySettingsConflict,
     StaffDirectorySettingsPreconditionRequired,require_staff_directory_module,
 )
+from .jobs import (
+    JobNoticeSettingsSerializer,
+    JobNoticeSettingsEnvelopeSerializer,
+    job_notice_settings_envelope,
+)
+from ..jobs import (
+    save_job_notice_settings,
+    job_notice_settings_etag,
+    JobNoticeSettingsConflict,
+    JobNoticeSettingsPreconditionRequired,
+    require_job_notice_module,
+)
 from ..models import SiteFooter, SiteHeader
 from ..models.event_settings import SiteEventSettings
 from ..models.staff_directory_settings import SiteStaffDirectorySettings
+from ..models.job_notice_settings import SiteJobNoticeSettings
 from .course_catalog import (
     CourseCatalogSettingsSerializer,
     CourseCatalogSettingsEnvelopeSerializer,
@@ -91,6 +104,7 @@ class SiteViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, Administrati
         "header_publish":"sites.update","header_restore_previous":"sites.update",
         "event_settings":"sites.update",
         "staff_directory_settings":"sites.update",
+        "job_notice_settings":"sites.update",
         "course_catalog_settings":"sites.update",
     }
     queryset = Site.objects.select_related("organization_unit", "template").prefetch_related(
@@ -275,6 +289,55 @@ class SiteViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, Administrati
                 except StaffDirectorySettingsConflict:raise PreconditionFailed()
             else:row=SiteStaffDirectorySettings.objects.filter(site=site).first()
             return Response(staff_directory_settings_envelope(site,row),headers={"ETag":staff_directory_settings_etag(site.pk,row),"Cache-Control":"private, no-store"})
+
+    @extend_schema(
+        methods=["GET"],
+        responses=JobNoticeSettingsEnvelopeSerializer,
+        description=(
+            "Read Site-owned Job Notice Board settings and resolved Organization subtree scope. "
+            "Requires sites.update and an enabled JOB_NOTICE_BOARD module. University Main aggregation "
+            "is strictly read-only for child-Site vacancies."
+        ),
+    )
+    @extend_schema(
+        methods=["PATCH"],
+        parameters=[IF_MATCH],
+        request=JobNoticeSettingsSerializer,
+        responses=JobNoticeSettingsEnvelopeSerializer,
+        description=(
+            "Update this Site's Job Notice Board settings using the exact strong ETag. "
+            "Disabled JOB_NOTICE_BOARD blocks writes without deleting retained settings. "
+            "Unauthorized attempts return 403 and are audited."
+        ),
+    )
+    @action(detail=True, methods=["get", "patch"], url_path="job-notice-settings")
+    def job_notice_settings(self, request, pk=None):
+        site = self.get_object()
+        with translate_domain_errors():
+            require_job_notice_module(site, user=request.user, request=request)
+            if request.method == "PATCH":
+                serializer = JobNoticeSettingsSerializer(data=request.data)
+                serializer.is_valid(raise_exception=True)
+                try:
+                    row = save_job_notice_settings(
+                        site.pk,
+                        serializer.validated_data,
+                        actor=request.user,
+                        expected=request.headers.get("If-Match"),
+                    )
+                except JobNoticeSettingsPreconditionRequired:
+                    raise PreconditionRequired()
+                except JobNoticeSettingsConflict:
+                    raise PreconditionFailed()
+            else:
+                row = SiteJobNoticeSettings.objects.filter(site=site).first()
+            return Response(
+                job_notice_settings_envelope(site, row),
+                headers={
+                    "ETag": job_notice_settings_etag(site.pk, row),
+                    "Cache-Control": "private, no-store",
+                },
+            )
 
     @extend_schema(methods=["GET"], responses=CourseCatalogSettingsEnvelopeSerializer, description="Read Site-owned Course Catalog settings and resolved Organization scope.")
     @extend_schema(methods=["PATCH"], parameters=[IF_MATCH], request=CourseCatalogSettingsSerializer, responses=CourseCatalogSettingsEnvelopeSerializer, description="Update Course Catalog settings using the exact strong ETag.")

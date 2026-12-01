@@ -25,6 +25,7 @@ import ViewQuiltIcon from "@mui/icons-material/ViewQuilt";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import MenuBookIcon from "@mui/icons-material/MenuBook";
+import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
 import type { SvgIconComponent } from "@mui/icons-material";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -72,6 +73,7 @@ const SITE_SECTION_ICONS: Record<SiteSection["key"], SvgIconComponent> = {
   events: EventOutlinedIcon,
   "staff-directory": GroupIcon,
   "course-catalog": MenuBookIcon,
+  "job-notices": WorkOutlineIcon,
   menus: AccountTreeIcon,
   media: ArticleIcon,
   users: GroupIcon,
@@ -91,6 +93,7 @@ const SITE_SECTION_DESCRIPTIONS: Record<SiteSection["key"], string> = {
   events: "Site events, registration defaults and categories",
   "staff-directory": "Site staff profiles and public directory",
   "course-catalog": "Academic programs and course catalog",
+  "job-notices": "Vacancies, categories and job board settings",
   menus: "Header and footer navigation",
   media: "Private Site media library",
   users: "Site members and roles",
