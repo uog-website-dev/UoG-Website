@@ -19,6 +19,7 @@ import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import {
+  VACANCY_APPLICATION_MODES,
   VACANCY_EMPLOYMENT_CATEGORIES,
   VACANCY_EMPLOYMENT_TYPES,
   VACANCY_EXPERIENCE_LEVELS,
@@ -27,6 +28,7 @@ import {
   VACANCY_WORKPLACE_MODES,
 } from "@uog/types";
 import type {
+  VacancyApplicationMode,
   VacancyCategoryRecord,
   VacancyEmploymentCategory,
   VacancyEmploymentType,
@@ -82,6 +84,12 @@ interface FormState {
   salary_currency: string;
   salary_period: VacancySalaryPeriod;
   salary_note: string;
+  application_mode: VacancyApplicationMode;
+  application_instructions: string;
+  application_contact: string;
+  external_apply_url: string;
+  external_apply_label: string;
+  application_timezone: string;
   opens_at: string;
   closes_at: string;
 }
@@ -106,6 +114,18 @@ function optionalInt(raw: string): number | null {
   if (!trimmed) return null;
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) ? parsed : -1;
+}
+
+function previewDomainForUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    return parsed.hostname || null;
+  } catch {
+    return null;
+  }
 }
 
 function formFromVacancy(v: VacancyRecord): FormState {
@@ -139,6 +159,12 @@ function formFromVacancy(v: VacancyRecord): FormState {
     salary_currency: v.salary_currency || "ETB",
     salary_period: v.salary_period || "MONTHLY",
     salary_note: v.salary_note ?? "",
+    application_mode: v.application_mode ?? "INSTRUCTIONS_ONLY",
+    application_instructions: v.application_instructions ?? "",
+    application_contact: v.application_contact ?? "",
+    external_apply_url: v.external_apply_url ?? "",
+    external_apply_label: v.external_apply_label ?? "",
+    application_timezone: v.application_timezone ?? "",
     opens_at: toDatetimeLocal(v.opens_at),
     closes_at: toDatetimeLocal(v.closes_at),
   };
@@ -168,6 +194,12 @@ const EMPTY_FORM: FormState = {
   salary_currency: "ETB",
   salary_period: "MONTHLY",
   salary_note: "",
+  application_mode: "INSTRUCTIONS_ONLY",
+  application_instructions: "",
+  application_contact: "",
+  external_apply_url: "",
+  external_apply_label: "",
+  application_timezone: "",
   opens_at: "",
   closes_at: "",
 };
@@ -246,6 +278,16 @@ export function SiteJobVacancyEditor({
     }));
   }
 
+  function onApplicationModeChange(nextMode: VacancyApplicationMode) {
+    setForm((prev) => ({
+      ...prev,
+      application_mode: nextMode,
+      ...(nextMode === "INSTRUCTIONS_ONLY"
+        ? { external_apply_url: "", external_apply_label: "" }
+        : {}),
+    }));
+  }
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setSaving(true);
@@ -254,6 +296,8 @@ export function SiteJobVacancyEditor({
 
     const parsedOrg = form.organization ? Number(form.organization) : undefined;
     const parsedPositions = Number(form.positions_count);
+    const usesExternalLink =
+      form.application_mode === "EXTERNAL_LINK_ONLY" || form.application_mode === "BOTH";
     const payload = {
       reference_number: form.reference_number,
       title: form.title,
@@ -278,6 +322,12 @@ export function SiteJobVacancyEditor({
       salary_currency: form.salary_currency.trim() || "ETB",
       salary_period: form.salary_period,
       salary_note: form.salary_note,
+      application_mode: form.application_mode,
+      application_instructions: form.application_instructions,
+      application_contact: form.application_contact,
+      external_apply_url: usesExternalLink ? form.external_apply_url.trim() : "",
+      external_apply_label: usesExternalLink ? form.external_apply_label.trim() : "",
+      application_timezone: form.application_timezone.trim(),
       opens_at: toIsoOrNull(form.opens_at),
       closes_at: toIsoOrNull(form.closes_at),
     };
@@ -326,7 +376,9 @@ export function SiteJobVacancyEditor({
     router.push(jobNoticesAdminHref(site.id, `/${result.data.data.id}/edit`));
   }
 
-  async function onTransition(action: "publish" | "unpublish" | "archive" | "restore") {
+  async function onTransition(
+    action: "publish" | "unpublish" | "close" | "cancel" | "archive" | "restore",
+  ) {
     if (!vacancyId || !etag) return;
     setSaving(true);
     setError(null);
@@ -351,6 +403,9 @@ export function SiteJobVacancyEditor({
   const selectableCategories = siteCategories.filter(
     (cat) => cat.is_active || existingCategoryIds.has(cat.id),
   );
+  const usesExternalLink =
+    form.application_mode === "EXTERNAL_LINK_ONLY" || form.application_mode === "BOTH";
+  const detectedDomain = usesExternalLink ? previewDomainForUrl(form.external_apply_url) : null;
 
   return (
     <Stack spacing={3}>
@@ -360,7 +415,7 @@ export function SiteJobVacancyEditor({
             ? "Add Vacancy"
             : `Edit Vacancy${vacancy ? ` — ${vacancy.reference_number}` : ""}`
         }
-        description={`Maintain structured vacancy notices owned by ${site.name}. Rich text is sanitized server-side.`}
+        description={`Publish structured vacancy notices, instructions, deadlines, and optional external apply links for ${site.name}. This platform never collects CVs or applicant records.`}
       />
 
       {errorMessage ? (
@@ -375,8 +430,17 @@ export function SiteJobVacancyEditor({
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
           <Chip
             label={`Status: ${vacancy.status}`}
-            color={vacancy.status === "PUBLISHED" ? "success" : "default"}
+            color={
+              vacancy.status === "PUBLISHED"
+                ? "success"
+                : vacancy.status === "CANCELLED"
+                  ? "error"
+                  : "default"
+            }
           />
+          {vacancy.application_state ? (
+            <Chip label={`Window: ${vacancy.application_state}`} variant="outlined" size="small" />
+          ) : null}
           <Chip label={`Version: v${vacancy.version}`} variant="outlined" />
           <Chip label={`ID: ${vacancy.id}`} variant="outlined" size="small" />
           <Box sx={{ flexGrow: 1 }} />
@@ -391,7 +455,7 @@ export function SiteJobVacancyEditor({
           <Button variant="outlined" size="small" disabled={saving} onClick={() => void onDuplicate()}>
             Duplicate as draft
           </Button>
-          {vacancy.status === "DRAFT" ? (
+          {vacancy.status === "DRAFT" || vacancy.status === "CLOSED" ? (
             <Button
               variant="contained"
               color="success"
@@ -403,13 +467,35 @@ export function SiteJobVacancyEditor({
             </Button>
           ) : null}
           {vacancy.status === "PUBLISHED" ? (
+            <>
+              <Button
+                variant="outlined"
+                size="small"
+                disabled={saving}
+                onClick={() => void onTransition("unpublish")}
+              >
+                Unpublish
+              </Button>
+              <Button
+                variant="outlined"
+                color="info"
+                size="small"
+                disabled={saving}
+                onClick={() => void onTransition("close")}
+              >
+                Mark closed
+              </Button>
+            </>
+          ) : null}
+          {vacancy.status !== "ARCHIVED" && vacancy.status !== "CANCELLED" ? (
             <Button
               variant="outlined"
+              color="error"
               size="small"
               disabled={saving}
-              onClick={() => void onTransition("unpublish")}
+              onClick={() => void onTransition("cancel")}
             >
-              Unpublish
+              Cancel vacancy
             </Button>
           ) : null}
           {vacancy.status !== "ARCHIVED" ? (
@@ -734,6 +820,113 @@ export function SiteJobVacancyEditor({
             ) : null}
 
             <Divider />
+            <Typography variant="subtitle2">
+              Application Instructions, External Link &amp; Deadlines
+            </Typography>
+            <Alert severity="info">
+              This platform publishes notices only and never collects applications, CVs, or applicant
+              data. Configure office instructions, an external HTTPS apply link, or both.
+            </Alert>
+
+            <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+              <TextField
+                select
+                label="Application mode"
+                value={form.application_mode}
+                onChange={(e) =>
+                  onApplicationModeChange(e.target.value as VacancyApplicationMode)
+                }
+                error={Boolean(fieldErrors.application_mode)}
+                helperText={
+                  fieldErrors.application_mode ??
+                  "Vacancies without an external URL never show an Apply button."
+                }
+                fullWidth
+              >
+                {VACANCY_APPLICATION_MODES.map((item) => (
+                  <MenuItem key={item.value} value={item.value}>
+                    {item.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                label="Timezone override (optional)"
+                placeholder="Blank inherits Site timezone (e.g. Africa/Addis_Ababa)"
+                value={form.application_timezone}
+                onChange={(e) => setForm({ ...form, application_timezone: e.target.value })}
+                error={Boolean(fieldErrors.application_timezone)}
+                helperText={
+                  fieldErrors.application_timezone ??
+                  (vacancy?.effective_timezone
+                    ? `Effective timezone: ${vacancy.effective_timezone}`
+                    : "Leave blank to inherit the Site Job Notice Board timezone.")
+                }
+                fullWidth
+              />
+            </Stack>
+
+            {usesExternalLink ? (
+              <Stack spacing={2}>
+                <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+                  <TextField
+                    label="External apply URL (HTTPS)"
+                    required
+                    placeholder="https://careers.uog.edu.et/apply/123"
+                    value={form.external_apply_url}
+                    onChange={(e) => setForm({ ...form, external_apply_url: e.target.value })}
+                    error={Boolean(fieldErrors.external_apply_url)}
+                    helperText={
+                      fieldErrors.external_apply_url ??
+                      "Must use https:// (unsafe protocols are rejected server-side)."
+                    }
+                    fullWidth
+                  />
+                  <TextField
+                    label="External link label (optional)"
+                    placeholder="Apply on External Website"
+                    value={form.external_apply_label}
+                    onChange={(e) => setForm({ ...form, external_apply_label: e.target.value })}
+                    error={Boolean(fieldErrors.external_apply_label)}
+                    helperText={
+                      fieldErrors.external_apply_label ??
+                      "Public CTA always discloses the destination domain."
+                    }
+                    fullWidth
+                  />
+                </Stack>
+                {detectedDomain ? (
+                  <Typography variant="caption" color="text.secondary">
+                    Destination domain preview: <strong>{detectedDomain}</strong> (opens in a new tab
+                    with safe <code>rel=&quot;noopener noreferrer nofollow&quot;</code>).
+                  </Typography>
+                ) : null}
+              </Stack>
+            ) : null}
+
+            <TextField
+              label="Contact / office instructions"
+              placeholder="e.g. Human Resources Office, Administration Building Room 204, Mon–Fri 08:30–17:00, hr@uog.edu.et"
+              value={form.application_contact}
+              onChange={(e) => setForm({ ...form, application_contact: e.target.value })}
+              error={Boolean(fieldErrors.application_contact)}
+              helperText={fieldErrors.application_contact}
+              fullWidth
+            />
+
+            <TextField
+              label="Application instructions (rich text HTML)"
+              multiline
+              minRows={3}
+              placeholder="<p>Submit your application letter and academic credentials in person or via the official external portal before the closing deadline.</p>"
+              value={form.application_instructions}
+              onChange={(e) => setForm({ ...form, application_instructions: e.target.value })}
+              error={Boolean(fieldErrors.application_instructions)}
+              helperText={
+                fieldErrors.application_instructions ??
+                "Sanitized server-side; retained on the public page after closing for reference."
+              }
+              fullWidth
+            />
 
             <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
               <TextField
@@ -743,20 +936,28 @@ export function SiteJobVacancyEditor({
                 value={form.opens_at}
                 onChange={(e) => setForm({ ...form, opens_at: e.target.value })}
                 error={Boolean(fieldErrors.opens_at)}
-                helperText={fieldErrors.opens_at}
+                helperText={
+                  fieldErrors.opens_at ??
+                  "Optional opening instant; must be strictly before closing deadline."
+                }
                 fullWidth
               />
               <TextField
-                label="Closes at"
+                label="Closes at (deadline)"
                 type="datetime-local"
                 InputLabelProps={{ shrink: true }}
                 value={form.closes_at}
                 onChange={(e) => setForm({ ...form, closes_at: e.target.value })}
                 error={Boolean(fieldErrors.closes_at)}
-                helperText={fieldErrors.closes_at}
+                helperText={
+                  fieldErrors.closes_at ??
+                  "Required before publishing. Inclusive deadline displayed in Site timezone."
+                }
                 fullWidth
               />
             </Stack>
+
+            <Divider />
 
             <TextField
               label="Summary"

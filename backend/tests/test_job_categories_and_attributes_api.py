@@ -44,6 +44,7 @@ def _vacancy_payload(org_id: int, **overrides):
         "salary_currency": "ETB",
         "salary_period": "MONTHLY",
         "salary_note": "University research scale",
+        "closes_at": "2027-12-31T17:00:00Z",
     }
     data.update(overrides)
     return data

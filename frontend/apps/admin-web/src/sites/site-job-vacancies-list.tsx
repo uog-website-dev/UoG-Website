@@ -32,7 +32,9 @@ import { staffErrorMessage } from "@/sites/staff-error";
 
 const PAGE_SIZE = 20;
 
-function statusChipColor(status: VacancyStatus): "default" | "success" | "warning" | "info" {
+function statusChipColor(
+  status: VacancyStatus,
+): "default" | "success" | "warning" | "info" | "error" {
   switch (status) {
     case "PUBLISHED":
       return "success";
@@ -40,6 +42,8 @@ function statusChipColor(status: VacancyStatus): "default" | "success" | "warnin
       return "warning";
     case "CLOSED":
       return "info";
+    case "CANCELLED":
+      return "error";
     default:
       return "default";
   }
@@ -179,6 +183,8 @@ export function SiteJobVacanciesList() {
             <MenuItem value="CURRENT">Current (Excludes Archived)</MenuItem>
             <MenuItem value="DRAFT">Draft</MenuItem>
             <MenuItem value="PUBLISHED">Published</MenuItem>
+            <MenuItem value="CLOSED">Closed</MenuItem>
+            <MenuItem value="CANCELLED">Cancelled</MenuItem>
             <MenuItem value="ARCHIVED">Archived History</MenuItem>
           </TextField>
           <TextField

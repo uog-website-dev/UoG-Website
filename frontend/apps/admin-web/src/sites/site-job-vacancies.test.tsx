@@ -202,10 +202,32 @@ describe("Job Vacancies admin UI", () => {
     expect(screen.getAllByText(/Reference number is required/i).length).toBeGreaterThan(0);
   });
 
-  it("renders sanitized rich text and employment attributes in admin preview", async () => {
+  it("renders sanitized rich text, deadline in Site timezone, and safe external CTA in admin preview", async () => {
     getSiteVacancyPreviewMock.mockResolvedValue({
       ok: true,
-      data: SAMPLE_VACANCY,
+      data: {
+        ...SAMPLE_VACANCY,
+        application_mode: "BOTH",
+        application_instructions: "<p>Bring original transcripts to HR Room 204.</p>",
+        application_contact: "HR Office Room 204",
+        external_apply_url: "https://careers.uog.edu.et/apply/1",
+        external_apply_label: "Apply on External Website",
+        external_apply_domain: "careers.uog.edu.et",
+        effective_timezone: "Africa/Addis_Ababa",
+        closes_at_display: "Dec 31, 2026, 20:00 EAT (Africa/Addis_Ababa)",
+        application_state: "OPEN",
+        is_accepting_applications: true,
+        cta: {
+          type: "EXTERNAL_APPLY",
+          label: "Apply on External Website",
+          apply_enabled: true,
+          is_external: true,
+          external_url: "https://careers.uog.edu.et/apply/1",
+          destination_domain: "careers.uog.edu.et",
+          external_notice: "Applies on external website (careers.uog.edu.et)",
+          rel: "noopener noreferrer nofollow",
+        },
+      },
     });
 
     render(<SiteJobVacancyPreview vacancyId={SAMPLE_VACANCY.id} />);
@@ -217,5 +239,38 @@ describe("Job Vacancies admin UI", () => {
     );
     expect(screen.getByText("Academic")).toBeTruthy();
     expect(screen.getByText(/ETB 20000.00/)).toBeTruthy();
+    expect(screen.getByText(/Dec 31, 2026, 20:00 EAT/)).toBeTruthy();
+    const extLink = screen.getByRole("link", { name: "Apply on External Website" });
+    expect(extLink.getAttribute("href")).toBe("https://careers.uog.edu.et/apply/1");
+    expect(extLink.getAttribute("rel")).toBe("noopener noreferrer nofollow");
+    expect(screen.getByText(/careers\.uog\.edu\.et/)).toBeTruthy();
+  });
+
+  it("never renders an external Apply button in admin preview when mode is instructions-only", async () => {
+    getSiteVacancyPreviewMock.mockResolvedValue({
+      ok: true,
+      data: {
+        ...SAMPLE_VACANCY,
+        application_mode: "INSTRUCTIONS_ONLY",
+        application_instructions: "<p>Apply in person at HR Room 204.</p>",
+        external_apply_url: "",
+        cta: {
+          type: "HOW_TO_APPLY",
+          label: "How to Apply",
+          apply_enabled: false,
+          is_external: false,
+          external_url: null,
+          destination_domain: null,
+          external_notice: null,
+          rel: "noopener noreferrer nofollow",
+        },
+      },
+    });
+
+    render(<SiteJobVacancyPreview vacancyId={SAMPLE_VACANCY.id} />);
+    await waitFor(() => {
+      expect(screen.getByTestId("vacancy-preview-instructions")).toBeTruthy();
+    });
+    expect(screen.queryByRole("link", { name: /Apply/i })).toBeNull();
   });
 });

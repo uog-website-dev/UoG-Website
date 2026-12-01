@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from django.db.models import Q
+from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
 from apps.cms.job_vacancy_domain import require_job_notice_admin
@@ -12,6 +14,7 @@ from apps.sites.jobs import (
     resolve_job_notice_organization_scope,
 )
 from apps.sites.models import Site
+from apps.sites.models.job_notice_settings import JobNoticeArchiveVisibility, SiteJobNoticeSettings
 from apps.sites.selectors.modules import module_is_available
 
 
@@ -39,12 +42,7 @@ def admin_vacancy_only(actor, site: Site, vacancy_id, *, request=None) -> Vacanc
     return vacancy
 
 
-def public_vacancies_for_site(site: Site):
-    """Published, non-archived Vacancies visible on the resolved public Host Site.
-
-    University Main read-only aggregation includes eligible child Sites' published
-    vacancies without altering ownership.
-    """
+def _public_visible_statuses_queryset(site: Site):
     if not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
         return Vacancy.objects.none()
     scope = resolve_job_notice_organization_scope(site)
@@ -52,21 +50,50 @@ def public_vacancies_for_site(site: Site):
     org_ids = list(scope.get("organization_ids") or [])
     if not org_ids:
         return Vacancy.objects.none()
-    return (
-        Vacancy.objects.select_related("site", "organization")
-        .filter(
-            site_id__in=site_ids,
-            organization_id__in=org_ids,
-            status=VacancyStatus.PUBLISHED,
-        )
+    return Vacancy.objects.select_related("site", "organization").filter(
+        site_id__in=site_ids,
+        organization_id__in=org_ids,
     )
 
 
+def public_vacancies_for_site(site: Site, *, include_closed_history: bool = False):
+    """Vacancies visible on the resolved public Host Site.
+
+    - Drafts and ARCHIVED vacancies are NEVER publicly visible.
+    - Published vacancies (including past-deadline) and previously published CLOSED/CANCELLED
+      vacancies retain public detail access for history/instructions (AC07).
+    - On the public board listing (include_closed_history=False), SiteJobNoticeSettings.archive_visibility
+      governs whether closed/cancelled/past-deadline notices are listed or hidden.
+    """
+    base = _public_visible_statuses_queryset(site)
+    public_history_filter = Q(status=VacancyStatus.PUBLISHED) | (
+        Q(status__in=[VacancyStatus.CLOSED, VacancyStatus.CANCELLED])
+        & Q(published_at__isnull=False)
+    )
+    qs = base.filter(public_history_filter)
+    if include_closed_history:
+        return qs
+
+    visibility = (
+        SiteJobNoticeSettings.objects.filter(site_id=site.pk)
+        .values_list("archive_visibility", flat=True)
+        .first()
+        or JobNoticeArchiveVisibility.SHOW_CLOSED
+    )
+    if visibility == JobNoticeArchiveVisibility.HIDE_CLOSED:
+        now = timezone.now()
+        qs = qs.filter(status=VacancyStatus.PUBLISHED).filter(
+            Q(closes_at__isnull=True) | Q(closes_at__gte=now)
+        )
+    return qs
+
+
 def public_vacancy_by_slug(request, slug: str) -> Vacancy:
+    """Resolve a public vacancy detail page by slug, retaining instructions/history after closing (AC07)."""
     site = getattr(request, "site", None)
     if site is None or not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
         raise NotFound("Job Notice Board is not available for this Site.")
-    vacancy = public_vacancies_for_site(site).filter(slug=slug).first()
+    vacancy = public_vacancies_for_site(site, include_closed_history=True).filter(slug=slug).first()
     if vacancy is None:
         raise NotFound("Vacancy was not found.")
     return vacancy

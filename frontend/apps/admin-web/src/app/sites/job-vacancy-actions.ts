@@ -2,6 +2,7 @@
 
 import { createApiClient } from "@uog/api-client";
 import type {
+  VacancyApplicationMode,
   VacancyCategoryRecord,
   VacancyEmploymentCategory,
   VacancyEmploymentType,
@@ -33,6 +34,7 @@ export interface VacancyListQuery {
   employmentCategory?: VacancyEmploymentCategory | "";
   employmentType?: VacancyEmploymentType | "";
   workplaceMode?: VacancyWorkplaceMode | "";
+  applicationMode?: VacancyApplicationMode | "";
   ordering?: string;
   page?: number;
   pageSize?: number;
@@ -185,6 +187,7 @@ export async function listSiteVacancies(
     if (query.employmentCategory) params.set("employment_category", query.employmentCategory);
     if (query.employmentType) params.set("employment_type", query.employmentType);
     if (query.workplaceMode) params.set("workplace_mode", query.workplaceMode);
+    if (query.applicationMode) params.set("application_mode", query.applicationMode);
     if (query.ordering) params.set("ordering", query.ordering);
     if (query.page && query.page > 1) params.set("page", String(query.page));
     if (query.pageSize) params.set("page_size", String(query.pageSize));
@@ -275,7 +278,7 @@ export async function duplicateSiteVacancy(
 export async function transitionSiteVacancy(
   site: number,
   vacancyId: string,
-  action: "publish" | "unpublish" | "archive" | "restore",
+  action: "publish" | "unpublish" | "close" | "cancel" | "archive" | "restore",
   etag: string,
 ): Promise<ActionResult<{ data: VacancyRecord; etag: string | null }>> {
   try {
