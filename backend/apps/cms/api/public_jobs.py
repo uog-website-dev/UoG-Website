@@ -1,4 +1,8 @@
-"""Host-resolved public Job Notice Board routes enforcing module activation, scope, categories and sanitization."""
+"""Host-resolved public Job Notice Board routes enforcing module activation, scope, categories, deadlines and safe external links.
+
+This module publishes read-only vacancy notices and optional external apply links.
+It never exposes application submission, CV upload, or applicant record endpoints.
+"""
 from __future__ import annotations
 
 from uuid import UUID
@@ -15,6 +19,7 @@ from apps.api.models import Category
 from apps.cms.blocks import sanitize_rich_text
 from apps.cms.job_category_domain import public_applicable_vacancy_categories
 from apps.cms.job_vacancy_access import public_vacancies_for_site, public_vacancy_by_slug
+from apps.cms.job_vacancy_domain import evaluate_vacancy_application
 from apps.cms.job_vacancy_models import (
     Vacancy,
     VacancyEmploymentType,
@@ -66,8 +71,22 @@ class PublicVacancyDetailResponse(serializers.Serializer):
     salary_currency = serializers.CharField(allow_null=True)
     salary_period = serializers.CharField(allow_null=True)
     salary_note = serializers.CharField()
+    application_mode = serializers.CharField()
+    application_instructions = serializers.CharField()
+    application_contact = serializers.CharField()
+    external_apply_label = serializers.CharField()
+    external_apply_domain = serializers.CharField(allow_null=True)
+    effective_timezone = serializers.CharField()
     opens_at = serializers.DateTimeField(allow_null=True)
     closes_at = serializers.DateTimeField(allow_null=True)
+    opens_at_local = serializers.CharField(allow_null=True)
+    closes_at_local = serializers.CharField(allow_null=True)
+    opens_at_display = serializers.CharField(allow_null=True)
+    closes_at_display = serializers.CharField(allow_null=True)
+    application_state = serializers.CharField()
+    is_accepting_applications = serializers.BooleanField()
+    cta = serializers.DictField()
+    status = serializers.CharField()
     published_at = serializers.DateTimeField(allow_null=True)
 
 
@@ -93,7 +112,7 @@ def filter_public_vacancies_by_category(qs, category_identifier: str):
         ).distinct()
 
 
-def serialize_public_vacancy(vacancy: Vacancy) -> dict:
+def serialize_public_vacancy(vacancy: Vacancy, *, site_settings=None) -> dict:
     disclosed = vacancy.salary_disclosure != VacancySalaryDisclosure.NOT_DISCLOSED
     cats = [
         {
@@ -106,6 +125,7 @@ def serialize_public_vacancy(vacancy: Vacancy) -> dict:
             "position", "name", "id"
         )
     ]
+    app_eval = evaluate_vacancy_application(vacancy, site_settings=site_settings)
     return {
         "id": str(vacancy.pk),
         "site_code": vacancy.site.code if vacancy.site_id else None,
@@ -132,8 +152,14 @@ def serialize_public_vacancy(vacancy: Vacancy) -> dict:
         "salary_currency": vacancy.salary_currency if disclosed else None,
         "salary_period": vacancy.salary_period if disclosed else None,
         "salary_note": vacancy.salary_note if disclosed else "",
+        "application_mode": vacancy.application_mode,
+        "application_instructions": sanitize_rich_text(vacancy.application_instructions),
+        "application_contact": vacancy.application_contact,
+        "external_apply_label": vacancy.external_apply_label,
         "opens_at": vacancy.opens_at.isoformat() if vacancy.opens_at else None,
         "closes_at": vacancy.closes_at.isoformat() if vacancy.closes_at else None,
+        **app_eval,
+        "status": vacancy.status,
         "published_at": vacancy.published_at.isoformat() if vacancy.published_at else None,
     }
 
@@ -231,7 +257,7 @@ class PublicSiteJobNotices(APIView):
         paginator.max_page_size = 100
         page = paginator.paginate_queryset(qs, request)
         paginated = paginator.get_paginated_response(
-            [serialize_public_vacancy(item) for item in page]
+            [serialize_public_vacancy(item, site_settings=settings_payload) for item in page]
         )
         data = dict(paginated.data)
         data["categories"] = public_applicable_vacancy_categories(site)
@@ -259,4 +285,6 @@ class PublicSiteJobNoticeDetail(APIView):
     )
     def get(self, request, slug: str):
         vacancy = public_vacancy_by_slug(request, slug)
-        return Response(serialize_public_vacancy(vacancy))
+        site = getattr(request, "site", None)
+        settings_payload = public_job_notice_settings_payload(site) if site is not None else None
+        return Response(serialize_public_vacancy(vacancy, site_settings=settings_payload))

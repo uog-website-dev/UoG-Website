@@ -1,8 +1,10 @@
-"""Structured Job Vacancy notices, employment attributes and immutable revision history.
+"""Structured Job Vacancy notices, employment attributes, application config and immutable revision history.
 
 Vacancies are owned by exactly one Site and assigned to an Organization unit
 inside that Site's allowed Organization subtree. Site-scoped categories reuse
 ``apps.api.models.Category`` with ``kind=Category.Kind.JOBS``.
+This platform publishes vacancy notices and optional external apply links only;
+it never collects applications, CVs, or applicant personal data.
 """
 from __future__ import annotations
 
@@ -18,7 +20,14 @@ class VacancyStatus(models.TextChoices):
     DRAFT = "DRAFT", "Draft"
     PUBLISHED = "PUBLISHED", "Published"
     CLOSED = "CLOSED", "Closed"
+    CANCELLED = "CANCELLED", "Cancelled"
     ARCHIVED = "ARCHIVED", "Archived"
+
+
+class VacancyApplicationMode(models.TextChoices):
+    INSTRUCTIONS_ONLY = "INSTRUCTIONS_ONLY", "Instructions only"
+    EXTERNAL_LINK_ONLY = "EXTERNAL_LINK_ONLY", "External link only"
+    BOTH = "BOTH", "Instructions and external link"
 
 
 class VacancyEmploymentCategory(models.TextChoices):
@@ -78,6 +87,8 @@ class VacancyRevisionEvent(models.TextChoices):
     DUPLICATED = "DUPLICATED", "Duplicated"
     PUBLISHED = "PUBLISHED", "Published"
     UNPUBLISHED = "UNPUBLISHED", "Unpublished"
+    CLOSED = "CLOSED", "Closed"
+    CANCELLED = "CANCELLED", "Cancelled"
     ARCHIVED = "ARCHIVED", "Archived"
     RESTORED = "RESTORED", "Restored"
 
@@ -105,6 +116,12 @@ VACANCY_MATERIAL_FIELDS = (
     "salary_currency",
     "salary_period",
     "salary_note",
+    "application_mode",
+    "application_instructions",
+    "application_contact",
+    "external_apply_url",
+    "external_apply_label",
+    "application_timezone",
     "opens_at",
     "closes_at",
     "status",
@@ -183,6 +200,21 @@ class Vacancy(models.Model):
         default=VacancySalaryPeriod.MONTHLY,
     )
     salary_note = models.CharField(max_length=160, blank=True, default="")
+    application_mode = models.CharField(
+        max_length=24,
+        choices=VacancyApplicationMode.choices,
+        default=VacancyApplicationMode.INSTRUCTIONS_ONLY,
+    )
+    application_instructions = models.TextField(blank=True, default="")
+    application_contact = models.CharField(max_length=400, blank=True, default="")
+    external_apply_url = models.CharField(max_length=2048, blank=True, default="")
+    external_apply_label = models.CharField(max_length=120, blank=True, default="")
+    application_timezone = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        help_text="Optional IANA timezone override; blank inherits the Site Job Notice Board timezone.",
+    )
     opens_at = models.DateTimeField(null=True, blank=True)
     closes_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(

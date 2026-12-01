@@ -1,0 +1,77 @@
+{
+  "story_id": "P0-JOB-004",
+  "title": "Configure Application Instructions, External Links and Deadlines",
+  "status": "PASS",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Admin can configure instructions only, link only, or both.",
+      "verification": [
+        "backend/tests/test_job_applications_and_deadlines_api.py::test_application_modes_instructions_external_and_both",
+        "frontend/apps/admin-web/src/sites/site-job-vacancy-editor.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC02",
+      "description": "Unsafe protocols and malformed URLs are rejected server-side.",
+      "verification": [
+        "backend/tests/test_job_applications_and_deadlines_api.py::test_unsafe_protocols_malformed_urls_and_http_policy"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC03",
+      "description": "The public CTA explicitly indicates that application occurs on an external website.",
+      "verification": [
+        "backend/tests/test_job_applications_and_deadlines_api.py::test_application_modes_instructions_external_and_both",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC04",
+      "description": "A vacancy without an external URL never shows an Apply button.",
+      "verification": [
+        "backend/tests/test_job_applications_and_deadlines_api.py::test_application_modes_instructions_external_and_both",
+        "frontend/apps/admin-web/src/sites/site-job-vacancies.test.tsx",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC05",
+      "description": "Deadline timestamps display in configured Site timezone with date and time.",
+      "verification": [
+        "backend/tests/test_job_applications_and_deadlines_api.py::test_timezone_dst_formatting_and_inclusive_deadline_boundary",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC06",
+      "description": "Opening date after closing date is rejected.",
+      "verification": [
+        "backend/tests/test_job_applications_and_deadlines_api.py::test_deadline_validation_opening_after_closing_and_required_on_publish"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC07",
+      "description": "After closing, the public page retains instructions/history but disables the Apply CTA.",
+      "verification": [
+        "backend/tests/test_job_applications_and_deadlines_api.py::test_closed_and_cancelled_vacancies_retain_instructions_and_disable_apply_cta",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC08",
+      "description": "No application, CV or applicant record endpoints are introduced.",
+      "verification": [
+        "backend/tests/test_job_applications_and_deadlines_api.py::test_no_applicant_cv_or_application_submission_endpoints_exist"
+      ],
+      "status": "PASS"
+    }
+  ]
+}

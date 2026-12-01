@@ -10,6 +10,7 @@ import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
 import Divider from "@mui/material/Divider";
 import MenuItem from "@mui/material/MenuItem";
+import Paper from "@mui/material/Paper";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
@@ -24,6 +25,7 @@ import {
 import type {
   PublicVacancyRecord,
   SiteJobNoticeSettings,
+  VacancyApplicationState,
   VacancyCategorySummary,
 } from "@uog/types";
 import { publicFetchInit } from "@uog/ui";
@@ -49,6 +51,54 @@ function isPublicVacancy(value: unknown): value is PublicVacancyRecord {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const row = value as Record<string, unknown>;
   return typeof row.id === "string" && typeof row.title === "string" && typeof row.slug === "string";
+}
+
+function isSafeExternalUrl(rawUrl: string | null | undefined): rawUrl is string {
+  if (!rawUrl) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return (parsed.protocol === "https:" || parsed.protocol === "http:") && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function formatFallbackTimezoneDate(iso: string | null | undefined, tz: string): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  try {
+    const formatted = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      year: "numeric",
+      month: "short",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZoneName: "short",
+    }).format(d);
+    return `${formatted} (${tz})`;
+  } catch {
+    return d.toISOString();
+  }
+}
+
+function applicationStateChip(
+  state: VacancyApplicationState | undefined,
+): { label: string; color: "success" | "warning" | "error" | "info" | "default" } | null {
+  switch (state) {
+    case "OPEN":
+      return { label: "Open", color: "success" };
+    case "UPCOMING":
+      return { label: "Opens soon", color: "info" };
+    case "CLOSED":
+      return { label: "Closed", color: "warning" };
+    case "CANCELLED":
+      return { label: "Cancelled", color: "error" };
+    default:
+      return null;
+  }
 }
 
 function formatPublicSalary(vacancy: PublicVacancyRecord): string | null {
@@ -231,12 +281,22 @@ export function PublicJobNoticeBoardPage() {
           <Stack spacing={2}>
             {data.results.map((vacancy) => {
               const salaryLabel = formatPublicSalary(vacancy);
+              const stateBadge = applicationStateChip(vacancy.application_state);
+              const deadlineDisplay =
+                vacancy.closes_at_display ??
+                formatFallbackTimezoneDate(
+                  vacancy.closes_at,
+                  vacancy.effective_timezone ?? settings.timezone,
+                );
               return (
                 <Card key={vacancy.id} variant="outlined">
                   <CardContent>
                     <Stack spacing={1.5}>
                       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                         <Chip size="small" label={vacancy.reference_number} />
+                        {stateBadge ? (
+                          <Chip size="small" label={stateBadge.label} color={stateBadge.color} />
+                        ) : null}
                         {vacancy.organization_name ? (
                           <Chip size="small" label={vacancy.organization_name} variant="outlined" />
                         ) : null}
@@ -261,8 +321,18 @@ export function PublicJobNoticeBoardPage() {
                       {vacancy.summary ? (
                         <Typography color="text.secondary">{vacancy.summary}</Typography>
                       ) : null}
+                      {deadlineDisplay ? (
+                        <Typography variant="body2" color="text.secondary">
+                          <strong>Deadline:</strong> {deadlineDisplay}
+                        </Typography>
+                      ) : null}
                       <Box>
-                        <Button component={Link} href={`/jobs/${encodeURIComponent(vacancy.slug)}`} variant="outlined" size="small">
+                        <Button
+                          component={Link}
+                          href={`/jobs/${encodeURIComponent(vacancy.slug)}`}
+                          variant="outlined"
+                          size="small"
+                        >
                           View vacancy details
                         </Button>
                       </Box>
@@ -346,6 +416,24 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
   }
 
   const salaryLabel = formatPublicSalary(vacancy);
+  const effectiveTimezone = vacancy.effective_timezone ?? "Africa/Addis_Ababa";
+  const opensDisplay =
+    vacancy.opens_at_display ?? formatFallbackTimezoneDate(vacancy.opens_at, effectiveTimezone);
+  const closesDisplay =
+    vacancy.closes_at_display ?? formatFallbackTimezoneDate(vacancy.closes_at, effectiveTimezone);
+  const stateBadge = applicationStateChip(vacancy.application_state);
+  const isClosed = vacancy.application_state === "CLOSED";
+  const isCancelled = vacancy.application_state === "CANCELLED";
+  const isUpcoming = vacancy.application_state === "UPCOMING";
+
+  const canShowExternalApply = Boolean(
+    !isClosed &&
+      !isCancelled &&
+      !isUpcoming &&
+      vacancy.cta?.apply_enabled &&
+      isSafeExternalUrl(vacancy.cta.external_url),
+  );
+  const externalDomain = vacancy.cta?.destination_domain ?? vacancy.external_apply_domain ?? null;
 
   return (
     <Container maxWidth="md" sx={{ py: 5 }}>
@@ -356,6 +444,9 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
           </Typography>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <Chip size="small" label={`Ref: ${vacancy.reference_number}`} />
+            {stateBadge ? (
+              <Chip size="small" label={stateBadge.label} color={stateBadge.color} />
+            ) : null}
             {vacancy.organization_name ? (
               <Chip size="small" label={vacancy.organization_name} variant="outlined" />
             ) : null}
@@ -374,6 +465,29 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
             {salaryLabel ? <Chip size="small" label={`Salary: ${salaryLabel}`} variant="outlined" /> : null}
           </Stack>
         </Box>
+
+        {opensDisplay || closesDisplay ? (
+          <Paper variant="outlined" sx={{ p: 2.5 }} data-testid="public-vacancy-deadlines">
+            <Stack spacing={0.75}>
+              <Typography variant="subtitle1" fontWeight={700}>
+                Application Window &amp; Deadline
+              </Typography>
+              {opensDisplay ? (
+                <Typography variant="body2">
+                  <strong>Opens:</strong> {opensDisplay}
+                </Typography>
+              ) : null}
+              {closesDisplay ? (
+                <Typography variant="body2" fontWeight={600}>
+                  <strong>Closing deadline:</strong> {closesDisplay}
+                </Typography>
+              ) : null}
+              <Typography variant="caption" color="text.secondary">
+                Times are displayed in {effectiveTimezone} (inclusive through the stated deadline).
+              </Typography>
+            </Stack>
+          </Paper>
+        ) : null}
 
         {vacancy.summary ? (
           <Typography variant="body1" color="text.secondary">
@@ -418,6 +532,76 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
             />
           </Box>
         ) : null}
+
+        <Paper
+          variant="outlined"
+          sx={{ p: 3 }}
+          component="section"
+          aria-labelledby="how-to-apply-heading"
+          data-testid="public-vacancy-application-section"
+        >
+          <Stack spacing={2}>
+            <Typography id="how-to-apply-heading" component="h2" variant="h5" fontWeight={700}>
+              How to Apply
+            </Typography>
+
+            {isCancelled ? (
+              <Alert severity="error">
+                This vacancy has been cancelled. Applications are no longer accepted.
+              </Alert>
+            ) : null}
+            {isClosed ? (
+              <Alert severity="warning">
+                This vacancy is closed. The application deadline has passed, and external Apply links
+                are disabled. Instructions are retained below for historical reference.
+              </Alert>
+            ) : null}
+            {isUpcoming ? (
+              <Alert severity="info">
+                Applications are not open yet. Please return once the opening window begins.
+              </Alert>
+            ) : null}
+
+            {vacancy.application_instructions ? (
+              <Box
+                data-testid="public-vacancy-instructions"
+                dangerouslySetInnerHTML={{ __html: vacancy.application_instructions }}
+              />
+            ) : null}
+
+            {vacancy.application_contact ? (
+              <Typography variant="body2" color="text.secondary">
+                <strong>Office / Contact:</strong> {vacancy.application_contact}
+              </Typography>
+            ) : null}
+
+            {canShowExternalApply && vacancy.cta?.external_url ? (
+              <Stack spacing={1} alignItems="flex-start">
+                <Button
+                  component="a"
+                  href={vacancy.cta.external_url}
+                  target="_blank"
+                  rel={vacancy.cta.rel || "noopener noreferrer nofollow"}
+                  variant="contained"
+                  size="large"
+                  data-testid="public-external-apply-cta"
+                >
+                  {vacancy.cta.label || "Apply on External Website"}
+                </Button>
+                <Typography variant="caption" color="text.secondary">
+                  Applications are submitted on an external website
+                  {externalDomain ? ` (${externalDomain})` : ""}. This university website does not
+                  collect applications or CVs.
+                </Typography>
+              </Stack>
+            ) : !vacancy.application_instructions && !vacancy.application_contact && !isClosed && !isCancelled ? (
+              <Typography variant="body2" color="text.secondary">
+                Follow the official hiring unit instructions above. Applications are not collected
+                through this website.
+              </Typography>
+            ) : null}
+          </Stack>
+        </Paper>
 
         <Box>
           <Button component={Link} href="/jobs" variant="outlined">

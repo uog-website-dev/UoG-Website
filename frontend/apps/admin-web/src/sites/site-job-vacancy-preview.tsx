@@ -29,6 +29,16 @@ function formatSalary(vacancy: VacancyRecord): string | null {
   return vacancy.salary_note || vacancy.salary_disclosure;
 }
 
+function isSafeExternalUrl(rawUrl: string | null | undefined): rawUrl is string {
+  if (!rawUrl) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return (parsed.protocol === "https:" || parsed.protocol === "http:") && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
   const { site } = useSiteAdmin();
   const [vacancy, setVacancy] = useState<VacancyRecord | null>(null);
@@ -55,6 +65,17 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
 
   const errorMessage = staffErrorMessage(error);
   const salaryLabel = vacancy ? formatSalary(vacancy) : null;
+  const isClosedOrCancelled =
+    vacancy?.application_state === "CLOSED" || vacancy?.application_state === "CANCELLED";
+  const previewExternalUrl =
+    vacancy &&
+    !isClosedOrCancelled &&
+    vacancy.application_mode !== "INSTRUCTIONS_ONLY" &&
+    isSafeExternalUrl(vacancy.cta?.external_url ?? vacancy.external_apply_url)
+      ? (vacancy.cta?.external_url ?? vacancy.external_apply_url ?? null)
+      : null;
+  const previewExternalDomain =
+    vacancy?.cta?.destination_domain ?? vacancy?.external_apply_domain ?? null;
 
   return (
     <Stack spacing={3}>
@@ -72,7 +93,7 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
           <Stack spacing={2.5}>
             <Alert severity={vacancy.status === "PUBLISHED" ? "success" : "info"}>
               Previewing <strong>{vacancy.status}</strong> vacancy ({vacancy.reference_number}).
-              Rich text has been sanitized server-side.
+              Rich text and external links are sanitized server-side.
             </Alert>
             <Box>
               <Typography variant="h4" fontWeight={700} gutterBottom>
@@ -100,6 +121,22 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
                 {salaryLabel ? <Chip size="small" label={`Salary: ${salaryLabel}`} variant="outlined" /> : null}
               </Stack>
             </Box>
+
+            {vacancy.opens_at_display || vacancy.closes_at_display ? (
+              <Paper variant="outlined" sx={{ p: 2, bgcolor: "background.default" }}>
+                <Stack spacing={0.5}>
+                  <Typography variant="subtitle2">Application Window &amp; Deadline</Typography>
+                  {vacancy.opens_at_display ? (
+                    <Typography variant="body2">Opens: {vacancy.opens_at_display}</Typography>
+                  ) : null}
+                  {vacancy.closes_at_display ? (
+                    <Typography variant="body2" fontWeight={600}>
+                      Deadline: {vacancy.closes_at_display}
+                    </Typography>
+                  ) : null}
+                </Stack>
+              </Paper>
+            ) : null}
 
             {vacancy.summary ? (
               <Typography variant="body1" color="text.secondary">
@@ -144,6 +181,47 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
                 />
               </Box>
             ) : null}
+
+            <Paper variant="outlined" sx={{ p: 2.5 }}>
+              <Stack spacing={1.5}>
+                <Typography variant="h6">How to Apply</Typography>
+                {isClosedOrCancelled ? (
+                  <Alert severity="warning">
+                    {vacancy.application_state === "CANCELLED"
+                      ? "This vacancy has been cancelled. External applications are disabled."
+                      : "Applications are closed. Instructions remain visible for reference."}
+                  </Alert>
+                ) : null}
+                {vacancy.application_instructions ? (
+                  <Box
+                    data-testid="vacancy-preview-instructions"
+                    dangerouslySetInnerHTML={{ __html: vacancy.application_instructions }}
+                  />
+                ) : null}
+                {vacancy.application_contact ? (
+                  <Typography variant="body2" color="text.secondary">
+                    Contact / Office: {vacancy.application_contact}
+                  </Typography>
+                ) : null}
+                {previewExternalUrl ? (
+                  <Stack spacing={0.75} alignItems="flex-start">
+                    <Button
+                      component="a"
+                      href={previewExternalUrl}
+                      target="_blank"
+                      rel={vacancy.cta?.rel ?? "noopener noreferrer nofollow"}
+                      variant="contained"
+                    >
+                      {vacancy.external_apply_label?.trim() || "Apply on External Website"}
+                    </Button>
+                    <Typography variant="caption" color="text.secondary">
+                      Application occurs on an external website
+                      {previewExternalDomain ? ` (${previewExternalDomain})` : ""}.
+                    </Typography>
+                  </Stack>
+                ) : null}
+              </Stack>
+            </Paper>
 
             <Stack direction="row" spacing={2}>
               <Button

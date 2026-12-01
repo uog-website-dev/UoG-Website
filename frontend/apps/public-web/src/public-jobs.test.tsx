@@ -173,4 +173,214 @@ describe("PublicJobNoticeBoardPage", () => {
     expect(screen.getByText("Academic")).toBeTruthy();
     expect(screen.getByText(/University academic scale/)).toBeTruthy();
   });
+
+  it("renders external Apply CTA with destination domain, safe rel, and Site timezone deadline (AC03, AC05)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: "22222222-2222-4222-8222-222222222222",
+          site_code: "COI",
+          organization_name: "Department of Computer Science",
+          categories: [],
+          reference_number: "UOG-EXT-2026-01",
+          title: "Cloud Infrastructure Engineer",
+          slug: "cloud-infrastructure-engineer",
+          summary: "Manage university cloud clusters.",
+          description: "<p>Full description.</p>",
+          duties: "",
+          requirements: "",
+          positions_count: 1,
+          location: "Gondar",
+          workplace_mode: "HYBRID",
+          employment_category: "TECHNICAL",
+          employment_type: "FULL_TIME",
+          experience_level: "MID",
+          experience_years_min: 2,
+          experience_years_max: 5,
+          salary_disclosure: "NOT_DISCLOSED",
+          salary_min: null,
+          salary_max: null,
+          salary_currency: null,
+          salary_period: null,
+          salary_note: "",
+          application_mode: "BOTH",
+          application_instructions: "<p>Submit academic credentials via our external careers portal.</p>",
+          application_contact: "ICT Directorate Room 302",
+          external_apply_label: "Apply on External Website",
+          external_apply_domain: "careers.uog.edu.et",
+          effective_timezone: "Africa/Addis_Ababa",
+          opens_at: "2026-12-01T06:00:00Z",
+          closes_at: "2026-12-31T14:00:00Z",
+          opens_at_display: "Dec 01, 2026, 09:00 EAT (Africa/Addis_Ababa)",
+          closes_at_display: "Dec 31, 2026, 17:00 EAT (Africa/Addis_Ababa)",
+          application_state: "OPEN",
+          is_accepting_applications: true,
+          cta: {
+            type: "EXTERNAL_APPLY",
+            label: "Apply on External Website",
+            apply_enabled: true,
+            is_external: true,
+            external_url: "https://careers.uog.edu.et/apply/cloud-eng",
+            destination_domain: "careers.uog.edu.et",
+            external_notice: "Applies on external website (careers.uog.edu.et)",
+            rel: "noopener noreferrer nofollow",
+          },
+          status: "PUBLISHED",
+          published_at: "2026-12-01T06:00:00Z",
+        }),
+      }),
+    );
+
+    render(<PublicJobNoticeDetailPage slug="cloud-infrastructure-engineer" />);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Cloud Infrastructure Engineer" })).toBeTruthy();
+    });
+    expect(screen.getByText(/Dec 31, 2026, 17:00 EAT \(Africa\/Addis_Ababa\)/)).toBeTruthy();
+    const cta = screen.getByTestId("public-external-apply-cta");
+    expect(cta.textContent).toContain("Apply on External Website");
+    expect(cta.getAttribute("href")).toBe("https://careers.uog.edu.et/apply/cloud-eng");
+    expect(cta.getAttribute("target")).toBe("_blank");
+    expect(cta.getAttribute("rel")).toBe("noopener noreferrer nofollow");
+    expect(screen.getByText(/external website \(careers\.uog\.edu\.et\)/i)).toBeTruthy();
+  });
+
+  it("never shows an Apply button when no external URL is configured (AC04)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: "33333333-3333-4333-8333-333333333333",
+          site_code: "COI",
+          organization_name: "Department of Computer Science",
+          categories: [],
+          reference_number: "UOG-INSTR-2026-01",
+          title: "Laboratory Technician",
+          slug: "laboratory-technician",
+          summary: "Support teaching laboratories.",
+          description: "<p>Lab support.</p>",
+          duties: "",
+          requirements: "",
+          positions_count: 1,
+          location: "Gondar",
+          workplace_mode: "ON_SITE",
+          employment_category: "TECHNICAL",
+          employment_type: "FULL_TIME",
+          experience_level: "ENTRY",
+          experience_years_min: 1,
+          experience_years_max: null,
+          salary_disclosure: "NOT_DISCLOSED",
+          salary_min: null,
+          salary_max: null,
+          salary_currency: null,
+          salary_period: null,
+          salary_note: "",
+          application_mode: "INSTRUCTIONS_ONLY",
+          application_instructions: "<p>Submit hardcopy documents in person at HR Room 204.</p>",
+          application_contact: "HR Office Room 204",
+          external_apply_label: "",
+          external_apply_domain: null,
+          effective_timezone: "Africa/Addis_Ababa",
+          opens_at: null,
+          closes_at: "2026-12-31T14:00:00Z",
+          closes_at_display: "Dec 31, 2026, 17:00 EAT (Africa/Addis_Ababa)",
+          application_state: "OPEN",
+          is_accepting_applications: true,
+          cta: {
+            type: "HOW_TO_APPLY",
+            label: "How to Apply",
+            apply_enabled: false,
+            is_external: false,
+            external_url: null,
+            destination_domain: null,
+            external_notice: null,
+            rel: "noopener noreferrer nofollow",
+          },
+          status: "PUBLISHED",
+          published_at: "2026-12-01T06:00:00Z",
+        }),
+      }),
+    );
+
+    render(<PublicJobNoticeDetailPage slug="laboratory-technician" />);
+    await waitFor(() => {
+      expect(screen.getByTestId("public-vacancy-instructions")).toBeTruthy();
+    });
+    expect(screen.getByText(/Submit hardcopy documents in person/)).toBeTruthy();
+    expect(screen.queryByTestId("public-external-apply-cta")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Apply/i })).toBeNull();
+  });
+
+  it("retains instructions and hides Apply CTA after a vacancy closes (AC07)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: "44444444-4444-4444-8444-444444444444",
+          site_code: "COI",
+          organization_name: "Department of Computer Science",
+          categories: [],
+          reference_number: "UOG-CLOSED-2026-01",
+          title: "Archive Reference Role",
+          slug: "archive-reference-role",
+          summary: "Closed position retained for history.",
+          description: "<p>Historical notice.</p>",
+          duties: "",
+          requirements: "",
+          positions_count: 1,
+          location: "Gondar",
+          workplace_mode: "ON_SITE",
+          employment_category: "ACADEMIC",
+          employment_type: "FULL_TIME",
+          experience_level: "",
+          experience_years_min: null,
+          experience_years_max: null,
+          salary_disclosure: "NOT_DISCLOSED",
+          salary_min: null,
+          salary_max: null,
+          salary_currency: null,
+          salary_period: null,
+          salary_note: "",
+          application_mode: "BOTH",
+          application_instructions: "<p>Retained historical instructions for reference.</p>",
+          application_contact: "HR Office Room 204",
+          external_apply_label: "Apply on External Website",
+          external_apply_domain: "careers.uog.edu.et",
+          effective_timezone: "Africa/Addis_Ababa",
+          opens_at: "2020-01-01T06:00:00Z",
+          closes_at: "2020-02-01T14:00:00Z",
+          closes_at_display: "Feb 01, 2020, 17:00 EAT (Africa/Addis_Ababa)",
+          application_state: "CLOSED",
+          is_accepting_applications: false,
+          cta: {
+            type: "CLOSED",
+            label: "Applications Closed",
+            apply_enabled: false,
+            is_external: false,
+            external_url: null,
+            destination_domain: "careers.uog.edu.et",
+            external_notice: null,
+            rel: "noopener noreferrer nofollow",
+          },
+          status: "PUBLISHED",
+          published_at: "2020-01-01T06:00:00Z",
+        }),
+      }),
+    );
+
+    render(<PublicJobNoticeDetailPage slug="archive-reference-role" />);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Archive Reference Role" })).toBeTruthy();
+    });
+    expect(screen.getByText(/This vacancy is closed/i)).toBeTruthy();
+    expect(screen.getByText(/Retained historical instructions for reference/)).toBeTruthy();
+    expect(screen.queryByTestId("public-external-apply-cta")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Apply/i })).toBeNull();
+  });
 });

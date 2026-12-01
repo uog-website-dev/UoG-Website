@@ -22,6 +22,7 @@ from apps.cms.job_vacancy_domain import (
     allowed_organization_ids_for_vacancy_site,
     create_vacancy,
     duplicate_vacancy,
+    evaluate_vacancy_application,
     require_job_notice_admin,
     transition_vacancy,
     update_vacancy,
@@ -29,6 +30,7 @@ from apps.cms.job_vacancy_domain import (
 )
 from apps.cms.job_vacancy_models import (
     Vacancy,
+    VacancyApplicationMode,
     VacancyEmploymentCategory,
     VacancyEmploymentType,
     VacancyExperienceLevel,
@@ -104,8 +106,25 @@ class VacancySerializer(StrictFields, serializers.Serializer):
         choices=VacancySalaryPeriod.choices, required=False, allow_blank=True
     )
     salary_note = serializers.CharField(required=False, allow_blank=True, max_length=160)
+    application_mode = serializers.ChoiceField(
+        choices=VacancyApplicationMode.choices, required=False
+    )
+    application_instructions = serializers.CharField(required=False, allow_blank=True)
+    application_contact = serializers.CharField(required=False, allow_blank=True, max_length=400)
+    external_apply_url = serializers.CharField(required=False, allow_blank=True, max_length=2048)
+    external_apply_label = serializers.CharField(required=False, allow_blank=True, max_length=120)
+    application_timezone = serializers.CharField(required=False, allow_blank=True, max_length=64)
+    external_apply_domain = serializers.CharField(read_only=True, allow_null=True, required=False)
+    effective_timezone = serializers.CharField(read_only=True, required=False)
     opens_at = serializers.DateTimeField(required=False, allow_null=True)
     closes_at = serializers.DateTimeField(required=False, allow_null=True)
+    opens_at_local = serializers.CharField(read_only=True, allow_null=True, required=False)
+    closes_at_local = serializers.CharField(read_only=True, allow_null=True, required=False)
+    opens_at_display = serializers.CharField(read_only=True, allow_null=True, required=False)
+    closes_at_display = serializers.CharField(read_only=True, allow_null=True, required=False)
+    application_state = serializers.CharField(read_only=True, required=False)
+    is_accepting_applications = serializers.BooleanField(read_only=True, required=False)
+    cta = serializers.DictField(read_only=True, required=False)
     status = serializers.ChoiceField(choices=VacancyStatus.choices, read_only=True)
     published_at = serializers.DateTimeField(read_only=True, allow_null=True)
     archived_at = serializers.DateTimeField(read_only=True, allow_null=True)
@@ -145,6 +164,7 @@ def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False) -> dict:
     cats = list(
         vacancy.categories.filter(kind=Category.Kind.JOBS).order_by("position", "name", "id")
     )
+    app_eval = evaluate_vacancy_application(vacancy)
     payload = {
         "id": str(vacancy.pk),
         "site": vacancy.site_id,
@@ -185,8 +205,15 @@ def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False) -> dict:
         "salary_currency": vacancy.salary_currency,
         "salary_period": vacancy.salary_period,
         "salary_note": vacancy.salary_note,
+        "application_mode": vacancy.application_mode,
+        "application_instructions": sanitize_rich_text(vacancy.application_instructions),
+        "application_contact": vacancy.application_contact,
+        "external_apply_url": vacancy.external_apply_url,
+        "external_apply_label": vacancy.external_apply_label,
+        "application_timezone": vacancy.application_timezone,
         "opens_at": vacancy.opens_at.isoformat() if vacancy.opens_at else None,
         "closes_at": vacancy.closes_at.isoformat() if vacancy.closes_at else None,
+        **app_eval,
         "status": vacancy.status,
         "published_at": vacancy.published_at.isoformat() if vacancy.published_at else None,
         "archived_at": vacancy.archived_at.isoformat() if vacancy.archived_at else None,
@@ -270,6 +297,7 @@ class SiteVacancies(_VacancyAdminAPIView):
             OpenApiParameter("employment_category", str, OpenApiParameter.QUERY),
             OpenApiParameter("employment_type", str, OpenApiParameter.QUERY),
             OpenApiParameter("workplace_mode", str, OpenApiParameter.QUERY),
+            OpenApiParameter("application_mode", str, OpenApiParameter.QUERY),
             OpenApiParameter("ordering", str, OpenApiParameter.QUERY),
             OpenApiParameter("page", int, OpenApiParameter.QUERY),
             OpenApiParameter("page_size", int, OpenApiParameter.QUERY),
@@ -339,6 +367,12 @@ class SiteVacancies(_VacancyAdminAPIView):
             if workplace not in VacancyWorkplaceMode.values:
                 raise serializers.ValidationError({"workplace_mode": ["Invalid workplace mode."]})
             qs = qs.filter(workplace_mode=workplace)
+
+        app_mode = (request.query_params.get("application_mode") or "").strip().upper()
+        if app_mode:
+            if app_mode not in VacancyApplicationMode.values:
+                raise serializers.ValidationError({"application_mode": ["Invalid application mode."]})
+            qs = qs.filter(application_mode=app_mode)
 
         search = (request.query_params.get("search") or "").strip()
         if search:
@@ -488,7 +522,7 @@ class SiteVacancyDuplicate(_VacancyAdminAPIView):
 
 
 class SiteVacancyAction(_VacancyAdminAPIView):
-    ALLOWED_ACTIONS = {"publish", "unpublish", "archive", "restore"}
+    ALLOWED_ACTIONS = {"publish", "unpublish", "close", "cancel", "archive", "restore"}
 
     @extend_schema(
         operation_id="v1_sites_vacancies_action",

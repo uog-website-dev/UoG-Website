@@ -101,4 +101,23 @@ All endpoints require `sites.update` scoped to `{site_pk}` and an enabled `JOB_N
   - `experience_level` (`""`, `ENTRY`, `MID`, `SENIOR`, `LEAD`, `EXECUTIVE`, `ACADEMIC_RANK`), `experience_years_min`, `experience_years_max`
   - Optional salary disclosure: `salary_disclosure` (`NOT_DISCLOSED`, `RANGE`, `FIXED`, `NEGOTIABLE`, `INSTITUTIONAL_SCALE`), `salary_min`, `salary_max`, `salary_currency`, `salary_period` (`MONTHLY`, `ANNUAL`, `HOURLY`, `CONTRACT`), `salary_note`.
 
+## Application Instructions, External Links & Deadlines (`P0-JOB-004`)
+
+This platform publishes official vacancy notices and optional external links only. It **never** exposes application submission, CV upload, or applicant record endpoints and never proxies external forms.
+
+### Application Modes & URL Safety
+- `application_mode`:
+  - `INSTRUCTIONS_ONLY`: How-to-apply instructions and office/contact details only; setting `external_apply_url` is rejected and no Apply button is ever rendered.
+  - `EXTERNAL_LINK_ONLY`: Requires a validated `external_apply_url` (`https://` required by default; `http://` is only accepted when the host is explicitly listed in `settings.JOB_NOTICE_ALLOWED_HTTP_HOSTS`). Unsafe protocols (`javascript:`, `data:`, `vbscript:`, `file:`, `ftp:`, `mailto:`, relative paths, embedded credentials) and malformed URLs are rejected server-side (`400`).
+  - `BOTH`: Combines sanitized `application_instructions` / `application_contact` with a validated `external_apply_url`.
+- `application_instructions`: Rich text HTML sanitized server-side via `sanitize_rich_text()` (links automatically receive `rel="noopener noreferrer"`).
+- `external_apply_label` + `external_apply_domain`: Public CTA defaults to `"Apply on External Website"`, explicitly indicates that applications occur on an external website, displays the destination domain, and opens new tabs with `rel="noopener noreferrer nofollow"`.
+
+### Timezone-Aware Inclusive Deadlines & Lifecycle
+- `opens_at` and `closes_at` are stored as timezone-aware UTC instants and formatted in the configured Site timezone (`SiteJobNoticeSettings.timezone`, or optional per-vacancy `application_timezone` override), including DST transitions (`closes_at_local`, `closes_at_display`, `effective_timezone`).
+- Opening time must be strictly before closing deadline (`opens_at < closes_at`).
+- A closing deadline (`closes_at`) is required before publishing (`POST .../publish/`) and cannot be cleared while published.
+- **Inclusive deadline semantics**: A published notice accepts applications when `(opens_at is null or now >= opens_at)` and `now <= closes_at`. Strictly after `closes_at` (`now > closes_at`), or after explicit `POST .../close/` or `POST .../cancel/`, `application_state` becomes `CLOSED` / `CANCELLED`, `cta.apply_enabled` becomes `false`, and `cta.external_url` is withheld (`null`), while `/api/v1/site-context/jobs/<slug>/` retains vacancy details, deadline history, and instructions.
+
+
 

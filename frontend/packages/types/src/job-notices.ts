@@ -9,7 +9,32 @@ export type JobNoticeArchiveVisibility =
   | "ARCHIVE_TAB"
   | "HIDE_CLOSED";
 
-export type VacancyStatus = "DRAFT" | "PUBLISHED" | "CLOSED" | "ARCHIVED";
+export type VacancyStatus = "DRAFT" | "PUBLISHED" | "CLOSED" | "CANCELLED" | "ARCHIVED";
+
+export type VacancyApplicationMode =
+  | "INSTRUCTIONS_ONLY"
+  | "EXTERNAL_LINK_ONLY"
+  | "BOTH";
+
+export type VacancyApplicationState =
+  | "DRAFT"
+  | "UPCOMING"
+  | "OPEN"
+  | "CLOSED"
+  | "CANCELLED";
+
+export type VacancyCtaType = "EXTERNAL_APPLY" | "HOW_TO_APPLY" | "CLOSED";
+
+export interface VacancyCtaMetadata {
+  type: VacancyCtaType;
+  label: string;
+  apply_enabled: boolean;
+  is_external: boolean;
+  external_url: string | null;
+  destination_domain: string | null;
+  external_notice: string | null;
+  rel: string;
+}
 
 export type VacancyEmploymentCategory =
   | "ACADEMIC"
@@ -110,8 +135,23 @@ export interface VacancyRecord {
   salary_currency: string;
   salary_period: VacancySalaryPeriod;
   salary_note: string;
+  application_mode?: VacancyApplicationMode;
+  application_instructions?: string;
+  application_contact?: string;
+  external_apply_url?: string;
+  external_apply_label?: string;
+  application_timezone?: string;
+  external_apply_domain?: string | null;
+  effective_timezone?: string;
   opens_at: string | null;
   closes_at: string | null;
+  opens_at_local?: string | null;
+  closes_at_local?: string | null;
+  opens_at_display?: string | null;
+  closes_at_display?: string | null;
+  application_state?: VacancyApplicationState;
+  is_accepting_applications?: boolean;
+  cta?: VacancyCtaMetadata;
   status: VacancyStatus;
   published_at: string | null;
   archived_at: string | null;
@@ -162,6 +202,12 @@ export interface VacancyWriteInput {
   salary_currency?: string;
   salary_period?: VacancySalaryPeriod;
   salary_note?: string;
+  application_mode?: VacancyApplicationMode;
+  application_instructions?: string;
+  application_contact?: string;
+  external_apply_url?: string;
+  external_apply_label?: string;
+  application_timezone?: string;
   opens_at?: string | null;
   closes_at?: string | null;
 }
@@ -192,8 +238,22 @@ export interface PublicVacancyRecord {
   salary_currency: string | null;
   salary_period: VacancySalaryPeriod | null;
   salary_note: string;
+  application_mode?: VacancyApplicationMode;
+  application_instructions?: string;
+  application_contact?: string;
+  external_apply_label?: string;
+  external_apply_domain?: string | null;
+  effective_timezone?: string;
   opens_at: string | null;
   closes_at: string | null;
+  opens_at_local?: string | null;
+  closes_at_local?: string | null;
+  opens_at_display?: string | null;
+  closes_at_display?: string | null;
+  application_state?: VacancyApplicationState;
+  is_accepting_applications?: boolean;
+  cta?: VacancyCtaMetadata;
+  status?: VacancyStatus;
   published_at: string | null;
 }
 
@@ -213,6 +273,12 @@ export interface JobNoticeScope {
   aggregation_site_ids: number[];
   aggregation_write_access: boolean;
 }
+
+export const VACANCY_APPLICATION_MODES: readonly { value: VacancyApplicationMode; label: string }[] = [
+  { value: "INSTRUCTIONS_ONLY", label: "Instructions only (How to Apply)" },
+  { value: "EXTERNAL_LINK_ONLY", label: "External link only (Apply on External Website)" },
+  { value: "BOTH", label: "Both instructions and external link" },
+];
 
 export const VACANCY_EMPLOYMENT_CATEGORIES: readonly { value: VacancyEmploymentCategory; label: string }[] = [
   { value: "ACADEMIC", label: "Academic" },

@@ -1,11 +1,15 @@
-"""Validation, sanitization, lifecycle, duplication, taxonomy and history helpers for Vacancies."""
+"""Validation, sanitization, URL safety, deadline/timezone rules, lifecycle, duplication and history helpers for Vacancies."""
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 import re
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.conf import settings as django_settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -19,6 +23,7 @@ from apps.cms.blocks import sanitize_rich_text
 from apps.cms.job_vacancy_models import (
     VACANCY_MATERIAL_FIELDS,
     Vacancy,
+    VacancyApplicationMode,
     VacancyEmploymentCategory,
     VacancyEmploymentType,
     VacancyExperienceLevel,
@@ -36,10 +41,15 @@ from apps.sites.jobs import (
     invalidate_job_notice_cache,
 )
 from apps.sites.models import Site
+from apps.sites.models.job_notice_settings import SiteJobNoticeSettings
 from apps.sites.selectors.modules import module_is_available
 
 SAFE_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 CURRENCY_RE = re.compile(r"^[A-Z]{3,8}$")
+DNS_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+CONTROL_OR_SPACE_RE = re.compile(r"[\x00-\x20\x7f]")
+DEFAULT_JOB_TIMEZONE = "Africa/Addis_Ababa"
+SAFE_EXTERNAL_LINK_REL = "noopener noreferrer nofollow"
 
 
 class VacancyConflict(Exception):
@@ -52,6 +62,230 @@ class VacancyPreconditionRequired(Exception):
 
 def vacancy_etag(vacancy: Vacancy) -> str:
     return f'"site-vacancy-{vacancy.site_id}-{vacancy.pk}-v{vacancy.version}"'
+
+
+def _allowed_http_hosts() -> set[str]:
+    raw = getattr(django_settings, "JOB_NOTICE_ALLOWED_HTTP_HOSTS", ()) or ()
+    return {str(host).strip().lower() for host in raw if str(host).strip()}
+
+
+def validate_external_apply_url(raw_url: Any) -> tuple[str, str | None, str | None]:
+    """Strictly validate an external apply URL.
+
+    - Requires https:// by default.
+    - Allows http:// ONLY when the destination host is listed in settings.JOB_NOTICE_ALLOWED_HTTP_HOSTS.
+    - Rejects javascript:, data:, vbscript:, file:, mailto:, relative paths, embedded credentials,
+      control characters, whitespace, and malformed hostnames or ports.
+    """
+    if raw_url is None:
+        return "", None, None
+    if not isinstance(raw_url, str):
+        return "", None, "External apply URL must be a valid HTTPS web address."
+    cleaned = raw_url.strip()
+    if not cleaned:
+        return "", None, None
+    if len(cleaned) > 2048:
+        return "", None, "External apply URL must be 2048 characters or fewer."
+    if CONTROL_OR_SPACE_RE.search(cleaned):
+        return "", None, "External apply URL must not contain spaces or control characters."
+
+    try:
+        parsed = urlsplit(cleaned)
+    except ValueError:
+        return "", None, "Enter a valid HTTPS URL (for example https://careers.uog.edu.et/apply)."
+
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in {"https", "http"}:
+        return (
+            "",
+            None,
+            "Unsafe or unsupported URL scheme. Use an https:// URL (javascript:, data:, and other schemes are not allowed).",
+        )
+
+    if parsed.username is not None or parsed.password is not None:
+        return "", None, "External apply URL must not embed credentials."
+
+    try:
+        port = parsed.port
+    except ValueError:
+        return "", None, "External apply URL contains an invalid port number."
+    if port is not None and not (1 <= port <= 65535):
+        return "", None, "External apply URL contains an invalid port number."
+
+    hostname = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not hostname or len(hostname) > 253:
+        return "", None, "External apply URL must include a valid destination domain."
+
+    allowed_http = _allowed_http_hosts()
+    if scheme == "http" and hostname not in allowed_http:
+        return (
+            "",
+            None,
+            "External apply URLs must use https:// (http:// is only allowed for explicitly approved hosts).",
+        )
+
+    try:
+        ascii_host = hostname.encode("idna").decode("ascii").lower()
+    except UnicodeError:
+        return "", None, "External apply URL contains an invalid domain name."
+
+    labels = ascii_host.split(".")
+    if (len(labels) < 2 and hostname not in allowed_http) or any(
+        not DNS_LABEL_RE.match(label) for label in labels
+    ):
+        return "", None, "External apply URL must include a valid destination domain (e.g. careers.uog.edu.et)."
+
+    return cleaned, hostname, None
+
+
+def extract_external_apply_domain(raw_url: str | None) -> str | None:
+    if not raw_url:
+        return None
+    cleaned, domain, error = validate_external_apply_url(raw_url)
+    if error or not cleaned:
+        return None
+    return domain
+
+
+def resolve_vacancy_timezone(
+    vacancy: Vacancy,
+    *,
+    site_settings: SiteJobNoticeSettings | dict[str, Any] | None = None,
+) -> tuple[str, ZoneInfo]:
+    """Resolve effective IANA timezone for a vacancy (vacancy override -> Site settings -> default)."""
+    candidates: list[str] = []
+    if getattr(vacancy, "application_timezone", ""):
+        candidates.append(vacancy.application_timezone.strip())
+    if isinstance(site_settings, dict):
+        tz_val = site_settings.get("timezone")
+        if tz_val:
+            candidates.append(str(tz_val).strip())
+    elif site_settings is not None and getattr(site_settings, "timezone", ""):
+        candidates.append(str(site_settings.timezone).strip())
+    elif vacancy.site_id:
+        tz_db = (
+            SiteJobNoticeSettings.objects.filter(site_id=vacancy.site_id)
+            .values_list("timezone", flat=True)
+            .first()
+        )
+        if tz_db:
+            candidates.append(str(tz_db).strip())
+    candidates.append(DEFAULT_JOB_TIMEZONE)
+
+    for candidate in candidates:
+        try:
+            return candidate, ZoneInfo(candidate)
+        except ZoneInfoNotFoundError:
+            continue
+    return "UTC", ZoneInfo("UTC")
+
+
+def format_local_datetime(dt: datetime | None, tz_info: ZoneInfo, tz_name: str) -> str | None:
+    """Format a timezone-aware instant in the configured Site timezone with date, time and zone."""
+    if dt is None:
+        return None
+    local_dt = dt.astimezone(tz_info)
+    tz_abbr = local_dt.tzname() or tz_name
+    if tz_abbr and tz_abbr != tz_name:
+        return f"{local_dt.strftime('%b %d, %Y, %H:%M')} {tz_abbr} ({tz_name})"
+    return f"{local_dt.strftime('%b %d, %Y, %H:%M')} ({tz_name})"
+
+
+def evaluate_vacancy_application(
+    vacancy: Vacancy,
+    *,
+    site_settings: SiteJobNoticeSettings | dict[str, Any] | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Compute timezone-aware window display, inclusive deadline state, and safe public CTA contract.
+
+    Inclusive deadline semantics:
+    - A published notice is OPEN when (opens_at is None or now >= opens_at)
+      AND (closes_at is None or now <= closes_at).
+    - Strictly after closes_at (now > closes_at), or when status is CLOSED/CANCELLED/ARCHIVED,
+      applications are no longer accepted and the external Apply CTA is disabled/hidden while
+      application instructions and vacancy history remain visible.
+    """
+    current_now = now or timezone.now()
+    tz_name, tz_info = resolve_vacancy_timezone(vacancy, site_settings=site_settings)
+
+    opens_at_local = vacancy.opens_at.astimezone(tz_info).isoformat() if vacancy.opens_at else None
+    closes_at_local = vacancy.closes_at.astimezone(tz_info).isoformat() if vacancy.closes_at else None
+    opens_at_display = format_local_datetime(vacancy.opens_at, tz_info, tz_name)
+    closes_at_display = format_local_datetime(vacancy.closes_at, tz_info, tz_name)
+
+    if vacancy.status == VacancyStatus.CANCELLED:
+        application_state = "CANCELLED"
+    elif vacancy.status in (VacancyStatus.CLOSED, VacancyStatus.ARCHIVED):
+        application_state = "CLOSED"
+    elif vacancy.status == VacancyStatus.DRAFT:
+        application_state = "DRAFT"
+    elif vacancy.closes_at is not None and current_now > vacancy.closes_at:
+        application_state = "CLOSED"
+    elif vacancy.opens_at is not None and current_now < vacancy.opens_at:
+        application_state = "UPCOMING"
+    else:
+        application_state = "OPEN"
+
+    is_accepting_applications = application_state == "OPEN"
+    mode = vacancy.application_mode or VacancyApplicationMode.INSTRUCTIONS_ONLY
+    allows_external = mode in (
+        VacancyApplicationMode.EXTERNAL_LINK_ONLY,
+        VacancyApplicationMode.BOTH,
+    )
+    cleaned_url, domain, url_err = (
+        validate_external_apply_url(vacancy.external_apply_url) if allows_external else ("", None, None)
+    )
+    has_valid_external_url = bool(allows_external and cleaned_url and not url_err and domain)
+    apply_enabled = bool(is_accepting_applications and has_valid_external_url)
+
+    custom_label = (vacancy.external_apply_label or "").strip()
+    if application_state == "CANCELLED":
+        cta_type = "CLOSED"
+        cta_label = "Vacancy Cancelled"
+        cta_url = None
+        external_notice = None
+    elif application_state == "CLOSED":
+        cta_type = "CLOSED"
+        cta_label = "Applications Closed"
+        cta_url = None
+        external_notice = None
+    elif application_state == "UPCOMING":
+        cta_type = "HOW_TO_APPLY"
+        cta_label = "Applications Open Soon"
+        cta_url = None
+        external_notice = None
+    elif apply_enabled:
+        cta_type = "EXTERNAL_APPLY"
+        cta_label = custom_label or "Apply on External Website"
+        cta_url = cleaned_url
+        external_notice = f"Applies on external website ({domain})"
+    else:
+        cta_type = "HOW_TO_APPLY"
+        cta_label = "How to Apply"
+        cta_url = None
+        external_notice = None
+
+    return {
+        "effective_timezone": tz_name,
+        "opens_at_local": opens_at_local,
+        "closes_at_local": closes_at_local,
+        "opens_at_display": opens_at_display,
+        "closes_at_display": closes_at_display,
+        "application_state": application_state,
+        "is_accepting_applications": is_accepting_applications,
+        "external_apply_domain": domain if has_valid_external_url else None,
+        "cta": {
+            "type": cta_type,
+            "label": cta_label,
+            "apply_enabled": apply_enabled,
+            "is_external": apply_enabled,
+            "external_url": cta_url,
+            "destination_domain": domain if has_valid_external_url else None,
+            "external_notice": external_notice,
+            "rel": SAFE_EXTERNAL_LINK_REL,
+        },
+    }
 
 
 def require_job_notice_admin(actor, site: Site, *, request=None) -> None:
@@ -155,6 +389,12 @@ def _snapshot_for(vacancy: Vacancy) -> dict[str, Any]:
         "salary_currency": vacancy.salary_currency,
         "salary_period": vacancy.salary_period,
         "salary_note": vacancy.salary_note,
+        "application_mode": vacancy.application_mode,
+        "application_instructions": vacancy.application_instructions,
+        "application_contact": vacancy.application_contact,
+        "external_apply_url": vacancy.external_apply_url,
+        "external_apply_label": vacancy.external_apply_label,
+        "application_timezone": vacancy.application_timezone,
         "opens_at": vacancy.opens_at.isoformat() if vacancy.opens_at else None,
         "closes_at": vacancy.closes_at.isoformat() if vacancy.closes_at else None,
         "status": vacancy.status,
@@ -188,12 +428,6 @@ def _validate_categories(
     *,
     existing: Vacancy | None = None,
 ) -> tuple[list[Category] | None, list[str] | None]:
-    """Validate Site-scoped Job Categories (AC02, AC04, AC06).
-
-    - Rejects cross-Site or non-JOBS categories.
-    - Rejects inactive categories on create and newly-added inactive categories on edit,
-      while preserving already-assigned inactive categories on existing vacancies.
-    """
     if raw_categories is None:
         return None, None
     if not isinstance(raw_categories, list):
@@ -380,8 +614,8 @@ def _validate_and_normalize_fields(
     else:
         cleaned["workplace_mode"] = workplace_mode
 
-    # Rich text fields (strictly sanitized via shared platform sanitizer)
-    for rich_field in ("description", "duties", "requirements"):
+    # Rich text fields (strictly sanitized via shared platform sanitizer; anchors receive safe rel)
+    for rich_field in ("description", "duties", "requirements", "application_instructions"):
         raw_html = _raw(rich_field, "")
         if raw_html is None:
             cleaned[rich_field] = ""
@@ -489,11 +723,76 @@ def _validate_and_normalize_fields(
     else:
         cleaned["salary_note"] = sal_note
 
-    # Dates
+    # Application mode, office/contact instructions, and external apply URL (AC01, AC02, AC04)
+    app_mode = _raw("application_mode", VacancyApplicationMode.INSTRUCTIONS_ONLY)
+    if app_mode not in VacancyApplicationMode.values:
+        errors["application_mode"] = [
+            f"Choose one of: {', '.join(VacancyApplicationMode.values)}."
+        ]
+    else:
+        cleaned["application_mode"] = app_mode
+
+    app_contact_raw = _raw("application_contact", "")
+    app_contact = app_contact_raw.strip() if isinstance(app_contact_raw, str) else ""
+    if len(app_contact) > 400:
+        errors["application_contact"] = ["Contact / office instructions must be 400 characters or fewer."]
+    else:
+        cleaned["application_contact"] = app_contact
+
+    ext_url_raw = _raw("external_apply_url", "")
+    ext_label_raw = _raw("external_apply_label", "")
+    ext_label = ext_label_raw.strip() if isinstance(ext_label_raw, str) else ""
+    if len(ext_label) > 120:
+        errors["external_apply_label"] = ["External link label must be 120 characters or fewer."]
+    else:
+        cleaned["external_apply_label"] = ext_label
+
+    if "application_mode" not in errors:
+        if app_mode == VacancyApplicationMode.INSTRUCTIONS_ONLY:
+            if isinstance(ext_url_raw, str) and ext_url_raw.strip():
+                if "external_apply_url" in payload:
+                    errors["external_apply_url"] = [
+                        "Remove the external apply URL or select External link only / Both."
+                    ]
+                else:
+                    cleaned["external_apply_url"] = ""
+                    cleaned["external_apply_label"] = ""
+            else:
+                cleaned["external_apply_url"] = ""
+                cleaned["external_apply_label"] = ""
+        else:
+            if not isinstance(ext_url_raw, str) or not ext_url_raw.strip():
+                errors["external_apply_url"] = [
+                    "An external HTTPS apply URL is required when external link application mode is selected."
+                ]
+            else:
+                cleaned_url, _domain, url_err = validate_external_apply_url(ext_url_raw)
+                if url_err:
+                    errors["external_apply_url"] = [url_err]
+                else:
+                    cleaned["external_apply_url"] = cleaned_url
+
+    # Optional IANA timezone override
+    tz_raw = _raw("application_timezone", "")
+    tz_str = tz_raw.strip() if isinstance(tz_raw, str) else ""
+    if tz_str:
+        try:
+            ZoneInfo(tz_str)
+            cleaned["application_timezone"] = tz_str
+        except ZoneInfoNotFoundError:
+            errors["application_timezone"] = [
+                f"Unknown IANA timezone '{tz_str}' (for example Africa/Addis_Ababa)."
+            ]
+    else:
+        cleaned["application_timezone"] = ""
+
+    # Dates & timezone-aware application window (AC05, AC06)
     opens_at = _raw("opens_at", None)
     closes_at = _raw("closes_at", None)
-    if opens_at and closes_at and closes_at < opens_at:
-        errors["closes_at"] = ["Closing date must be on or after the opening date."]
+    if opens_at and closes_at and closes_at <= opens_at:
+        errors["closes_at"] = ["Closing deadline must be strictly after the opening date and time."]
+    elif existing is not None and existing.status == VacancyStatus.PUBLISHED and closes_at is None:
+        errors["closes_at"] = ["A closing deadline is required for published job notices."]
     else:
         cleaned["opens_at"] = opens_at
         cleaned["closes_at"] = closes_at
@@ -578,7 +877,7 @@ def update_vacancy(
                 actor=actor,
                 changed_fields=sorted(changed),
             )
-        if locked.status == VacancyStatus.PUBLISHED:
+        if locked.status in (VacancyStatus.PUBLISHED, VacancyStatus.CLOSED, VacancyStatus.CANCELLED):
             invalidate_job_notice_cache(locked.site_id, include_main=True)
         return locked
 
@@ -590,10 +889,7 @@ def duplicate_vacancy(
     reference_number: str | None = None,
     request=None,
 ) -> Vacancy:
-    """Duplicate an existing Vacancy into a brand-new DRAFT with a new UUID and reference.
-
-    Copies only active Site categories so inactive categories are never assigned to new drafts (AC04).
-    """
+    """Duplicate an existing Vacancy into a brand-new DRAFT with a new UUID and reference."""
     require_job_notice_admin(actor, vacancy.site, request=request)
     with hierarchy_write(), transaction.atomic():
         source = Vacancy.objects.select_related("site", "organization").get(
@@ -631,6 +927,12 @@ def duplicate_vacancy(
             "salary_currency": source.salary_currency,
             "salary_period": source.salary_period,
             "salary_note": source.salary_note,
+            "application_mode": source.application_mode,
+            "application_instructions": source.application_instructions,
+            "application_contact": source.application_contact,
+            "external_apply_url": source.external_apply_url,
+            "external_apply_label": source.external_apply_label,
+            "application_timezone": source.application_timezone,
             "opens_at": source.opens_at,
             "closes_at": source.closes_at,
         }
@@ -667,7 +969,7 @@ def transition_vacancy(
     expected: str | None,
     request=None,
 ) -> Vacancy:
-    """Apply publish, unpublish, archive, or restore transitions with ETag and revision history."""
+    """Apply publish, unpublish, close, cancel, archive, or restore transitions with ETag & history."""
     require_job_notice_admin(actor, vacancy.site, request=request)
     with hierarchy_write(), transaction.atomic():
         locked = Vacancy.objects.select_for_update().select_related("site", "organization").get(
@@ -678,6 +980,23 @@ def transition_vacancy(
         if action == "publish":
             if locked.status == VacancyStatus.ARCHIVED:
                 raise ValidationError({"status": ["Restore an archived vacancy before publishing."]})
+            if locked.closes_at is None:
+                raise ValidationError(
+                    {"closes_at": ["A closing deadline is required before publishing a job notice."]}
+                )
+            if locked.opens_at and locked.closes_at <= locked.opens_at:
+                raise ValidationError(
+                    {"closes_at": ["Closing deadline must be strictly after the opening date and time."]}
+                )
+            if locked.application_mode in (
+                VacancyApplicationMode.EXTERNAL_LINK_ONLY,
+                VacancyApplicationMode.BOTH,
+            ):
+                cleaned_url, _domain, url_err = validate_external_apply_url(locked.external_apply_url)
+                if url_err or not cleaned_url:
+                    raise ValidationError(
+                        {"external_apply_url": [url_err or "A valid external HTTPS apply URL is required."]}
+                    )
             locked.status = VacancyStatus.PUBLISHED
             locked.published_at = locked.published_at or now
             locked.archived_at = None
@@ -687,6 +1006,18 @@ def transition_vacancy(
                 raise ValidationError({"status": ["Archived vacancies cannot be unpublished directly."]})
             locked.status = VacancyStatus.DRAFT
             event_type = VacancyRevisionEvent.UNPUBLISHED
+        elif action == "close":
+            if locked.status == VacancyStatus.ARCHIVED:
+                raise ValidationError({"status": ["Archived vacancies cannot be closed directly."]})
+            if locked.status == VacancyStatus.DRAFT:
+                raise ValidationError({"status": ["Publish a vacancy before marking it closed."]})
+            locked.status = VacancyStatus.CLOSED
+            event_type = VacancyRevisionEvent.CLOSED
+        elif action == "cancel":
+            if locked.status == VacancyStatus.ARCHIVED:
+                raise ValidationError({"status": ["Archived vacancies cannot be cancelled directly."]})
+            locked.status = VacancyStatus.CANCELLED
+            event_type = VacancyRevisionEvent.CANCELLED
         elif action == "archive":
             locked.status = VacancyStatus.ARCHIVED
             locked.archived_at = now
