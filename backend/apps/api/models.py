@@ -285,6 +285,7 @@ class Category(SiteContent):
         POSTS = "POSTS", "Posts"
         DOCUMENTS = "DOCUMENTS", "Documents"
         EVENTS = "EVENTS", "Events"
+        JOBS = "JOBS", "Jobs"
 
     kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.POSTS)
     description = models.TextField(blank=True, default="")

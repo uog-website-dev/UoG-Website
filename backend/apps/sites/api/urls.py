@@ -36,6 +36,11 @@ from apps.cms.api.staff_leadership import (
     SiteStaffLeadership,
     SiteStaffLeadershipDetail,
 )
+from apps.cms.api.job_categories import (
+    SiteVacancyCategories,
+    SiteVacancyCategoryDetail,
+    SiteVacancyCategorySeedDefaults,
+)
 from apps.cms.api.job_vacancies import (
     SiteVacancies,
     SiteVacancyAction,
@@ -238,6 +243,9 @@ urlpatterns = [
         name="site-staff-profile-publication-detail",
     ),
     path("<int:site_pk>/staff-profiles/<uuid:profile_id>/<str:action>/", SiteStaffProfileAction.as_view(), name="site-staff-profile-action"),
+    path("<int:site_pk>/vacancy-categories/", SiteVacancyCategories.as_view(), name="site-vacancy-categories"),
+    path("<int:site_pk>/vacancy-categories/seed-defaults/", SiteVacancyCategorySeedDefaults.as_view(), name="site-vacancy-categories-seed"),
+    path("<int:site_pk>/vacancy-categories/<uuid:category_id>/", SiteVacancyCategoryDetail.as_view(), name="site-vacancy-category-detail"),
     path("<int:site_pk>/vacancies/", SiteVacancies.as_view(), name="site-vacancies"),
     path("<int:site_pk>/vacancies/organizations/", SiteVacancyOrganizations.as_view(), name="site-vacancy-organizations"),
     path("<int:site_pk>/vacancies/<uuid:vacancy_id>/", SiteVacancyDetail.as_view(), name="site-vacancy-detail"),

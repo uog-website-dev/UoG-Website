@@ -82,6 +82,23 @@ All endpoints require `sites.update` scoped to `{site_pk}` and an enabled `JOB_N
 
 ### Public Vacancy Endpoints
 
-- `GET /api/v1/site-context/jobs/` — Paginated published, non-archived vacancies in the resolved Site's scope (including eligible child Sites on University Main), with sanitized rich text and `default_sort`/`page_size` from `SiteJobNoticeSettings`.
-- `GET /api/v1/site-context/jobs/{slug}/` — Published, non-archived vacancy detail with sanitized HTML (`404` for drafts, archived, other-Site, or disabled module).
+- `GET /api/v1/site-context/jobs/` — Paginated published, non-archived vacancies in the resolved Site's scope (including eligible child Sites on University Main), with sanitized rich text, applicable `categories` list, `default_sort`/`page_size` from `SiteJobNoticeSettings`, and filters (`category` by slug or UUID, `employment_type`, `workplace_mode`, `search`).
+- `GET /api/v1/site-context/jobs/categories/` — Active, Site-applicable `JOBS` categories that have at least one published non-archived vacancy in the resolved Site's scope.
+- `GET /api/v1/site-context/jobs/{slug}/` — Published, non-archived vacancy detail with sanitized HTML, categories, workplace mode, experience, and optional salary disclosure (figures omitted when `salary_disclosure = NOT_DISCLOSED`; `404` for drafts, archived, other-Site, or disabled module).
+- `GET /api/v1/site-context/widgets/?source=jobs&category={slug_or_uuid}` — Site-scoped widget feed filtered by active `JOBS` category identifier.
+
+## Site-Scoped Vacancy Categories & Employment Attributes (P0-JOB-003)
+
+- **Shared Taxonomy Reuse**: Reuses `apps.api.models.Category` with `kind=Category.Kind.JOBS` (`apps/api/migrations/0011_job_category_kind.py`) and attaches via `Vacancy.categories` M2M (`apps/cms/migrations/0069_vacancy_categories_and_attributes.py`).
+- **Admin Category Endpoints** (require `sites.update` + enabled `JOB_NOTICE_BOARD`):
+  - `GET /api/v1/sites/{site_pk}/vacancy-categories/?include_inactive=true|false` — Ordered by `position, name` with `vacancy_count`.
+  - `POST /api/v1/sites/{site_pk}/vacancy-categories/` — Create configurable category (`name`, optional `slug`, `description`, `position`, `is_active`); slug unique within Site.
+  - `POST /api/v1/sites/{site_pk}/vacancy-categories/seed-defaults/` — Adds recommended starter categories (`Academic`, `Administrative`, `Technical`, `Research`) on demand without hardcoding.
+  - `PATCH /api/v1/sites/{site_pk}/vacancy-categories/{category_id}/` — Rename (slug remains stable unless explicitly supplied), reorder (`position`), or toggle `is_active`. Deactivating prevents assignment to new vacancies while preserving existing vacancy history.
+  - `DELETE /api/v1/sites/{site_pk}/vacancy-categories/{category_id}/?reassign_to={uuid}` — Blocks with `409 Conflict` (`category_in_use`, `vacancy_count`) when referenced without `reassign_to`; atomically reassigns referencing vacancies to the chosen active same-Site category (recording `VacancyRevision` entries) before deleting.
+- **Structured Employment Attributes on `Vacancy`**:
+  - `workplace_mode` (`ON_SITE`, `HYBRID`, `REMOTE`)
+  - `experience_level` (`""`, `ENTRY`, `MID`, `SENIOR`, `LEAD`, `EXECUTIVE`, `ACADEMIC_RANK`), `experience_years_min`, `experience_years_max`
+  - Optional salary disclosure: `salary_disclosure` (`NOT_DISCLOSED`, `RANGE`, `FIXED`, `NEGOTIABLE`, `INSTITUTIONAL_SCALE`), `salary_min`, `salary_max`, `salary_currency`, `salary_period` (`MONTHLY`, `ANNUAL`, `HOURLY`, `CONTRACT`), `salary_note`.
+
 

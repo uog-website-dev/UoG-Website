@@ -2,12 +2,14 @@
 
 import { createApiClient } from "@uog/api-client";
 import type {
+  VacancyCategoryRecord,
   VacancyEmploymentCategory,
   VacancyEmploymentType,
   VacancyOrganizationOption,
   VacancyRecord,
   VacancyRevisionRecord,
   VacancyStatus,
+  VacancyWorkplaceMode,
   VacancyWriteInput,
 } from "@uog/types";
 import { getAccessToken } from "@/access-token";
@@ -27,11 +29,21 @@ export interface VacancyListQuery {
   status?: VacancyStatus | "";
   includeArchived?: boolean;
   organization?: number | "";
+  category?: string;
   employmentCategory?: VacancyEmploymentCategory | "";
   employmentType?: VacancyEmploymentType | "";
+  workplaceMode?: VacancyWorkplaceMode | "";
   ordering?: string;
   page?: number;
   pageSize?: number;
+}
+
+export interface VacancyCategoryInput {
+  name?: string;
+  slug?: string;
+  description?: string;
+  position?: number;
+  is_active?: boolean;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,8 +52,8 @@ function assertSiteId(site: number) {
   if (!Number.isSafeInteger(site) || site < 1) throw new Error("Choose a valid Site.");
 }
 
-function assertVacancyId(vacancyId: string) {
-  if (!UUID_RE.test(vacancyId)) throw new Error("Invalid vacancy identifier.");
+function assertUuid(value: string, label: string) {
+  if (!UUID_RE.test(value)) throw new Error(`Invalid ${label} identifier.`);
 }
 
 async function api() {
@@ -50,6 +62,98 @@ async function api() {
     baseUrl: process.env.API_BASE_URL ?? "http://backend:8000/api",
     accessToken: (await getAccessToken()) ?? undefined,
   });
+}
+
+export async function listSiteVacancyCategories(
+  site: number,
+  options: { includeInactive?: boolean } = {},
+): Promise<ActionResult<VacancyCategoryRecord[]>> {
+  try {
+    assertSiteId(site);
+    const inc = options.includeInactive === false ? "false" : "true";
+    const response = await (await api()).getDetailed<{ results: VacancyCategoryRecord[] }>(
+      `/v1/sites/${site}/vacancy-categories/?include_inactive=${inc}`,
+    );
+    return { ok: true, data: response.data.results ?? [] };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function createSiteVacancyCategory(
+  site: number,
+  input: VacancyCategoryInput,
+): Promise<ActionResult<VacancyCategoryRecord>> {
+  try {
+    assertSiteId(site);
+    const response = await (await api()).postDetailed<VacancyCategoryRecord>(
+      `/v1/sites/${site}/vacancy-categories/`,
+      input,
+    );
+    return { ok: true, data: response.data };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function updateSiteVacancyCategory(
+  site: number,
+  categoryId: string,
+  input: VacancyCategoryInput,
+): Promise<ActionResult<VacancyCategoryRecord>> {
+  try {
+    assertSiteId(site);
+    assertUuid(categoryId, "category");
+    const response = await (await api()).patch<VacancyCategoryRecord>(
+      `/v1/sites/${site}/vacancy-categories/${categoryId}/`,
+      input,
+    );
+    return { ok: true, data: response };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function deleteSiteVacancyCategory(
+  site: number,
+  categoryId: string,
+  reassignTo?: string,
+): Promise<ActionResult<{ deleted: boolean; reassigned_count?: number }>> {
+  try {
+    assertSiteId(site);
+    assertUuid(categoryId, "category");
+    const suffix = reassignTo
+      ? `?reassign_to=${encodeURIComponent(reassignTo)}`
+      : "";
+    if (reassignTo) assertUuid(reassignTo, "reassignment category");
+    const data = await (await api()).delete<{ deleted?: boolean; reassigned_count?: number } | undefined>(
+      `/v1/sites/${site}/vacancy-categories/${categoryId}/${suffix}`,
+    );
+    return {
+      ok: true,
+      data: {
+        deleted: true,
+        reassigned_count: data?.reassigned_count ?? 0,
+      },
+    };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function seedDefaultSiteVacancyCategories(
+  site: number,
+): Promise<ActionResult<VacancyCategoryRecord[]>> {
+  try {
+    assertSiteId(site);
+    const response = await (await api()).postDetailed<{ results: VacancyCategoryRecord[] }>(
+      `/v1/sites/${site}/vacancy-categories/seed-defaults/`,
+      {},
+    );
+    return { ok: true, data: response.data.results ?? [] };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
 }
 
 export async function listSiteVacancyOrganizations(
@@ -77,8 +181,10 @@ export async function listSiteVacancies(
     if (query.status) params.set("status", query.status);
     if (query.includeArchived) params.set("include_archived", "true");
     if (query.organization) params.set("organization", String(query.organization));
+    if (query.category) params.set("category", query.category);
     if (query.employmentCategory) params.set("employment_category", query.employmentCategory);
     if (query.employmentType) params.set("employment_type", query.employmentType);
+    if (query.workplaceMode) params.set("workplace_mode", query.workplaceMode);
     if (query.ordering) params.set("ordering", query.ordering);
     if (query.page && query.page > 1) params.set("page", String(query.page));
     if (query.pageSize) params.set("page_size", String(query.pageSize));
@@ -98,7 +204,7 @@ export async function getSiteVacancy(
 ): Promise<ActionResult<{ data: VacancyRecord; etag: string | null }>> {
   try {
     assertSiteId(site);
-    assertVacancyId(vacancyId);
+    assertUuid(vacancyId, "vacancy");
     const response = await (await api()).getDetailed<VacancyRecord>(
       `/v1/sites/${site}/vacancies/${vacancyId}/`,
     );
@@ -134,7 +240,7 @@ export async function updateSiteVacancy(
 ): Promise<ActionResult<{ data: VacancyRecord; etag: string | null }>> {
   try {
     assertSiteId(site);
-    assertVacancyId(vacancyId);
+    assertUuid(vacancyId, "vacancy");
     const response = await (await api()).patchDetailed<VacancyRecord>(
       `/v1/sites/${site}/vacancies/${vacancyId}/`,
       input,
@@ -154,7 +260,7 @@ export async function duplicateSiteVacancy(
 ): Promise<ActionResult<{ data: VacancyRecord; etag: string | null }>> {
   try {
     assertSiteId(site);
-    assertVacancyId(vacancyId);
+    assertUuid(vacancyId, "vacancy");
     const body = referenceNumber?.trim() ? { reference_number: referenceNumber.trim() } : {};
     const response = await (await api()).postDetailed<VacancyRecord>(
       `/v1/sites/${site}/vacancies/${vacancyId}/duplicate/`,
@@ -174,7 +280,7 @@ export async function transitionSiteVacancy(
 ): Promise<ActionResult<{ data: VacancyRecord; etag: string | null }>> {
   try {
     assertSiteId(site);
-    assertVacancyId(vacancyId);
+    assertUuid(vacancyId, "vacancy");
     const response = await (await api()).postDetailed<VacancyRecord>(
       `/v1/sites/${site}/vacancies/${vacancyId}/${action}/`,
       {},
@@ -192,7 +298,7 @@ export async function getSiteVacancyPreview(
 ): Promise<ActionResult<VacancyRecord>> {
   try {
     assertSiteId(site);
-    assertVacancyId(vacancyId);
+    assertUuid(vacancyId, "vacancy");
     const response = await (await api()).getDetailed<VacancyRecord>(
       `/v1/sites/${site}/vacancies/${vacancyId}/preview/`,
     );
@@ -209,7 +315,7 @@ export async function getSiteVacancyHistory(
 ): Promise<ActionResult<VacancyRevisionRecord[]>> {
   try {
     assertSiteId(site);
-    assertVacancyId(vacancyId);
+    assertUuid(vacancyId, "vacancy");
     const response = await (await api()).getDetailed<{ results: VacancyRevisionRecord[] }>(
       `/v1/sites/${site}/vacancies/${vacancyId}/history/`,
     );

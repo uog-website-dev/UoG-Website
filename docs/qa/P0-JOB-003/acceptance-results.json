@@ -1,0 +1,69 @@
+{
+  "story_id": "P0-JOB-003",
+  "title": "Manage Categories and Employment Attributes",
+  "branch": "P0-JOB-003",
+  "verified_at": "2026-12-01",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Authorized Site Admin can create, rename, order and deactivate categories.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_categories_and_attributes_api.py::test_category_crud_slug_stability_ordering_and_seed_defaults",
+        "frontend/apps/admin-web/src/sites/site-job-vacancy-categories.test.tsx"
+      ]
+    },
+    {
+      "id": "AC02",
+      "description": "Vacancy can be assigned valid Site categories and employment attributes.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_categories_and_attributes_api.py::test_vacancy_categories_and_structured_employment_attributes",
+        "frontend/apps/admin-web/src/sites/site-job-vacancies.test.tsx"
+      ]
+    },
+    {
+      "id": "AC03",
+      "description": "Category slugs are unique within Site and stable under display-name changes unless explicitly changed.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_categories_and_attributes_api.py::test_category_crud_slug_stability_ordering_and_seed_defaults",
+        "frontend/apps/admin-web/src/sites/site-job-vacancy-categories.test.tsx"
+      ]
+    },
+    {
+      "id": "AC04",
+      "description": "Inactive categories cannot be assigned to new notices but existing history is preserved.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_categories_and_attributes_api.py::test_inactive_category_blocked_for_new_notices_but_preserves_existing_history"
+      ]
+    },
+    {
+      "id": "AC05",
+      "description": "Deleting a category used by vacancies requires reassignment or is blocked.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_categories_and_attributes_api.py::test_deleting_referenced_category_blocked_and_safe_reassignment_succeeds",
+        "frontend/apps/admin-web/src/sites/site-job-vacancy-categories.test.tsx"
+      ]
+    },
+    {
+      "id": "AC06",
+      "description": "Another Site's private taxonomy cannot be modified or injected.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_categories_and_attributes_api.py::test_cross_site_taxonomy_modification_and_injection_blocked"
+      ]
+    },
+    {
+      "id": "AC07",
+      "description": "Public filters reflect only applicable categories.",
+      "status": "PASS",
+      "evidence": [
+        "backend/tests/test_job_categories_and_attributes_api.py::test_public_filters_and_widgets_reflect_only_applicable_categories",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ]
+    }
+  ]
+}

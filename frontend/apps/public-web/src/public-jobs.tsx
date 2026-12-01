@@ -9,12 +9,23 @@ import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
 import Divider from "@mui/material/Divider";
+import MenuItem from "@mui/material/MenuItem";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import type { PublicVacancyRecord, SiteJobNoticeSettings } from "@uog/types";
-import { defaultSiteJobNoticeSettings, jobNoticeSettingsFrom } from "@uog/types";
+import {
+  VACANCY_EMPLOYMENT_TYPES,
+  VACANCY_WORKPLACE_MODES,
+  defaultSiteJobNoticeSettings,
+  jobNoticeSettingsFrom,
+} from "@uog/types";
+import type {
+  PublicVacancyRecord,
+  SiteJobNoticeSettings,
+  VacancyCategorySummary,
+} from "@uog/types";
 import { publicFetchInit } from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
 
@@ -23,6 +34,7 @@ type JobNoticeBoardResponse = {
   next: string | null;
   previous: string | null;
   results: PublicVacancyRecord[];
+  categories?: VacancyCategorySummary[];
   settings?: SiteJobNoticeSettings;
   scope_mode?: string;
 };
@@ -39,9 +51,23 @@ function isPublicVacancy(value: unknown): value is PublicVacancyRecord {
   return typeof row.id === "string" && typeof row.title === "string" && typeof row.slug === "string";
 }
 
+function formatPublicSalary(vacancy: PublicVacancyRecord): string | null {
+  if (!vacancy.salary_disclosure || vacancy.salary_disclosure === "NOT_DISCLOSED") return null;
+  if (vacancy.salary_disclosure === "RANGE" && (vacancy.salary_min || vacancy.salary_max)) {
+    return `${vacancy.salary_currency ?? ""} ${vacancy.salary_min ?? "—"}–${vacancy.salary_max ?? "—"} ${vacancy.salary_period ?? ""}`.trim();
+  }
+  if (vacancy.salary_disclosure === "FIXED" && vacancy.salary_min) {
+    return `${vacancy.salary_currency ?? ""} ${vacancy.salary_min} ${vacancy.salary_period ?? ""}`.trim();
+  }
+  return vacancy.salary_note || vacancy.salary_disclosure;
+}
+
 export function PublicJobNoticeBoardPage() {
   usePublicBreadcrumbTitle("Job Notice Board");
   const [data, setData] = useState<JobNoticeBoardResponse | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [employmentType, setEmploymentType] = useState("");
+  const [workplaceMode, setWorkplaceMode] = useState("");
   const [loading, setLoading] = useState(true);
   const [disabled, setDisabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +77,13 @@ export function PublicJobNoticeBoardPage() {
     setLoading(true);
     setDisabled(false);
     setError(null);
-    void fetch("/api/v1/site-context/jobs/", publicFetchInit())
+    const params = new URLSearchParams();
+    if (selectedCategory) params.set("category", selectedCategory);
+    if (employmentType) params.set("employment_type", employmentType);
+    if (workplaceMode) params.set("workplace_mode", workplaceMode);
+    const suffix = params.toString() ? `?${params.toString()}` : "";
+
+    void fetch(`/api/v1/site-context/jobs/${suffix}`, publicFetchInit())
       .then(async (response) => {
         if (!active) return;
         if (response.status === 404) {
@@ -80,7 +112,7 @@ export function PublicJobNoticeBoardPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [employmentType, selectedCategory, workplaceMode]);
 
   if (loading) {
     return (
@@ -109,6 +141,7 @@ export function PublicJobNoticeBoardPage() {
   }
 
   const settings = jobNoticeSettingsFrom(data?.settings ?? defaultSiteJobNoticeSettings());
+  const applicableCategories = data?.categories ?? [];
 
   return (
     <Container maxWidth="lg" sx={{ py: 5 }}>
@@ -128,42 +161,116 @@ export function PublicJobNoticeBoardPage() {
           <Chip size="small" label={`Archive: ${settings.archive_visibility}`} variant="outlined" />
           <Chip size="small" label={`Page size: ${settings.page_size}`} variant="outlined" />
         </Stack>
+
+        {applicableCategories.length > 0 ? (
+          <Stack
+            direction="row"
+            spacing={1}
+            flexWrap="wrap"
+            useFlexGap
+            aria-label="Category filters"
+          >
+            <Chip
+              label="All categories"
+              clickable
+              color={selectedCategory === "" ? "primary" : "default"}
+              onClick={() => setSelectedCategory("")}
+            />
+            {applicableCategories.map((cat) => (
+              <Chip
+                key={cat.id}
+                label={
+                  cat.vacancy_count !== undefined ? `${cat.name} (${cat.vacancy_count})` : cat.name
+                }
+                clickable
+                color={selectedCategory === cat.slug ? "primary" : "default"}
+                variant={selectedCategory === cat.slug ? "filled" : "outlined"}
+                onClick={() => setSelectedCategory(cat.slug)}
+              />
+            ))}
+          </Stack>
+        ) : null}
+
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+          <TextField
+            select
+            size="small"
+            label="Employment type"
+            value={employmentType}
+            onChange={(e) => setEmploymentType(e.target.value)}
+            sx={{ minWidth: 200 }}
+          >
+            <MenuItem value="">All employment types</MenuItem>
+            {VACANCY_EMPLOYMENT_TYPES.map((item) => (
+              <MenuItem key={item.value} value={item.value}>
+                {item.label}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
+            label="Workplace"
+            value={workplaceMode}
+            onChange={(e) => setWorkplaceMode(e.target.value)}
+            sx={{ minWidth: 180 }}
+          >
+            <MenuItem value="">All workplaces</MenuItem>
+            {VACANCY_WORKPLACE_MODES.map((item) => (
+              <MenuItem key={item.value} value={item.value}>
+                {item.label}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Stack>
+
         {data && data.results.length === 0 ? (
           <Alert severity="info">No open job vacancies are currently published for this Site.</Alert>
         ) : null}
         {data && data.results.length > 0 ? (
           <Stack spacing={2}>
-            {data.results.map((vacancy) => (
-              <Card key={vacancy.id} variant="outlined">
-                <CardContent>
-                  <Stack spacing={1.5}>
-                    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                      <Chip size="small" label={vacancy.reference_number} />
-                      {vacancy.organization_name ? (
-                        <Chip size="small" label={vacancy.organization_name} variant="outlined" />
+            {data.results.map((vacancy) => {
+              const salaryLabel = formatPublicSalary(vacancy);
+              return (
+                <Card key={vacancy.id} variant="outlined">
+                  <CardContent>
+                    <Stack spacing={1.5}>
+                      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                        <Chip size="small" label={vacancy.reference_number} />
+                        {vacancy.organization_name ? (
+                          <Chip size="small" label={vacancy.organization_name} variant="outlined" />
+                        ) : null}
+                        {(vacancy.categories ?? []).map((cat) => (
+                          <Chip key={cat.id} size="small" label={cat.name} color="primary" variant="outlined" />
+                        ))}
+                        <Chip size="small" label={vacancy.employment_type} variant="outlined" />
+                        {vacancy.workplace_mode ? (
+                          <Chip size="small" label={vacancy.workplace_mode} variant="outlined" />
+                        ) : null}
+                        <Chip size="small" label={`Positions: ${vacancy.positions_count}`} variant="outlined" />
+                        {vacancy.location ? (
+                          <Chip size="small" label={vacancy.location} variant="outlined" />
+                        ) : null}
+                        {salaryLabel ? (
+                          <Chip size="small" label={salaryLabel} variant="outlined" />
+                        ) : null}
+                      </Stack>
+                      <Typography variant="h5" fontWeight={700}>
+                        {vacancy.title}
+                      </Typography>
+                      {vacancy.summary ? (
+                        <Typography color="text.secondary">{vacancy.summary}</Typography>
                       ) : null}
-                      <Chip size="small" label={vacancy.employment_category} variant="outlined" />
-                      <Chip size="small" label={vacancy.employment_type} variant="outlined" />
-                      <Chip size="small" label={`Positions: ${vacancy.positions_count}`} variant="outlined" />
-                      {vacancy.location ? (
-                        <Chip size="small" label={vacancy.location} variant="outlined" />
-                      ) : null}
+                      <Box>
+                        <Button component={Link} href={`/jobs/${encodeURIComponent(vacancy.slug)}`} variant="outlined" size="small">
+                          View vacancy details
+                        </Button>
+                      </Box>
                     </Stack>
-                    <Typography variant="h5" fontWeight={700}>
-                      {vacancy.title}
-                    </Typography>
-                    {vacancy.summary ? (
-                      <Typography color="text.secondary">{vacancy.summary}</Typography>
-                    ) : null}
-                    <Box>
-                      <Button component={Link} href={`/jobs/${encodeURIComponent(vacancy.slug)}`} variant="outlined" size="small">
-                        View vacancy details
-                      </Button>
-                    </Box>
-                  </Stack>
-                </CardContent>
-              </Card>
-            ))}
+                  </CardContent>
+                </Card>
+              );
+            })}
           </Stack>
         ) : null}
       </Stack>
@@ -238,6 +345,8 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
     );
   }
 
+  const salaryLabel = formatPublicSalary(vacancy);
+
   return (
     <Container maxWidth="md" sx={{ py: 5 }}>
       <Stack spacing={3}>
@@ -250,10 +359,19 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
             {vacancy.organization_name ? (
               <Chip size="small" label={vacancy.organization_name} variant="outlined" />
             ) : null}
-            <Chip size="small" label={vacancy.employment_category} variant="outlined" />
+            {(vacancy.categories ?? []).map((cat) => (
+              <Chip key={cat.id} size="small" label={cat.name} color="primary" variant="outlined" />
+            ))}
             <Chip size="small" label={vacancy.employment_type} variant="outlined" />
+            {vacancy.workplace_mode ? (
+              <Chip size="small" label={vacancy.workplace_mode} variant="outlined" />
+            ) : null}
             <Chip size="small" label={`Positions: ${vacancy.positions_count}`} variant="outlined" />
             {vacancy.location ? <Chip size="small" label={vacancy.location} variant="outlined" /> : null}
+            {vacancy.experience_level ? (
+              <Chip size="small" label={`Experience: ${vacancy.experience_level}`} variant="outlined" />
+            ) : null}
+            {salaryLabel ? <Chip size="small" label={`Salary: ${salaryLabel}`} variant="outlined" /> : null}
           </Stack>
         </Box>
 

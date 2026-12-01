@@ -14,8 +14,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { VACANCY_EMPLOYMENT_CATEGORIES } from "@uog/types";
-import type { VacancyEmploymentCategory, VacancyRecord, VacancyStatus } from "@uog/types";
+import type { VacancyCategoryRecord, VacancyRecord, VacancyStatus } from "@uog/types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -23,6 +22,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   duplicateSiteVacancy,
   listSiteVacancies,
+  listSiteVacancyCategories,
   transitionSiteVacancy,
 } from "@/app/sites/job-vacancy-actions";
 import { jobNoticesAdminHref } from "@/sites/site-admin";
@@ -51,7 +51,8 @@ export function SiteJobVacanciesList() {
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<VacancyStatus | "CURRENT">("CURRENT");
-  const [categoryFilter, setCategoryFilter] = useState<VacancyEmploymentCategory | "">("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("");
+  const [siteCategories, setSiteCategories] = useState<VacancyCategoryRecord[]>([]);
   const [page, setPage] = useState(1);
 
   const [rows, setRows] = useState<VacancyRecord[]>([]);
@@ -63,6 +64,16 @@ export function SiteJobVacanciesList() {
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    void listSiteVacancyCategories(site.id, { includeInactive: true }).then((result) => {
+      if (active && result.ok) setSiteCategories(result.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [site.id]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -70,7 +81,7 @@ export function SiteJobVacanciesList() {
       search: appliedSearch,
       status: statusFilter === "CURRENT" ? "" : statusFilter,
       includeArchived: statusFilter === "ARCHIVED",
-      employmentCategory: categoryFilter,
+      category: categoryFilter || undefined,
       page,
       pageSize: PAGE_SIZE,
     });
@@ -128,7 +139,7 @@ export function SiteJobVacanciesList() {
     <Stack spacing={3}>
       <SiteJobNoticesNav
         title="All Vacancies"
-        description={`Create, preview, duplicate, and archive vacancy notices owned by ${site.name}.`}
+        description={`Create, classify, preview, duplicate, and archive vacancy notices owned by ${site.name}.`}
       />
 
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
@@ -172,19 +183,20 @@ export function SiteJobVacanciesList() {
           </TextField>
           <TextField
             select
-            label="Category"
+            label="Site category"
             value={categoryFilter}
             onChange={(e) => {
               setPage(1);
-              setCategoryFilter(e.target.value as VacancyEmploymentCategory | "");
+              setCategoryFilter(e.target.value);
             }}
             size="small"
-            sx={{ minWidth: 170 }}
+            sx={{ minWidth: 180 }}
           >
             <MenuItem value="">All categories</MenuItem>
-            {VACANCY_EMPLOYMENT_CATEGORIES.map((item) => (
-              <MenuItem key={item.value} value={item.value}>
-                {item.label}
+            {siteCategories.map((cat) => (
+              <MenuItem key={cat.id} value={cat.slug}>
+                {cat.name}
+                {!cat.is_active ? " (Inactive)" : ""}
               </MenuItem>
             ))}
           </TextField>
@@ -209,7 +221,7 @@ export function SiteJobVacanciesList() {
               <TableCell>Reference</TableCell>
               <TableCell>Title</TableCell>
               <TableCell>Organization</TableCell>
-              <TableCell>Category / Type</TableCell>
+              <TableCell>Categories &amp; Type</TableCell>
               <TableCell>Positions</TableCell>
               <TableCell>Status</TableCell>
               <TableCell align="right">Actions</TableCell>
@@ -244,17 +256,17 @@ export function SiteJobVacanciesList() {
                     <Typography variant="body2" fontWeight={600}>
                       {vacancy.title}
                     </Typography>
-                    {vacancy.location ? (
-                      <Typography variant="caption" color="text.secondary">
-                        {vacancy.location}
-                      </Typography>
-                    ) : null}
+                    <Typography variant="caption" color="text.secondary">
+                      {[vacancy.location, vacancy.workplace_mode].filter(Boolean).join(" · ")}
+                    </Typography>
                   </TableCell>
                   <TableCell>{vacancy.organization_name ?? `#${vacancy.organization}`}</TableCell>
                   <TableCell>
-                    <Typography variant="caption" display="block">
-                      {vacancy.employment_category}
-                    </Typography>
+                    <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap mb={0.5}>
+                      {(vacancy.category_items ?? []).map((cat) => (
+                        <Chip key={cat.id} size="small" label={cat.name} variant="outlined" />
+                      ))}
+                    </Stack>
                     <Typography variant="caption" color="text.secondary">
                       {vacancy.employment_type}
                     </Typography>

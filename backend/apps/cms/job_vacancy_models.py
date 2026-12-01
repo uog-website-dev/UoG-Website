@@ -1,8 +1,8 @@
-"""Structured Job Vacancy notices and immutable revision history.
+"""Structured Job Vacancy notices, employment attributes and immutable revision history.
 
 Vacancies are owned by exactly one Site and assigned to an Organization unit
-inside that Site's allowed Organization subtree. Soft archiving retains records
-and immutable revision history while removing them from current listings.
+inside that Site's allowed Organization subtree. Site-scoped categories reuse
+``apps.api.models.Category`` with ``kind=Category.Kind.JOBS``.
 """
 from __future__ import annotations
 
@@ -41,6 +41,37 @@ class VacancyEmploymentType(models.TextChoices):
     OTHER = "OTHER", "Other"
 
 
+class VacancyWorkplaceMode(models.TextChoices):
+    ON_SITE = "ON_SITE", "On-site"
+    HYBRID = "HYBRID", "Hybrid"
+    REMOTE = "REMOTE", "Remote"
+
+
+class VacancyExperienceLevel(models.TextChoices):
+    UNSPECIFIED = "", "Not specified"
+    ENTRY = "ENTRY", "Entry level"
+    MID = "MID", "Mid level"
+    SENIOR = "SENIOR", "Senior level"
+    LEAD = "LEAD", "Lead / Principal"
+    EXECUTIVE = "EXECUTIVE", "Executive"
+    ACADEMIC_RANK = "ACADEMIC_RANK", "Academic rank"
+
+
+class VacancySalaryDisclosure(models.TextChoices):
+    NOT_DISCLOSED = "NOT_DISCLOSED", "Not disclosed"
+    RANGE = "RANGE", "Salary range"
+    FIXED = "FIXED", "Fixed amount"
+    NEGOTIABLE = "NEGOTIABLE", "Negotiable"
+    INSTITUTIONAL_SCALE = "INSTITUTIONAL_SCALE", "Institutional scale"
+
+
+class VacancySalaryPeriod(models.TextChoices):
+    MONTHLY = "MONTHLY", "Monthly"
+    ANNUAL = "ANNUAL", "Annual"
+    HOURLY = "HOURLY", "Hourly"
+    CONTRACT = "CONTRACT", "Per contract"
+
+
 class VacancyRevisionEvent(models.TextChoices):
     CREATED = "CREATED", "Created"
     UPDATED = "UPDATED", "Updated"
@@ -62,8 +93,18 @@ VACANCY_MATERIAL_FIELDS = (
     "requirements",
     "positions_count",
     "location",
+    "workplace_mode",
     "employment_category",
     "employment_type",
+    "experience_level",
+    "experience_years_min",
+    "experience_years_max",
+    "salary_disclosure",
+    "salary_min",
+    "salary_max",
+    "salary_currency",
+    "salary_period",
+    "salary_note",
     "opens_at",
     "closes_at",
     "status",
@@ -86,6 +127,12 @@ class Vacancy(models.Model):
         related_name="vacancies",
         help_text="Hiring Organization unit within the owning Site's subtree.",
     )
+    categories = models.ManyToManyField(
+        "api.Category",
+        blank=True,
+        related_name="vacancies",
+        help_text="Site-scoped Job categories (api.Category with kind=JOBS).",
+    )
     reference_number = models.CharField(
         max_length=80,
         help_text="Vacancy reference code. Unique case-insensitively within the owning Site.",
@@ -98,6 +145,11 @@ class Vacancy(models.Model):
     requirements = models.TextField(blank=True, default="")
     positions_count = models.PositiveIntegerField(default=1)
     location = models.CharField(max_length=255, blank=True, default="")
+    workplace_mode = models.CharField(
+        max_length=16,
+        choices=VacancyWorkplaceMode.choices,
+        default=VacancyWorkplaceMode.ON_SITE,
+    )
     employment_category = models.CharField(
         max_length=32,
         choices=VacancyEmploymentCategory.choices,
@@ -108,6 +160,29 @@ class Vacancy(models.Model):
         choices=VacancyEmploymentType.choices,
         default=VacancyEmploymentType.FULL_TIME,
     )
+    experience_level = models.CharField(
+        max_length=32,
+        choices=VacancyExperienceLevel.choices,
+        blank=True,
+        default="",
+    )
+    experience_years_min = models.PositiveIntegerField(null=True, blank=True)
+    experience_years_max = models.PositiveIntegerField(null=True, blank=True)
+    salary_disclosure = models.CharField(
+        max_length=20,
+        choices=VacancySalaryDisclosure.choices,
+        default=VacancySalaryDisclosure.NOT_DISCLOSED,
+    )
+    salary_min = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    salary_max = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    salary_currency = models.CharField(max_length=8, blank=True, default="ETB")
+    salary_period = models.CharField(
+        max_length=16,
+        choices=VacancySalaryPeriod.choices,
+        blank=True,
+        default=VacancySalaryPeriod.MONTHLY,
+    )
+    salary_note = models.CharField(max_length=160, blank=True, default="")
     opens_at = models.DateTimeField(null=True, blank=True)
     closes_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(
