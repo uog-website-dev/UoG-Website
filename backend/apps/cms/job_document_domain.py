@@ -523,6 +523,21 @@ def attach_vacancy_document(
                 changed_fields=["documents"],
                 reason=f"Attached document {document.title}",
             )
+            record_event(
+                action="VACANCY_DOCUMENT_ATTACHED",
+                entity_type="cms.vacancy",
+                entity_id=vacancy.pk,
+                after={
+                    "site": vacancy.site_id,
+                    "vacancy": str(vacancy.pk),
+                    "attachment": str(attachment.pk),
+                    "document": str(document.pk),
+                    "document_title": document.title,
+                    "document_type": doc_type,
+                    "version_policy": version_policy,
+                },
+                changed_fields=["documents"],
+            )
         if editorial_status_for(vacancy) == VacancyStatus.PUBLISHED:
             invalidate_job_notice_cache(vacancy.site_id, include_main=True)
         return attachment
@@ -582,6 +597,20 @@ def update_vacancy_document(
                 changed_fields=["documents"],
                 reason="Updated attached document settings",
             )
+            record_event(
+                action="VACANCY_DOCUMENT_UPDATED",
+                entity_type="cms.vacancy",
+                entity_id=vacancy.pk,
+                after={
+                    "site": vacancy.site_id,
+                    "vacancy": str(vacancy.pk),
+                    "attachment": str(attachment.pk),
+                    "document_type": attachment.document_type,
+                    "version_policy": attachment.version_policy,
+                    "position": attachment.position,
+                },
+                changed_fields=["documents"],
+            )
         if editorial_status_for(vacancy) == VacancyStatus.PUBLISHED:
             invalidate_job_notice_cache(vacancy.site_id, include_main=True)
         return attachment
@@ -624,6 +653,17 @@ def reorder_vacancy_documents(
                 changed_fields=["documents"],
                 reason="Reordered attached documents",
             )
+            record_event(
+                action="VACANCY_DOCUMENT_REORDERED",
+                entity_type="cms.vacancy",
+                entity_id=vacancy.pk,
+                after={
+                    "site": vacancy.site_id,
+                    "vacancy": str(vacancy.pk),
+                    "attachment_ids": [str(uid) for uid in attachment_ids],
+                },
+                changed_fields=["documents"],
+            )
         if editorial_status_for(vacancy) == VacancyStatus.PUBLISHED:
             invalidate_job_notice_cache(vacancy.site_id, include_main=True)
         return ordered
@@ -651,6 +691,8 @@ def detach_vacancy_document(
     with hierarchy_write(), transaction.atomic():
         context = current_audit_context()
         with audit_context(actor_kind="USER", actor_id=str(actor.pk), request_id=context.request_id):
+            attachment_id_str = str(attachment.pk)
+            document_id_str = str(attachment.document_id) if attachment.document_id else None
             attachment.delete()
             _record_revision(
                 vacancy,
@@ -658,6 +700,19 @@ def detach_vacancy_document(
                 actor=actor,
                 changed_fields=["documents"],
                 reason=f"Detached document {label}",
+            )
+            record_event(
+                action="VACANCY_DOCUMENT_DETACHED",
+                entity_type="cms.vacancy",
+                entity_id=vacancy.pk,
+                after={
+                    "site": vacancy.site_id,
+                    "vacancy": str(vacancy.pk),
+                    "attachment": attachment_id_str,
+                    "document": document_id_str,
+                    "document_title": label,
+                },
+                changed_fields=["documents"],
             )
         if editorial_status_for(vacancy) == VacancyStatus.PUBLISHED:
             invalidate_job_notice_cache(vacancy.site_id, include_main=True)

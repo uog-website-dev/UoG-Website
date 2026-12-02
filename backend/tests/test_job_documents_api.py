@@ -297,6 +297,10 @@ def test_ac01_admin_attach_update_reorder_and_detach_documents(client, oidc, own
     remaining = admin_client.get(f"/api/v1/sites/{site.pk}/vacancies/{vacancy['id']}/documents/")
     assert [row["id"] for row in remaining.json()["results"]] == [att1["id"]]
     assert VacancyRevision.objects.filter(vacancy_id=vacancy["id"], changed_fields__contains=["documents"]).exists()
+    assert AuditEvent.objects.filter(action="VACANCY_DOCUMENT_ATTACHED", entity_id=vacancy["id"]).exists()
+    assert AuditEvent.objects.filter(action="VACANCY_DOCUMENT_UPDATED", entity_id=vacancy["id"]).exists()
+    assert AuditEvent.objects.filter(action="VACANCY_DOCUMENT_REORDERED", entity_id=vacancy["id"]).exists()
+    assert AuditEvent.objects.filter(action="VACANCY_DOCUMENT_DETACHED", entity_id=vacancy["id"]).exists()
 
 
 def test_ac02_public_download_and_preview_only_public_docs_on_published_vacancies(client, oidc, owner, doc_storage):
