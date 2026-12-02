@@ -52,6 +52,7 @@ Per-Site activation, typed configuration, Organization subtree resolution, read-
 ## Unified Admin Navigation
 
 - Section: **Job Notices** (`/sites/{id}/admin/job-notices`) — gated on `JOB_NOTICE_BOARD` enabled + `sites.update`.
+  - **Overview**: `/sites/{id}/admin/job-notices/overview`
   - **All Vacancies**: `/sites/{id}/admin/job-notices`
   - **Add Vacancy**: `/sites/{id}/admin/job-notices/new`
   - **Edit Vacancy**: `/sites/{id}/admin/job-notices/{vacancyId}/edit`
@@ -59,6 +60,15 @@ Per-Site activation, typed configuration, Organization subtree resolution, read-
   - **Categories**: `/sites/{id}/admin/job-notices/categories`
   - **Settings**: `/sites/{id}/admin/job-notices/settings`
 - Public routes: `/jobs` (`frontend/apps/public-web/src/app/jobs/page.tsx`) and `/jobs/[slug]` (`frontend/apps/public-web/src/app/jobs/[slug]/page.tsx`).
+
+### Vacancy Overview & CSV Export (`P0-JOB-012`)
+
+- **Admin APIs** (owning-Site only; University Main does **not** aggregate college vacancies here):
+  - `GET /api/v1/sites/{site_pk}/vacancies/overview/` — dashboard counts by editorial status, application status, organization, category, and closing-soon window, plus a searchable paginated metadata table.
+  - `GET /api/v1/sites/{site_pk}/vacancies/export/` — formula-injection-safe CSV of non-sensitive vacancy metadata (no applicant fields); audited as `VACANCY_OVERVIEW_CSV_EXPORTED`.
+- **Authorization**: `sites.update` + enabled `JOB_NOTICE_BOARD`. Cross-Site and disabled-module requests return `403` with deny audit. Counts and rows never include applicant volumes or PII.
+- **Filters**: `search`, `status`, `application_status`, `organization`, `category`, employment facets, `date_from` / `date_to` (interpreted in Site Job Notice timezone), `date_field` (`updated_at`|`published_at`|`closes_at`|`created_at`), `closing_within_days` (metric window), `closing_soon`, `featured`, `ordering`, `page`, `page_size` (max 100). Export capped at 5000 rows.
+- **Admin UI**: Overview nav item with metric cards, organization/category breakdowns, searchable table, and Export CSV (`SiteJobVacancyOverview`).
 
 ## Vacancy Records & Immutable History API (P0-JOB-002)
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from django.db.models import Q
+from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
@@ -19,6 +20,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.authentication import KeycloakBearerAuthentication
 from apps.api.models import Category
+from apps.audit.writer import record_event
 from apps.cms.blocks import sanitize_rich_text
 from apps.cms.job_document_domain import serialize_admin_vacancy_document
 from apps.cms.job_notice_domain import serialize_admin_vacancy_notice
@@ -35,6 +37,7 @@ from apps.cms.job_vacancy_domain import (
     update_vacancy,
     vacancy_etag,
 )
+from apps.cms.job_vacancy_overview import build_vacancy_overview, build_vacancy_overview_csv
 from apps.cms.job_vacancy_models import (
     Vacancy,
     VacancyApplicationMode,
@@ -335,6 +338,117 @@ class SiteVacancyOrganizations(_VacancyAdminAPIView):
             .order_by("name", "id")
         ]
         return Response({"results": units})
+
+
+class SiteVacancyOverview(_VacancyAdminAPIView):
+    @extend_schema(
+        operation_id="v1_sites_vacancies_overview",
+        tags=["Site Job Vacancies"],
+        parameters=[
+            OpenApiParameter("search", str, OpenApiParameter.QUERY),
+            OpenApiParameter("status", str, OpenApiParameter.QUERY),
+            OpenApiParameter("application_status", str, OpenApiParameter.QUERY),
+            OpenApiParameter("include_archived", bool, OpenApiParameter.QUERY),
+            OpenApiParameter("organization", int, OpenApiParameter.QUERY),
+            OpenApiParameter("category", str, OpenApiParameter.QUERY),
+            OpenApiParameter("employment_category", str, OpenApiParameter.QUERY),
+            OpenApiParameter("employment_type", str, OpenApiParameter.QUERY),
+            OpenApiParameter("workplace_mode", str, OpenApiParameter.QUERY),
+            OpenApiParameter("application_mode", str, OpenApiParameter.QUERY),
+            OpenApiParameter("date_from", str, OpenApiParameter.QUERY),
+            OpenApiParameter("date_to", str, OpenApiParameter.QUERY),
+            OpenApiParameter("date_field", str, OpenApiParameter.QUERY),
+            OpenApiParameter("closing_within_days", int, OpenApiParameter.QUERY),
+            OpenApiParameter("closing_soon", bool, OpenApiParameter.QUERY),
+            OpenApiParameter("featured", bool, OpenApiParameter.QUERY),
+            OpenApiParameter("ordering", str, OpenApiParameter.QUERY),
+            OpenApiParameter("page", int, OpenApiParameter.QUERY),
+            OpenApiParameter("page_size", int, OpenApiParameter.QUERY),
+        ],
+        responses={200: serializers.DictField()},
+        description=(
+            "Site-scoped vacancy dashboard counts by editorial status, application status, "
+            "category, organization, and closing-soon window, plus a searchable metadata table. "
+            "Does not expose or infer applicant volumes."
+        ),
+    )
+    def get(self, request, site_pk: int):
+        site = load_site(site_pk)
+        require_job_notice_admin(request.user, site, request=request)
+        try:
+            page = int(request.query_params.get("page") or 1)
+        except ValueError as error:
+            raise serializers.ValidationError({"page": ["Invalid page."]}) from error
+        try:
+            page_size = int(request.query_params.get("page_size") or 20)
+        except ValueError as error:
+            raise serializers.ValidationError({"page_size": ["Invalid page_size."]}) from error
+        payload = build_vacancy_overview(
+            site,
+            params=request.query_params.dict(),
+            page=page,
+            page_size=page_size,
+        )
+        return Response(payload)
+
+
+class SiteVacancyExport(_VacancyAdminAPIView):
+    @extend_schema(
+        operation_id="v1_sites_vacancies_export",
+        tags=["Site Job Vacancies"],
+        parameters=[
+            OpenApiParameter("search", str, OpenApiParameter.QUERY),
+            OpenApiParameter("status", str, OpenApiParameter.QUERY),
+            OpenApiParameter("application_status", str, OpenApiParameter.QUERY),
+            OpenApiParameter("include_archived", bool, OpenApiParameter.QUERY),
+            OpenApiParameter("organization", int, OpenApiParameter.QUERY),
+            OpenApiParameter("category", str, OpenApiParameter.QUERY),
+            OpenApiParameter("employment_category", str, OpenApiParameter.QUERY),
+            OpenApiParameter("employment_type", str, OpenApiParameter.QUERY),
+            OpenApiParameter("workplace_mode", str, OpenApiParameter.QUERY),
+            OpenApiParameter("application_mode", str, OpenApiParameter.QUERY),
+            OpenApiParameter("date_from", str, OpenApiParameter.QUERY),
+            OpenApiParameter("date_to", str, OpenApiParameter.QUERY),
+            OpenApiParameter("date_field", str, OpenApiParameter.QUERY),
+            OpenApiParameter("closing_soon", bool, OpenApiParameter.QUERY),
+            OpenApiParameter("closing_within_days", int, OpenApiParameter.QUERY),
+            OpenApiParameter("featured", bool, OpenApiParameter.QUERY),
+            OpenApiParameter("ordering", str, OpenApiParameter.QUERY),
+        ],
+        responses={200: {"description": "text/csv attachment"}},
+        description=(
+            "CSV export of non-sensitive vacancy metadata for the owning Site. "
+            "Spreadsheet formula injection is neutralized; exports are audited."
+        ),
+    )
+    def get(self, request, site_pk: int):
+        site = load_site(site_pk)
+        require_job_notice_admin(request.user, site, request=request)
+        filename, content, row_count = build_vacancy_overview_csv(
+            site,
+            params=request.query_params.dict(),
+        )
+        record_event(
+            action="VACANCY_OVERVIEW_CSV_EXPORTED",
+            entity_type="sites.site",
+            entity_id=site.pk,
+            after={
+                "filename": filename,
+                "bytes": len(content),
+                "site": site.pk,
+                "row_count": row_count,
+                "filters": {
+                    key: value
+                    for key, value in request.query_params.items()
+                    if value not in (None, "")
+                },
+            },
+            changed_fields=[],
+        )
+        response = HttpResponse(content, content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 class SiteVacancies(_VacancyAdminAPIView):

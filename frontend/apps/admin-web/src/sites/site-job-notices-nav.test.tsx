@@ -17,7 +17,7 @@ import { SiteJobNoticesNav } from "./site-job-notices-nav";
 import { sectionByKey, sectionDecision, visibleSiteSections } from "./site-admin";
 
 describe("Job Notices navigation", () => {
-  it("exposes All Vacancies, Add Vacancy, Categories and Settings links", () => {
+  it("exposes Overview, All Vacancies, Add Vacancy, Categories and Settings links", () => {
     render(
       <SiteJobNoticesNav
         title="Job Notice Board Settings"
@@ -25,6 +25,9 @@ describe("Job Notices navigation", () => {
       />,
     );
     expect(screen.getByRole("navigation", { name: "Job Notices" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Overview" }).getAttribute("href")).toBe(
+      "/sites/14/admin/job-notices/overview",
+    );
     expect(screen.getByRole("link", { name: "All Vacancies" }).getAttribute("href")).toBe(
       "/sites/14/admin/job-notices",
     );

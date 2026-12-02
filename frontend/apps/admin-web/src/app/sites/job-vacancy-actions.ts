@@ -15,6 +15,7 @@ import type {
   VacancyNoticeRecord,
   VacancyNoticeRevisionRecord,
   VacancyOrganizationOption,
+  VacancyOverviewPayload,
   VacancyRecord,
   VacancyRevisionRecord,
   VacancyStatus,
@@ -46,6 +47,51 @@ export interface VacancyListQuery {
   ordering?: string;
   page?: number;
   pageSize?: number;
+}
+
+export interface VacancyOverviewQuery {
+  search?: string;
+  status?: VacancyStatus | "";
+  applicationStatus?: string;
+  includeArchived?: boolean;
+  organization?: number | "";
+  category?: string;
+  employmentCategory?: VacancyEmploymentCategory | "";
+  employmentType?: VacancyEmploymentType | "";
+  workplaceMode?: VacancyWorkplaceMode | "";
+  applicationMode?: VacancyApplicationMode | "";
+  dateFrom?: string;
+  dateTo?: string;
+  dateField?: "updated_at" | "published_at" | "closes_at" | "created_at";
+  closingWithinDays?: number;
+  closingSoon?: boolean;
+  featured?: boolean;
+  ordering?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+function appendVacancyOverviewParams(params: URLSearchParams, query: VacancyOverviewQuery) {
+  if (query.search?.trim()) params.set("search", query.search.trim());
+  if (query.status) params.set("status", query.status);
+  if (query.applicationStatus) params.set("application_status", query.applicationStatus);
+  if (query.includeArchived) params.set("include_archived", "true");
+  if (query.organization) params.set("organization", String(query.organization));
+  if (query.category) params.set("category", query.category);
+  if (query.employmentCategory) params.set("employment_category", query.employmentCategory);
+  if (query.employmentType) params.set("employment_type", query.employmentType);
+  if (query.workplaceMode) params.set("workplace_mode", query.workplaceMode);
+  if (query.applicationMode) params.set("application_mode", query.applicationMode);
+  if (query.dateFrom) params.set("date_from", query.dateFrom);
+  if (query.dateTo) params.set("date_to", query.dateTo);
+  if (query.dateField) params.set("date_field", query.dateField);
+  if (query.closingWithinDays) params.set("closing_within_days", String(query.closingWithinDays));
+  if (query.closingSoon) params.set("closing_soon", "true");
+  if (query.featured === true) params.set("featured", "true");
+  if (query.featured === false) params.set("featured", "false");
+  if (query.ordering) params.set("ordering", query.ordering);
+  if (query.page && query.page > 1) params.set("page", String(query.page));
+  if (query.pageSize) params.set("page_size", String(query.pageSize));
 }
 
 export interface VacancyCategoryInput {
@@ -204,6 +250,57 @@ export async function listSiteVacancies(
       `/v1/sites/${site}/vacancies/${suffix}`,
     );
     return { ok: true, data: response.data };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function fetchSiteVacancyOverview(
+  site: number,
+  query: VacancyOverviewQuery = {},
+): Promise<ActionResult<VacancyOverviewPayload>> {
+  try {
+    assertSiteId(site);
+    const params = new URLSearchParams();
+    appendVacancyOverviewParams(params, query);
+    const suffix = params.toString() ? `?${params.toString()}` : "";
+    const response = await (await api()).getDetailed<VacancyOverviewPayload>(
+      `/v1/sites/${site}/vacancies/overview/${suffix}`,
+    );
+    return { ok: true, data: response.data };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function exportSiteVacancyOverviewCsv(
+  site: number,
+  query: VacancyOverviewQuery = {},
+): Promise<ActionResult<{ filename: string; content: string }>> {
+  try {
+    assertSiteId(site);
+    const token = (await getAccessToken()) ?? undefined;
+    const baseUrl = process.env.API_BASE_URL ?? "http://backend:8000/api";
+    const params = new URLSearchParams();
+    appendVacancyOverviewParams(params, query);
+    const suffix = params.toString() ? `?${params.toString()}` : "";
+    const response = await serverApiFetch(
+      `${baseUrl}/v1/sites/${site}/vacancies/export/${suffix}`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : undefined },
+    );
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: serializeApiError(new Error(`Vacancy export failed (${response.status})`)),
+      };
+    }
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const match = /filename="([^"]+)"/.exec(disposition);
+    const content = await response.text();
+    return {
+      ok: true,
+      data: { filename: match?.[1] || `site-${site}-vacancies.csv`, content },
+    };
   } catch (cause) {
     return { ok: false, error: serializeApiError(cause) };
   }
