@@ -42,11 +42,20 @@ export interface PublicSiteContext {
   footer?:SiteFooterSettings;
   header?:SiteHeaderSettings;
   staffDirectory?: { publicListPath: string };
+  jobNoticeBoard?: { publicListPath: string };
   /** Enabled public languages; locale-prefixed routes are not implemented yet. */
   languages?: string[];
   theme: "institutional" | "high-contrast";
   banner: PublicTitleBannerConfig;
-  modules: { pages: boolean; posts: boolean; menus: boolean; documents: boolean; events: boolean; staffDirectory: boolean };
+  modules: {
+    pages: boolean;
+    posts: boolean;
+    menus: boolean;
+    documents: boolean;
+    events: boolean;
+    staffDirectory: boolean;
+    jobNoticeBoard?: boolean;
+  };
 }
 
 export const EMPTY_SITE: PublicSiteContext = {
@@ -60,7 +69,16 @@ export const EMPTY_SITE: PublicSiteContext = {
   theme: "institutional",
   banner: DEFAULT_PUBLIC_BANNER,
   staffDirectory: { publicListPath: "/staff" },
-  modules: { pages: false, posts: false, menus: false, documents: false, events: false, staffDirectory: false },
+  jobNoticeBoard: { publicListPath: "/jobs" },
+  modules: {
+    pages: false,
+    posts: false,
+    menus: false,
+    documents: false,
+    events: false,
+    staffDirectory: false,
+    jobNoticeBoard: false,
+  },
 };
 
 /** Site-bound logo URL with a revision token so browser icon caches refresh on branding changes. */
@@ -88,6 +106,7 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
       languages?:unknown;
       banner?: unknown;
       staff_directory?: { public_list_path?: unknown } | null;
+      job_notice_board?: { public_list_path?: unknown } | null;
     } | null;
     modules?: unknown;
   };
@@ -119,6 +138,13 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
           ? row.configuration.staff_directory.public_list_path
           : "/staff",
     },
+    jobNoticeBoard: {
+      publicListPath:
+        typeof row.configuration?.job_notice_board?.public_list_path === "string"
+        && row.configuration.job_notice_board.public_list_path.startsWith("/")
+          ? row.configuration.job_notice_board.public_list_path
+          : "/jobs",
+    },
     languages:Array.isArray(row.configuration?.languages)
       ? row.configuration.languages.filter((code):code is string=>typeof code==="string"&&/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(code))
       : undefined,
@@ -131,6 +157,7 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
       documents: modules.includes("DOCUMENTS"),
       events: modules.includes("EVENTS"),
       staffDirectory: modules.includes("STAFF_DIRECTORY"),
+      jobNoticeBoard: modules.includes("JOB_NOTICE_BOARD"),
     },
   };
 }

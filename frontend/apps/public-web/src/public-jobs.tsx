@@ -18,7 +18,9 @@ import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import {
   VACANCY_DOCUMENT_TYPES,
+  VACANCY_EMPLOYMENT_CATEGORIES,
   VACANCY_EMPLOYMENT_TYPES,
+  VACANCY_EXPERIENCE_LEVELS,
   VACANCY_NOTICE_CATEGORIES,
   VACANCY_SORT_OPTIONS,
   VACANCY_WORKPLACE_MODES,
@@ -37,7 +39,7 @@ import type {
   VacancyDocumentType,
   VacancyNoticeCategory,
 } from "@uog/types";
-import { publicFetchInit } from "@uog/ui";
+import { publicFetchInit, usePublicSiteBranding } from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
 
 const VALID_STATUS_FILTERS = new Set<PublicVacancyStatusFilter>(["", "OPEN", "UPCOMING", "CLOSED"]);
@@ -915,14 +917,93 @@ export function PublicJobNoticeBoardPage() {
   );
 }
 
-export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
-  usePublicBreadcrumbTitle("Vacancy Notice");
-  const [vacancy, setVacancy] = useState<PublicVacancyRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+function formatEmploymentCategoryLabel(value: string): string {
+  return VACANCY_EMPLOYMENT_CATEGORIES.find((item) => item.value === value)?.label ?? value;
+}
+
+function formatWorkplaceModeLabel(value: string): string {
+  return VACANCY_WORKPLACE_MODES.find((item) => item.value === value)?.label ?? value;
+}
+
+function formatExperienceLabel(
+  level: string,
+  minYears: number | null | undefined,
+  maxYears: number | null | undefined,
+): string | null {
+  const levelLabel =
+    level ? (VACANCY_EXPERIENCE_LEVELS.find((item) => item.value === level)?.label ?? level) : "";
+  const yearsLabel =
+    minYears != null && maxYears != null
+      ? `${minYears}–${maxYears} years`
+      : minYears != null
+        ? `${minYears}+ years`
+        : maxYears != null
+          ? `Up to ${maxYears} years`
+          : "";
+  if (levelLabel && yearsLabel) return `${levelLabel} (${yearsLabel})`;
+  return levelLabel || yearsLabel || null;
+}
+
+function buildJobPostingJsonLd(
+  vacancy: PublicVacancyRecord,
+  siteName: string,
+  canShowExternalApply: boolean,
+): string {
+  const plainDesc = (vacancy.summary || vacancy.description || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const payload: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: vacancy.title,
+    identifier: {
+      "@type": "PropertyValue",
+      name: siteName,
+      value: vacancy.reference_number,
+    },
+    description: plainDesc,
+    employmentType: vacancy.employment_type,
+    hiringOrganization: {
+      "@type": "Organization",
+      name: vacancy.organization_name || siteName,
+    },
+  };
+  if (vacancy.published_at) payload.datePosted = vacancy.published_at;
+  if (vacancy.closes_at) payload.validThrough = vacancy.closes_at;
+  if (vacancy.location) {
+    payload.jobLocation = {
+      "@type": "Place",
+      address: { "@type": "PostalAddress", addressLocality: vacancy.location },
+    };
+  }
+  if (canShowExternalApply && vacancy.cta?.external_url) {
+    payload.directApply = false;
+  }
+  return JSON.stringify(payload).replace(/</g, "\\u003c");
+}
+
+export function PublicJobNoticeDetailPage({
+  slug,
+  initialVacancy = null,
+}: {
+  slug: string;
+  initialVacancy?: PublicVacancyRecord | null;
+}) {
+  const site = usePublicSiteBranding();
+  const [vacancy, setVacancy] = useState<PublicVacancyRecord | null>(initialVacancy);
+  const [loading, setLoading] = useState(!initialVacancy);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const seededSlugRef = useRef<string | null>(initialVacancy ? slug : null);
+
+  usePublicBreadcrumbTitle(vacancy?.title ?? null);
 
   useEffect(() => {
+    if (seededSlugRef.current && seededSlugRef.current === slug) {
+      seededSlugRef.current = null;
+      return;
+    }
     let active = true;
     setLoading(true);
     setNotFound(false);
@@ -932,6 +1013,7 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
         if (!active) return;
         if (response.status === 404) {
           setNotFound(true);
+          setVacancy(null);
           return;
         }
         if (!response.ok) {
@@ -957,11 +1039,36 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
     };
   }, [slug]);
 
+  useEffect(() => {
+    if (!vacancy || typeof document === "undefined") return;
+    const siteLabel = site.displayName || site.name || "University of Gondar";
+    const metaTitle =
+      vacancy.seo?.meta_title ||
+      (vacancy.reference_number
+        ? `${vacancy.title} (${vacancy.reference_number}) | ${siteLabel}`
+        : `${vacancy.title} | ${siteLabel}`);
+    document.title = metaTitle;
+    const metaDesc =
+      vacancy.seo?.meta_description ||
+      vacancy.summary ||
+      `Official vacancy announcement from ${siteLabel}`;
+    let descEl = document.querySelector('meta[name="description"]');
+    if (!descEl) {
+      descEl = document.createElement("meta");
+      descEl.setAttribute("name", "description");
+      document.head.appendChild(descEl);
+    }
+    descEl.setAttribute("content", metaDesc);
+  }, [site.displayName, site.name, vacancy]);
+
   if (loading) {
     return (
       <Container maxWidth="md" sx={{ py: 5 }}>
-        <Skeleton variant="text" width={320} height={48} />
-        <Skeleton variant="rectangular" height={180} />
+        <Stack spacing={2} role="status" aria-live="polite" aria-busy="true" aria-label="Loading vacancy notice">
+          <Skeleton variant="text" width={320} height={48} />
+          <Skeleton variant="rectangular" height={180} />
+          <Skeleton variant="rectangular" height={140} />
+        </Stack>
       </Container>
     );
   }
@@ -969,70 +1076,168 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
   if (notFound || !vacancy) {
     return (
       <Container maxWidth="md" sx={{ py: 6 }}>
-        <Typography component="h1" variant="h4" fontWeight={700} gutterBottom>
-          Vacancy not found
-        </Typography>
-        <Typography color="text.secondary" gutterBottom>
-          {error ?? "This vacancy notice is not currently published on this Site."}
-        </Typography>
-        <Button component={Link} href="/jobs" variant="outlined" sx={{ mt: 2 }}>
-          Back to Job Notice Board
-        </Button>
+        <Box component="section" aria-labelledby="vacancy-not-found-heading" data-testid="public-vacancy-not-found">
+          <Typography id="vacancy-not-found-heading" component="h1" variant="h4" fontWeight={700} gutterBottom>
+            Vacancy not found
+          </Typography>
+          <Typography color="text.secondary" gutterBottom>
+            {error ?? "This vacancy notice is not currently published on this Site."}
+          </Typography>
+          <Button
+            component={Link}
+            href={site.jobNoticeBoard?.publicListPath ?? "/jobs"}
+            variant="outlined"
+            sx={{ mt: 2 }}
+          >
+            Back to Job Notice Board
+          </Button>
+        </Box>
       </Container>
     );
   }
 
   const salaryLabel = formatPublicSalary(vacancy);
+  const experienceLabel = formatExperienceLabel(
+    vacancy.experience_level,
+    vacancy.experience_years_min,
+    vacancy.experience_years_max,
+  );
   const effectiveTimezone = vacancy.effective_timezone ?? "Africa/Addis_Ababa";
   const opensDisplay =
     vacancy.opens_at_display ?? formatFallbackTimezoneDate(vacancy.opens_at, effectiveTimezone);
   const closesDisplay =
     vacancy.closes_at_display ?? formatFallbackTimezoneDate(vacancy.closes_at, effectiveTimezone);
+  const publishedDisplay = formatFallbackTimezoneDate(vacancy.published_at, effectiveTimezone);
   const derivedAppStatus = vacancy.application_status ?? vacancy.application_state;
   const stateBadge = applicationStateChip(derivedAppStatus);
   const isClosed = derivedAppStatus === "CLOSED";
   const isCancelled = derivedAppStatus === "CANCELLED";
   const isUpcoming = derivedAppStatus === "UPCOMING";
+  const isArchived = vacancy.status === "ARCHIVED";
+  const listHref = site.jobNoticeBoard?.publicListPath ?? "/jobs";
+  const siteDisplayName = site.displayName || site.name || "University of Gondar";
 
   const canShowExternalApply = Boolean(
     !isClosed &&
       !isCancelled &&
       !isUpcoming &&
+      !isArchived &&
       vacancy.cta?.apply_enabled &&
       isSafeExternalUrl(vacancy.cta.external_url),
   );
   const externalDomain = vacancy.cta?.destination_domain ?? vacancy.external_apply_domain ?? null;
+  const jsonLd = buildJobPostingJsonLd(vacancy, siteDisplayName, canShowExternalApply);
+
+  const overviewItems: Array<{ label: string; value: string }> = [
+    { label: "Reference number", value: vacancy.reference_number },
+    ...(vacancy.organization_name
+      ? [{ label: "Hiring organization", value: vacancy.organization_name }]
+      : []),
+    { label: "Employment category", value: formatEmploymentCategoryLabel(vacancy.employment_category) },
+    { label: "Employment type", value: formatEmploymentTypeLabel(vacancy.employment_type) },
+    ...(vacancy.workplace_mode
+      ? [{ label: "Workplace mode", value: formatWorkplaceModeLabel(vacancy.workplace_mode) }]
+      : []),
+    { label: "Positions", value: String(vacancy.positions_count) },
+    ...(vacancy.location ? [{ label: "Location", value: vacancy.location }] : []),
+    ...(experienceLabel ? [{ label: "Experience", value: experienceLabel }] : []),
+    ...(salaryLabel ? [{ label: "Compensation", value: salaryLabel }] : []),
+    ...(publishedDisplay ? [{ label: "Published", value: publishedDisplay }] : []),
+  ];
 
   return (
-    <Container maxWidth="md" sx={{ py: 5 }}>
-      <Stack spacing={3}>
-        <Box>
-          <Typography component="h1" variant="h3" fontWeight={800} gutterBottom>
-            {vacancy.title}
-          </Typography>
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            <Chip size="small" label={`Ref: ${vacancy.reference_number}`} />
-            {stateBadge ? (
-              <Chip size="small" label={stateBadge.label} color={stateBadge.color} />
-            ) : null}
-            {vacancy.organization_name ? (
-              <Chip size="small" label={vacancy.organization_name} variant="outlined" />
-            ) : null}
-            {(vacancy.categories ?? []).map((cat) => (
-              <Chip key={cat.id} size="small" label={cat.name} color="primary" variant="outlined" />
-            ))}
-            <Chip size="small" label={vacancy.employment_type} variant="outlined" />
-            {vacancy.workplace_mode ? (
-              <Chip size="small" label={vacancy.workplace_mode} variant="outlined" />
-            ) : null}
-            <Chip size="small" label={`Positions: ${vacancy.positions_count}`} variant="outlined" />
-            {vacancy.location ? <Chip size="small" label={vacancy.location} variant="outlined" /> : null}
-            {vacancy.experience_level ? (
-              <Chip size="small" label={`Experience: ${vacancy.experience_level}`} variant="outlined" />
-            ) : null}
-            {salaryLabel ? <Chip size="small" label={`Salary: ${salaryLabel}`} variant="outlined" /> : null}
+    <Container maxWidth="md" sx={{ py: { xs: 3, md: 5 } }}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      <Stack
+        component="article"
+        aria-labelledby="vacancy-detail-heading"
+        data-testid="public-vacancy-detail"
+        spacing={3}
+      >
+        <Paper
+          variant="outlined"
+          sx={{
+            p: { xs: 2.5, sm: 3.5 },
+            borderTop: "4px solid",
+            borderTopColor: "primary.main",
+          }}
+          data-testid="public-vacancy-header"
+        >
+          <Stack spacing={2}>
+            <Typography
+              variant="overline"
+              color="primary"
+              fontWeight={700}
+              sx={{ letterSpacing: "0.08em" }}
+            >
+              {siteDisplayName} · Official Vacancy Notice
+            </Typography>
+            <Typography
+              id="vacancy-detail-heading"
+              component="h1"
+              variant="h3"
+              fontWeight={800}
+              sx={{ fontSize: { xs: "1.75rem", sm: "2.25rem", md: "2.75rem" }, wordBreak: "break-word" }}
+            >
+              {vacancy.title}
+            </Typography>
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              <Chip size="small" label={`Ref: ${vacancy.reference_number}`} />
+              {stateBadge ? (
+                <Chip size="small" label={stateBadge.label} color={stateBadge.color} />
+              ) : null}
+              {isArchived ? <Chip size="small" label="Archived" variant="outlined" /> : null}
+              {vacancy.organization_name ? (
+                <Chip size="small" label={vacancy.organization_name} variant="outlined" />
+              ) : null}
+              {(vacancy.categories ?? []).map((cat) => (
+                <Chip key={cat.id} size="small" label={cat.name} color="primary" variant="outlined" />
+              ))}
+              <Chip size="small" label={vacancy.employment_type} variant="outlined" />
+              {vacancy.workplace_mode ? (
+                <Chip size="small" label={vacancy.workplace_mode} variant="outlined" />
+              ) : null}
+              <Chip size="small" label={`Positions: ${vacancy.positions_count}`} variant="outlined" />
+              {vacancy.location ? <Chip size="small" label={vacancy.location} variant="outlined" /> : null}
+              {vacancy.experience_level ? (
+                <Chip size="small" label={`Experience: ${vacancy.experience_level}`} variant="outlined" />
+              ) : null}
+              {salaryLabel ? <Chip size="small" label={`Salary: ${salaryLabel}`} variant="outlined" /> : null}
+            </Stack>
           </Stack>
-        </Box>
+        </Paper>
+
+        <Paper
+          variant="outlined"
+          sx={{ p: { xs: 2, sm: 2.5 } }}
+          component="section"
+          aria-labelledby="vacancy-overview-heading"
+          data-testid="public-vacancy-overview"
+        >
+          <Typography id="vacancy-overview-heading" component="h2" variant="h6" fontWeight={700} gutterBottom>
+            Vacancy Details
+          </Typography>
+          <Box
+            component="dl"
+            sx={{
+              m: 0,
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+              gap: 1.5,
+            }}
+          >
+            {overviewItems.map((item) => (
+              <Box key={item.label} sx={{ minWidth: 0 }}>
+                <Typography component="dt" variant="caption" color="text.secondary" fontWeight={600}>
+                  {item.label}
+                </Typography>
+                <Typography component="dd" variant="body2" sx={{ m: 0, wordBreak: "break-word" }}>
+                  {item.value}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+        </Paper>
 
         {opensDisplay || closesDisplay ? (
           <Paper variant="outlined" sx={{ p: 2.5 }} data-testid="public-vacancy-deadlines">
@@ -1398,7 +1603,7 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
         </Paper>
 
         <Box>
-          <Button component={Link} href="/jobs" variant="outlined">
+          <Button component={Link} href={listHref} variant="outlined">
             Back to Job Notice Board
           </Button>
         </Box>

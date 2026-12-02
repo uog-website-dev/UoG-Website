@@ -6,6 +6,7 @@ It never exposes application submission, CV upload, or applicant record endpoint
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime
 from uuid import UUID
 
@@ -82,6 +83,9 @@ class PublicVacancyDetailResponse(serializers.Serializer):
     reference_number = serializers.CharField()
     title = serializers.CharField()
     slug = serializers.CharField()
+    canonical_path = serializers.CharField()
+    seo = serializers.DictField()
+    breadcrumbs = serializers.ListField(child=serializers.DictField())
     summary = serializers.CharField()
     description = serializers.CharField()
     duties = serializers.CharField()
@@ -240,10 +244,21 @@ def apply_public_vacancy_sort(qs, sort_key: str):
     return qs.order_by(F("closes_at").asc(nulls_last=True), F("published_at").desc(nulls_last=True), "id")
 
 
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _plain_seo_text(raw: str, max_len: int) -> str:
+    cleaned = re.sub(r"\s+", " ", _HTML_TAG_RE.sub(" ", raw or "")).strip()
+    if len(cleaned) <= max_len:
+        return cleaned
+    return cleaned[: max_len - 1].rstrip() + "…"
+
+
 def serialize_public_vacancy(
     vacancy: Vacancy,
     *,
     site_settings=None,
+    current_site=None,
     now: datetime | None = None,
     include_attachments: bool = True,
 ) -> dict:
@@ -260,8 +275,30 @@ def serialize_public_vacancy(
         )
     ]
     app_eval = evaluate_vacancy_application(vacancy, site_settings=site_settings, now=now)
+    # Strip internal editorial scheduling flag from public responses (AC06).
+    public_app_eval = {k: v for k, v in app_eval.items() if k != "is_scheduled_pending"}
     documents_payload = serialize_public_vacancy_documents(vacancy, now=now) if include_attachments else []
     notices_payload = serialize_public_vacancy_notices(vacancy, now=now) if include_attachments else []
+
+    raw_list_path = (
+        site_settings.get("public_list_path")
+        if isinstance(site_settings, dict)
+        else getattr(site_settings, "public_list_path", None)
+    ) or "/jobs"
+    list_path = "/" + str(raw_list_path).strip("/") if str(raw_list_path).strip("/") else "/jobs"
+    canonical_path = f"{list_path}/{vacancy.slug}"
+    site_display_name = (
+        (current_site.name if current_site is not None else None)
+        or (vacancy.site.name if vacancy.site_id else None)
+        or "University of Gondar"
+    )
+    meta_title = _plain_seo_text(
+        f"{vacancy.title} ({vacancy.reference_number}) | {site_display_name}", 120
+    )
+    desc_source = vacancy.summary or vacancy.description or f"Vacancy announcement from {site_display_name}"
+    meta_description = _plain_seo_text(desc_source, 300)
+    robots = "noindex, follow" if vacancy.status == VacancyStatus.ARCHIVED else "index, follow"
+
     return {
         "id": str(vacancy.pk),
         "site_code": vacancy.site.code if vacancy.site_id else None,
@@ -272,6 +309,18 @@ def serialize_public_vacancy(
         "reference_number": vacancy.reference_number,
         "title": vacancy.title,
         "slug": vacancy.slug,
+        "canonical_path": canonical_path,
+        "seo": {
+            "meta_title": meta_title,
+            "meta_description": meta_description,
+            "canonical_path": canonical_path,
+            "robots": robots,
+        },
+        "breadcrumbs": [
+            {"label": "Home", "href": "/"},
+            {"label": "Job Notice Board", "href": list_path},
+            {"label": vacancy.title, "href": canonical_path},
+        ],
         "summary": vacancy.summary,
         "description": sanitize_rich_text(vacancy.description),
         "duties": sanitize_rich_text(vacancy.duties),
@@ -296,7 +345,7 @@ def serialize_public_vacancy(
         "external_apply_label": vacancy.external_apply_label,
         "opens_at": vacancy.opens_at.isoformat() if vacancy.opens_at else None,
         "closes_at": vacancy.closes_at.isoformat() if vacancy.closes_at else None,
-        **app_eval,
+        **public_app_eval,
         "documents": documents_payload,
         "notices": notices_payload,
         "status": vacancy.status,
@@ -459,6 +508,7 @@ class PublicSiteJobNotices(APIView):
                 serialize_public_vacancy(
                     item,
                     site_settings=settings_payload,
+                    current_site=site,
                     now=now,
                     include_attachments=False,
                 )
@@ -516,5 +566,10 @@ class PublicSiteJobNoticeDetail(APIView):
         site = getattr(request, "site", None)
         settings_payload = public_job_notice_settings_payload(site) if site is not None else None
         return Response(
-            serialize_public_vacancy(vacancy, site_settings=settings_payload, now=now)
+            serialize_public_vacancy(
+                vacancy,
+                site_settings=settings_payload,
+                current_site=site,
+                now=now,
+            )
         )
