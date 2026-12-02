@@ -16,6 +16,11 @@ import { getSiteVacancyPreview } from "@/app/sites/job-vacancy-actions";
 import { jobNoticesAdminHref } from "@/sites/site-admin";
 import { useSiteAdmin } from "@/sites/site-admin-frame";
 import { SiteJobNoticesNav } from "@/sites/site-job-notices-nav";
+import {
+  documentTypeLabel,
+  formatDocumentBytes,
+  formatMimeShort,
+} from "@/sites/site-job-vacancy-documents";
 import { staffErrorMessage } from "@/sites/staff-error";
 
 function formatSalary(vacancy: VacancyRecord): string | null {
@@ -190,6 +195,40 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
                   dangerouslySetInnerHTML={{ __html: vacancy.requirements }}
                 />
               </Box>
+            ) : null}
+
+            {(vacancy.documents ?? []).length > 0 ? (
+              <Paper variant="outlined" sx={{ p: 2.5 }} data-testid="vacancy-preview-documents">
+                <Stack spacing={1.5}>
+                  <Typography variant="h6">Official Vacancy Documents</Typography>
+                  {(vacancy.documents ?? []).map((doc) => (
+                    <Stack
+                      key={doc.id}
+                      direction={{ xs: "column", sm: "row" }}
+                      spacing={1}
+                      justifyContent="space-between"
+                      alignItems={{ sm: "center" }}
+                    >
+                      <Box>
+                        <Typography variant="body2" fontWeight={600}>
+                          {doc.title}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {documentTypeLabel(doc.document_type)} · {formatMimeShort(doc.file_type)}{" "}
+                          · {formatDocumentBytes(doc.file_size)} ·{" "}
+                          {doc.effective_version || `r${doc.effective_revision_number ?? 1}`} (
+                          {doc.version_policy})
+                        </Typography>
+                      </Box>
+                      <Chip
+                        size="small"
+                        color={doc.effective_visibility === "PUBLIC" ? "success" : "warning"}
+                        label={doc.effective_visibility}
+                      />
+                    </Stack>
+                  ))}
+                </Stack>
+              </Paper>
             ) : null}
 
             <Paper variant="outlined" sx={{ p: 2.5 }}>

@@ -41,6 +41,12 @@ from apps.cms.api.job_categories import (
     SiteVacancyCategoryDetail,
     SiteVacancyCategorySeedDefaults,
 )
+from apps.cms.api.job_documents import (
+    SiteVacancyAvailableDocuments,
+    SiteVacancyDocumentDetail,
+    SiteVacancyDocumentReorder,
+    SiteVacancyDocuments,
+)
 from apps.cms.api.job_vacancies import (
     SiteVacancies,
     SiteVacancyAction,
@@ -248,10 +254,30 @@ urlpatterns = [
     path("<int:site_pk>/vacancy-categories/<uuid:category_id>/", SiteVacancyCategoryDetail.as_view(), name="site-vacancy-category-detail"),
     path("<int:site_pk>/vacancies/", SiteVacancies.as_view(), name="site-vacancies"),
     path("<int:site_pk>/vacancies/organizations/", SiteVacancyOrganizations.as_view(), name="site-vacancy-organizations"),
+    path(
+        "<int:site_pk>/vacancies/available-documents/",
+        SiteVacancyAvailableDocuments.as_view(),
+        name="site-vacancy-available-documents",
+    ),
     path("<int:site_pk>/vacancies/<uuid:vacancy_id>/", SiteVacancyDetail.as_view(), name="site-vacancy-detail"),
     path("<int:site_pk>/vacancies/<uuid:vacancy_id>/preview/", SiteVacancyPreview.as_view(), name="site-vacancy-preview"),
     path("<int:site_pk>/vacancies/<uuid:vacancy_id>/history/", SiteVacancyHistory.as_view(), name="site-vacancy-history"),
     path("<int:site_pk>/vacancies/<uuid:vacancy_id>/duplicate/", SiteVacancyDuplicate.as_view(), name="site-vacancy-duplicate"),
+    path(
+        "<int:site_pk>/vacancies/<uuid:vacancy_id>/documents/",
+        SiteVacancyDocuments.as_view(),
+        name="site-vacancy-documents",
+    ),
+    path(
+        "<int:site_pk>/vacancies/<uuid:vacancy_id>/documents/reorder/",
+        SiteVacancyDocumentReorder.as_view(),
+        name="site-vacancy-documents-reorder",
+    ),
+    path(
+        "<int:site_pk>/vacancies/<uuid:vacancy_id>/documents/<uuid:attachment_id>/",
+        SiteVacancyDocumentDetail.as_view(),
+        name="site-vacancy-document-detail",
+    ),
     path("<int:site_pk>/vacancies/<uuid:vacancy_id>/<str:action>/", SiteVacancyAction.as_view(), name="site-vacancy-action"),
     path("<int:site_pk>/events/<uuid:event_id>/registrations/", SiteEventRegistrations.as_view(), name="site-event-registrations"),
     path(

@@ -376,3 +376,95 @@ class VacancyRevision(models.Model):
 
     def __str__(self) -> str:
         return f"{self.vacancy_id} v{self.version} ({self.event_type})"
+
+
+class VacancyDocumentType(models.TextChoices):
+    OFFICIAL_NOTICE = "OFFICIAL_NOTICE", "Official Vacancy Notice"
+    JOB_DESCRIPTION = "JOB_DESCRIPTION", "Job Description / TOR"
+    APPLICATION_FORM = "APPLICATION_FORM", "Official Application Form"
+    ELIGIBILITY_CRITERIA = "ELIGIBILITY_CRITERIA", "Eligibility & Requirements"
+    ADDENDUM = "ADDENDUM", "Addendum / Amendment"
+    OTHER = "OTHER", "Supporting Document"
+
+
+class VacancyDocumentVersionPolicy(models.TextChoices):
+    PINNED = "PINNED", "Pin attached version"
+    LATEST = "LATEST", "Follow latest published version"
+
+
+class VacancyDocumentAttachment(models.Model):
+    """Reference linking a Vacancy to an approved CMS Document without duplicating blobs.
+
+    Unlinking deletes only this reference row and never deletes the shared Document
+    or underlying MediaAsset. If the referenced Document is later removed or becomes
+    unavailable, ``document`` falls back to NULL so the Vacancy page fails gracefully.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    site = models.ForeignKey(
+        "sites.Site",
+        on_delete=models.PROTECT,
+        related_name="vacancy_document_attachments",
+    )
+    vacancy = models.ForeignKey(
+        Vacancy,
+        on_delete=models.CASCADE,
+        related_name="document_attachments",
+    )
+    document = models.ForeignKey(
+        "cms.Document",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="vacancy_attachments",
+    )
+    document_id_snapshot = models.UUIDField(null=True, blank=True, editable=False)
+    title = models.CharField(max_length=255, blank=True, default="")
+    document_type = models.CharField(
+        max_length=32,
+        choices=VacancyDocumentType.choices,
+        default=VacancyDocumentType.OFFICIAL_NOTICE,
+    )
+    position = models.PositiveIntegerField(default=0)
+    version_policy = models.CharField(
+        max_length=16,
+        choices=VacancyDocumentVersionPolicy.choices,
+        default=VacancyDocumentVersionPolicy.PINNED,
+    )
+    pinned_revision_number = models.PositiveIntegerField(null=True, blank=True)
+    pinned_version_label = models.CharField(max_length=40, blank=True, default="")
+    pinned_file_reference = models.CharField(max_length=512, blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("position", "created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("vacancy", "document"),
+                condition=models.Q(document__isnull=False),
+                name="cms_vacdoc_vac_doc_uniq",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("vacancy", "position"), name="cms_vacdoc_vac_pos"),
+            models.Index(fields=("site", "vacancy"), name="cms_vacdoc_site_vac"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.vacancy_id} -> {self.document_id or self.document_id_snapshot}"
+

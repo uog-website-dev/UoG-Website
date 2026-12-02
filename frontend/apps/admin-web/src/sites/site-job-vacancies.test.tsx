@@ -27,6 +27,12 @@ const getSiteVacancyMock = vi.fn();
 const updateSiteVacancyMock = vi.fn();
 const getSiteVacancyPreviewMock = vi.fn();
 const getSiteVacancyHistoryMock = vi.fn();
+const listAvailableVacancyDocumentsMock = vi.fn();
+const listVacancyDocumentsMock = vi.fn();
+const attachVacancyDocumentMock = vi.fn();
+const updateVacancyDocumentMock = vi.fn();
+const reorderVacancyDocumentsMock = vi.fn();
+const detachVacancyDocumentMock = vi.fn();
 
 vi.mock("@/app/sites/job-vacancy-actions", () => ({
   listSiteVacancies: (...args: unknown[]) => listSiteVacanciesMock(...args),
@@ -39,6 +45,12 @@ vi.mock("@/app/sites/job-vacancy-actions", () => ({
   updateSiteVacancy: (...args: unknown[]) => updateSiteVacancyMock(...args),
   getSiteVacancyPreview: (...args: unknown[]) => getSiteVacancyPreviewMock(...args),
   getSiteVacancyHistory: (...args: unknown[]) => getSiteVacancyHistoryMock(...args),
+  listAvailableVacancyDocuments: (...args: unknown[]) => listAvailableVacancyDocumentsMock(...args),
+  listVacancyDocuments: (...args: unknown[]) => listVacancyDocumentsMock(...args),
+  attachVacancyDocument: (...args: unknown[]) => attachVacancyDocumentMock(...args),
+  updateVacancyDocument: (...args: unknown[]) => updateVacancyDocumentMock(...args),
+  reorderVacancyDocuments: (...args: unknown[]) => reorderVacancyDocumentsMock(...args),
+  detachVacancyDocument: (...args: unknown[]) => detachVacancyDocumentMock(...args),
 }));
 
 import { SiteJobVacanciesList } from "./site-job-vacancies-list";
@@ -101,6 +113,8 @@ const SAMPLE_VACANCY: VacancyRecord = {
 describe("Job Vacancies admin UI", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    listAvailableVacancyDocumentsMock.mockResolvedValue({ ok: true, data: [] });
+    listVacancyDocumentsMock.mockResolvedValue({ ok: true, data: [] });
     listSiteVacancyCategoriesMock.mockResolvedValue({
       ok: true,
       data: [
@@ -353,5 +367,97 @@ describe("Job Vacancies admin UI", () => {
         "Position filled early",
       );
     });
+  });
+
+  it("manages attached official vacancy documents (reorder, sync version, detach) in edit mode", async () => {
+    const att1 = {
+      id: "22222222-2222-4222-8222-222222222221",
+      vacancy: SAMPLE_VACANCY.id,
+      site: 14,
+      document_id: "33333333-3333-4333-8333-333333333331",
+      document_site: 14,
+      title: "Official Vacancy Notice",
+      custom_title: "",
+      document_title: "Official Vacancy Notice",
+      document_type: "OFFICIAL_NOTICE" as const,
+      position: 0,
+      version_policy: "PINNED" as const,
+      effective_version: "1.0",
+      effective_revision_number: 1,
+      latest_version: "2.0",
+      latest_revision_number: 2,
+      has_newer_version: true,
+      document_status: "PUBLISHED",
+      effective_visibility: "PUBLIC" as const,
+      available: true,
+      unavailable_reason: "",
+      original_filename: "notice-v1.pdf",
+      file_type: "application/pdf",
+      file_size: 204800,
+      can_preview_inline: true,
+      created_at: "2026-12-01T08:00:00Z",
+      updated_at: "2026-12-01T08:00:00Z",
+    };
+    const att2 = {
+      ...att1,
+      id: "22222222-2222-4222-8222-222222222222",
+      document_id: "33333333-3333-4333-8333-333333333332",
+      title: "Standard Application Form",
+      document_title: "Standard Application Form",
+      document_type: "APPLICATION_FORM" as const,
+      position: 1,
+      version_policy: "LATEST" as const,
+      has_newer_version: false,
+      original_filename: "form.docx",
+      file_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      file_size: 40960,
+      can_preview_inline: false,
+    };
+
+    getSiteVacancyMock.mockResolvedValue({
+      ok: true,
+      data: { data: { ...SAMPLE_VACANCY, documents: [att1, att2] }, etag: SAMPLE_VACANCY.etag ?? null },
+    });
+    getSiteVacancyHistoryMock.mockResolvedValue({ ok: true, data: [] });
+    listVacancyDocumentsMock.mockResolvedValue({ ok: true, data: [att1, att2] });
+    reorderVacancyDocumentsMock.mockResolvedValue({ ok: true, data: [att2, att1] });
+    updateVacancyDocumentMock.mockResolvedValue({
+      ok: true,
+      data: { ...att1, effective_version: "2.0", has_newer_version: false },
+    });
+    detachVacancyDocumentMock.mockResolvedValue({ ok: true, data: { detached: true } });
+
+    render(<SiteJobVacancyEditor mode="edit" vacancyId={SAMPLE_VACANCY.id} />);
+    await waitFor(() => {
+      expect(screen.getByTestId("admin-vacancy-documents-panel")).toBeTruthy();
+    });
+    expect(screen.getByText("Official Vacancy Notice")).toBeTruthy();
+    expect(screen.getByText("Standard Application Form")).toBeTruthy();
+    expect(screen.getByText(/200 KB/)).toBeTruthy();
+
+    // Move second item up -> calls reorder with reversed IDs
+    fireEvent.click(screen.getByRole("button", { name: "Move Standard Application Form up" }));
+    await waitFor(() => {
+      expect(reorderVacancyDocumentsMock).toHaveBeenCalledWith(14, SAMPLE_VACANCY.id, [
+        att2.id,
+        att1.id,
+      ]);
+    });
+
+    // Update pinned document to latest version
+    fireEvent.click(screen.getByRole("button", { name: "Update to 2.0" }));
+    await waitFor(() => {
+      expect(updateVacancyDocumentMock).toHaveBeenCalledWith(14, SAMPLE_VACANCY.id, att1.id, {
+        sync_to_latest: true,
+      });
+    });
+
+    // Detach unlinks without deleting shared asset
+    const detachButtons = screen.getAllByRole("button", { name: "Detach" });
+    fireEvent.click(detachButtons[0]);
+    await waitFor(() => {
+      expect(detachVacancyDocumentMock).toHaveBeenCalled();
+    });
+    expect(screen.getByText(/shared Site document was not deleted/i)).toBeTruthy();
   });
 });

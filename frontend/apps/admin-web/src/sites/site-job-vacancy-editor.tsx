@@ -58,6 +58,7 @@ import {
 import { jobNoticesAdminHref } from "@/sites/site-admin";
 import { useSiteAdmin } from "@/sites/site-admin-frame";
 import { SiteJobNoticesNav } from "@/sites/site-job-notices-nav";
+import { SiteJobVacancyDocumentsPanel } from "@/sites/site-job-vacancy-documents";
 import { staffErrorMessage, staffFieldErrors } from "@/sites/staff-error";
 
 interface FormState {
@@ -1145,6 +1146,19 @@ export function SiteJobVacancyEditor({
           </Stack>
         )}
       </Paper>
+
+      {mode === "edit" && vacancyId ? (
+        <SiteJobVacancyDocumentsPanel
+          siteId={site.id}
+          vacancyId={vacancyId}
+          initialDocuments={vacancy?.documents ?? []}
+          onChanged={() => {
+            void getSiteVacancyHistory(site.id, vacancyId).then((res) => {
+              if (res.ok) setHistory(res.data);
+            });
+          }}
+        />
+      ) : null}
 
       {mode === "edit" && history.length > 0 ? (
         <Paper variant="outlined" sx={{ p: 3 }}>

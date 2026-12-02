@@ -135,6 +135,33 @@ This platform publishes official vacancy notices and optional external links onl
   - Amending `closes_at` on a published vacancy preserves `original_closes_at`, increments `deadline_amended_count`, records `VacancyRevision(event_type="DEADLINE_AMENDED")` with `previous_closes_at` and optional `amendment_reason`, and immediately invalidates public/widget/search caches.
   - `ARCHIVED` vacancies are always absent from active public listings and widgets; `?view=archive` and detail URLs honor `SiteJobNoticeSettings.archive_visibility` (`SHOW_CLOSED`, `ARCHIVE_TAB`, `HIDE_CLOSED`).
 
+## Official Vacancy Documents (`P0-JOB-006`)
+
+- **Document Reference Model & Migration**: `apps/cms/job_vacancy_models.py` (`VacancyDocumentAttachment`, `VacancyDocumentType`, `VacancyDocumentVersionPolicy`), `apps/cms/migrations/0072_vacancy_document_attachments.py`.
+  - References existing `apps.cms.models.Document` (`on_delete=SET_NULL`) and Site Media `MediaAsset` records rather than storing independent blobs.
+  - Supports optional label override (`title`), `document_type` (`OFFICIAL_NOTICE`, `JOB_DESCRIPTION`, `APPLICATION_FORM`, `ELIGIBILITY_CRITERIA`, `ADDENDUM`, `OTHER`), `position` (display order), and `version_policy` (`PINNED` vs `LATEST`).
+  - Preserves pinned revision/version metadata (`pinned_revision_number`, `pinned_version_label`, `pinned_file_reference`) and never deletes shared `Document` or `MediaAsset` records on unlink (AC05, AC06).
+
+### Admin Document Attachment Endpoints
+
+All endpoints require `sites.update` on `{site_pk}` and an enabled `JOB_NOTICE_BOARD` module:
+- `GET /api/v1/sites/{site_pk}/vacancies/available-documents/?search=...` — Lists READY, safe-MIME Site-owned documents eligible to attach.
+- `GET /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/documents/` — Lists attached documents with `effective_visibility` (`PUBLIC`, `LOGIN_REQUIRED`, `DRAFT`, `RESTRICTED`, `UNAVAILABLE`), `has_newer_version`, file type, and byte size.
+- `POST /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/documents/` — Attaches an authorized document (`document_id`, `title`, `document_type`, `position`, `version_policy`). Enforces Site ownership or explicit cross-Site authorization for non-restricted public documents only (`403` + `AuthorizationAuditEvent` DENY for another Site's restricted or unauthorized files) and validates safe file types via `validate_document_file()`.
+- `PATCH /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/documents/{attachment_id}/` — Updates label, type, display order, `version_policy`, or `sync_to_latest: true` to advance a `PINNED` attachment to the latest approved version.
+- `POST /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/documents/reorder/` — Atomically updates `position` across all attachments for the vacancy (`{"attachment_ids": [...]}`).
+- `DELETE /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/documents/{attachment_id}/` — Unlinks the attachment row only; shared `Document` and `MediaAsset` remain untouched.
+
+### Public Document Policy & Safe File Delivery
+
+- `GET /api/v1/site-context/jobs/{slug}/` includes `documents[]` for published vacancies:
+  - `DRAFT`, `HIDDEN`, `UNLISTED`, future-scheduled, and `visible_to_public=False` documents are completely omitted (AC02, AC03).
+  - Orphaned or unavailable documents degrade gracefully (`available: false`, `download_url: null`, `effective_visibility: "UNAVAILABLE"`) without breaking the vacancy page (AC07).
+- `GET /api/v1/site-context/jobs/{slug}/documents/{attachment_id}/file/[?inline=1]` — Throttled (`DocumentFileThrottle`) live policy-enforced streaming endpoint:
+  - Re-validates vacancy publication, live document visibility, login requirement (`401` if `require_login_to_download=True` for anonymous callers), `PINNED` vs `LATEST` asset reference, and READY media scan status.
+  - Restricted, draft, missing, or guessed URLs return `404` and record `AuditEvent(action="DOCUMENT_FILE_ACCESS_DENIED")`.
+  - Streams via `document_file_response()` with `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: private, no-store, max-age=0`, inline preview for PDF (`?inline=1`), forced attachment for non-PDF types, and `AuditEvent(action="DOCUMENT_FILE_DELIVERED")`.
+
 
 
 

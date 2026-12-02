@@ -1282,6 +1282,9 @@ from apps.cms.staff_leadership_models import (  # noqa: E402,F401
 from apps.cms.job_vacancy_models import (  # noqa: E402,F401
     Vacancy,
     VacancyApplicationMode,
+    VacancyDocumentAttachment,
+    VacancyDocumentType,
+    VacancyDocumentVersionPolicy,
     VacancyEmploymentCategory,
     VacancyEmploymentType,
     VacancyExperienceLevel,

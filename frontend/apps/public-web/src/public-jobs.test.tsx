@@ -494,4 +494,132 @@ describe("PublicJobNoticeBoardPage", () => {
     expect(screen.getByText(/Original published deadline: Dec 31, 2026, 17:00 EAT/)).toBeTruthy();
     expect(screen.queryByTestId("public-external-apply-cta")).toBeNull();
   });
+
+  it("renders accessible official vacancy documents with file sizes, PDF preview, and graceful missing fallback", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: "88888888-8888-4888-8888-888888888888",
+          site_code: "COI",
+          organization_name: "HR Directorate",
+          categories: [],
+          reference_number: "UOG-HR-2026-88",
+          title: "Administrative Officer",
+          slug: "administrative-officer",
+          summary: "Support university operations.",
+          description: "<p>Full role description.</p>",
+          duties: "",
+          requirements: "",
+          positions_count: 1,
+          location: "Gondar",
+          workplace_mode: "ON_SITE",
+          employment_category: "ADMINISTRATIVE",
+          employment_type: "FULL_TIME",
+          experience_level: "MID",
+          experience_years_min: 2,
+          experience_years_max: null,
+          salary_disclosure: "NOT_DISCLOSED",
+          salary_min: null,
+          salary_max: null,
+          salary_currency: null,
+          salary_period: null,
+          salary_note: "",
+          opens_at: null,
+          closes_at: null,
+          editorial_status: "PUBLISHED",
+          application_status: "OPEN",
+          application_state: "OPEN",
+          documents: [
+            {
+              id: "doc-att-1",
+              title: "Official Recruitment Notice",
+              document_type: "OFFICIAL_NOTICE",
+              position: 0,
+              version_policy: "PINNED",
+              version: "1.0",
+              revision_number: 1,
+              effective_visibility: "PUBLIC",
+              available: true,
+              unavailable_reason: "",
+              original_filename: "notice.pdf",
+              file_type: "application/pdf",
+              file_size: 256000,
+              can_preview_inline: true,
+              require_login: false,
+              download_url: "/api/v1/site-context/jobs/administrative-officer/documents/doc-att-1/file/",
+              preview_url:
+                "/api/v1/site-context/jobs/administrative-officer/documents/doc-att-1/file/?inline=1",
+            },
+            {
+              id: "doc-att-2",
+              title: "Standard Application Form",
+              document_type: "APPLICATION_FORM",
+              position: 1,
+              version_policy: "LATEST",
+              version: "2.0",
+              revision_number: 2,
+              effective_visibility: "PUBLIC",
+              available: true,
+              unavailable_reason: "",
+              original_filename: "form.docx",
+              file_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+              file_size: 51200,
+              can_preview_inline: false,
+              require_login: false,
+              download_url: "/api/v1/site-context/jobs/administrative-officer/documents/doc-att-2/file/",
+              preview_url: null,
+            },
+            {
+              id: "doc-att-3",
+              title: "Archived Addendum",
+              document_type: "ADDENDUM",
+              position: 2,
+              version_policy: "PINNED",
+              version: "1.0",
+              revision_number: 1,
+              effective_visibility: "UNAVAILABLE",
+              available: false,
+              unavailable_reason: "This document is currently unavailable.",
+              original_filename: null,
+              file_type: null,
+              file_size: null,
+              can_preview_inline: false,
+              require_login: false,
+              download_url: null,
+              preview_url: null,
+            },
+          ],
+          status: "PUBLISHED",
+          published_at: "2026-12-01T06:00:00Z",
+        }),
+      }),
+    );
+
+    render(<PublicJobNoticeDetailPage slug="administrative-officer" />);
+    await waitFor(() => {
+      expect(screen.getByTestId("public-vacancy-documents")).toBeTruthy();
+    });
+    expect(screen.getByText("Official Recruitment Notice")).toBeTruthy();
+    expect(screen.getByText("PDF · 250 KB")).toBeTruthy();
+    const previewLink = screen.getByRole("link", {
+      name: "Preview Official Recruitment Notice (PDF, 250 KB)",
+    });
+    expect(previewLink.getAttribute("href")).toContain("/documents/doc-att-1/file/?inline=1");
+    const downloadPdf = screen.getByRole("link", {
+      name: "Download Official Recruitment Notice (PDF, 250 KB)",
+    });
+    expect(downloadPdf.getAttribute("href")).toContain("/documents/doc-att-1/file/");
+
+    expect(screen.getByText("Standard Application Form")).toBeTruthy();
+    expect(screen.getByText("DOCX · 50 KB")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Preview Standard Application Form/ })).toBeNull();
+
+    // Unavailable document degrades gracefully without breaking the page
+    expect(screen.getByText("Archived Addendum")).toBeTruthy();
+    expect(screen.getByText("This document is currently unavailable.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Download Archived Addendum/ })).toBeNull();
+  });
 });
