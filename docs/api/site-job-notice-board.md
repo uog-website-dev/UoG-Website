@@ -200,6 +200,17 @@ All endpoints require `sites.update` on `{site_pk}` and an enabled `JOB_NOTICE_B
   - URL-synchronized search, Open/Upcoming/Closed status tabs (respecting `SHOW_CLOSED` / `ARCHIVE_TAB` / `HIDE_CLOSED`), Organization/Category/Employment Type/Workplace filters, Sort, and accessible pagination.
   - Responsive semantic `<article>` cards with keyboard-focusable heading links, timezone-formatted deadlines, and distinct accessible Loading, Empty, and No-Match (with Reset) states.
 
+### Public Vacancy Detail, Canonical SEO Route & Historic Access (`P0-JOB-009`)
+
+- **Canonical Slug & UUID Resolution (`GET /api/v1/site-context/jobs/{slug_or_uuid}/`)**:
+  - Resolves published eligible vacancies strictly within the Host-resolved Site's Organization subtree (or University Main's eligible read-only aggregation scope) by canonical `slug` or UUID `id`.
+  - Returns safe `404` for drafts, future-scheduled vacancies, disabled modules, ineligible child Sites, cross-Site URL guesses, never-published archived records, and invalid slugs.
+  - Enriches the public detail payload with `canonical_path`, `seo` (`meta_title`, `meta_description`, `canonical_path`, `robots`), and `breadcrumbs` (`Home`, `Job Notice Board`, `<Vacancy Title>`), while strictly omitting private/editorial fields (`created_by`, `updated_by`, `scheduled_publish_at`, `is_scheduled_pending`, `duplicated_from`, raw `external_apply_url`, draft/withdrawn notices, and restricted documents).
+- **Next.js Server Route & Site-Branded Accessible Detail UI (`app/jobs/[slug]/page.tsx`, `PublicJobNoticeDetailPage`)**:
+  - Server-renders `generateMetadata` (canonical URL, OpenGraph, `index/noindex` robots) via `jobVacancyRouteMetadata()`, emits Next.js `notFound()` on missing/unauthorized vacancies, and redirects UUID lookups to the canonical `/jobs/{slug}` URL.
+  - Renders Site-branded header and breadcrumb integration (`usePublicSiteBranding`, `usePublicBreadcrumbTitle`), structured `<dl>` Vacancy Details overview, timezone-aware Application Window & Deadline, sanitized Description/Duties/Requirements, Official Documents, chronological Official Follow-up Notices & Results timeline (preserving historic access), gated How to Apply / External CTA, and Schema.org `JobPosting` JSON-LD.
+
+
 
 
 

@@ -41,6 +41,7 @@ function Breadcrumbs({ detailTitle }: { detailTitle: string | null }) {
   let href = "";
   const isPostDetail = segments[0] === "posts" && segments.length === 2;
   const isEventDetail = segments[0] === "events" && segments.length === 2;
+  const isJobDetail = segments[0] === "jobs" && segments.length === 2;
   // Title banners own the trail; keep this surface strip only for listing/archive views.
   return (
     <Box
@@ -74,11 +75,13 @@ function Breadcrumbs({ detailTitle }: { detailTitle: string | null }) {
             ? "News"
             : segment === "events"
               ? "Events"
-              : segment === "categories"
-                ? "Categories"
-                : (isPostDetail || isEventDetail) && last
-                  ? detailTitle || "Detail"
-                  : words.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+              : segment === "jobs"
+                ? "Job Notice Board"
+                : segment === "categories"
+                  ? "Categories"
+                  : (isPostDetail || isEventDetail || isJobDetail) && last
+                    ? detailTitle || "Detail"
+                    : words.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
           return (
             <Box component="span" key={href} sx={{ minWidth: 0, display: "inline-flex" }}>
               {last ? (

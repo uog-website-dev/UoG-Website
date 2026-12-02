@@ -1,0 +1,89 @@
+{
+  "story_id": "P0-JOB-009",
+  "title": "Public Vacancy Detail Page, SEO Metadata, Site Branding and Follow-up Notices",
+  "status": "PASS",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Published eligible vacancy opens from its listing card.",
+      "verification": [
+        "backend/tests/test_job_public_detail_api.py::test_ac01_ac02_canonical_detail_by_slug_and_uuid_with_seo_breadcrumbs_documents_and_dates",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC02",
+      "description": "Detail shows correct description, requirements, Organization, dates and documents.",
+      "verification": [
+        "backend/tests/test_job_public_detail_api.py::test_ac01_ac02_canonical_detail_by_slug_and_uuid_with_seo_breadcrumbs_documents_and_dates",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC03",
+      "description": "External CTA is shown only when configured and application is open.",
+      "verification": [
+        "backend/tests/test_job_public_detail_api.py::test_ac03_ac04_external_cta_active_only_when_configured_and_open_disabled_when_closed_or_cancelled",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC04",
+      "description": "Closed/cancelled vacancies do not show an active Apply CTA.",
+      "verification": [
+        "backend/tests/test_job_public_detail_api.py::test_ac03_ac04_external_cta_active_only_when_configured_and_open_disabled_when_closed_or_cancelled",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC05",
+      "description": "Published follow-up notices appear with their approved documents.",
+      "verification": [
+        "backend/tests/test_job_public_detail_api.py::test_ac05_ac06_published_follow_up_notices_appear_while_drafts_withdrawn_and_private_fields_never_leak",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC06",
+      "description": "Draft/unauthorized notices and private fields never appear.",
+      "verification": [
+        "backend/tests/test_job_public_detail_api.py::test_ac05_ac06_published_follow_up_notices_appear_while_drafts_withdrawn_and_private_fields_never_leak"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC07",
+      "description": "Guessed URLs cannot bypass Site scope.",
+      "verification": [
+        "backend/tests/test_job_public_detail_api.py::test_ac07_ac09_guessed_urls_cannot_bypass_site_scope_and_invalid_slugs_return_404"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC08",
+      "description": "Page uses the current Site branding and is accessible.",
+      "verification": [
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC09",
+      "description": "Invalid slug or missing vacancy returns appropriate 404.",
+      "verification": [
+        "backend/tests/test_job_public_detail_api.py::test_ac07_ac09_guessed_urls_cannot_bypass_site_scope_and_invalid_slugs_return_404",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    }
+  ],
+  "test_suites": {
+    "backend": "python manage.py check && pytest --reuse-db tests/test_job_public_detail_api.py tests/test_job_public_listing_and_search_api.py tests/test_job_follow_up_notices_api.py tests/test_job_documents_api.py tests/test_job_lifecycle_api.py tests/test_job_applications_and_deadlines_api.py tests/test_job_categories_and_attributes_api.py tests/test_job_vacancies_api.py tests/test_site_job_notice_settings_api.py -v (55 passed)",
+    "public_web": "pnpm --filter @uog/public-web test -- --run src/public-jobs.test.tsx && pnpm --filter @uog/public-web exec tsc --noEmit && pnpm --filter @uog/ui exec tsc --noEmit && pnpm --filter @uog/types exec tsc --noEmit (14 passed; 0 TS errors)"
+  }
+}

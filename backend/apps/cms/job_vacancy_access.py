@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, Value, When
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
@@ -243,15 +243,36 @@ def public_vacancies_for_site(
 
 
 def public_vacancy_by_slug(request, slug: str, *, now: datetime | None = None) -> Vacancy:
-    """Resolve a public vacancy detail page by slug, respecting DRAFT/scheduled/archive policy."""
+    """Resolve a public vacancy detail record by canonical slug or UUID strictly within Site scope.
+
+    - Enforces JOB_NOTICE_BOARD module activation and Site/Organization eligibility.
+    - Returns safe 404 for drafts, future-scheduled, archived (when policy hides them),
+      ineligible child-Site records, foreign-Site records, or malformed identifiers.
+    """
     site = getattr(request, "site", None)
     if site is None or not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
         raise NotFound("Job Notice Board is not available for this Site.")
-    vacancy = (
-        public_vacancies_for_site(site, now=now, include_closed_history=True)
-        .filter(slug=slug)
-        .first()
+    ident = (slug or "").strip()
+    if not ident:
+        raise NotFound("Vacancy was not found.")
+
+    eligible_qs = public_vacancies_for_site(site, now=now, include_closed_history=True).annotate(
+        _site_priority=Case(
+            When(site_id=site.pk, then=Value(0)),
+            default=Value(1),
+            output_field=IntegerField(),
+        )
     )
+
+    vacancy = eligible_qs.filter(slug=ident.lower()).order_by("_site_priority", "id").first()
+    if vacancy is None:
+        try:
+            uid = UUID(ident)
+        except (TypeError, ValueError, AttributeError):
+            uid = None
+        if uid is not None:
+            vacancy = eligible_qs.filter(pk=uid).first()
+
     if vacancy is None:
         raise NotFound("Vacancy was not found.")
     return vacancy

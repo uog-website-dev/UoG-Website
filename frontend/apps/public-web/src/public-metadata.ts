@@ -210,6 +210,60 @@ export async function eventRouteMetadata(slug: string): Promise<Metadata> {
   };
 }
 
+const VACANCY_IDENTIFIER_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
+
+/** Published Job Vacancy payload for the request Host — seeds detail first paint. */
+export async function publicJobVacancyPayload(identifier: string): Promise<PublicApiResponse | null> {
+  const resolved = await resolvedSite();
+  if (
+    !resolved
+    || !resolved.site.modules.jobNoticeBoard
+    || !VACANCY_IDENTIFIER_RE.test(identifier)
+    || identifier.length > 255
+  ) {
+    return null;
+  }
+  const host = (await headers()).get("host");
+  return publicDocumentForHost(host, `jobs/${encodeURIComponent(identifier)}/`);
+}
+
+export async function jobVacancyRouteMetadata(identifier: string): Promise<Metadata> {
+  const resolved = await resolvedSite();
+  if (
+    !resolved
+    || !resolved.site.modules.jobNoticeBoard
+    || !VACANCY_IDENTIFIER_RE.test(identifier)
+    || identifier.length > 255
+  ) {
+    return {};
+  }
+  const response = await publicDocument(`jobs/${encodeURIComponent(identifier)}/`);
+  if (!response || response.status !== 200) return {};
+  const vacancy = vacancyForMetadata(response.body);
+  if (!vacancy) return {};
+  const listPath = resolved.site.jobNoticeBoard?.publicListPath ?? "/jobs";
+  const canonicalPath = vacancy.canonicalPath || `${listPath}/${vacancy.slug}`;
+  const canonical = new URL(canonicalPath, resolved.origin).toString();
+  const title =
+    vacancy.seoTitle ||
+    (vacancy.referenceNumber
+      ? `${vacancy.title} (${vacancy.referenceNumber}) | ${resolved.site.displayName}`
+      : `${vacancy.title} | ${resolved.site.displayName}`);
+  const description =
+    vacancy.seoDescription ||
+    vacancy.summary ||
+    vacancy.description ||
+    `Official vacancy announcement from ${resolved.site.displayName}`;
+  const isArchived = vacancy.status === "ARCHIVED" || vacancy.robots.includes("noindex");
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    robots: isArchived ? { index: false, follow: true } : { index: true, follow: true },
+    openGraph: { type: "article", url: canonical, title, description },
+  };
+}
+
 function plainText(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   return value.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -272,5 +326,41 @@ function staffForMetadata(value: unknown): { name: string; slug: string; title: 
     name,
     slug: row.slug,
     title: typeof row.professional_title === "string" ? plainText(row.professional_title, 255) : "",
+  };
+}
+
+function vacancyForMetadata(value: unknown): {
+  title: string;
+  slug: string;
+  referenceNumber: string;
+  summary: string;
+  description: string;
+  status: string;
+  canonicalPath: string;
+  seoTitle: string;
+  seoDescription: string;
+  robots: string;
+} | null {
+  const row = record(value);
+  if (!row || typeof row.title !== "string" || typeof row.slug !== "string") return null;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug)) return null;
+  // Never emit metadata for drafts or records leaking admin-only keys.
+  if (row.status === "DRAFT" || "created_by" in row || "scheduled_publish_at" in row) return null;
+  const seo = record(row.seo);
+  return {
+    title: plainText(row.title, 255),
+    slug: row.slug,
+    referenceNumber: typeof row.reference_number === "string" ? plainText(row.reference_number, 80) : "",
+    summary: typeof row.summary === "string" ? plainText(row.summary, 300) : "",
+    description: typeof row.description === "string" ? plainText(row.description, 300) : "",
+    status: typeof row.status === "string" ? row.status : "PUBLISHED",
+    canonicalPath:
+      typeof row.canonical_path === "string" && row.canonical_path.startsWith("/")
+        ? row.canonical_path
+        : "",
+    seoTitle: seo && typeof seo.meta_title === "string" ? plainText(seo.meta_title, 120) : "",
+    seoDescription:
+      seo && typeof seo.meta_description === "string" ? plainText(seo.meta_description, 300) : "",
+    robots: seo && typeof seo.robots === "string" ? seo.robots : "index, follow",
   };
 }

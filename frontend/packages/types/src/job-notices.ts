@@ -418,6 +418,18 @@ export interface VacancyWriteInput {
   amendment_reason?: string;
 }
 
+export interface PublicVacancySeoMetadata {
+  meta_title: string;
+  meta_description: string;
+  canonical_path: string;
+  robots: string;
+}
+
+export interface PublicVacancyBreadcrumb {
+  label: string;
+  href: string;
+}
+
 export interface PublicVacancyRecord {
   id: string;
   site_code: string | null;
@@ -428,6 +440,9 @@ export interface PublicVacancyRecord {
   reference_number: string;
   title: string;
   slug: string;
+  canonical_path?: string;
+  seo?: PublicVacancySeoMetadata;
+  breadcrumbs?: PublicVacancyBreadcrumb[];
   summary: string;
   description: string;
   duties: string;

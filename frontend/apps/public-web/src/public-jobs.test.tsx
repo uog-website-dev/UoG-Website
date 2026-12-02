@@ -171,8 +171,8 @@ describe("PublicJobNoticeBoardPage", () => {
     expect(screen.getByTestId("public-vacancy-description").innerHTML).toContain(
       "<strong>HTML</strong>",
     );
-    expect(screen.getByText("Academic")).toBeTruthy();
-    expect(screen.getByText(/University academic scale/)).toBeTruthy();
+    expect(screen.getAllByText("Academic").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/University academic scale/).length).toBeGreaterThan(0);
   });
 
   it("renders external Apply CTA with destination domain, safe rel, and Site timezone deadline (AC03, AC05)", async () => {
@@ -891,5 +891,94 @@ describe("PublicJobNoticeBoardPage", () => {
       expect(fetchMock).toHaveBeenCalledWith("/api/v1/site-context/jobs/", expect.anything());
     });
     expect(window.location.search).toBe("");
+  });
+
+  it("renders SSR-seeded vacancy detail with Site branding, structured overview, SEO metadata, and JSON-LD (P0-JOB-009)", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <PublicJobNoticeDetailPage
+        slug="senior-research-fellow"
+        initialVacancy={{
+          id: "77777777-7777-4777-8777-777777777777",
+          site_code: "COI",
+          site_name: "College of Informatics",
+          organization_id: 12,
+          organization_name: "School of Computing",
+          categories: [{ id: "cat-res", code: "JOB_RESEARCH", name: "Research", slug: "research" }],
+          reference_number: "UOG-COI-2026-77",
+          title: "Senior Research Fellow",
+          slug: "senior-research-fellow",
+          canonical_path: "/jobs/senior-research-fellow",
+          seo: {
+            meta_title: "Senior Research Fellow (UOG-COI-2026-77) | College of Informatics",
+            meta_description: "Lead funded applied AI research.",
+            canonical_path: "/jobs/senior-research-fellow",
+            robots: "index, follow",
+          },
+          summary: "Lead funded applied AI research.",
+          description: "<p>Full research scope.</p>",
+          duties: "<ul><li>Publish peer-reviewed research</li></ul>",
+          requirements: "<p>PhD and 5+ years of research experience.</p>",
+          positions_count: 1,
+          location: "Gondar",
+          workplace_mode: "HYBRID",
+          employment_category: "RESEARCH",
+          employment_type: "FULL_TIME",
+          experience_level: "SENIOR",
+          experience_years_min: 5,
+          experience_years_max: null,
+          salary_disclosure: "NOT_DISCLOSED",
+          salary_min: null,
+          salary_max: null,
+          salary_currency: null,
+          salary_period: null,
+          salary_note: "",
+          opens_at: null,
+          closes_at: "2026-12-31T14:00:00Z",
+          closes_at_display: "Dec 31, 2026, 17:00 EAT (Africa/Addis_Ababa)",
+          effective_timezone: "Africa/Addis_Ababa",
+          application_status: "OPEN",
+          published_at: "2026-12-01T06:00:00Z",
+          documents: [],
+          notices: [],
+          status: "PUBLISHED",
+        }}
+      />,
+    );
+
+    // SSR-seeded detail renders immediately without an extra client fetch
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("public-vacancy-detail")).toBeTruthy();
+    expect(screen.getByTestId("public-vacancy-overview")).toBeTruthy();
+    expect(screen.getByText("Hiring organization")).toBeTruthy();
+    expect(screen.getAllByText("School of Computing").length).toBeGreaterThan(0);
+    expect(screen.getByText("Senior level (5+ years)")).toBeTruthy();
+    expect(document.title).toBe(
+      "Senior Research Fellow (UOG-COI-2026-77) | College of Informatics",
+    );
+    const jsonLdEl = document.querySelector('script[type="application/ld+json"]');
+    expect(jsonLdEl?.textContent).toContain('"@type":"JobPosting"');
+    expect(jsonLdEl?.textContent).toContain("UOG-COI-2026-77");
+  });
+
+  it("renders accessible 404 state for missing or unauthorized vacancy slug (AC09)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+      }),
+    );
+
+    render(<PublicJobNoticeDetailPage slug="does-not-exist" />);
+    await waitFor(() => {
+      expect(screen.getByTestId("public-vacancy-not-found")).toBeTruthy();
+    });
+    expect(screen.getByRole("heading", { name: "Vacancy not found" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to Job Notice Board" }).getAttribute("href")).toBe(
+      "/jobs",
+    );
   });
 });
