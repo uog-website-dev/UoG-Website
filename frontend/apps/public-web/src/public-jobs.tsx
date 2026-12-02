@@ -31,6 +31,8 @@ import type {
   JobNoticeSort,
   PublicJobNoticeBoardResponse,
   PublicVacancyDocumentRecord,
+  PublicVacancyLetterCount,
+  PublicVacancyLetterFilter,
   PublicVacancyNoticeDocumentRecord,
   PublicVacancyNoticeRecord,
   PublicVacancyRecord,
@@ -44,6 +46,15 @@ import { usePublicBreadcrumbTitle } from "@/public-menus";
 
 const VALID_STATUS_FILTERS = new Set<PublicVacancyStatusFilter>(["", "OPEN", "UPCOMING", "CLOSED"]);
 const VALID_SORTS = new Set<string>(VACANCY_SORT_OPTIONS.map((item) => item.value));
+const LATIN_LETTERS = new Set("ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""));
+
+function parseLetterFilter(raw: string | null | undefined): PublicVacancyLetterFilter {
+  const value = (raw || "").trim().toUpperCase();
+  if (!value || value === "ALL" || value === "*") return "";
+  if (value === "OTHER" || value === "#") return "OTHER";
+  if (value.length === 1 && LATIN_LETTERS.has(value)) return value;
+  return "";
+}
 
 interface BoardQueryState {
   view: "active" | "archive";
@@ -53,6 +64,7 @@ interface BoardQueryState {
   employmentType: string;
   workplaceMode: string;
   search: string;
+  letter: PublicVacancyLetterFilter;
   sort: JobNoticeSort | "";
   page: number;
 }
@@ -67,6 +79,7 @@ function readBoardQueryFromLocation(): BoardQueryState {
       employmentType: "",
       workplaceMode: "",
       search: "",
+      letter: "",
       sort: "",
       page: 1,
     };
@@ -84,6 +97,7 @@ function readBoardQueryFromLocation(): BoardQueryState {
     employmentType: (params.get("employment_type") || "").trim().toUpperCase(),
     workplaceMode: (params.get("workplace_mode") || "").trim().toUpperCase(),
     search: (params.get("search") || params.get("q") || "").trim(),
+    letter: parseLetterFilter(params.get("letter")),
     sort: VALID_SORTS.has(rawSort) ? (rawSort as JobNoticeSort) : "",
     page: Number.isFinite(rawPage) && rawPage > 1 ? rawPage : 1,
   };
@@ -98,6 +112,7 @@ function buildBoardQueryParams(state: BoardQueryState): URLSearchParams {
   if (state.employmentType) params.set("employment_type", state.employmentType);
   if (state.workplaceMode) params.set("workplace_mode", state.workplaceMode);
   if (state.search) params.set("search", state.search);
+  if (state.letter) params.set("letter", state.letter);
   if (state.sort) params.set("sort", state.sort);
   if (state.page > 1) params.set("page", String(state.page));
   return params;
@@ -312,6 +327,7 @@ export function PublicJobNoticeBoardPage() {
   const applicableCategories = data?.categories ?? [];
   const applicableOrganizations = data?.organizations ?? [];
   const statusCounts = data?.status_counts;
+  const letterCounts = data?.letter_counts ?? [];
   const effectiveTimezone = data?.timezone ?? settings.timezone;
   const activeSort = data?.sort ?? (queryState.sort || settings.default_sort);
   const currentPage = data?.page ?? queryState.page;
@@ -326,6 +342,7 @@ export function PublicJobNoticeBoardPage() {
       queryState.organization ||
       queryState.employmentType ||
       queryState.workplaceMode ||
+      queryState.letter ||
       queryState.sort,
   );
   const isAggregatedMain = data?.scope_mode === "main_with_eligible_aggregation";
@@ -340,12 +357,25 @@ export function PublicJobNoticeBoardPage() {
         employmentType: "",
         workplaceMode: "",
         search: "",
+        letter: "",
         sort: "",
         page: 1,
       },
       { resetPage: true },
     );
   };
+
+  const letterFacetMap = new Map<string, PublicVacancyLetterCount>(
+    letterCounts.map((item) => [item.value, item]),
+  );
+  const letterButtons: Array<{ value: PublicVacancyLetterFilter; label: string }> = [
+    { value: "", label: "All" },
+    ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((letter) => ({
+      value: letter as PublicVacancyLetterFilter,
+      label: letter,
+    })),
+    { value: "OTHER", label: "Other" },
+  ];
 
   if (loading && !data) {
     return (
@@ -500,6 +530,79 @@ export function PublicJobNoticeBoardPage() {
             ) : null}
           </Stack>
         ) : null}
+
+        <Box
+          component="nav"
+          aria-label="Browse vacancies by title initial"
+          data-testid="jobs-az-letter-nav"
+        >
+          <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
+            Browse by title
+          </Typography>
+          <Stack
+            direction="row"
+            spacing={0.75}
+            flexWrap="wrap"
+            useFlexGap
+            role="group"
+            aria-label="Alphabetical title filter"
+          >
+            {letterButtons.map((item) => {
+              const facet =
+                item.value === ""
+                  ? null
+                  : letterFacetMap.get(item.value) ?? {
+                      value: item.value,
+                      label: item.label,
+                      available: false,
+                      count: 0,
+                    };
+              const selected = queryState.letter === item.value;
+              const disabledLetter =
+                item.value !== "" && Boolean(facet) && !facet!.available && !selected;
+              const countLabel =
+                item.value === ""
+                  ? null
+                  : facet && facet.count > 0
+                    ? ` (${facet.count})`
+                    : null;
+              return (
+                <Button
+                  key={item.value || "ALL"}
+                  size="small"
+                  variant={selected ? "contained" : "outlined"}
+                  aria-pressed={selected}
+                  aria-label={
+                    item.value === ""
+                      ? "Show all title initials"
+                      : item.value === "OTHER"
+                        ? `Show titles starting with a non-Latin letter, numeral, or symbol${countLabel ?? ""}`
+                        : `Show titles starting with ${item.label}${countLabel ?? ""}`
+                  }
+                  disabled={disabledLetter}
+                  onClick={() =>
+                    updateQuery({ letter: item.value }, { resetPage: true, focusResults: true })
+                  }
+                  sx={{
+                    minWidth: { xs: 36, sm: 40 },
+                    px: { xs: 1, sm: 1.25 },
+                    fontWeight: 700,
+                  }}
+                >
+                  {item.label}
+                  {countLabel && selected ? countLabel : null}
+                </Button>
+              );
+            })}
+          </Stack>
+          {queryState.letter ? (
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: "block" }}>
+              {queryState.letter === "OTHER"
+                ? "Showing titles that begin with a non-Latin letter, numeral, or symbol. Use All or Search to browse everything."
+                : `Showing titles beginning with “${queryState.letter}”. Reference-number search still finds matches outside this letter.`}
+            </Typography>
+          ) : null}
+        </Box>
 
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 } }}>
           <Stack spacing={2}>

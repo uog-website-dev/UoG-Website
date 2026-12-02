@@ -26,6 +26,11 @@ from apps.cms.blocks import sanitize_rich_text
 from apps.cms.job_category_domain import public_applicable_vacancy_categories
 from apps.cms.job_document_domain import serialize_public_vacancy_documents
 from apps.cms.job_notice_domain import serialize_public_vacancy_notices
+from apps.cms.job_vacancy_alphabet import (
+    LATIN_ALPHABET,
+    OTHER_LETTER,
+    parse_vacancy_letter,
+)
 from apps.cms.job_vacancy_access import (
     _closed_or_cancelled_published_q,
     _open_q,
@@ -64,6 +69,8 @@ class PublicJobNoticeBoardResponse(serializers.Serializer):
     categories = serializers.ListField(child=serializers.DictField())
     organizations = serializers.ListField(child=serializers.DictField())
     status_counts = serializers.DictField()
+    letter_counts = serializers.ListField(child=serializers.DictField())
+    letter = serializers.CharField(allow_null=True)
     archive_count = serializers.IntegerField()
     sort = serializers.CharField()
     status = serializers.CharField()
@@ -208,6 +215,72 @@ def filter_public_vacancies_by_search(qs, raw_search: str):
     )
 
 
+def filter_public_vacancies_by_letter(qs, letter: str | None):
+    """Restrict to Latin A–Z initial or Other grouping. ``None`` means All."""
+    if letter is None:
+        return qs
+    if letter == OTHER_LETTER:
+        return qs.filter(title_letter="")
+    return qs.filter(title_letter=letter)
+
+
+def apply_letter_and_search(qs, *, letter: str | None, search: str):
+    """Combine alphabetical letter browsing with keyword/reference search.
+
+    AC02: letter combines with all other filters (search applied here).
+    AC05: Other grouping uses blank ``title_letter``.
+    AC06: Reference-number matches remain discoverable regardless of selected letter.
+    """
+    term = (search or "").strip()
+    if letter is None and not term:
+        return qs
+    if letter is None:
+        return filter_public_vacancies_by_search(qs, term)
+    if not term:
+        return filter_public_vacancies_by_letter(qs, letter)
+
+    letter_qs = filter_public_vacancies_by_letter(qs, letter)
+    letter_matched = filter_public_vacancies_by_search(letter_qs, term)
+    # Reference-number hits bypass the title-letter restriction (AC06).
+    reference_matched = qs.filter(reference_number__icontains=term)
+    return qs.filter(Q(pk__in=letter_matched.values("pk")) | Q(pk__in=reference_matched.values("pk")))
+
+
+def public_vacancy_letter_facets(qs) -> list[dict]:
+    """Return A–Z + Other letter availability/counts for the current filtered queryset (before letter)."""
+    rows = (
+        qs.values("title_letter")
+        .annotate(vacancy_count=Count("id", distinct=True))
+    )
+    counts: dict[str, int] = {}
+    other_count = 0
+    for row in rows:
+        letter = (row["title_letter"] or "").upper()
+        total = int(row["vacancy_count"] or 0)
+        if letter in LATIN_ALPHABET:
+            counts[letter] = counts.get(letter, 0) + total
+        else:
+            other_count += total
+    facets = [
+        {
+            "value": letter,
+            "label": letter,
+            "available": counts.get(letter, 0) > 0,
+            "count": int(counts.get(letter, 0)),
+        }
+        for letter in LATIN_ALPHABET
+    ]
+    facets.append(
+        {
+            "value": OTHER_LETTER,
+            "label": "Other",
+            "available": other_count > 0,
+            "count": other_count,
+        }
+    )
+    return facets
+
+
 def public_applicable_vacancy_organizations(base_qs) -> list[dict]:
     """Return in-scope Organizations represented in the current public listing queryset."""
     rows = (
@@ -238,9 +311,9 @@ def apply_public_vacancy_sort(qs, sort_key: str):
     if sort_key == JobNoticeSort.PUBLISHED_DESC:
         return qs.order_by(F("published_at").desc(nulls_last=True), "-updated_at", "id")
     if sort_key == JobNoticeSort.TITLE_ASC:
-        return qs.order_by(Lower("title"), "title", "id")
+        return qs.order_by("title_sort_key", "title", "id")
     if sort_key == JobNoticeSort.DEPARTMENT_ASC:
-        return qs.order_by(Lower("organization__name"), Lower("title"), "id")
+        return qs.order_by(Lower("organization__name"), "title_sort_key", "id")
     return qs.order_by(F("closes_at").asc(nulls_last=True), F("published_at").desc(nulls_last=True), "id")
 
 
@@ -397,6 +470,7 @@ class PublicSiteJobNotices(APIView):
             OpenApiParameter("workplace_mode", str, OpenApiParameter.QUERY),
             OpenApiParameter("search", str, OpenApiParameter.QUERY),
             OpenApiParameter("q", str, OpenApiParameter.QUERY),
+            OpenApiParameter("letter", str, OpenApiParameter.QUERY),
             OpenApiParameter("sort", str, OpenApiParameter.QUERY),
             OpenApiParameter("page", int, OpenApiParameter.QUERY),
             OpenApiParameter("page_size", int, OpenApiParameter.QUERY),
@@ -405,7 +479,8 @@ class PublicSiteJobNotices(APIView):
         description=(
             "Public Job Notice Board for the Host-resolved Site. Enforces strict Site-to-Organization "
             "subtree tenancy, University Main read-only eligible aggregation without duplicates, "
-            "server-side search, combined filters, deterministic sorting, and pagination."
+            "server-side search, All/A–Z/Other alphabetical browsing, combined filters, deterministic "
+            "sorting, and pagination."
         ),
     )
     def get(self, request):
@@ -454,8 +529,17 @@ class PublicSiteJobNotices(APIView):
                 qs = qs.none()
 
         search = (request.query_params.get("search") or request.query_params.get("q") or "").strip()
+        active_letter = parse_vacancy_letter(request.query_params.get("letter"))
+
+        # Letter facets are computed before applying the letter restriction so All/A–Z/Other
+        # counts remain accurate while combined with every other active filter (AC02).
+        letter_pre_qs = qs
         if search:
-            qs = filter_public_vacancies_by_search(qs, search)
+            # Facet counts should reflect keyword filtering while still showing all letters.
+            letter_pre_qs = filter_public_vacancies_by_search(qs, search)
+        letter_counts = public_vacancy_letter_facets(letter_pre_qs)
+
+        qs = apply_letter_and_search(qs, letter=active_letter, search=search)
 
         # Compute status counts before applying the status tab filter using the same server `now`.
         closed_count_q = _closed_or_cancelled_published_q(now)
@@ -488,7 +572,11 @@ class PublicSiteJobNotices(APIView):
 
         requested_sort = (request.query_params.get("sort") or "").strip().upper()
         default_sort = settings_payload.get("default_sort") or JobNoticeSort.CLOSING_SOONEST
-        active_sort = requested_sort if requested_sort in JobNoticeSort.values else default_sort
+        # Alphabetical letter browsing defaults to title sort for predictable A–Z reading order.
+        if active_letter is not None and not requested_sort:
+            active_sort = JobNoticeSort.TITLE_ASC
+        else:
+            active_sort = requested_sort if requested_sort in JobNoticeSort.values else default_sort
         qs = apply_public_vacancy_sort(qs, active_sort).prefetch_related("categories")
 
         paginator = PageNumberPagination()
@@ -533,6 +621,8 @@ class PublicSiteJobNotices(APIView):
         data["categories"] = public_applicable_vacancy_categories(site, view=view, now=now)
         data["organizations"] = organizations_payload
         data["status_counts"] = status_counts
+        data["letter_counts"] = letter_counts
+        data["letter"] = active_letter
         data["archive_count"] = archive_count
         data["sort"] = active_sort
         data["status"] = active_status

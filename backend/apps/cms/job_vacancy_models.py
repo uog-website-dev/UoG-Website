@@ -273,6 +273,21 @@ class Vacancy(models.Model):
         blank=True,
         related_name="duplicates",
     )
+    title_sort_key = models.CharField(
+        max_length=500,
+        blank=True,
+        default="",
+        editable=False,
+        help_text="Normalized public title for locale-aware alphabetical browsing.",
+    )
+    title_letter = models.CharField(
+        max_length=1,
+        blank=True,
+        default="",
+        editable=False,
+        db_index=True,
+        help_text="Latin A–Z initial after title normalization; blank for Other (non-Latin/numeral).",
+    )
     version = models.PositiveIntegerField(default=1, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -317,6 +332,14 @@ class Vacancy(models.Model):
                 fields=("organization", "status", "closes_at"),
                 name="cms_vac_org_stat_close",
             ),
+            models.Index(
+                fields=("site", "status", "title_letter", "title_sort_key"),
+                name="cms_vac_site_letter_sort",
+            ),
+            models.Index(
+                fields=("title_sort_key", "id"),
+                name="cms_vac_title_sort_key",
+            ),
         ]
 
     @classmethod
@@ -327,8 +350,10 @@ class Vacancy(models.Model):
 
     def save(self, *args, **kwargs):
         from apps.audit.context import database_audit_context
+        from apps.cms.job_vacancy_alphabet import vacancy_title_keys
         from apps.organizations.hierarchy_lock import hierarchy_write
 
+        self.title_sort_key, self.title_letter = vacancy_title_keys(self.title or "")
         with hierarchy_write(), database_audit_context():
             if (
                 not self._state.adding

@@ -1,0 +1,80 @@
+{
+  "story_id": "P0-JOB-010",
+  "title": "Alphabetical All/A–Z/Other Vacancy Browsing with Combined Filters",
+  "status": "PASS",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Selecting A displays eligible job titles beginning with A; All removes letter restriction.",
+      "verification": [
+        "backend/tests/test_job_public_alphabet_api.py::test_ac01_ac02_ac05_letter_filter_all_other_and_combined_filters",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC02",
+      "description": "Alphabetical browsing combines with all other supported filters.",
+      "verification": [
+        "backend/tests/test_job_public_alphabet_api.py::test_ac01_ac02_ac05_letter_filter_all_other_and_combined_filters"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC03",
+      "description": "Selected letter and filters survive reload/shareable URL.",
+      "verification": [
+        "backend/tests/test_job_public_alphabet_api.py::test_ac03_ac04_ac06_url_letter_state_pagination_reset_and_reference_search_independence",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC04",
+      "description": "Pagination resets when a filter changes.",
+      "verification": [
+        "backend/tests/test_job_public_alphabet_api.py::test_ac03_ac04_ac06_url_letter_state_pagination_reset_and_reference_search_independence",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC05",
+      "description": "Non-Latin or numeral-leading titles remain discoverable via All/search and a defined Other grouping.",
+      "verification": [
+        "backend/tests/test_job_public_alphabet_api.py::test_title_alphabet_helpers_normalize_unicode_and_other_grouping",
+        "backend/tests/test_job_public_alphabet_api.py::test_ac01_ac02_ac05_letter_filter_all_other_and_combined_filters",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC06",
+      "description": "Reference-number search works regardless of selected title sorting rules as specified.",
+      "verification": [
+        "backend/tests/test_job_public_alphabet_api.py::test_ac03_ac04_ac06_url_letter_state_pagination_reset_and_reference_search_independence"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC07",
+      "description": "No query parameter exposes out-of-scope vacancies.",
+      "verification": [
+        "backend/tests/test_job_public_alphabet_api.py::test_ac07_letter_and_spoofed_params_never_bypass_site_scope"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC08",
+      "description": "A–Z controls are accessible and responsive.",
+      "verification": [
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    }
+  ],
+  "test_suites": {
+    "backend": "python manage.py check && pytest tests/test_job_public_alphabet_api.py tests/test_job_public_detail_api.py tests/test_job_public_listing_and_search_api.py tests/test_job_follow_up_notices_api.py tests/test_job_documents_api.py tests/test_job_lifecycle_api.py tests/test_job_applications_and_deadlines_api.py tests/test_job_categories_and_attributes_api.py tests/test_job_vacancies_api.py tests/test_site_job_notice_settings_api.py -v (59 passed)",
+    "public_web": "pnpm --filter @uog/public-web test -- --run src/public-jobs.test.tsx && pnpm --filter @uog/public-web exec tsc --noEmit && pnpm --filter @uog/ui exec tsc --noEmit && pnpm --filter @uog/types exec tsc --noEmit (15 passed; 0 TS errors)"
+  }
+}
