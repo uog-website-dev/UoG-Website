@@ -29,6 +29,89 @@ export type VacancyApplicationState =
 
 export type VacancyCtaType = "EXTERNAL_APPLY" | "HOW_TO_APPLY" | "CLOSED";
 
+export type VacancyDocumentType =
+  | "OFFICIAL_NOTICE"
+  | "JOB_DESCRIPTION"
+  | "APPLICATION_FORM"
+  | "ELIGIBILITY_CRITERIA"
+  | "ADDENDUM"
+  | "OTHER";
+
+export type VacancyDocumentVersionPolicy = "PINNED" | "LATEST";
+
+export type VacancyDocumentEffectiveVisibility =
+  | "PUBLIC"
+  | "LOGIN_REQUIRED"
+  | "DRAFT"
+  | "RESTRICTED"
+  | "UNAVAILABLE";
+
+export interface AvailableVacancyDocumentRecord {
+  id: string;
+  site: number;
+  title: string;
+  slug: string;
+  version: string;
+  revision_number: number;
+  status: string;
+  visibility: string;
+  visible_to_public: boolean;
+  require_login_to_download: boolean;
+  is_publicly_eligible: boolean;
+  original_filename: string | null;
+  file_type: string | null;
+  file_size: number | null;
+}
+
+export interface VacancyDocumentAttachmentRecord {
+  id: string;
+  vacancy: string;
+  site: number;
+  document_id: string | null;
+  document_site: number | null;
+  title: string;
+  custom_title: string;
+  document_title: string | null;
+  document_type: VacancyDocumentType;
+  position: number;
+  version_policy: VacancyDocumentVersionPolicy;
+  effective_version: string;
+  effective_revision_number: number | null;
+  latest_version: string | null;
+  latest_revision_number: number | null;
+  has_newer_version: boolean;
+  document_status: string;
+  effective_visibility: VacancyDocumentEffectiveVisibility;
+  available: boolean;
+  unavailable_reason: string;
+  original_filename: string | null;
+  file_type: string | null;
+  file_size: number | null;
+  can_preview_inline: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface PublicVacancyDocumentRecord {
+  id: string;
+  title: string;
+  document_type: VacancyDocumentType;
+  position: number;
+  version_policy: VacancyDocumentVersionPolicy;
+  version: string;
+  revision_number: number | null;
+  effective_visibility: "PUBLIC" | "LOGIN_REQUIRED" | "UNAVAILABLE";
+  available: boolean;
+  unavailable_reason: string;
+  original_filename: string | null;
+  file_type: string | null;
+  file_size: number | null;
+  can_preview_inline: boolean;
+  require_login: boolean;
+  download_url: string | null;
+  preview_url: string | null;
+}
+
 export interface VacancyCtaMetadata {
   type: VacancyCtaType;
   label: string;
@@ -167,6 +250,7 @@ export interface VacancyRecord {
   cancelled_at?: string | null;
   is_accepting_applications?: boolean;
   cta?: VacancyCtaMetadata;
+  documents?: VacancyDocumentAttachmentRecord[];
   status: VacancyStatus;
   published_at: string | null;
   archived_at: string | null;
@@ -278,6 +362,7 @@ export interface PublicVacancyRecord {
   lifecycle_reason?: string;
   is_accepting_applications?: boolean;
   cta?: VacancyCtaMetadata;
+  documents?: PublicVacancyDocumentRecord[];
   status?: VacancyStatus;
   published_at: string | null;
 }
@@ -303,6 +388,23 @@ export const VACANCY_APPLICATION_MODES: readonly { value: VacancyApplicationMode
   { value: "INSTRUCTIONS_ONLY", label: "Instructions only (How to Apply)" },
   { value: "EXTERNAL_LINK_ONLY", label: "External link only (Apply on External Website)" },
   { value: "BOTH", label: "Both instructions and external link" },
+];
+
+export const VACANCY_DOCUMENT_TYPES: readonly { value: VacancyDocumentType; label: string }[] = [
+  { value: "OFFICIAL_NOTICE", label: "Official Notice" },
+  { value: "JOB_DESCRIPTION", label: "Job Description / TOR" },
+  { value: "APPLICATION_FORM", label: "Official Form" },
+  { value: "ELIGIBILITY_CRITERIA", label: "Eligibility Criteria" },
+  { value: "ADDENDUM", label: "Addendum / Corrigendum" },
+  { value: "OTHER", label: "Other Supporting Document" },
+];
+
+export const VACANCY_DOCUMENT_VERSION_POLICIES: readonly {
+  value: VacancyDocumentVersionPolicy;
+  label: string;
+}[] = [
+  { value: "PINNED", label: "Pinned version (preserve attached version)" },
+  { value: "LATEST", label: "Always latest approved version" },
 ];
 
 export const VACANCY_EMPLOYMENT_CATEGORIES: readonly { value: VacancyEmploymentCategory; label: string }[] = [

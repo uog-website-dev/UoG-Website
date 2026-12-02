@@ -1,0 +1,73 @@
+{
+  "story_id": "P0-JOB-006",
+  "title": "Attach Official Vacancy Documents",
+  "status": "PASS",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Admin can attach, reorder and detach authorized documents.",
+      "verification": [
+        "backend/tests/test_job_documents_api.py::test_ac01_admin_attach_update_reorder_and_detach_documents",
+        "frontend/apps/admin-web/src/sites/site-job-vacancies.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC02",
+      "description": "Public users can open/download only documents marked public and linked to published vacancies.",
+      "verification": [
+        "backend/tests/test_job_documents_api.py::test_ac02_public_download_and_preview_only_public_docs_on_published_vacancies",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC03",
+      "description": "Restricted or draft documents cannot be retrieved by guessing URLs.",
+      "verification": [
+        "backend/tests/test_job_documents_api.py::test_ac03_restricted_or_draft_documents_cannot_be_retrieved_by_guessing_urls"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC04",
+      "description": "A Site Admin cannot attach another Site's restricted file.",
+      "verification": [
+        "backend/tests/test_job_documents_api.py::test_ac04_site_admin_cannot_attach_other_sites_restricted_or_unauthorized_file"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC05",
+      "description": "Unlinking does not delete a shared document.",
+      "verification": [
+        "backend/tests/test_job_documents_api.py::test_ac05_unlinking_does_not_delete_shared_document",
+        "frontend/apps/admin-web/src/sites/site-job-vacancies.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC06",
+      "description": "Updated document versions follow defined reference/version policy.",
+      "verification": [
+        "backend/tests/test_job_documents_api.py::test_ac06_updated_document_versions_follow_defined_policy",
+        "frontend/apps/admin-web/src/sites/site-job-vacancies.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC07",
+      "description": "Missing documents fail gracefully without breaking vacancy page.",
+      "verification": [
+        "backend/tests/test_job_documents_api.py::test_ac07_missing_documents_fail_gracefully_without_breaking_vacancy_page",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    }
+  ],
+  "test_suites": {
+    "backend": "python manage.py check && pytest --reuse-db tests/test_job_documents_api.py tests/test_job_lifecycle_api.py tests/test_job_applications_and_deadlines_api.py tests/test_job_categories_and_attributes_api.py tests/test_job_vacancies_api.py tests/test_site_job_notice_settings_api.py -v (39 passed)",
+    "admin_web": "pnpm --filter @uog/admin-web test -- --run src/sites/site-job-vacancies.test.tsx src/sites/site-job-vacancy-categories.test.tsx src/sites/site-job-notices-nav.test.tsx (10 passed; 0 job/vacancy TS errors)",
+    "public_web": "pnpm --filter @uog/public-web test -- --run src/public-jobs.test.tsx && pnpm --filter @uog/public-web exec tsc --noEmit && pnpm --filter @uog/types exec tsc --noEmit (9 passed; 0 TS errors)"
+  }
+}

@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 from apps.api.models import Category
 from apps.cms.blocks import sanitize_rich_text
 from apps.cms.job_category_domain import public_applicable_vacancy_categories
+from apps.cms.job_document_domain import serialize_public_vacancy_documents
 from apps.cms.job_vacancy_access import public_vacancies_for_site, public_vacancy_by_slug
 from apps.cms.job_vacancy_domain import evaluate_vacancy_application
 from apps.cms.job_vacancy_models import (
@@ -96,6 +97,7 @@ class PublicVacancyDetailResponse(serializers.Serializer):
     lifecycle_reason = serializers.CharField()
     is_accepting_applications = serializers.BooleanField()
     cta = serializers.DictField()
+    documents = serializers.ListField(child=serializers.DictField())
     status = serializers.CharField()
     published_at = serializers.DateTimeField(allow_null=True)
 
@@ -141,6 +143,7 @@ def serialize_public_vacancy(
         )
     ]
     app_eval = evaluate_vacancy_application(vacancy, site_settings=site_settings, now=now)
+    documents_payload = serialize_public_vacancy_documents(vacancy, now=now)
     return {
         "id": str(vacancy.pk),
         "site_code": vacancy.site.code if vacancy.site_id else None,
@@ -174,6 +177,7 @@ def serialize_public_vacancy(
         "opens_at": vacancy.opens_at.isoformat() if vacancy.opens_at else None,
         "closes_at": vacancy.closes_at.isoformat() if vacancy.closes_at else None,
         **app_eval,
+        "documents": documents_payload,
         "status": vacancy.status,
         "published_at": vacancy.published_at.isoformat() if vacancy.published_at else None,
     }

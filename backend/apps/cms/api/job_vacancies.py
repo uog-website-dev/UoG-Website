@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 from apps.accounts.authentication import KeycloakBearerAuthentication
 from apps.api.models import Category
 from apps.cms.blocks import sanitize_rich_text
+from apps.cms.job_document_domain import serialize_admin_vacancy_document
 from apps.cms.job_vacancy_access import admin_vacancy_only, load_site
 from apps.cms.job_vacancy_domain import (
     VacancyConflict,
@@ -148,6 +149,7 @@ class VacancySerializer(StrictFields, serializers.Serializer):
     cancelled_at = serializers.DateTimeField(read_only=True, allow_null=True)
     is_accepting_applications = serializers.BooleanField(read_only=True, required=False)
     cta = serializers.DictField(read_only=True, required=False)
+    documents = serializers.ListField(child=serializers.DictField(), read_only=True, required=False)
     published_at = serializers.DateTimeField(read_only=True, allow_null=True)
     archived_at = serializers.DateTimeField(read_only=True, allow_null=True)
     duplicated_from = serializers.UUIDField(read_only=True, allow_null=True)
@@ -192,6 +194,12 @@ def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False, now=None)
         vacancy.categories.filter(kind=Category.Kind.JOBS).order_by("position", "name", "id")
     )
     app_eval = evaluate_vacancy_application(vacancy, now=now)
+    doc_rows = list(
+        vacancy.document_attachments.select_related("document", "document__site").order_by(
+            "position", "created_at", "id"
+        )
+    )
+    documents_payload = [serialize_admin_vacancy_document(row, now=now) for row in doc_rows]
     payload = {
         "id": str(vacancy.pk),
         "site": vacancy.site_id,
@@ -246,6 +254,7 @@ def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False, now=None)
         "closed_at": vacancy.closed_at.isoformat() if vacancy.closed_at else None,
         "cancelled_at": vacancy.cancelled_at.isoformat() if vacancy.cancelled_at else None,
         **app_eval,
+        "documents": documents_payload,
         "status": vacancy.status,
         "published_at": vacancy.published_at.isoformat() if vacancy.published_at else None,
         "archived_at": vacancy.archived_at.isoformat() if vacancy.archived_at else None,
