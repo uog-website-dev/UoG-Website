@@ -1,4 +1,4 @@
-"""Validation, sanitization, URL safety, deadline/timezone rules, lifecycle, duplication and history helpers for Vacancies."""
+"""Validation, sanitization, URL safety, deadline/timezone rules, lifecycle transitions, duplication and audit history for Vacancies."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -27,6 +27,7 @@ from apps.cms.job_vacancy_models import (
     VacancyEmploymentCategory,
     VacancyEmploymentType,
     VacancyExperienceLevel,
+    VacancyLifecycleOverride,
     VacancyRevision,
     VacancyRevisionEvent,
     VacancySalaryDisclosure,
@@ -62,6 +63,49 @@ class VacancyPreconditionRequired(Exception):
 
 def vacancy_etag(vacancy: Vacancy) -> str:
     return f'"site-vacancy-{vacancy.site_id}-{vacancy.pk}-v{vacancy.version}"'
+
+
+def editorial_status_for(vacancy: Vacancy) -> str:
+    """Return strictly separated editorial status: DRAFT, PUBLISHED, or ARCHIVED."""
+    if vacancy.status == VacancyStatus.DRAFT:
+        return VacancyStatus.DRAFT
+    if vacancy.status == VacancyStatus.ARCHIVED:
+        return VacancyStatus.ARCHIVED
+    return VacancyStatus.PUBLISHED
+
+
+def derive_application_status(vacancy: Vacancy, *, now: datetime | None = None) -> str:
+    """Derive server-side application status independently of editorial publication status.
+
+    Precedence:
+    1. Explicit CANCELLED override -> CANCELLED (overrides any open/future/past dates).
+    2. Manual CLOSED override -> CLOSED (prevents Apply CTA even when closes_at is in the future).
+    3. Editorial DRAFT -> DRAFT.
+    4. Editorial ARCHIVED -> CLOSED.
+    5. Inclusive deadline: now > closes_at -> CLOSED.
+    6. Pre-opening window: opens_at is set and now < opens_at -> UPCOMING.
+    7. Otherwise -> OPEN.
+    """
+    current_now = now or timezone.now()
+    if (
+        vacancy.lifecycle_override == VacancyLifecycleOverride.CANCELLED
+        or vacancy.status == VacancyStatus.CANCELLED
+    ):
+        return "CANCELLED"
+    if (
+        vacancy.lifecycle_override == VacancyLifecycleOverride.CLOSED
+        or vacancy.status == VacancyStatus.CLOSED
+    ):
+        return "CLOSED"
+    if vacancy.status == VacancyStatus.DRAFT:
+        return "DRAFT"
+    if vacancy.status == VacancyStatus.ARCHIVED:
+        return "CLOSED"
+    if vacancy.closes_at is not None and current_now > vacancy.closes_at:
+        return "CLOSED"
+    if vacancy.opens_at is not None and current_now < vacancy.opens_at:
+        return "UPCOMING"
+    return "OPEN"
 
 
 def _allowed_http_hosts() -> set[str]:
@@ -197,15 +241,7 @@ def evaluate_vacancy_application(
     site_settings: SiteJobNoticeSettings | dict[str, Any] | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Compute timezone-aware window display, inclusive deadline state, and safe public CTA contract.
-
-    Inclusive deadline semantics:
-    - A published notice is OPEN when (opens_at is None or now >= opens_at)
-      AND (closes_at is None or now <= closes_at).
-    - Strictly after closes_at (now > closes_at), or when status is CLOSED/CANCELLED/ARCHIVED,
-      applications are no longer accepted and the external Apply CTA is disabled/hidden while
-      application instructions and vacancy history remain visible.
-    """
+    """Compute separated editorial/application status, timezone display, and safe public CTA contract."""
     current_now = now or timezone.now()
     tz_name, tz_info = resolve_vacancy_timezone(vacancy, site_settings=site_settings)
 
@@ -213,21 +249,23 @@ def evaluate_vacancy_application(
     closes_at_local = vacancy.closes_at.astimezone(tz_info).isoformat() if vacancy.closes_at else None
     opens_at_display = format_local_datetime(vacancy.opens_at, tz_info, tz_name)
     closes_at_display = format_local_datetime(vacancy.closes_at, tz_info, tz_name)
+    original_closes_at_display = format_local_datetime(
+        vacancy.original_closes_at, tz_info, tz_name
+    )
 
-    if vacancy.status == VacancyStatus.CANCELLED:
-        application_state = "CANCELLED"
-    elif vacancy.status in (VacancyStatus.CLOSED, VacancyStatus.ARCHIVED):
-        application_state = "CLOSED"
-    elif vacancy.status == VacancyStatus.DRAFT:
-        application_state = "DRAFT"
-    elif vacancy.closes_at is not None and current_now > vacancy.closes_at:
-        application_state = "CLOSED"
-    elif vacancy.opens_at is not None and current_now < vacancy.opens_at:
-        application_state = "UPCOMING"
-    else:
-        application_state = "OPEN"
+    ed_status = editorial_status_for(vacancy)
+    application_status = derive_application_status(vacancy, now=current_now)
+    is_scheduled_future = bool(
+        ed_status == VacancyStatus.PUBLISHED
+        and vacancy.scheduled_publish_at is not None
+        and current_now < vacancy.scheduled_publish_at
+    )
+    is_accepting_applications = bool(
+        application_status == "OPEN"
+        and ed_status == VacancyStatus.PUBLISHED
+        and not is_scheduled_future
+    )
 
-    is_accepting_applications = application_state == "OPEN"
     mode = vacancy.application_mode or VacancyApplicationMode.INSTRUCTIONS_ONLY
     allows_external = mode in (
         VacancyApplicationMode.EXTERNAL_LINK_ONLY,
@@ -240,17 +278,17 @@ def evaluate_vacancy_application(
     apply_enabled = bool(is_accepting_applications and has_valid_external_url)
 
     custom_label = (vacancy.external_apply_label or "").strip()
-    if application_state == "CANCELLED":
+    if application_status == "CANCELLED":
         cta_type = "CLOSED"
         cta_label = "Vacancy Cancelled"
         cta_url = None
         external_notice = None
-    elif application_state == "CLOSED":
+    elif application_status == "CLOSED":
         cta_type = "CLOSED"
         cta_label = "Applications Closed"
         cta_url = None
         external_notice = None
-    elif application_state == "UPCOMING":
+    elif application_status == "UPCOMING":
         cta_type = "HOW_TO_APPLY"
         cta_label = "Applications Open Soon"
         cta_url = None
@@ -267,12 +305,22 @@ def evaluate_vacancy_application(
         external_notice = None
 
     return {
+        "editorial_status": ed_status,
+        "application_status": application_status,
+        "application_state": application_status,
+        "lifecycle_override": vacancy.lifecycle_override,
+        "lifecycle_reason": vacancy.lifecycle_reason,
+        "is_scheduled_pending": is_scheduled_future,
         "effective_timezone": tz_name,
         "opens_at_local": opens_at_local,
         "closes_at_local": closes_at_local,
         "opens_at_display": opens_at_display,
         "closes_at_display": closes_at_display,
-        "application_state": application_state,
+        "original_closes_at": (
+            vacancy.original_closes_at.isoformat() if vacancy.original_closes_at else None
+        ),
+        "original_closes_at_display": original_closes_at_display,
+        "deadline_amended_count": vacancy.deadline_amended_count,
         "is_accepting_applications": is_accepting_applications,
         "external_apply_domain": domain if has_valid_external_url else None,
         "cta": {
@@ -358,13 +406,13 @@ def _unique_copy_reference(site: Site, source_ref: str) -> str:
     return candidate
 
 
-def _snapshot_for(vacancy: Vacancy) -> dict[str, Any]:
+def _snapshot_for(vacancy: Vacancy, *, extra: dict[str, Any] | None = None) -> dict[str, Any]:
     category_ids = (
         sorted(str(pk) for pk in vacancy.categories.values_list("pk", flat=True))
         if vacancy.pk
         else []
     )
-    return {
+    snap = {
         "site": vacancy.site_id,
         "organization": vacancy.organization_id,
         "categories": category_ids,
@@ -397,10 +445,25 @@ def _snapshot_for(vacancy: Vacancy) -> dict[str, Any]:
         "application_timezone": vacancy.application_timezone,
         "opens_at": vacancy.opens_at.isoformat() if vacancy.opens_at else None,
         "closes_at": vacancy.closes_at.isoformat() if vacancy.closes_at else None,
+        "original_closes_at": (
+            vacancy.original_closes_at.isoformat() if vacancy.original_closes_at else None
+        ),
+        "deadline_amended_count": vacancy.deadline_amended_count,
+        "scheduled_publish_at": (
+            vacancy.scheduled_publish_at.isoformat() if vacancy.scheduled_publish_at else None
+        ),
         "status": vacancy.status,
+        "editorial_status": editorial_status_for(vacancy),
+        "lifecycle_override": vacancy.lifecycle_override,
+        "lifecycle_reason": vacancy.lifecycle_reason,
+        "closed_at": vacancy.closed_at.isoformat() if vacancy.closed_at else None,
+        "cancelled_at": vacancy.cancelled_at.isoformat() if vacancy.cancelled_at else None,
         "published_at": vacancy.published_at.isoformat() if vacancy.published_at else None,
         "archived_at": vacancy.archived_at.isoformat() if vacancy.archived_at else None,
     }
+    if extra:
+        snap.update(extra)
+    return snap
 
 
 def _record_revision(
@@ -409,6 +472,8 @@ def _record_revision(
     event_type: str,
     actor,
     changed_fields: list[str] | None = None,
+    reason: str = "",
+    snapshot_extra: dict[str, Any] | None = None,
 ) -> VacancyRevision:
     return VacancyRevision.objects.create(
         vacancy=vacancy,
@@ -416,8 +481,9 @@ def _record_revision(
         version=vacancy.version,
         event_type=event_type,
         status=vacancy.status,
+        reason=(reason or "").strip()[:500],
         changed_fields=list(changed_fields or []),
-        snapshot=_snapshot_for(vacancy),
+        snapshot=_snapshot_for(vacancy, extra=snapshot_extra),
         actor=actor if actor and getattr(actor, "is_authenticated", False) else None,
     )
 
@@ -723,7 +789,7 @@ def _validate_and_normalize_fields(
     else:
         cleaned["salary_note"] = sal_note
 
-    # Application mode, office/contact instructions, and external apply URL (AC01, AC02, AC04)
+    # Application mode, office/contact instructions, and external apply URL
     app_mode = _raw("application_mode", VacancyApplicationMode.INSTRUCTIONS_ONLY)
     if app_mode not in VacancyApplicationMode.values:
         errors["application_mode"] = [
@@ -786,16 +852,25 @@ def _validate_and_normalize_fields(
     else:
         cleaned["application_timezone"] = ""
 
-    # Dates & timezone-aware application window (AC05, AC06)
+    # Dates & timezone-aware application window + scheduled visibility
     opens_at = _raw("opens_at", None)
     closes_at = _raw("closes_at", None)
+    scheduled_publish_at = _raw("scheduled_publish_at", None)
+
     if opens_at and closes_at and closes_at <= opens_at:
         errors["closes_at"] = ["Closing deadline must be strictly after the opening date and time."]
-    elif existing is not None and existing.status == VacancyStatus.PUBLISHED and closes_at is None:
+    elif existing is not None and editorial_status_for(existing) == VacancyStatus.PUBLISHED and closes_at is None:
         errors["closes_at"] = ["A closing deadline is required for published job notices."]
     else:
         cleaned["opens_at"] = opens_at
         cleaned["closes_at"] = closes_at
+
+    if scheduled_publish_at and closes_at and scheduled_publish_at >= closes_at:
+        errors["scheduled_publish_at"] = [
+            "Scheduled publish date must be strictly before the closing deadline."
+        ]
+    else:
+        cleaned["scheduled_publish_at"] = scheduled_publish_at
 
     if errors:
         raise ValidationError(errors)
@@ -811,8 +886,9 @@ def _verify_etag(vacancy: Vacancy, expected: str | None) -> None:
 
 def create_vacancy(site: Site, data: dict[str, Any], *, actor, request=None) -> Vacancy:
     require_job_notice_admin(actor, site, request=request)
+    write_data = {k: v for k, v in data.items() if k != "amendment_reason"}
     with hierarchy_write(), transaction.atomic():
-        cleaned, categories = _validate_and_normalize_fields(site, data, existing=None)
+        cleaned, categories = _validate_and_normalize_fields(site, write_data, existing=None)
         context = current_audit_context()
         with audit_context(actor_kind="USER", actor_id=str(actor.pk), request_id=context.request_id):
             vacancy = Vacancy(
@@ -844,6 +920,8 @@ def update_vacancy(
     request=None,
 ) -> Vacancy:
     require_job_notice_admin(actor, vacancy.site, request=request)
+    amendment_reason = (data.get("amendment_reason") or "").strip()[:500]
+    write_data = {k: v for k, v in data.items() if k != "amendment_reason"}
     with hierarchy_write(), transaction.atomic():
         locked = Vacancy.objects.select_for_update().select_related("site", "organization").get(
             pk=vacancy.pk, site_id=vacancy.site_id
@@ -851,7 +929,7 @@ def update_vacancy(
         _verify_etag(locked, expected)
         before = {field: getattr(locked, field) for field in VACANCY_MATERIAL_FIELDS}
         before_categories = set(locked.categories.values_list("pk", flat=True))
-        cleaned, categories = _validate_and_normalize_fields(locked.site, data, existing=locked)
+        cleaned, categories = _validate_and_normalize_fields(locked.site, write_data, existing=locked)
         changed = []
         for field, value in cleaned.items():
             attr = "organization_id" if field == "organization" else field
@@ -863,21 +941,46 @@ def update_vacancy(
             changed.append("categories")
         if not changed:
             return locked
+
+        previous_closes_at = before.get("closes_at")
+        deadline_amended = (
+            "closes_at" in changed
+            and locked.published_at is not None
+            and previous_closes_at != cleaned.get("closes_at")
+        )
         context = current_audit_context()
         with audit_context(actor_kind="USER", actor_id=str(actor.pk), request_id=context.request_id):
             for field, value in cleaned.items():
                 setattr(locked, field, value)
+            if deadline_amended:
+                if locked.original_closes_at is None and previous_closes_at is not None:
+                    locked.original_closes_at = previous_closes_at
+                locked.deadline_amended_count = (locked.deadline_amended_count or 0) + 1
             locked.updated_by = actor
             locked.save()
             if categories is not None:
                 locked.categories.set(categories)
             _record_revision(
                 locked,
-                event_type=VacancyRevisionEvent.UPDATED,
+                event_type=(
+                    VacancyRevisionEvent.DEADLINE_AMENDED
+                    if deadline_amended
+                    else VacancyRevisionEvent.UPDATED
+                ),
                 actor=actor,
                 changed_fields=sorted(changed),
+                reason=amendment_reason,
+                snapshot_extra=(
+                    {
+                        "previous_closes_at": (
+                            previous_closes_at.isoformat() if previous_closes_at else None
+                        ),
+                    }
+                    if deadline_amended
+                    else None
+                ),
             )
-        if locked.status in (VacancyStatus.PUBLISHED, VacancyStatus.CLOSED, VacancyStatus.CANCELLED):
+        if editorial_status_for(locked) == VacancyStatus.PUBLISHED or deadline_amended:
             invalidate_job_notice_cache(locked.site_id, include_main=True)
         return locked
 
@@ -889,7 +992,7 @@ def duplicate_vacancy(
     reference_number: str | None = None,
     request=None,
 ) -> Vacancy:
-    """Duplicate an existing Vacancy into a brand-new DRAFT with a new UUID and reference."""
+    """Duplicate an existing Vacancy into a brand-new DRAFT with clean lifecycle & new reference."""
     require_job_notice_admin(actor, vacancy.site, request=request)
     with hierarchy_write(), transaction.atomic():
         source = Vacancy.objects.select_related("site", "organization").get(
@@ -942,8 +1045,14 @@ def duplicate_vacancy(
             duplicate = Vacancy(
                 site=source.site,
                 status=VacancyStatus.DRAFT,
+                lifecycle_override=VacancyLifecycleOverride.NONE,
+                lifecycle_reason="",
                 published_at=None,
                 archived_at=None,
+                original_closes_at=None,
+                deadline_amended_count=0,
+                closed_at=None,
+                cancelled_at=None,
                 duplicated_from=source,
                 created_by=actor,
                 updated_by=actor,
@@ -961,73 +1070,134 @@ def duplicate_vacancy(
         return duplicate
 
 
+def _validate_publish_readiness(locked: Vacancy) -> None:
+    """Prevent publishing invalid or incomplete vacancy records."""
+    errors: dict[str, list[str]] = {}
+    if locked.status == VacancyStatus.ARCHIVED:
+        errors["status"] = ["Restore an archived vacancy before publishing."]
+    if not (locked.title or "").strip():
+        errors["title"] = ["Vacancy title is required before publishing."]
+    if not (locked.reference_number or "").strip():
+        errors["reference_number"] = ["Reference number is required before publishing."]
+    if locked.organization_id not in allowed_organization_ids_for_vacancy_site(locked.site):
+        errors["organization"] = [
+            "Hiring organization must belong to this Site's authorized hierarchy before publishing."
+        ]
+    if locked.closes_at is None:
+        errors["closes_at"] = ["A closing deadline is required before publishing a job notice."]
+    elif locked.opens_at and locked.closes_at <= locked.opens_at:
+        errors["closes_at"] = ["Closing deadline must be strictly after the opening date and time."]
+    if locked.scheduled_publish_at and locked.closes_at and locked.scheduled_publish_at >= locked.closes_at:
+        errors["scheduled_publish_at"] = [
+            "Scheduled publish date must be strictly before the closing deadline."
+        ]
+    if locked.application_mode in (
+        VacancyApplicationMode.EXTERNAL_LINK_ONLY,
+        VacancyApplicationMode.BOTH,
+    ):
+        cleaned_url, _domain, url_err = validate_external_apply_url(locked.external_apply_url)
+        if url_err or not cleaned_url:
+            errors["external_apply_url"] = [
+                url_err or "A valid external HTTPS apply URL is required before publishing."
+            ]
+    if errors:
+        raise ValidationError(errors)
+
+
 def transition_vacancy(
     vacancy: Vacancy,
     action: str,
     *,
     actor,
     expected: str | None,
+    reason: str = "",
     request=None,
 ) -> Vacancy:
-    """Apply publish, unpublish, close, cancel, archive, or restore transitions with ETag & history."""
+    """Apply editorial & application lifecycle transitions with ETag lock, reason audit & cache invalidation."""
     require_job_notice_admin(actor, vacancy.site, request=request)
+    cleaned_reason = (reason or "").strip()
+    if len(cleaned_reason) > 500:
+        raise ValidationError({"reason": ["Lifecycle reason must be 500 characters or fewer."]})
+
     with hierarchy_write(), transaction.atomic():
         locked = Vacancy.objects.select_for_update().select_related("site", "organization").get(
             pk=vacancy.pk, site_id=vacancy.site_id
         )
         _verify_etag(locked, expected)
         now = timezone.now()
+        changed_fields: list[str] = []
+
         if action == "publish":
-            if locked.status == VacancyStatus.ARCHIVED:
-                raise ValidationError({"status": ["Restore an archived vacancy before publishing."]})
-            if locked.closes_at is None:
-                raise ValidationError(
-                    {"closes_at": ["A closing deadline is required before publishing a job notice."]}
-                )
-            if locked.opens_at and locked.closes_at <= locked.opens_at:
-                raise ValidationError(
-                    {"closes_at": ["Closing deadline must be strictly after the opening date and time."]}
-                )
-            if locked.application_mode in (
-                VacancyApplicationMode.EXTERNAL_LINK_ONLY,
-                VacancyApplicationMode.BOTH,
-            ):
-                cleaned_url, _domain, url_err = validate_external_apply_url(locked.external_apply_url)
-                if url_err or not cleaned_url:
-                    raise ValidationError(
-                        {"external_apply_url": [url_err or "A valid external HTTPS apply URL is required."]}
-                    )
+            _validate_publish_readiness(locked)
             locked.status = VacancyStatus.PUBLISHED
-            locked.published_at = locked.published_at or now
+            if locked.published_at is None:
+                locked.published_at = now
+            if locked.original_closes_at is None and locked.closes_at is not None:
+                locked.original_closes_at = locked.closes_at
             locked.archived_at = None
             event_type = VacancyRevisionEvent.PUBLISHED
+            changed_fields = ["status", "published_at"]
         elif action == "unpublish":
             if locked.status == VacancyStatus.ARCHIVED:
                 raise ValidationError({"status": ["Archived vacancies cannot be unpublished directly."]})
             locked.status = VacancyStatus.DRAFT
             event_type = VacancyRevisionEvent.UNPUBLISHED
+            changed_fields = ["status"]
         elif action == "close":
             if locked.status == VacancyStatus.ARCHIVED:
                 raise ValidationError({"status": ["Archived vacancies cannot be closed directly."]})
-            if locked.status == VacancyStatus.DRAFT:
-                raise ValidationError({"status": ["Publish a vacancy before marking it closed."]})
-            locked.status = VacancyStatus.CLOSED
+            if editorial_status_for(locked) != VacancyStatus.PUBLISHED:
+                raise ValidationError({"status": ["Publish a vacancy before manually closing applications."]})
+            if not cleaned_reason:
+                raise ValidationError({"reason": ["Provide a reason when manually closing a vacancy."]})
+            locked.status = VacancyStatus.PUBLISHED
+            locked.lifecycle_override = VacancyLifecycleOverride.CLOSED
+            locked.lifecycle_reason = cleaned_reason
+            locked.closed_at = now
             event_type = VacancyRevisionEvent.CLOSED
+            changed_fields = ["lifecycle_override", "lifecycle_reason", "closed_at"]
         elif action == "cancel":
             if locked.status == VacancyStatus.ARCHIVED:
                 raise ValidationError({"status": ["Archived vacancies cannot be cancelled directly."]})
-            locked.status = VacancyStatus.CANCELLED
+            if not cleaned_reason:
+                raise ValidationError({"reason": ["Provide a reason when cancelling a vacancy."]})
+            if locked.status != VacancyStatus.DRAFT:
+                locked.status = VacancyStatus.PUBLISHED
+            locked.lifecycle_override = VacancyLifecycleOverride.CANCELLED
+            locked.lifecycle_reason = cleaned_reason
+            locked.cancelled_at = now
             event_type = VacancyRevisionEvent.CANCELLED
+            changed_fields = ["lifecycle_override", "lifecycle_reason", "cancelled_at"]
+        elif action == "reopen":
+            if locked.status == VacancyStatus.ARCHIVED:
+                raise ValidationError({"status": ["Restore an archived vacancy before reopening."]})
+            if locked.lifecycle_override not in (
+                VacancyLifecycleOverride.CLOSED,
+                VacancyLifecycleOverride.CANCELLED,
+            ):
+                raise ValidationError(
+                    {"lifecycle_override": ["Only manually closed or cancelled vacancies can be reopened."]}
+                )
+            locked.lifecycle_override = VacancyLifecycleOverride.NONE
+            locked.lifecycle_reason = cleaned_reason
+            locked.closed_at = None
+            locked.cancelled_at = None
+            event_type = VacancyRevisionEvent.REOPENED
+            changed_fields = ["lifecycle_override", "lifecycle_reason"]
         elif action == "archive":
             locked.status = VacancyStatus.ARCHIVED
             locked.archived_at = now
+            if cleaned_reason:
+                locked.lifecycle_reason = cleaned_reason
             event_type = VacancyRevisionEvent.ARCHIVED
+            changed_fields = ["status", "archived_at"]
         elif action == "restore":
             if locked.status != VacancyStatus.ARCHIVED:
                 raise ValidationError({"status": ["Only archived vacancies can be restored."]})
             locked.status = VacancyStatus.DRAFT
             locked.archived_at = None
             event_type = VacancyRevisionEvent.RESTORED
+            changed_fields = ["status", "archived_at"]
         else:
             raise ValidationError({"action": [f"Unsupported vacancy action '{action}'."]})
 
@@ -1039,7 +1209,8 @@ def transition_vacancy(
                 locked,
                 event_type=event_type,
                 actor=actor,
-                changed_fields=["status"],
+                changed_fields=changed_fields,
+                reason=cleaned_reason,
             )
         invalidate_job_notice_cache(locked.site_id, include_main=True)
         return locked

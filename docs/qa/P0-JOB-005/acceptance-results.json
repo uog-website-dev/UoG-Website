@@ -1,0 +1,82 @@
+{
+  "story_id": "P0-JOB-005",
+  "title": "Manage Publication and Vacancy Lifecycle",
+  "status": "PASS",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Draft is inaccessible through public APIs and guessed URLs.",
+      "verification": [
+        "backend/tests/test_job_lifecycle_api.py::test_draft_inaccessible_via_public_apis_and_scheduled_visibility_and_no_delete"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC02",
+      "description": "Published vacancy before opening is Upcoming; within window Open; after deadline Closed.",
+      "verification": [
+        "backend/tests/test_job_lifecycle_api.py::test_derived_application_status_and_exact_boundary_consistency_across_list_and_detail"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC03",
+      "description": "Explicit cancellation overrides date-derived application status.",
+      "verification": [
+        "backend/tests/test_job_lifecycle_api.py::test_explicit_cancel_and_manual_close_override_dates_with_reason_and_reopen"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC04",
+      "description": "Closing a vacancy prevents Apply CTA even if the deadline is in the future.",
+      "verification": [
+        "backend/tests/test_job_lifecycle_api.py::test_explicit_cancel_and_manual_close_override_dates_with_reason_and_reopen",
+        "frontend/apps/admin-web/src/sites/site-job-vacancies.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC05",
+      "description": "Archived vacancy is absent from active lists and follows configured archive policy.",
+      "verification": [
+        "backend/tests/test_job_lifecycle_api.py::test_archived_vacancy_absent_from_active_lists_and_follows_archive_policy",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC06",
+      "description": "Only authorized Site Admin can change lifecycle.",
+      "verification": [
+        "backend/tests/test_job_lifecycle_api.py::test_lifecycle_permissions_concurrency_race_conditions_and_cache_invalidation"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC07",
+      "description": "Deadline amendments are audited and reflected in public lists/widgets.",
+      "verification": [
+        "backend/tests/test_job_lifecycle_api.py::test_deadline_amendment_audit_original_preservation_widget_sync_and_no_applicant_data"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC08",
+      "description": "Public list and detail agree on status at exact deadline boundary.",
+      "verification": [
+        "backend/tests/test_job_lifecycle_api.py::test_derived_application_status_and_exact_boundary_consistency_across_list_and_detail"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC09",
+      "description": "Changing status never modifies applicant data because none exists.",
+      "verification": [
+        "backend/tests/test_job_lifecycle_api.py::test_deadline_amendment_audit_original_preservation_widget_sync_and_no_applicant_data",
+        "backend/tests/test_job_applications_and_deadlines_api.py::test_no_applicant_cv_or_application_submission_endpoints_exist"
+      ],
+      "status": "PASS"
+    }
+  ]
+}

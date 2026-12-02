@@ -209,18 +209,25 @@ def widget_data(site, parameters):
         except DjangoValidationError as error:
             raise serializers.ValidationError(getattr(error, "message_dict", error.messages)) from error
     if source == "jobs":
+        from django.utils import timezone as dj_timezone
+
         from apps.cms.api.public_jobs import (
             filter_public_vacancies_by_category,
             serialize_public_vacancy,
         )
         from apps.cms.job_vacancy_access import public_vacancies_for_site
-        from apps.sites.jobs import JOB_NOTICE_BOARD_MODULE_CODE
+        from apps.sites.jobs import (
+            JOB_NOTICE_BOARD_MODULE_CODE,
+            public_job_notice_settings_payload,
+        )
 
         if not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
             raise NotFound()
         if parameters.get("tag"):
             raise serializers.ValidationError({"tag": ["Job Notice Board widgets do not support tag filters."]})
-        qs = public_vacancies_for_site(site).prefetch_related("categories")
+        now = dj_timezone.now()
+        settings_payload = public_job_notice_settings_payload(site)
+        qs = public_vacancies_for_site(site, view="widget", now=now).prefetch_related("categories")
         if parameters.get("category"):
             qs = filter_public_vacancies_by_category(qs, str(parameters["category"]))
         vacancies = list(
@@ -229,7 +236,10 @@ def widget_data(site, parameters):
         return {
             "site": site.pk,
             "source": source,
-            "results": [serialize_public_vacancy(v) for v in vacancies],
+            "results": [
+                serialize_public_vacancy(v, site_settings=settings_payload, now=now)
+                for v in vacancies
+            ],
         }
     if not module_is_available(site.pk, "POSTS"):
         raise NotFound()

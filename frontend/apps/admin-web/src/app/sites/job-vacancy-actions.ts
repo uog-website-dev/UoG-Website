@@ -278,15 +278,17 @@ export async function duplicateSiteVacancy(
 export async function transitionSiteVacancy(
   site: number,
   vacancyId: string,
-  action: "publish" | "unpublish" | "close" | "cancel" | "archive" | "restore",
+  action: "publish" | "unpublish" | "close" | "cancel" | "reopen" | "archive" | "restore",
   etag: string,
+  reason?: string,
 ): Promise<ActionResult<{ data: VacancyRecord; etag: string | null }>> {
   try {
     assertSiteId(site);
     assertUuid(vacancyId, "vacancy");
+    const body = reason?.trim() ? { reason: reason.trim() } : {};
     const response = await (await api()).postDetailed<VacancyRecord>(
       `/v1/sites/${site}/vacancies/${vacancyId}/${action}/`,
-      {},
+      body,
       { headers: { "If-Match": etag } },
     );
     return { ok: true, data: { data: response.data, etag: response.etag ?? response.data.etag ?? null } };

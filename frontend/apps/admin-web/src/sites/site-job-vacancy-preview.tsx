@@ -65,8 +65,9 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
 
   const errorMessage = staffErrorMessage(error);
   const salaryLabel = vacancy ? formatSalary(vacancy) : null;
+  const derivedAppStatus = vacancy?.application_status ?? vacancy?.application_state;
   const isClosedOrCancelled =
-    vacancy?.application_state === "CLOSED" || vacancy?.application_state === "CANCELLED";
+    derivedAppStatus === "CLOSED" || derivedAppStatus === "CANCELLED";
   const previewExternalUrl =
     vacancy &&
     !isClosedOrCancelled &&
@@ -91,9 +92,11 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
           <Typography color="text.secondary">Loading preview…</Typography>
         ) : vacancy ? (
           <Stack spacing={2.5}>
-            <Alert severity={vacancy.status === "PUBLISHED" ? "success" : "info"}>
-              Previewing <strong>{vacancy.status}</strong> vacancy ({vacancy.reference_number}).
-              Rich text and external links are sanitized server-side.
+            <Alert severity={(vacancy.editorial_status ?? vacancy.status) === "PUBLISHED" ? "success" : "info"}>
+              Previewing <strong>{vacancy.editorial_status ?? vacancy.status}</strong> vacancy (
+              {vacancy.reference_number})
+              {derivedAppStatus ? ` · Application status: ${derivedAppStatus}` : ""}. Rich text and
+              external links are sanitized server-side.
             </Alert>
             <Box>
               <Typography variant="h4" fontWeight={700} gutterBottom>
@@ -132,6 +135,13 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
                   {vacancy.closes_at_display ? (
                     <Typography variant="body2" fontWeight={600}>
                       Deadline: {vacancy.closes_at_display}
+                    </Typography>
+                  ) : null}
+                  {vacancy.original_closes_at_display && (vacancy.deadline_amended_count ?? 0) > 0 ? (
+                    <Typography variant="caption" color="text.secondary">
+                      Originally: {vacancy.original_closes_at_display} (amended{" "}
+                      {vacancy.deadline_amended_count} time
+                      {vacancy.deadline_amended_count === 1 ? "" : "s"})
                     </Typography>
                   ) : null}
                 </Stack>

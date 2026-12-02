@@ -507,12 +507,14 @@ def test_closed_and_cancelled_vacancies_retain_instructions_and_disable_apply_ct
     assert pub_can.status_code == 200
     do_cancel = client.post(
         f"{base}{cancelled.json()['id']}/cancel/",
-        {},
+        {"reason": "Position cancelled due to budget revision"},
         content_type="application/json",
         HTTP_IF_MATCH=pub_can["ETag"],
     )
     assert do_cancel.status_code == 200
-    assert do_cancel.json()["status"] == "CANCELLED"
+    assert do_cancel.json()["editorial_status"] == "PUBLISHED"
+    assert do_cancel.json()["application_status"] == "CANCELLED"
+    assert do_cancel.json()["lifecycle_override"] == "CANCELLED"
     assert VacancyRevision.objects.filter(
         vacancy_id=cancelled.json()["id"], event_type="CANCELLED"
     ).exists()

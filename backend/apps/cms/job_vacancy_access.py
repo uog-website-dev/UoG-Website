@@ -1,6 +1,7 @@
-"""Object-level authorization and loading helpers for Job Vacancies."""
+"""Object-level authorization and consistent boundary visibility helpers for Job Vacancies."""
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
 from django.db.models import Q
@@ -8,7 +9,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
 from apps.cms.job_vacancy_domain import require_job_notice_admin
-from apps.cms.job_vacancy_models import Vacancy, VacancyStatus
+from apps.cms.job_vacancy_models import Vacancy, VacancyLifecycleOverride, VacancyStatus
 from apps.sites.jobs import (
     JOB_NOTICE_BOARD_MODULE_CODE,
     resolve_job_notice_organization_scope,
@@ -42,7 +43,16 @@ def admin_vacancy_only(actor, site: Site, vacancy_id, *, request=None) -> Vacanc
     return vacancy
 
 
-def _public_visible_statuses_queryset(site: Site):
+def _site_archive_visibility(site: Site) -> str:
+    return (
+        SiteJobNoticeSettings.objects.filter(site_id=site.pk)
+        .values_list("archive_visibility", flat=True)
+        .first()
+        or JobNoticeArchiveVisibility.SHOW_CLOSED
+    )
+
+
+def _public_base_queryset(site: Site):
     if not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
         return Vacancy.objects.none()
     scope = resolve_job_notice_organization_scope(site)
@@ -56,44 +66,104 @@ def _public_visible_statuses_queryset(site: Site):
     )
 
 
-def public_vacancies_for_site(site: Site, *, include_closed_history: bool = False):
-    """Vacancies visible on the resolved public Host Site.
+def _scheduled_visible_q(current_now: datetime) -> Q:
+    return Q(scheduled_publish_at__isnull=True) | Q(scheduled_publish_at__lte=current_now)
 
-    - Drafts and ARCHIVED vacancies are NEVER publicly visible.
-    - Published vacancies (including past-deadline) and previously published CLOSED/CANCELLED
-      vacancies retain public detail access for history/instructions (AC07).
-    - On the public board listing (include_closed_history=False), SiteJobNoticeSettings.archive_visibility
-      governs whether closed/cancelled/past-deadline notices are listed or hidden.
-    """
-    base = _public_visible_statuses_queryset(site)
-    public_history_filter = Q(status=VacancyStatus.PUBLISHED) | (
-        Q(status__in=[VacancyStatus.CLOSED, VacancyStatus.CANCELLED])
+
+def _open_or_upcoming_q(current_now: datetime) -> Q:
+    """Published notices without a CLOSED/CANCELLED override and within/before their inclusive deadline."""
+    return (
+        Q(status=VacancyStatus.PUBLISHED)
+        & Q(lifecycle_override=VacancyLifecycleOverride.NONE)
+        & _scheduled_visible_q(current_now)
+        & (Q(closes_at__isnull=True) | Q(closes_at__gte=current_now))
+    )
+
+
+def _closed_or_cancelled_published_q(current_now: datetime) -> Q:
+    """Published notices whose inclusive deadline passed or that were manually closed/cancelled."""
+    return (
+        Q(status__in=[VacancyStatus.PUBLISHED, VacancyStatus.CLOSED, VacancyStatus.CANCELLED])
         & Q(published_at__isnull=False)
-    )
-    qs = base.filter(public_history_filter)
-    if include_closed_history:
-        return qs
-
-    visibility = (
-        SiteJobNoticeSettings.objects.filter(site_id=site.pk)
-        .values_list("archive_visibility", flat=True)
-        .first()
-        or JobNoticeArchiveVisibility.SHOW_CLOSED
-    )
-    if visibility == JobNoticeArchiveVisibility.HIDE_CLOSED:
-        now = timezone.now()
-        qs = qs.filter(status=VacancyStatus.PUBLISHED).filter(
-            Q(closes_at__isnull=True) | Q(closes_at__gte=now)
+        & _scheduled_visible_q(current_now)
+        & (
+            Q(lifecycle_override__in=[VacancyLifecycleOverride.CLOSED, VacancyLifecycleOverride.CANCELLED])
+            | Q(status__in=[VacancyStatus.CLOSED, VacancyStatus.CANCELLED])
+            | Q(closes_at__lt=current_now)
         )
-    return qs
+    )
 
 
-def public_vacancy_by_slug(request, slug: str) -> Vacancy:
-    """Resolve a public vacancy detail page by slug, retaining instructions/history after closing (AC07)."""
+def public_vacancies_for_site(
+    site: Site,
+    *,
+    view: str = "active",
+    now: datetime | None = None,
+    include_closed_history: bool = False,
+):
+    """Vacancies visible on the resolved public Host Site with consistent boundary semantics.
+
+    - DRAFT and future-scheduled notices are NEVER visible publicly (AC01).
+    - ARCHIVED vacancies are ALWAYS absent from active lists and widgets (AC05).
+    - ``view="active"`` (default board view):
+        * ``SHOW_CLOSED``: published active + published closed/cancelled notices (never ARCHIVED).
+        * ``ARCHIVE_TAB``: only open/upcoming published notices (closed/cancelled & archived move to ``view="archive"``).
+        * ``HIDE_CLOSED``: only open/upcoming published notices.
+    - ``view="archive"``:
+        * ``HIDE_CLOSED``: empty queryset.
+        * ``SHOW_CLOSED`` / ``ARCHIVE_TAB``: closed/cancelled published notices plus previously published ARCHIVED notices.
+    - ``view="widget"``:
+        * Active, non-archived, non-closed/non-cancelled published notices only.
+    """
+    current_now = now or timezone.now()
+    base = _public_base_queryset(site)
+    visibility = _site_archive_visibility(site)
+
+    if include_closed_history:
+        allowed = (
+            (Q(status=VacancyStatus.PUBLISHED) & _scheduled_visible_q(current_now))
+            | (
+                Q(status__in=[VacancyStatus.CLOSED, VacancyStatus.CANCELLED])
+                & Q(published_at__isnull=False)
+                & _scheduled_visible_q(current_now)
+            )
+        )
+        if visibility == JobNoticeArchiveVisibility.ARCHIVE_TAB:
+            allowed = allowed | (Q(status=VacancyStatus.ARCHIVED) & Q(published_at__isnull=False))
+        return base.filter(allowed)
+
+    if view == "widget":
+        return base.filter(_open_or_upcoming_q(current_now))
+
+    if view == "archive":
+        if visibility == JobNoticeArchiveVisibility.HIDE_CLOSED:
+            return Vacancy.objects.none()
+        archive_q = _closed_or_cancelled_published_q(current_now)
+        if visibility == JobNoticeArchiveVisibility.ARCHIVE_TAB:
+            archive_q = archive_q | (Q(status=VacancyStatus.ARCHIVED) & Q(published_at__isnull=False))
+        return base.filter(archive_q)
+
+    # Default active listing (ARCHIVED is ALWAYS absent — AC05)
+    if visibility in (JobNoticeArchiveVisibility.HIDE_CLOSED, JobNoticeArchiveVisibility.ARCHIVE_TAB):
+        return base.filter(_open_or_upcoming_q(current_now))
+
+    # SHOW_CLOSED: show published (including closed/cancelled published), excluding ARCHIVED & future-scheduled
+    return base.filter(
+        Q(status__in=[VacancyStatus.PUBLISHED, VacancyStatus.CLOSED, VacancyStatus.CANCELLED])
+        & _scheduled_visible_q(current_now)
+    )
+
+
+def public_vacancy_by_slug(request, slug: str, *, now: datetime | None = None) -> Vacancy:
+    """Resolve a public vacancy detail page by slug, respecting DRAFT/scheduled/archive policy."""
     site = getattr(request, "site", None)
     if site is None or not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
         raise NotFound("Job Notice Board is not available for this Site.")
-    vacancy = public_vacancies_for_site(site, include_closed_history=True).filter(slug=slug).first()
+    vacancy = (
+        public_vacancies_for_site(site, now=now, include_closed_history=True)
+        .filter(slug=slug)
+        .first()
+    )
     if vacancy is None:
         raise NotFound("Vacancy was not found.")
     return vacancy

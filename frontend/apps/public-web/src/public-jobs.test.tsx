@@ -383,4 +383,115 @@ describe("PublicJobNoticeBoardPage", () => {
     expect(screen.queryByTestId("public-external-apply-cta")).toBeNull();
     expect(screen.queryByRole("link", { name: /Apply/i })).toBeNull();
   });
+
+  it("renders Active/Closed & Archived tabs when archive_visibility is ARCHIVE_TAB and fetches view=archive", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        count: 0,
+        next: null,
+        previous: null,
+        categories: [],
+        results: [],
+        settings: {
+          page_size: 20,
+          default_sort: "CLOSING_SOONEST",
+          archive_visibility: "ARCHIVE_TAB",
+          timezone: "Africa/Addis_Ababa",
+          public_list_path: "/jobs",
+          public_aggregation_eligible: false,
+        },
+        scope_mode: "mapped_organization",
+        view: "active",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PublicJobNoticeBoardPage />);
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: "Closed & Archived" })).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Closed & Archived" }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/site-context/jobs/?view=archive",
+        expect.anything(),
+      );
+    });
+  });
+
+  it("displays manual cancellation reason and original amended deadline on public detail page", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: "55555555-5555-4555-8555-555555555555",
+          site_code: "COI",
+          organization_name: "Department of Computer Science",
+          categories: [],
+          reference_number: "UOG-CAN-2026-01",
+          title: "Cancelled Systems Role",
+          slug: "cancelled-systems-role",
+          summary: "Cancelled role.",
+          description: "<p>Historical details.</p>",
+          duties: "",
+          requirements: "",
+          positions_count: 1,
+          location: "Gondar",
+          workplace_mode: "ON_SITE",
+          employment_category: "TECHNICAL",
+          employment_type: "FULL_TIME",
+          experience_level: "",
+          experience_years_min: null,
+          experience_years_max: null,
+          salary_disclosure: "NOT_DISCLOSED",
+          salary_min: null,
+          salary_max: null,
+          salary_currency: null,
+          salary_period: null,
+          salary_note: "",
+          application_mode: "BOTH",
+          application_instructions: "<p>Retained instructions.</p>",
+          application_contact: "",
+          external_apply_label: "Apply on External Website",
+          external_apply_domain: "careers.uog.edu.et",
+          effective_timezone: "Africa/Addis_Ababa",
+          opens_at: "2026-12-01T06:00:00Z",
+          closes_at: "2027-01-15T14:00:00Z",
+          original_closes_at: "2026-12-31T14:00:00Z",
+          original_closes_at_display: "Dec 31, 2026, 17:00 EAT (Africa/Addis_Ababa)",
+          deadline_amended_count: 1,
+          closes_at_display: "Jan 15, 2027, 17:00 EAT (Africa/Addis_Ababa)",
+          editorial_status: "PUBLISHED",
+          application_status: "CANCELLED",
+          application_state: "CANCELLED",
+          lifecycle_override: "CANCELLED",
+          lifecycle_reason: "Departmental budget reallocation",
+          is_accepting_applications: false,
+          cta: {
+            type: "CLOSED",
+            label: "Vacancy Cancelled",
+            apply_enabled: false,
+            is_external: false,
+            external_url: null,
+            destination_domain: "careers.uog.edu.et",
+            external_notice: null,
+            rel: "noopener noreferrer nofollow",
+          },
+          status: "PUBLISHED",
+          published_at: "2026-12-01T06:00:00Z",
+        }),
+      }),
+    );
+
+    render(<PublicJobNoticeDetailPage slug="cancelled-systems-role" />);
+    await waitFor(() => {
+      expect(screen.getByText(/Departmental budget reallocation/)).toBeTruthy();
+    });
+    expect(screen.getByText(/Original published deadline: Dec 31, 2026, 17:00 EAT/)).toBeTruthy();
+    expect(screen.queryByTestId("public-external-apply-cta")).toBeNull();
+  });
 });

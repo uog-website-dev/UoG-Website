@@ -279,11 +279,30 @@ export function SiteJobVacanciesList() {
                   </TableCell>
                   <TableCell>{vacancy.positions_count}</TableCell>
                   <TableCell>
-                    <Chip
-                      size="small"
-                      label={vacancy.status}
-                      color={statusChipColor(vacancy.status)}
-                    />
+                    <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                      <Chip
+                        size="small"
+                        label={vacancy.editorial_status ?? vacancy.status}
+                        color={statusChipColor(vacancy.editorial_status ?? vacancy.status)}
+                      />
+                      {vacancy.application_status &&
+                      vacancy.application_status !== (vacancy.editorial_status ?? vacancy.status) ? (
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          label={vacancy.application_status}
+                          color={
+                            vacancy.application_status === "OPEN"
+                              ? "success"
+                              : vacancy.application_status === "CANCELLED"
+                                ? "error"
+                                : vacancy.application_status === "CLOSED"
+                                  ? "warning"
+                                  : "info"
+                          }
+                        />
+                      ) : null}
+                    </Stack>
                   </TableCell>
                   <TableCell align="right">
                     <Stack direction="row" spacing={1} justifyContent="flex-end">
