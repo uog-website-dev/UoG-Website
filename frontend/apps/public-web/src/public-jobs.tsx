@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -20,35 +20,99 @@ import {
   VACANCY_DOCUMENT_TYPES,
   VACANCY_EMPLOYMENT_TYPES,
   VACANCY_NOTICE_CATEGORIES,
+  VACANCY_SORT_OPTIONS,
   VACANCY_WORKPLACE_MODES,
   defaultSiteJobNoticeSettings,
   jobNoticeSettingsFrom,
 } from "@uog/types";
 import type {
+  JobNoticeSort,
+  PublicJobNoticeBoardResponse,
   PublicVacancyDocumentRecord,
   PublicVacancyNoticeDocumentRecord,
   PublicVacancyNoticeRecord,
   PublicVacancyRecord,
-  SiteJobNoticeSettings,
+  PublicVacancyStatusFilter,
   VacancyApplicationState,
-  VacancyCategorySummary,
   VacancyDocumentType,
   VacancyNoticeCategory,
 } from "@uog/types";
 import { publicFetchInit } from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
 
-type JobNoticeBoardResponse = {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: PublicVacancyRecord[];
-  categories?: VacancyCategorySummary[];
-  settings?: SiteJobNoticeSettings;
-  scope_mode?: string;
-};
+const VALID_STATUS_FILTERS = new Set<PublicVacancyStatusFilter>(["", "OPEN", "UPCOMING", "CLOSED"]);
+const VALID_SORTS = new Set<string>(VACANCY_SORT_OPTIONS.map((item) => item.value));
 
-function isJobNoticeBoard(value: unknown): value is JobNoticeBoardResponse {
+interface BoardQueryState {
+  view: "active" | "archive";
+  status: PublicVacancyStatusFilter;
+  category: string;
+  organization: string;
+  employmentType: string;
+  workplaceMode: string;
+  search: string;
+  sort: JobNoticeSort | "";
+  page: number;
+}
+
+function readBoardQueryFromLocation(): BoardQueryState {
+  if (typeof window === "undefined") {
+    return {
+      view: "active",
+      status: "",
+      category: "",
+      organization: "",
+      employmentType: "",
+      workplaceMode: "",
+      search: "",
+      sort: "",
+      page: 1,
+    };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawView = (params.get("view") || "").trim().toLowerCase();
+  const rawStatus = (params.get("status") || "").trim().toUpperCase() as PublicVacancyStatusFilter;
+  const rawSort = (params.get("sort") || "").trim().toUpperCase();
+  const rawPage = Number.parseInt(params.get("page") || "1", 10);
+  return {
+    view: rawView === "archive" ? "archive" : "active",
+    status: VALID_STATUS_FILTERS.has(rawStatus) ? rawStatus : "",
+    category: (params.get("category") || "").trim(),
+    organization: (params.get("organization") || "").trim(),
+    employmentType: (params.get("employment_type") || "").trim().toUpperCase(),
+    workplaceMode: (params.get("workplace_mode") || "").trim().toUpperCase(),
+    search: (params.get("search") || params.get("q") || "").trim(),
+    sort: VALID_SORTS.has(rawSort) ? (rawSort as JobNoticeSort) : "",
+    page: Number.isFinite(rawPage) && rawPage > 1 ? rawPage : 1,
+  };
+}
+
+function buildBoardQueryParams(state: BoardQueryState): URLSearchParams {
+  const params = new URLSearchParams();
+  if (state.view === "archive") params.set("view", "archive");
+  if (state.status) params.set("status", state.status);
+  if (state.category) params.set("category", state.category);
+  if (state.organization) params.set("organization", state.organization);
+  if (state.employmentType) params.set("employment_type", state.employmentType);
+  if (state.workplaceMode) params.set("workplace_mode", state.workplaceMode);
+  if (state.search) params.set("search", state.search);
+  if (state.sort) params.set("sort", state.sort);
+  if (state.page > 1) params.set("page", String(state.page));
+  return params;
+}
+
+function syncBoardUrl(state: BoardQueryState) {
+  if (typeof window === "undefined" || !window.history?.replaceState) return;
+  const params = buildBoardQueryParams(state);
+  const query = params.toString();
+  const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+  const currentUrl = `${window.location.pathname}${window.location.search}`;
+  if (nextUrl !== currentUrl) {
+    window.history.replaceState(null, "", nextUrl);
+  }
+}
+
+function isJobNoticeBoard(value: unknown): value is PublicJobNoticeBoardResponse {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const row = value as Record<string, unknown>;
   return typeof row.count === "number" && Number(row.count) >= 0 && Array.isArray(row.results);
@@ -147,33 +211,70 @@ function formatPublicSalary(vacancy: PublicVacancyRecord): string | null {
   return vacancy.salary_note || vacancy.salary_disclosure;
 }
 
+function formatEmploymentTypeLabel(value: string): string {
+  return VACANCY_EMPLOYMENT_TYPES.find((item) => item.value === value)?.label ?? value;
+}
+
+function formatSortLabel(value: JobNoticeSort): string {
+  return VACANCY_SORT_OPTIONS.find((item) => item.value === value)?.label ?? value;
+}
+
 export function PublicJobNoticeBoardPage() {
   usePublicBreadcrumbTitle("Job Notice Board");
-  const [data, setData] = useState<JobNoticeBoardResponse | null>(null);
-  const [boardView, setBoardView] = useState<"active" | "archive">("active");
-  const [selectedCategory, setSelectedCategory] = useState("");
-  const [employmentType, setEmploymentType] = useState("");
-  const [workplaceMode, setWorkplaceMode] = useState("");
+  const [queryState, setQueryState] = useState<BoardQueryState>(() => readBoardQueryFromLocation());
+  const [searchInput, setSearchInput] = useState<string>(() => readBoardQueryFromLocation().search);
+  const [data, setData] = useState<PublicJobNoticeBoardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [disabled, setDisabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
+  const resultsHeadingRef = useRef<HTMLDivElement>(null);
+  const focusResultsAfterFetchRef = useRef(false);
+
+  const updateQuery = (
+    patch: Partial<BoardQueryState>,
+    options: { resetPage?: boolean; focusResults?: boolean } = {},
+  ) => {
+    setQueryState((prev) => {
+      const next: BoardQueryState = {
+        ...prev,
+        ...patch,
+        page: options.resetPage ? 1 : (patch.page ?? prev.page),
+      };
+      syncBoardUrl(next);
+      return next;
+    });
+    if (options.focusResults) {
+      focusResultsAfterFetchRef.current = true;
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const parsed = readBoardQueryFromLocation();
+      setQueryState(parsed);
+      setSearchInput(parsed.search);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setDisabled(false);
     setError(null);
-    const params = new URLSearchParams();
-    if (boardView === "archive") params.set("view", "archive");
-    if (selectedCategory) params.set("category", selectedCategory);
-    if (employmentType) params.set("employment_type", employmentType);
-    if (workplaceMode) params.set("workplace_mode", workplaceMode);
+    const params = buildBoardQueryParams(queryState);
     const suffix = params.toString() ? `?${params.toString()}` : "";
 
     void fetch(`/api/v1/site-context/jobs/${suffix}`, publicFetchInit())
       .then(async (response) => {
         if (!active) return;
         if (response.status === 404) {
+          if (queryState.page > 1) {
+            updateQuery({ page: 1 });
+            return;
+          }
           setDisabled(true);
           setData(null);
           return;
@@ -189,6 +290,10 @@ export function PublicJobNoticeBoardPage() {
           return;
         }
         setData(json);
+        if (focusResultsAfterFetchRef.current) {
+          focusResultsAfterFetchRef.current = false;
+          requestAnimationFrame(() => resultsHeadingRef.current?.focus());
+        }
       })
       .catch(() => {
         if (active) setError("Unable to load job vacancies right now.");
@@ -199,14 +304,55 @@ export function PublicJobNoticeBoardPage() {
     return () => {
       active = false;
     };
-  }, [boardView, employmentType, selectedCategory, workplaceMode]);
+  }, [queryState, retryToken]);
 
-  if (loading) {
+  const settings = jobNoticeSettingsFrom(data?.settings ?? defaultSiteJobNoticeSettings());
+  const applicableCategories = data?.categories ?? [];
+  const applicableOrganizations = data?.organizations ?? [];
+  const statusCounts = data?.status_counts;
+  const effectiveTimezone = data?.timezone ?? settings.timezone;
+  const activeSort = data?.sort ?? (queryState.sort || settings.default_sort);
+  const currentPage = data?.page ?? queryState.page;
+  const effectivePageSize = data?.page_size ?? settings.page_size;
+  const totalCount = data?.count ?? 0;
+  const totalPages =
+    data?.total_pages ?? (totalCount > 0 ? Math.ceil(totalCount / Math.max(1, effectivePageSize)) : 0);
+  const hasActiveFilters = Boolean(
+    queryState.search ||
+      queryState.status ||
+      queryState.category ||
+      queryState.organization ||
+      queryState.employmentType ||
+      queryState.workplaceMode ||
+      queryState.sort,
+  );
+  const isAggregatedMain = data?.scope_mode === "main_with_eligible_aggregation";
+
+  const resetAllFilters = () => {
+    setSearchInput("");
+    updateQuery(
+      {
+        status: "",
+        category: "",
+        organization: "",
+        employmentType: "",
+        workplaceMode: "",
+        search: "",
+        sort: "",
+        page: 1,
+      },
+      { resetPage: true },
+    );
+  };
+
+  if (loading && !data) {
     return (
       <Container maxWidth="lg" sx={{ py: 5 }}>
-        <Stack spacing={2} role="status" aria-label="Loading job vacancies">
+        <Stack spacing={2} role="status" aria-live="polite" aria-busy="true" aria-label="Loading job vacancies">
           <Skeleton variant="text" width={260} height={44} />
-          <Skeleton variant="rectangular" height={120} />
+          <Skeleton variant="rectangular" height={72} />
+          <Skeleton variant="rectangular" height={140} />
+          <Skeleton variant="rectangular" height={140} />
         </Stack>
       </Container>
     );
@@ -227,118 +373,370 @@ export function PublicJobNoticeBoardPage() {
     );
   }
 
-  const settings = jobNoticeSettingsFrom(data?.settings ?? defaultSiteJobNoticeSettings());
-  const applicableCategories = data?.categories ?? [];
+  const startIndex = totalCount > 0 ? (currentPage - 1) * effectivePageSize + 1 : 0;
+  const endIndex = totalCount > 0 ? Math.min(totalCount, currentPage * effectivePageSize) : 0;
 
   return (
-    <Container maxWidth="lg" sx={{ py: 5 }}>
-      <Stack spacing={3} component="section" aria-labelledby="job-notice-board-heading">
+    <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
+      <Stack
+        spacing={3}
+        component="section"
+        aria-labelledby="job-notice-board-heading"
+        aria-busy={loading}
+      >
         <Box>
-          <Typography id="job-notice-board-heading" component="h1" variant="h3" fontWeight={800} gutterBottom>
+          <Typography
+            id="job-notice-board-heading"
+            component="h1"
+            variant="h3"
+            fontWeight={800}
+            gutterBottom
+            sx={{ fontSize: { xs: "2rem", sm: "2.5rem", md: "3rem" } }}
+          >
             Job Notice Board
           </Typography>
           <Typography color="text.secondary">
-            Official vacancy announcements published for this Site.
+            {isAggregatedMain
+              ? "Official published vacancy announcements across the University and participating Colleges."
+              : "Official vacancy announcements published for this Site."}
           </Typography>
         </Box>
-        {error ? <Alert severity="error">{error}</Alert> : null}
+
+        {error ? (
+          <Alert
+            severity="error"
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => setRetryToken((prev) => prev + 1)}
+              >
+                Try again
+              </Button>
+            }
+          >
+            {error}
+          </Alert>
+        ) : null}
+
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap aria-label="Board configuration">
-          <Chip size="small" label={`Timezone: ${settings.timezone}`} variant="outlined" />
-          <Chip size="small" label={`Sort: ${settings.default_sort}`} variant="outlined" />
+          <Chip size="small" label={`Timezone: ${effectiveTimezone}`} variant="outlined" />
+          <Chip size="small" label={`Sort: ${activeSort}`} variant="outlined" />
           <Chip size="small" label={`Archive: ${settings.archive_visibility}`} variant="outlined" />
-          <Chip size="small" label={`Page size: ${settings.page_size}`} variant="outlined" />
+          <Chip size="small" label={`Page size: ${effectivePageSize}`} variant="outlined" />
         </Stack>
 
         {settings.archive_visibility === "ARCHIVE_TAB" ? (
-          <Stack direction="row" spacing={1} role="tablist" aria-label="Vacancy listing view">
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap role="tablist" aria-label="Vacancy listing view">
             <Button
               role="tab"
-              aria-selected={boardView === "active"}
-              variant={boardView === "active" ? "contained" : "outlined"}
+              aria-selected={queryState.view === "active"}
+              variant={queryState.view === "active" ? "contained" : "outlined"}
               size="small"
-              onClick={() => setBoardView("active")}
+              onClick={() => updateQuery({ view: "active", status: "" }, { resetPage: true })}
             >
               Active Vacancies
             </Button>
             <Button
               role="tab"
-              aria-selected={boardView === "archive"}
-              variant={boardView === "archive" ? "contained" : "outlined"}
+              aria-selected={queryState.view === "archive"}
+              variant={queryState.view === "archive" ? "contained" : "outlined"}
               size="small"
-              onClick={() => setBoardView("archive")}
+              onClick={() => updateQuery({ view: "archive", status: "" }, { resetPage: true })}
             >
               Closed &amp; Archived
             </Button>
           </Stack>
         ) : null}
 
-        {applicableCategories.length > 0 ? (
+        {queryState.view === "active" ? (
           <Stack
             direction="row"
             spacing={1}
             flexWrap="wrap"
             useFlexGap
-            aria-label="Category filters"
+            role="tablist"
+            aria-label="Vacancy status filter"
           >
-            <Chip
-              label="All categories"
-              clickable
-              color={selectedCategory === "" ? "primary" : "default"}
-              onClick={() => setSelectedCategory("")}
-            />
-            {applicableCategories.map((cat) => (
-              <Chip
-                key={cat.id}
-                label={
-                  cat.vacancy_count !== undefined ? `${cat.name} (${cat.vacancy_count})` : cat.name
-                }
-                clickable
-                color={selectedCategory === cat.slug ? "primary" : "default"}
-                variant={selectedCategory === cat.slug ? "filled" : "outlined"}
-                onClick={() => setSelectedCategory(cat.slug)}
-              />
-            ))}
+            <Button
+              role="tab"
+              aria-selected={queryState.status === ""}
+              variant={queryState.status === "" ? "contained" : "outlined"}
+              size="small"
+              onClick={() => updateQuery({ status: "" }, { resetPage: true })}
+            >
+              {statusCounts ? `All (${statusCounts.all})` : "All"}
+            </Button>
+            <Button
+              role="tab"
+              aria-selected={queryState.status === "OPEN"}
+              variant={queryState.status === "OPEN" ? "contained" : "outlined"}
+              size="small"
+              onClick={() => updateQuery({ status: "OPEN" }, { resetPage: true })}
+            >
+              {statusCounts ? `Open (${statusCounts.open})` : "Open"}
+            </Button>
+            <Button
+              role="tab"
+              aria-selected={queryState.status === "UPCOMING"}
+              variant={queryState.status === "UPCOMING" ? "contained" : "outlined"}
+              size="small"
+              onClick={() => updateQuery({ status: "UPCOMING" }, { resetPage: true })}
+            >
+              {statusCounts ? `Upcoming (${statusCounts.upcoming})` : "Upcoming"}
+            </Button>
+            {settings.archive_visibility === "SHOW_CLOSED" ? (
+              <Button
+                role="tab"
+                aria-selected={queryState.status === "CLOSED"}
+                variant={queryState.status === "CLOSED" ? "contained" : "outlined"}
+                size="small"
+                onClick={() => updateQuery({ status: "CLOSED" }, { resetPage: true })}
+              >
+                {statusCounts ? `Closed (${statusCounts.closed})` : "Closed"}
+              </Button>
+            ) : null}
           </Stack>
         ) : null}
 
-        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-          <TextField
-            select
-            size="small"
-            label="Employment type"
-            value={employmentType}
-            onChange={(e) => setEmploymentType(e.target.value)}
-            sx={{ minWidth: 200 }}
-          >
-            <MenuItem value="">All employment types</MenuItem>
-            {VACANCY_EMPLOYMENT_TYPES.map((item) => (
-              <MenuItem key={item.value} value={item.value}>
-                {item.label}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label="Workplace"
-            value={workplaceMode}
-            onChange={(e) => setWorkplaceMode(e.target.value)}
-            sx={{ minWidth: 180 }}
-          >
-            <MenuItem value="">All workplaces</MenuItem>
-            {VACANCY_WORKPLACE_MODES.map((item) => (
-              <MenuItem key={item.value} value={item.value}>
-                {item.label}
-              </MenuItem>
-            ))}
-          </TextField>
-        </Stack>
-
-        {data && data.results.length === 0 ? (
-          <Alert severity="info">No open job vacancies are currently published for this Site.</Alert>
-        ) : null}
-        {data && data.results.length > 0 ? (
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 } }}>
           <Stack spacing={2}>
+            <Box
+              component="form"
+              role="search"
+              aria-label="Vacancy search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                updateQuery({ search: searchInput.trim() }, { resetPage: true });
+              }}
+            >
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  label="Search vacancies"
+                  placeholder="Title, reference number, department, or keyword"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  inputProps={{ "aria-label": "Search vacancies" }}
+                />
+                <Stack direction="row" spacing={1} flexShrink={0}>
+                  <Button type="submit" variant="contained">
+                    Search
+                  </Button>
+                  {searchInput || queryState.search ? (
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      onClick={() => {
+                        setSearchInput("");
+                        updateQuery({ search: "" }, { resetPage: true });
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  ) : null}
+                </Stack>
+              </Stack>
+            </Box>
+
+            {applicableCategories.length > 0 ? (
+              <Stack
+                direction="row"
+                spacing={1}
+                flexWrap="wrap"
+                useFlexGap
+                aria-label="Category filters"
+              >
+                <Chip
+                  label="All categories"
+                  clickable
+                  color={queryState.category === "" ? "primary" : "default"}
+                  onClick={() => updateQuery({ category: "" }, { resetPage: true })}
+                />
+                {applicableCategories.map((cat) => (
+                  <Chip
+                    key={cat.id}
+                    label={
+                      cat.vacancy_count !== undefined
+                        ? `${cat.name} (${cat.vacancy_count})`
+                        : cat.name
+                    }
+                    clickable
+                    color={queryState.category === cat.slug ? "primary" : "default"}
+                    variant={queryState.category === cat.slug ? "filled" : "outlined"}
+                    onClick={() => updateQuery({ category: cat.slug }, { resetPage: true })}
+                  />
+                ))}
+              </Stack>
+            ) : null}
+
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2} flexWrap="wrap" useFlexGap>
+              {applicableOrganizations.length > 0 || queryState.organization ? (
+                <TextField
+                  select
+                  size="small"
+                  label="Organization"
+                  value={queryState.organization}
+                  onChange={(e) => updateQuery({ organization: e.target.value }, { resetPage: true })}
+                  sx={{ minWidth: { xs: "100%", sm: 220 } }}
+                >
+                  <MenuItem value="">All organizations</MenuItem>
+                  {applicableOrganizations.map((org) => (
+                    <MenuItem key={org.id} value={String(org.id)}>
+                      {org.name} ({org.vacancy_count})
+                    </MenuItem>
+                  ))}
+                </TextField>
+              ) : null}
+
+              <TextField
+                select
+                size="small"
+                label="Employment type"
+                value={queryState.employmentType}
+                onChange={(e) =>
+                  updateQuery({ employmentType: e.target.value }, { resetPage: true })
+                }
+                sx={{ minWidth: { xs: "100%", sm: 190 } }}
+              >
+                <MenuItem value="">All employment types</MenuItem>
+                {VACANCY_EMPLOYMENT_TYPES.map((item) => (
+                  <MenuItem key={item.value} value={item.value}>
+                    {item.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+
+              <TextField
+                select
+                size="small"
+                label="Workplace"
+                value={queryState.workplaceMode}
+                onChange={(e) =>
+                  updateQuery({ workplaceMode: e.target.value }, { resetPage: true })
+                }
+                sx={{ minWidth: { xs: "100%", sm: 170 } }}
+              >
+                <MenuItem value="">All workplaces</MenuItem>
+                {VACANCY_WORKPLACE_MODES.map((item) => (
+                  <MenuItem key={item.value} value={item.value}>
+                    {item.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+
+              <TextField
+                select
+                size="small"
+                label="Sort by"
+                value={queryState.sort || settings.default_sort}
+                onChange={(e) =>
+                  updateQuery(
+                    {
+                      sort:
+                        e.target.value === settings.default_sort
+                          ? ""
+                          : (e.target.value as JobNoticeSort),
+                    },
+                    { resetPage: true },
+                  )
+                }
+                sx={{ minWidth: { xs: "100%", sm: 190 } }}
+              >
+                {VACANCY_SORT_OPTIONS.map((item) => (
+                  <MenuItem key={item.value} value={item.value}>
+                    {item.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Stack>
+
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              spacing={1}
+              justifyContent="space-between"
+              alignItems={{ sm: "center" }}
+            >
+              <Box
+                ref={resultsHeadingRef}
+                tabIndex={-1}
+                role="status"
+                aria-live="polite"
+                sx={{ outline: "none" }}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  {loading
+                    ? "Updating vacancies..."
+                    : totalCount > 0
+                      ? `Showing ${startIndex}–${endIndex} of ${totalCount} published ${totalCount === 1 ? "vacancy" : "vacancies"} · Sorted by ${formatSortLabel(activeSort)}`
+                      : "0 vacancies shown"}
+                </Typography>
+              </Box>
+              {hasActiveFilters ? (
+                <Button
+                  size="small"
+                  variant="text"
+                  onClick={resetAllFilters}
+                  sx={{ alignSelf: { xs: "flex-start", sm: "center" } }}
+                >
+                  Reset all filters
+                </Button>
+              ) : null}
+            </Stack>
+          </Stack>
+        </Paper>
+
+        {loading && data ? (
+          <Stack spacing={2} role="status" aria-live="polite" aria-label="Refreshing vacancies">
+            <Skeleton variant="rectangular" height={120} />
+            <Skeleton variant="rectangular" height={120} />
+          </Stack>
+        ) : null}
+
+        {!loading && data && data.results.length === 0 ? (
+          hasActiveFilters ? (
+            <Paper
+              variant="outlined"
+              sx={{ p: 4, textAlign: "center" }}
+              role="status"
+              data-testid="jobs-no-match-state"
+            >
+              <Stack spacing={1.5} alignItems="center">
+                <Typography component="h2" variant="h6" fontWeight={700}>
+                  No matching vacancies found
+                </Typography>
+                <Typography color="text.secondary" maxWidth={520}>
+                  No published vacancies match your current search or filter criteria. Try
+                  broadening your keywords or resetting the active filters.
+                </Typography>
+                <Button variant="contained" size="small" onClick={resetAllFilters}>
+                  Reset all filters
+                </Button>
+              </Stack>
+            </Paper>
+          ) : (
+            <Alert severity="info" data-testid="jobs-empty-state">
+              {queryState.view === "archive"
+                ? "No closed or archived job vacancies are currently available for this Site."
+                : "No open job vacancies are currently published for this Site."}
+            </Alert>
+          )
+        ) : null}
+
+        {!loading && data && data.results.length > 0 ? (
+          <Box
+            component="ul"
+            aria-label="Published vacancies"
+            sx={{
+              listStyle: "none",
+              p: 0,
+              m: 0,
+              display: "grid",
+              gridTemplateColumns: "1fr",
+              gap: 2,
+            }}
+          >
             {data.results.map((vacancy) => {
               const salaryLabel = formatPublicSalary(vacancy);
               const stateBadge = applicationStateChip(
@@ -348,61 +746,168 @@ export function PublicJobNoticeBoardPage() {
                 vacancy.closes_at_display ??
                 formatFallbackTimezoneDate(
                   vacancy.closes_at,
-                  vacancy.effective_timezone ?? settings.timezone,
+                  vacancy.effective_timezone ?? effectiveTimezone,
                 );
+              const detailHref = `/jobs/${encodeURIComponent(vacancy.slug)}`;
               return (
-                <Card key={vacancy.id} variant="outlined">
-                  <CardContent>
-                    <Stack spacing={1.5}>
-                      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                        <Chip size="small" label={vacancy.reference_number} />
-                        {stateBadge ? (
-                          <Chip size="small" label={stateBadge.label} color={stateBadge.color} />
-                        ) : null}
-                        {vacancy.organization_name ? (
-                          <Chip size="small" label={vacancy.organization_name} variant="outlined" />
-                        ) : null}
-                        {(vacancy.categories ?? []).map((cat) => (
-                          <Chip key={cat.id} size="small" label={cat.name} color="primary" variant="outlined" />
-                        ))}
-                        <Chip size="small" label={vacancy.employment_type} variant="outlined" />
-                        {vacancy.workplace_mode ? (
-                          <Chip size="small" label={vacancy.workplace_mode} variant="outlined" />
-                        ) : null}
-                        <Chip size="small" label={`Positions: ${vacancy.positions_count}`} variant="outlined" />
-                        {vacancy.location ? (
-                          <Chip size="small" label={vacancy.location} variant="outlined" />
-                        ) : null}
-                        {salaryLabel ? (
-                          <Chip size="small" label={salaryLabel} variant="outlined" />
-                        ) : null}
-                      </Stack>
-                      <Typography variant="h5" fontWeight={700}>
-                        {vacancy.title}
-                      </Typography>
-                      {vacancy.summary ? (
-                        <Typography color="text.secondary">{vacancy.summary}</Typography>
-                      ) : null}
-                      {deadlineDisplay ? (
-                        <Typography variant="body2" color="text.secondary">
-                          <strong>Deadline:</strong> {deadlineDisplay}
-                        </Typography>
-                      ) : null}
-                      <Box>
-                        <Button
-                          component={Link}
-                          href={`/jobs/${encodeURIComponent(vacancy.slug)}`}
-                          variant="outlined"
-                          size="small"
+                <Box key={vacancy.id} component="li" sx={{ minWidth: 0 }}>
+                  <Card
+                    component="article"
+                    variant="outlined"
+                    data-testid={`public-vacancy-card-${vacancy.id}`}
+                    sx={{
+                      transition: "border-color 0.15s ease",
+                      "&:focus-within": {
+                        borderColor: "primary.main",
+                      },
+                    }}
+                  >
+                    <CardContent>
+                      <Stack spacing={1.5}>
+                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                          <Chip size="small" label={vacancy.reference_number} />
+                          {stateBadge ? (
+                            <Chip size="small" label={stateBadge.label} color={stateBadge.color} />
+                          ) : null}
+                          {vacancy.organization_name ? (
+                            <Chip size="small" label={vacancy.organization_name} variant="outlined" />
+                          ) : null}
+                          {isAggregatedMain && vacancy.site_code ? (
+                            <Chip
+                              size="small"
+                              label={`Site: ${vacancy.site_code}`}
+                              variant="outlined"
+                            />
+                          ) : null}
+                          {(vacancy.categories ?? []).map((cat) => (
+                            <Chip
+                              key={cat.id}
+                              size="small"
+                              label={cat.name}
+                              color="primary"
+                              variant="outlined"
+                            />
+                          ))}
+                          <Chip
+                            size="small"
+                            label={formatEmploymentTypeLabel(vacancy.employment_type)}
+                            variant="outlined"
+                          />
+                          {vacancy.workplace_mode ? (
+                            <Chip size="small" label={vacancy.workplace_mode} variant="outlined" />
+                          ) : null}
+                          <Chip
+                            size="small"
+                            label={`Positions: ${vacancy.positions_count}`}
+                            variant="outlined"
+                          />
+                          {vacancy.location ? (
+                            <Chip size="small" label={vacancy.location} variant="outlined" />
+                          ) : null}
+                          {salaryLabel ? (
+                            <Chip size="small" label={salaryLabel} variant="outlined" />
+                          ) : null}
+                        </Stack>
+
+                        <Typography
+                          component="h2"
+                          variant="h5"
+                          fontWeight={700}
+                          sx={{ wordBreak: "break-word" }}
                         >
-                          View vacancy details
-                        </Button>
-                      </Box>
-                    </Stack>
-                  </CardContent>
-                </Card>
+                          <Box
+                            component={Link}
+                            href={detailHref}
+                            sx={{
+                              color: "inherit",
+                              textDecoration: "none",
+                              "&:hover": { textDecoration: "underline" },
+                              "&:focus-visible": {
+                                outline: "2px solid",
+                                outlineColor: "primary.main",
+                                outlineOffset: "2px",
+                                borderRadius: "2px",
+                              },
+                            }}
+                          >
+                            {vacancy.title}
+                          </Box>
+                        </Typography>
+
+                        {vacancy.summary ? (
+                          <Typography color="text.secondary">{vacancy.summary}</Typography>
+                        ) : null}
+
+                        <Stack
+                          direction={{ xs: "column", sm: "row" }}
+                          spacing={1.5}
+                          justifyContent="space-between"
+                          alignItems={{ xs: "flex-start", sm: "center" }}
+                        >
+                          {deadlineDisplay ? (
+                            <Typography variant="body2" color="text.secondary">
+                              <strong>Deadline:</strong> {deadlineDisplay}
+                            </Typography>
+                          ) : (
+                            <span />
+                          )}
+                          <Button
+                            component={Link}
+                            href={detailHref}
+                            variant="outlined"
+                            size="small"
+                            aria-label={`View vacancy details for ${vacancy.title}`}
+                          >
+                            View vacancy details
+                          </Button>
+                        </Stack>
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                </Box>
               );
             })}
+          </Box>
+        ) : null}
+
+        {!loading && totalPages > 1 ? (
+          <Stack
+            component="nav"
+            aria-label="Vacancy pagination"
+            direction={{ xs: "column", sm: "row" }}
+            spacing={2}
+            justifyContent="space-between"
+            alignItems="center"
+            sx={{ pt: 1 }}
+          >
+            <Typography variant="body2" color="text.secondary">
+              Page {currentPage} of {totalPages}
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              <Button
+                variant="outlined"
+                size="small"
+                disabled={currentPage <= 1 && !data?.previous}
+                onClick={() =>
+                  updateQuery({ page: Math.max(1, currentPage - 1) }, { focusResults: true })
+                }
+              >
+                Previous
+              </Button>
+              <Button
+                variant="outlined"
+                size="small"
+                disabled={currentPage >= totalPages && !data?.next}
+                onClick={() =>
+                  updateQuery(
+                    { page: Math.min(totalPages, currentPage + 1) },
+                    { focusResults: true },
+                  )
+                }
+              >
+                Next
+              </Button>
+            </Stack>
           </Stack>
         ) : null}
       </Stack>

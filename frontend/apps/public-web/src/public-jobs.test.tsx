@@ -10,6 +10,7 @@ import { PublicJobNoticeBoardPage, PublicJobNoticeDetailPage } from "./public-jo
 describe("PublicJobNoticeBoardPage", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    window.history.replaceState(null, "", "/jobs");
   });
 
   it("renders applicable category filters and published vacancies when JOB_NOTICE_BOARD is enabled", async () => {
@@ -723,5 +724,172 @@ describe("PublicJobNoticeBoardPage", () => {
     expect(previewLink.getAttribute("href")).toContain(
       "/notices/not-1/documents/natt-1/file/?inline=1",
     );
+  });
+
+  it("supports URL-synced search, status tabs, organization/sort filters, pagination, and keyboard-accessible cards (P0-JOB-008)", async () => {
+    window.history.replaceState(null, "", "/jobs?status=OPEN&search=Professor");
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        count: 4,
+        next: url.includes("page=2") ? null : "/api/v1/site-context/jobs/?page=2",
+        previous: url.includes("page=2") ? "/api/v1/site-context/jobs/?page=1" : null,
+        page: url.includes("page=2") ? 2 : 1,
+        page_size: 2,
+        total_pages: 2,
+        categories: [
+          {
+            id: "cat-1",
+            code: "JOB_ACADEMIC",
+            name: "Academic",
+            slug: "academic",
+            vacancy_count: 4,
+          },
+        ],
+        organizations: [
+          {
+            id: 42,
+            code: "DEPT-CS",
+            name: "Department of Computer Science",
+            unit_type: "DEPARTMENT",
+            vacancy_count: 3,
+          },
+        ],
+        status_counts: { all: 4, open: 2, upcoming: 1, closed: 1 },
+        sort: url.includes("sort=TITLE_ASC") ? "TITLE_ASC" : "CLOSING_SOONEST",
+        timezone: "Africa/Addis_Ababa",
+        results: [
+          {
+            id: "vac-p8-1",
+            site_code: "COI",
+            organization_id: 42,
+            organization_name: "Department of Computer Science",
+            categories: [{ id: "cat-1", code: "JOB_ACADEMIC", name: "Academic", slug: "academic" }],
+            reference_number: "UOG-CS-2026-10",
+            title: "Associate Professor of AI",
+            slug: "associate-professor-ai",
+            summary: "Lead AI research initiatives.",
+            description: "",
+            duties: "",
+            requirements: "",
+            positions_count: 1,
+            location: "Gondar",
+            workplace_mode: "HYBRID",
+            employment_category: "ACADEMIC",
+            employment_type: "FULL_TIME",
+            experience_level: "SENIOR",
+            experience_years_min: 5,
+            experience_years_max: null,
+            salary_disclosure: "NOT_DISCLOSED",
+            salary_min: null,
+            salary_max: null,
+            salary_currency: null,
+            salary_period: null,
+            salary_note: "",
+            opens_at: null,
+            closes_at: "2026-12-31T14:00:00Z",
+            closes_at_display: "Dec 31, 2026, 17:00 EAT (Africa/Addis_Ababa)",
+            application_status: "OPEN",
+            published_at: "2026-12-01T06:00:00Z",
+          },
+        ],
+        settings: {
+          page_size: 2,
+          default_sort: "CLOSING_SOONEST",
+          archive_visibility: "SHOW_CLOSED",
+          timezone: "Africa/Addis_Ababa",
+          public_list_path: "/jobs",
+          public_aggregation_eligible: false,
+        },
+        scope_mode: "main_with_eligible_aggregation",
+        view: "active",
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PublicJobNoticeBoardPage />);
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/site-context/jobs/?status=OPEN&search=Professor",
+        expect.anything(),
+      );
+    });
+
+    // Semantic article card with keyboard-focusable heading link and detail link (AC09)
+    expect(screen.getByTestId("public-vacancy-card-vac-p8-1")).toBeTruthy();
+    const titleLink = screen.getByRole("link", { name: "Associate Professor of AI" });
+    expect(titleLink.getAttribute("href")).toBe("/jobs/associate-professor-ai");
+    expect(screen.getByText("Site: COI")).toBeTruthy();
+
+    // Status tabs show server counts (Open / Upcoming / Closed)
+    expect(screen.getByRole("tab", { name: "Open (2)" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Upcoming (1)" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Closed (1)" })).toBeTruthy();
+
+    // Pagination updates API request and URL state (AC07)
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/site-context/jobs/?status=OPEN&search=Professor&page=2",
+        expect.anything(),
+      );
+    });
+    expect(window.location.search).toContain("page=2");
+
+    // Search submit resets page to 1 and updates URL state (AC03)
+    const searchInput = screen.getByLabelText("Search vacancies");
+    fireEvent.change(searchInput, { target: { value: "Systems" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/site-context/jobs/?status=OPEN&search=Systems",
+        expect.anything(),
+      );
+    });
+    expect(window.location.search).toBe("?status=OPEN&search=Systems");
+  });
+
+  it("renders a helpful no-match state with Reset all filters when filters yield 0 results (AC10)", async () => {
+    window.history.replaceState(null, "", "/jobs?search=NonExistentRole");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        count: 0,
+        next: null,
+        previous: null,
+        page: 1,
+        page_size: 20,
+        total_pages: 0,
+        categories: [],
+        organizations: [],
+        status_counts: { all: 0, open: 0, upcoming: 0, closed: 0 },
+        results: [],
+        settings: {
+          page_size: 20,
+          default_sort: "CLOSING_SOONEST",
+          archive_visibility: "SHOW_CLOSED",
+          timezone: "Africa/Addis_Ababa",
+          public_list_path: "/jobs",
+          public_aggregation_eligible: false,
+        },
+        scope_mode: "mapped_organization",
+        view: "active",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PublicJobNoticeBoardPage />);
+    await waitFor(() => {
+      expect(screen.getByTestId("jobs-no-match-state")).toBeTruthy();
+    });
+    expect(screen.getByText("No matching vacancies found")).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Reset all filters" })[0]);
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/v1/site-context/jobs/", expect.anything());
+    });
+    expect(window.location.search).toBe("");
   });
 });

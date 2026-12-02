@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.authorization.access import organization_ids_in_scope
 from apps.cms.job_vacancy_domain import require_job_notice_admin
 from apps.cms.job_vacancy_models import Vacancy, VacancyLifecycleOverride, VacancyStatus
 from apps.sites.jobs import (
@@ -52,22 +53,82 @@ def _site_archive_visibility(site: Site) -> str:
     )
 
 
+def _site_scope_clauses(site: Site) -> tuple[Q | None, set[int]]:
+    """Build strict per-Site (site_id, organization_id__in=subtree) query clauses.
+
+    - College/non-main Site: strictly its own Site + its mapped Organization subtree.
+    - University Main Site: its own Site + its mapped Organization subtree OR each
+      eligible child Site (JOB_NOTICE_BOARD enabled & public_aggregation_eligible=True)
+      scoped to that child Site's mapped Organization subtree.
+    """
+    scope = resolve_job_notice_organization_scope(site)
+    clauses = Q()
+    has_clause = False
+    allowed_org_ids: set[int] = set()
+
+    if site.organization_unit_id:
+        own_org_ids = list(organization_ids_in_scope(site.organization_unit_id))
+        if own_org_ids:
+            clauses |= Q(site_id=site.pk, organization_id__in=own_org_ids)
+            allowed_org_ids.update(own_org_ids)
+            has_clause = True
+
+    agg_site_ids = list(scope.get("aggregation_site_ids") or [])
+    if agg_site_ids:
+        agg_sites = Site.objects.filter(pk__in=agg_site_ids).only("id", "organization_unit_id")
+        for child_site in agg_sites:
+            if not child_site.organization_unit_id:
+                continue
+            child_org_ids = list(organization_ids_in_scope(child_site.organization_unit_id))
+            if child_org_ids:
+                clauses |= Q(site_id=child_site.pk, organization_id__in=child_org_ids)
+                allowed_org_ids.update(child_org_ids)
+                has_clause = True
+
+    return (clauses if has_clause else None), allowed_org_ids
+
+
+def public_allowed_organization_ids(site: Site) -> set[int]:
+    """Return the complete set of OrganizationUnit IDs allowed in `site`'s public scope."""
+    if not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
+        return set()
+    _, allowed_org_ids = _site_scope_clauses(site)
+    return allowed_org_ids
+
+
 def _public_base_queryset(site: Site):
     if not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
         return Vacancy.objects.none()
-    scope = resolve_job_notice_organization_scope(site)
-    site_ids = [site.pk, *scope.get("aggregation_site_ids", [])]
-    org_ids = list(scope.get("organization_ids") or [])
-    if not org_ids:
+    clauses, _ = _site_scope_clauses(site)
+    if clauses is None:
         return Vacancy.objects.none()
-    return Vacancy.objects.select_related("site", "organization").filter(
-        site_id__in=site_ids,
-        organization_id__in=org_ids,
-    )
+    return Vacancy.objects.select_related("site", "organization").filter(clauses)
 
 
 def _scheduled_visible_q(current_now: datetime) -> Q:
     return Q(scheduled_publish_at__isnull=True) | Q(scheduled_publish_at__lte=current_now)
+
+
+def _open_q(current_now: datetime) -> Q:
+    """Published notices currently open for applications (inclusive opens_at/closes_at)."""
+    return (
+        Q(status=VacancyStatus.PUBLISHED)
+        & Q(lifecycle_override=VacancyLifecycleOverride.NONE)
+        & _scheduled_visible_q(current_now)
+        & (Q(opens_at__isnull=True) | Q(opens_at__lte=current_now))
+        & (Q(closes_at__isnull=True) | Q(closes_at__gte=current_now))
+    )
+
+
+def _upcoming_q(current_now: datetime) -> Q:
+    """Published notices whose application window has not opened yet."""
+    return (
+        Q(status=VacancyStatus.PUBLISHED)
+        & Q(lifecycle_override=VacancyLifecycleOverride.NONE)
+        & _scheduled_visible_q(current_now)
+        & Q(opens_at__gt=current_now)
+        & (Q(closes_at__isnull=True) | Q(closes_at__gte=current_now))
+    )
 
 
 def _open_or_upcoming_q(current_now: datetime) -> Q:
@@ -94,6 +155,33 @@ def _closed_or_cancelled_published_q(current_now: datetime) -> Q:
     )
 
 
+def filter_public_vacancies_by_status(
+    qs,
+    status_code: str,
+    *,
+    now: datetime,
+    view: str = "active",
+    archive_visibility: str = JobNoticeArchiveVisibility.SHOW_CLOSED,
+):
+    """Apply a public application status filter (OPEN/UPCOMING/CLOSED) safely on an already-scoped queryset."""
+    code = (status_code or "").strip().upper()
+    if not code or code == "ALL":
+        return qs
+    if code == "OPEN":
+        return qs.filter(_open_q(now))
+    if code == "UPCOMING":
+        return qs.filter(_upcoming_q(now))
+    if code == "CLOSED":
+        if archive_visibility == JobNoticeArchiveVisibility.HIDE_CLOSED:
+            return qs.none()
+        closed_q = _closed_or_cancelled_published_q(now)
+        if view == "archive" and archive_visibility == JobNoticeArchiveVisibility.ARCHIVE_TAB:
+            closed_q = closed_q | (Q(status=VacancyStatus.ARCHIVED) & Q(published_at__isnull=False))
+        return qs.filter(closed_q)
+    # Reject/empty unknown or non-public statuses (e.g. DRAFT, ARCHIVED) so private records never leak.
+    return qs.none()
+
+
 def public_vacancies_for_site(
     site: Site,
     *,
@@ -104,7 +192,7 @@ def public_vacancies_for_site(
     """Vacancies visible on the resolved public Host Site with consistent boundary semantics.
 
     - DRAFT and future-scheduled notices are NEVER visible publicly (AC01).
-    - ARCHIVED vacancies are ALWAYS absent from active lists and widgets (AC05).
+    - ARCHIVED vacancies are ALWAYS absent from active lists and widgets (AC05/AC08).
     - ``view="active"`` (default board view):
         * ``SHOW_CLOSED``: published active + published closed/cancelled notices (never ARCHIVED).
         * ``ARCHIVE_TAB``: only open/upcoming published notices (closed/cancelled & archived move to ``view="archive"``).
@@ -143,7 +231,7 @@ def public_vacancies_for_site(
             archive_q = archive_q | (Q(status=VacancyStatus.ARCHIVED) & Q(published_at__isnull=False))
         return base.filter(archive_q)
 
-    # Default active listing (ARCHIVED is ALWAYS absent — AC05)
+    # Default active listing (ARCHIVED is ALWAYS absent — AC08)
     if visibility in (JobNoticeArchiveVisibility.HIDE_CLOSED, JobNoticeArchiveVisibility.ARCHIVE_TAB):
         return base.filter(_open_or_upcoming_q(current_now))
 
