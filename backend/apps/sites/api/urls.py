@@ -47,6 +47,16 @@ from apps.cms.api.job_documents import (
     SiteVacancyDocumentReorder,
     SiteVacancyDocuments,
 )
+from apps.cms.api.job_notices import (
+    SiteVacancyNoticeDetail,
+    SiteVacancyNoticeDocumentDetail,
+    SiteVacancyNoticeDocuments,
+    SiteVacancyNoticeHistory,
+    SiteVacancyNoticePublish,
+    SiteVacancyNoticeReorder,
+    SiteVacancyNotices,
+    SiteVacancyNoticeWithdraw,
+)
 from apps.cms.api.job_vacancies import (
     SiteVacancies,
     SiteVacancyAction,
@@ -277,6 +287,46 @@ urlpatterns = [
         "<int:site_pk>/vacancies/<uuid:vacancy_id>/documents/<uuid:attachment_id>/",
         SiteVacancyDocumentDetail.as_view(),
         name="site-vacancy-document-detail",
+    ),
+    path(
+        "<int:site_pk>/vacancies/<uuid:vacancy_id>/notices/",
+        SiteVacancyNotices.as_view(),
+        name="site-vacancy-notices",
+    ),
+    path(
+        "<int:site_pk>/vacancies/<uuid:vacancy_id>/notices/reorder/",
+        SiteVacancyNoticeReorder.as_view(),
+        name="site-vacancy-notices-reorder",
+    ),
+    path(
+        "<int:site_pk>/vacancies/<uuid:vacancy_id>/notices/<uuid:notice_id>/",
+        SiteVacancyNoticeDetail.as_view(),
+        name="site-vacancy-notice-detail",
+    ),
+    path(
+        "<int:site_pk>/vacancies/<uuid:vacancy_id>/notices/<uuid:notice_id>/publish/",
+        SiteVacancyNoticePublish.as_view(),
+        name="site-vacancy-notice-publish",
+    ),
+    path(
+        "<int:site_pk>/vacancies/<uuid:vacancy_id>/notices/<uuid:notice_id>/withdraw/",
+        SiteVacancyNoticeWithdraw.as_view(),
+        name="site-vacancy-notice-withdraw",
+    ),
+    path(
+        "<int:site_pk>/vacancies/<uuid:vacancy_id>/notices/<uuid:notice_id>/history/",
+        SiteVacancyNoticeHistory.as_view(),
+        name="site-vacancy-notice-history",
+    ),
+    path(
+        "<int:site_pk>/vacancies/<uuid:vacancy_id>/notices/<uuid:notice_id>/documents/",
+        SiteVacancyNoticeDocuments.as_view(),
+        name="site-vacancy-notice-documents",
+    ),
+    path(
+        "<int:site_pk>/vacancies/<uuid:vacancy_id>/notices/<uuid:notice_id>/documents/<uuid:attachment_id>/",
+        SiteVacancyNoticeDocumentDetail.as_view(),
+        name="site-vacancy-notice-document-detail",
     ),
     path("<int:site_pk>/vacancies/<uuid:vacancy_id>/<str:action>/", SiteVacancyAction.as_view(), name="site-vacancy-action"),
     path("<int:site_pk>/events/<uuid:event_id>/registrations/", SiteEventRegistrations.as_view(), name="site-event-registrations"),

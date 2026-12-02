@@ -59,6 +59,7 @@ import { jobNoticesAdminHref } from "@/sites/site-admin";
 import { useSiteAdmin } from "@/sites/site-admin-frame";
 import { SiteJobNoticesNav } from "@/sites/site-job-notices-nav";
 import { SiteJobVacancyDocumentsPanel } from "@/sites/site-job-vacancy-documents";
+import { SiteJobVacancyNoticesPanel } from "@/sites/site-job-vacancy-notices";
 import { staffErrorMessage, staffFieldErrors } from "@/sites/staff-error";
 
 interface FormState {
@@ -1157,6 +1158,14 @@ export function SiteJobVacancyEditor({
               if (res.ok) setHistory(res.data);
             });
           }}
+        />
+      ) : null}
+
+      {mode === "edit" && vacancyId ? (
+        <SiteJobVacancyNoticesPanel
+          siteId={site.id}
+          vacancyId={vacancyId}
+          initialNotices={vacancy?.notices ?? []}
         />
       ) : null}
 

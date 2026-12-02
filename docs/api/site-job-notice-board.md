@@ -162,6 +162,30 @@ All endpoints require `sites.update` on `{site_pk}` and an enabled `JOB_NOTICE_B
   - Restricted, draft, missing, or guessed URLs return `404` and record `AuditEvent(action="DOCUMENT_FILE_ACCESS_DENIED")`.
   - Streams via `document_file_response()` with `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: private, no-store, max-age=0`, inline preview for PDF (`?inline=1`), forced attachment for non-PDF types, and `AuditEvent(action="DOCUMENT_FILE_DELIVERED")`.
 
+## Follow-up Notices & Official Results (`P0-JOB-007`)
+
+- **Models & Migration**: `apps/cms/job_vacancy_models.py` (`VacancyNotice`, `VacancyNoticeCategory`, `VacancyNoticeStatus`, `VacancyNoticeDocument`, `VacancyNoticeRevision`), `apps/cms/migrations/0073_vacancy_follow_up_notices.py`.
+  - Categories: `SHORTLIST`, `EXAM`, `INTERVIEW`, `RESULT`, `OTHER`.
+  - Statuses: `DRAFT`, `PUBLISHED`, `WITHDRAWN`.
+  - Rich text `body` sanitized server-side via `sanitize_rich_text()`.
+  - PostgreSQL triggers enforce immutability & server-managed versioning (`cms_vacancy_notice_guard`), database audit logging (`cms_vacancy_notice_audit`), and append-only revision history (`cms_vacancy_notice_revision_immutable`).
+  - No candidate records, applicant scoring, shortlist computation, or interview scheduling workflows exist in the CMS.
+- **Independence & HR Confirmation**:
+  - Creating, editing, publishing, withdrawing, reordering, or attaching documents to a follow-up notice never alters or republishes the parent `Vacancy` row (`version`, `status`, `published_at`, `updated_at`, `lifecycle_override` remain unchanged) and is allowed after the vacancy closing deadline.
+  - Publishing (`POST .../notices/{notice_id}/publish/`) requires explicit `{"hr_approval_confirmed": true}` confirmation and records `hr_approval_confirmed_at` and `hr_approval_confirmed_by`.
+- **Admin Endpoints** (require `sites.update` + enabled `JOB_NOTICE_BOARD`; cross-Site access denied `403`/`404`):
+  - `GET`, `POST /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/notices/`
+  - `POST /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/notices/reorder/`
+  - `GET`, `PATCH /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/notices/{notice_id}/`
+  - `POST /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/notices/{notice_id}/publish/`
+  - `POST /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/notices/{notice_id}/withdraw/`
+  - `GET /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/notices/{notice_id}/history/`
+  - `POST /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/notices/{notice_id}/documents/`
+  - `DELETE /api/v1/sites/{site_pk}/vacancies/{vacancy_id}/notices/{notice_id}/documents/{attachment_id}/`
+- **Public Timeline & Attachment Security**:
+  - `GET /api/v1/site-context/jobs/{slug}/` and `GET /api/v1/site-context/jobs/{slug}/notices/` return ONLY `PUBLISHED` notices in configured `(display_order, published_at)` order with `Cache-Control: private, no-store`, `Vary: Host`.
+  - `GET /api/v1/site-context/jobs/{slug}/notices/{notice_id}/documents/{attachment_id}/file/[?inline=1]` re-evaluates live vacancy publication, notice publication (`404` for draft/withdrawn), Document Library visibility (`404` for restricted/draft, `401` for login-required), and READY media status.
+
 
 
 

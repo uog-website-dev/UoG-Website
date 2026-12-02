@@ -33,6 +33,15 @@ const attachVacancyDocumentMock = vi.fn();
 const updateVacancyDocumentMock = vi.fn();
 const reorderVacancyDocumentsMock = vi.fn();
 const detachVacancyDocumentMock = vi.fn();
+const listVacancyNoticesMock = vi.fn();
+const createVacancyNoticeMock = vi.fn();
+const updateVacancyNoticeMock = vi.fn();
+const publishVacancyNoticeMock = vi.fn();
+const withdrawVacancyNoticeMock = vi.fn();
+const reorderVacancyNoticesMock = vi.fn();
+const getVacancyNoticeHistoryMock = vi.fn();
+const attachVacancyNoticeDocumentMock = vi.fn();
+const detachVacancyNoticeDocumentMock = vi.fn();
 
 vi.mock("@/app/sites/job-vacancy-actions", () => ({
   listSiteVacancies: (...args: unknown[]) => listSiteVacanciesMock(...args),
@@ -51,6 +60,15 @@ vi.mock("@/app/sites/job-vacancy-actions", () => ({
   updateVacancyDocument: (...args: unknown[]) => updateVacancyDocumentMock(...args),
   reorderVacancyDocuments: (...args: unknown[]) => reorderVacancyDocumentsMock(...args),
   detachVacancyDocument: (...args: unknown[]) => detachVacancyDocumentMock(...args),
+  listVacancyNotices: (...args: unknown[]) => listVacancyNoticesMock(...args),
+  createVacancyNotice: (...args: unknown[]) => createVacancyNoticeMock(...args),
+  updateVacancyNotice: (...args: unknown[]) => updateVacancyNoticeMock(...args),
+  publishVacancyNotice: (...args: unknown[]) => publishVacancyNoticeMock(...args),
+  withdrawVacancyNotice: (...args: unknown[]) => withdrawVacancyNoticeMock(...args),
+  reorderVacancyNotices: (...args: unknown[]) => reorderVacancyNoticesMock(...args),
+  getVacancyNoticeHistory: (...args: unknown[]) => getVacancyNoticeHistoryMock(...args),
+  attachVacancyNoticeDocument: (...args: unknown[]) => attachVacancyNoticeDocumentMock(...args),
+  detachVacancyNoticeDocument: (...args: unknown[]) => detachVacancyNoticeDocumentMock(...args),
 }));
 
 import { SiteJobVacanciesList } from "./site-job-vacancies-list";
@@ -115,6 +133,7 @@ describe("Job Vacancies admin UI", () => {
     vi.clearAllMocks();
     listAvailableVacancyDocumentsMock.mockResolvedValue({ ok: true, data: [] });
     listVacancyDocumentsMock.mockResolvedValue({ ok: true, data: [] });
+    listVacancyNoticesMock.mockResolvedValue({ ok: true, data: [] });
     listSiteVacancyCategoriesMock.mockResolvedValue({
       ok: true,
       data: [
@@ -459,5 +478,77 @@ describe("Job Vacancies admin UI", () => {
       expect(detachVacancyDocumentMock).toHaveBeenCalled();
     });
     expect(screen.getByText(/shared Site document was not deleted/i)).toBeTruthy();
+  });
+
+  it("requires explicit HR confirmation before publishing a follow-up notice independently", async () => {
+    const draftNotice = {
+      id: "44444444-4444-4444-8444-444444444441",
+      site: 14,
+      vacancy: SAMPLE_VACANCY.id,
+      title: "Shortlisted Candidates for Written Exam",
+      category: "SHORTLIST" as const,
+      body: "<p>Approved shortlist.</p>",
+      status: "DRAFT" as const,
+      display_order: 0,
+      hr_approval_confirmed: false,
+      hr_approval_confirmed_at: null,
+      hr_approval_confirmed_by: null,
+      published_at: null,
+      published_at_display: null,
+      withdrawn_at: null,
+      withdrawal_reason: "",
+      version: 1,
+      documents: [],
+      created_by: 1,
+      updated_by: 1,
+      created_at: "2026-12-01T08:00:00Z",
+      updated_at: "2026-12-01T08:00:00Z",
+    };
+
+    getSiteVacancyMock.mockResolvedValue({
+      ok: true,
+      data: {
+        data: { ...SAMPLE_VACANCY, notices: [draftNotice] },
+        etag: SAMPLE_VACANCY.etag ?? null,
+      },
+    });
+    getSiteVacancyHistoryMock.mockResolvedValue({ ok: true, data: [] });
+    listVacancyNoticesMock.mockResolvedValue({ ok: true, data: [draftNotice] });
+    publishVacancyNoticeMock.mockResolvedValue({
+      ok: true,
+      data: {
+        ...draftNotice,
+        status: "PUBLISHED",
+        hr_approval_confirmed: true,
+        published_at: "2026-12-02T10:00:00Z",
+        published_at_display: "Dec 2, 2026, 13:00 EAT (Africa/Addis_Ababa)",
+      },
+    });
+
+    render(<SiteJobVacancyEditor mode="edit" vacancyId={SAMPLE_VACANCY.id} />);
+    await waitFor(() => {
+      expect(screen.getByTestId("admin-vacancy-notices-panel")).toBeTruthy();
+    });
+    expect(screen.getByText("Shortlisted Candidates for Written Exam")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Publish notice" }));
+    expect(screen.getByTestId("notice-hr-publish-confirmation")).toBeTruthy();
+    const confirmBtn = screen.getByRole("button", { name: "Confirm publish" }) as HTMLButtonElement;
+    expect(confirmBtn.disabled).toBe(true);
+
+    fireEvent.click(
+      screen.getByLabelText(/I confirm this HR-approved follow-up notice/i),
+    );
+    expect(confirmBtn.disabled).toBe(false);
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(publishVacancyNoticeMock).toHaveBeenCalledWith(
+        14,
+        SAMPLE_VACANCY.id,
+        draftNotice.id,
+        true,
+      );
+    });
   });
 });

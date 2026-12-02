@@ -19,17 +19,21 @@ import Link from "next/link";
 import {
   VACANCY_DOCUMENT_TYPES,
   VACANCY_EMPLOYMENT_TYPES,
+  VACANCY_NOTICE_CATEGORIES,
   VACANCY_WORKPLACE_MODES,
   defaultSiteJobNoticeSettings,
   jobNoticeSettingsFrom,
 } from "@uog/types";
 import type {
   PublicVacancyDocumentRecord,
+  PublicVacancyNoticeDocumentRecord,
+  PublicVacancyNoticeRecord,
   PublicVacancyRecord,
   SiteJobNoticeSettings,
   VacancyApplicationState,
   VacancyCategorySummary,
   VacancyDocumentType,
+  VacancyNoticeCategory,
 } from "@uog/types";
 import { publicFetchInit } from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
@@ -79,6 +83,10 @@ function formatPublicBytes(bytes: number | null | undefined): string | null {
 
 function publicDocTypeLabel(value: VacancyDocumentType): string {
   return VACANCY_DOCUMENT_TYPES.find((item) => item.value === value)?.label ?? value;
+}
+
+function publicNoticeCategoryLabel(value: VacancyNoticeCategory): string {
+  return VACANCY_NOTICE_CATEGORIES.find((item) => item.value === value)?.label ?? value;
 }
 
 function publicMimeLabel(mime: string | null | undefined): string {
@@ -689,6 +697,124 @@ export function PublicJobNoticeDetailPage({ slug }: { slug: string }) {
                     </Paper>
                   );
                 })}
+              </Stack>
+            </Stack>
+          </Paper>
+        ) : null}
+
+        {Array.isArray(vacancy.notices) && vacancy.notices.length > 0 ? (
+          <Paper
+            variant="outlined"
+            sx={{ p: 3 }}
+            component="section"
+            aria-labelledby="follow-up-notices-heading"
+            data-testid="public-vacancy-notices-timeline"
+          >
+            <Stack spacing={2}>
+              <Typography id="follow-up-notices-heading" component="h2" variant="h5" fontWeight={700}>
+                Official Follow-up Notices &amp; Results
+              </Typography>
+              <Stack spacing={2} component="ol" sx={{ listStyle: "none", p: 0, m: 0 }}>
+                {vacancy.notices.map((notice: PublicVacancyNoticeRecord) => (
+                  <Paper
+                    key={notice.id}
+                    component="li"
+                    variant="outlined"
+                    sx={{ p: 2.5 }}
+                    data-testid={`public-vacancy-notice-${notice.id}`}
+                  >
+                    <Stack spacing={1.25}>
+                      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                        <Chip
+                          size="small"
+                          color="primary"
+                          label={publicNoticeCategoryLabel(notice.category)}
+                        />
+                        {notice.published_at_display ? (
+                          <Typography variant="caption" color="text.secondary">
+                            Published {notice.published_at_display}
+                          </Typography>
+                        ) : null}
+                      </Stack>
+                      <Typography component="h3" variant="h6" fontWeight={700}>
+                        {notice.title}
+                      </Typography>
+                      {notice.body ? (
+                        <Box
+                          data-testid={`public-vacancy-notice-body-${notice.id}`}
+                          dangerouslySetInnerHTML={{ __html: notice.body }}
+                        />
+                      ) : null}
+                      {Array.isArray(notice.documents) && notice.documents.length > 0 ? (
+                        <Stack spacing={1} sx={{ pt: 0.5 }}>
+                          {notice.documents.map((doc: PublicVacancyNoticeDocumentRecord) => {
+                            const sizeLabel = formatPublicBytes(doc.file_size);
+                            const mimeLabel = publicMimeLabel(doc.file_type);
+                            const dlHref =
+                              doc.available && isSafeDocumentPath(doc.download_url)
+                                ? doc.download_url
+                                : null;
+                            const pvHref =
+                              doc.available &&
+                              doc.can_preview_inline &&
+                              isSafeDocumentPath(doc.preview_url)
+                                ? doc.preview_url
+                                : null;
+                            return (
+                              <Stack
+                                key={doc.id}
+                                direction={{ xs: "column", sm: "row" }}
+                                spacing={1}
+                                justifyContent="space-between"
+                                alignItems={{ sm: "center" }}
+                                sx={{ p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1 }}
+                              >
+                                <Box>
+                                  <Typography variant="body2" fontWeight={600}>
+                                    {doc.title}
+                                  </Typography>
+                                  <Typography variant="caption" color="text.secondary">
+                                    {doc.available
+                                      ? sizeLabel
+                                        ? `${mimeLabel} · ${sizeLabel}`
+                                        : mimeLabel
+                                      : doc.unavailable_reason || "Document currently unavailable."}
+                                  </Typography>
+                                </Box>
+                                {dlHref ? (
+                                  <Stack direction="row" spacing={1} flexShrink={0}>
+                                    {pvHref ? (
+                                      <Button
+                                        component="a"
+                                        href={pvHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        variant="outlined"
+                                        size="small"
+                                        aria-label={`Preview ${doc.title} (${mimeLabel}${sizeLabel ? `, ${sizeLabel}` : ""})`}
+                                      >
+                                        Preview PDF
+                                      </Button>
+                                    ) : null}
+                                    <Button
+                                      component="a"
+                                      href={dlHref}
+                                      variant="contained"
+                                      size="small"
+                                      aria-label={`Download ${doc.title} (${mimeLabel}${sizeLabel ? `, ${sizeLabel}` : ""})`}
+                                    >
+                                      Download
+                                    </Button>
+                                  </Stack>
+                                ) : null}
+                              </Stack>
+                            );
+                          })}
+                        </Stack>
+                      ) : null}
+                    </Stack>
+                  </Paper>
+                ))}
               </Stack>
             </Stack>
           </Paper>

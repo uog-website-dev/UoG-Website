@@ -10,6 +10,10 @@ import type {
   VacancyDocumentVersionPolicy,
   VacancyEmploymentCategory,
   VacancyEmploymentType,
+  VacancyNoticeCategory,
+  VacancyNoticeDocumentRecord,
+  VacancyNoticeRecord,
+  VacancyNoticeRevisionRecord,
   VacancyOrganizationOption,
   VacancyRecord,
   VacancyRevisionRecord,
@@ -445,6 +449,196 @@ export async function detachVacancyDocument(
     assertUuid(attachmentId, "attachment");
     await (await api()).delete(
       `/v1/sites/${site}/vacancies/${vacancyId}/documents/${attachmentId}/`,
+    );
+    return { ok: true, data: { detached: true } };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function listVacancyNotices(
+  site: number,
+  vacancyId: string,
+): Promise<ActionResult<VacancyNoticeRecord[]>> {
+  try {
+    assertSiteId(site);
+    assertUuid(vacancyId, "vacancy");
+    const response = await (await api()).getDetailed<{ results: VacancyNoticeRecord[] }>(
+      `/v1/sites/${site}/vacancies/${vacancyId}/notices/`,
+    );
+    return { ok: true, data: response.data.results ?? [] };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function createVacancyNotice(
+  site: number,
+  vacancyId: string,
+  input: {
+    title: string;
+    category: VacancyNoticeCategory;
+    body?: string;
+    display_order?: number;
+    hr_approval_confirmed?: boolean;
+    document_ids?: string[];
+  },
+): Promise<ActionResult<VacancyNoticeRecord>> {
+  try {
+    assertSiteId(site);
+    assertUuid(vacancyId, "vacancy");
+    for (const id of input.document_ids ?? []) assertUuid(id, "document");
+    const response = await (await api()).postDetailed<VacancyNoticeRecord>(
+      `/v1/sites/${site}/vacancies/${vacancyId}/notices/`,
+      input,
+    );
+    return { ok: true, data: response.data };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function updateVacancyNotice(
+  site: number,
+  vacancyId: string,
+  noticeId: string,
+  input: {
+    title?: string;
+    category?: VacancyNoticeCategory;
+    body?: string;
+    display_order?: number;
+    hr_approval_confirmed?: boolean;
+  },
+): Promise<ActionResult<VacancyNoticeRecord>> {
+  try {
+    assertSiteId(site);
+    assertUuid(vacancyId, "vacancy");
+    assertUuid(noticeId, "notice");
+    const response = await (await api()).patch<VacancyNoticeRecord>(
+      `/v1/sites/${site}/vacancies/${vacancyId}/notices/${noticeId}/`,
+      input,
+    );
+    return { ok: true, data: response };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function publishVacancyNotice(
+  site: number,
+  vacancyId: string,
+  noticeId: string,
+  hrApprovalConfirmed: boolean,
+): Promise<ActionResult<VacancyNoticeRecord>> {
+  try {
+    assertSiteId(site);
+    assertUuid(vacancyId, "vacancy");
+    assertUuid(noticeId, "notice");
+    const response = await (await api()).postDetailed<VacancyNoticeRecord>(
+      `/v1/sites/${site}/vacancies/${vacancyId}/notices/${noticeId}/publish/`,
+      { hr_approval_confirmed: hrApprovalConfirmed },
+    );
+    return { ok: true, data: response.data };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function withdrawVacancyNotice(
+  site: number,
+  vacancyId: string,
+  noticeId: string,
+  reason?: string,
+): Promise<ActionResult<VacancyNoticeRecord>> {
+  try {
+    assertSiteId(site);
+    assertUuid(vacancyId, "vacancy");
+    assertUuid(noticeId, "notice");
+    const response = await (await api()).postDetailed<VacancyNoticeRecord>(
+      `/v1/sites/${site}/vacancies/${vacancyId}/notices/${noticeId}/withdraw/`,
+      reason?.trim() ? { reason: reason.trim() } : {},
+    );
+    return { ok: true, data: response.data };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function reorderVacancyNotices(
+  site: number,
+  vacancyId: string,
+  noticeIds: string[],
+): Promise<ActionResult<VacancyNoticeRecord[]>> {
+  try {
+    assertSiteId(site);
+    assertUuid(vacancyId, "vacancy");
+    for (const id of noticeIds) assertUuid(id, "notice");
+    const response = await (await api()).postDetailed<{ results: VacancyNoticeRecord[] }>(
+      `/v1/sites/${site}/vacancies/${vacancyId}/notices/reorder/`,
+      { notice_ids: noticeIds },
+    );
+    return { ok: true, data: response.data.results ?? [] };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function getVacancyNoticeHistory(
+  site: number,
+  vacancyId: string,
+  noticeId: string,
+): Promise<ActionResult<VacancyNoticeRevisionRecord[]>> {
+  try {
+    assertSiteId(site);
+    assertUuid(vacancyId, "vacancy");
+    assertUuid(noticeId, "notice");
+    const response = await (await api()).getDetailed<{ results: VacancyNoticeRevisionRecord[] }>(
+      `/v1/sites/${site}/vacancies/${vacancyId}/notices/${noticeId}/history/`,
+    );
+    return { ok: true, data: response.data.results ?? [] };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function attachVacancyNoticeDocument(
+  site: number,
+  vacancyId: string,
+  noticeId: string,
+  input: {
+    document_id: string;
+    title?: string;
+    version_policy?: VacancyDocumentVersionPolicy;
+  },
+): Promise<ActionResult<VacancyNoticeDocumentRecord>> {
+  try {
+    assertSiteId(site);
+    assertUuid(vacancyId, "vacancy");
+    assertUuid(noticeId, "notice");
+    assertUuid(input.document_id, "document");
+    const response = await (await api()).postDetailed<VacancyNoticeDocumentRecord>(
+      `/v1/sites/${site}/vacancies/${vacancyId}/notices/${noticeId}/documents/`,
+      input,
+    );
+    return { ok: true, data: response.data };
+  } catch (cause) {
+    return { ok: false, error: serializeApiError(cause) };
+  }
+}
+
+export async function detachVacancyNoticeDocument(
+  site: number,
+  vacancyId: string,
+  noticeId: string,
+  attachmentId: string,
+): Promise<ActionResult<{ detached: boolean }>> {
+  try {
+    assertSiteId(site);
+    assertUuid(vacancyId, "vacancy");
+    assertUuid(noticeId, "notice");
+    assertUuid(attachmentId, "attachment");
+    await (await api()).delete(
+      `/v1/sites/${site}/vacancies/${vacancyId}/notices/${noticeId}/documents/${attachmentId}/`,
     );
     return { ok: true, data: { detached: true } };
   } catch (cause) {
