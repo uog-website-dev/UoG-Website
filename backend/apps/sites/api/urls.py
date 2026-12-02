@@ -62,8 +62,10 @@ from apps.cms.api.job_vacancies import (
     SiteVacancyAction,
     SiteVacancyDetail,
     SiteVacancyDuplicate,
+    SiteVacancyExport,
     SiteVacancyHistory,
     SiteVacancyOrganizations,
+    SiteVacancyOverview,
     SiteVacancyPreview,
 )
 from apps.cms.api.event_sessions import (
@@ -264,6 +266,8 @@ urlpatterns = [
     path("<int:site_pk>/vacancy-categories/<uuid:category_id>/", SiteVacancyCategoryDetail.as_view(), name="site-vacancy-category-detail"),
     path("<int:site_pk>/vacancies/", SiteVacancies.as_view(), name="site-vacancies"),
     path("<int:site_pk>/vacancies/organizations/", SiteVacancyOrganizations.as_view(), name="site-vacancy-organizations"),
+    path("<int:site_pk>/vacancies/overview/", SiteVacancyOverview.as_view(), name="site-vacancy-overview"),
+    path("<int:site_pk>/vacancies/export/", SiteVacancyExport.as_view(), name="site-vacancy-export"),
     path(
         "<int:site_pk>/vacancies/available-documents/",
         SiteVacancyAvailableDocuments.as_view(),

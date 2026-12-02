@@ -1,0 +1,77 @@
+{
+  "story_id": "P0-JOB-012",
+  "title": "Vacancy overview dashboard and CSV export",
+  "status": "PASS",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Dashboard counts match authorized vacancy records and status logic.",
+      "verification": [
+        "backend/tests/test_job_vacancy_overview_api.py::test_overview_counts_match_authorized_status_logic_and_timezone_filters"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC02",
+      "description": "Site Admin sees only their permitted Site/Organization data.",
+      "verification": [
+        "backend/tests/test_job_vacancy_overview_api.py::test_site_admin_sees_only_own_site_and_main_does_not_imply_college_rights"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC03",
+      "description": "University-wide administration follows existing explicit authorization, not implied college rights.",
+      "verification": [
+        "backend/tests/test_job_vacancy_overview_api.py::test_site_admin_sees_only_own_site_and_main_does_not_imply_college_rights"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC04",
+      "description": "CSV includes vacancy metadata but no applicant information.",
+      "verification": [
+        "backend/tests/test_job_vacancy_overview_api.py::test_csv_export_metadata_only_formula_safe_audited_and_auth_gated"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC05",
+      "description": "CSV values are safe against spreadsheet formula injection.",
+      "verification": [
+        "backend/tests/test_job_vacancy_overview_api.py::test_csv_export_metadata_only_formula_safe_audited_and_auth_gated"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC06",
+      "description": "Date filters and counts use configured timezone.",
+      "verification": [
+        "backend/tests/test_job_vacancy_overview_api.py::test_overview_counts_match_authorized_status_logic_and_timezone_filters"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC07",
+      "description": "Unauthorized export and dashboard requests are rejected.",
+      "verification": [
+        "backend/tests/test_job_vacancy_overview_api.py::test_csv_export_metadata_only_formula_safe_audited_and_auth_gated",
+        "backend/tests/test_job_vacancy_overview_api.py::test_site_admin_sees_only_own_site_and_main_does_not_imply_college_rights"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC08",
+      "description": "Exports are auditable.",
+      "verification": [
+        "backend/tests/test_job_vacancy_overview_api.py::test_csv_export_metadata_only_formula_safe_audited_and_auth_gated"
+      ],
+      "status": "PASS"
+    }
+  ],
+  "test_suites": {
+    "backend": "pytest tests/test_job_vacancy_overview_api.py -v",
+    "admin_web": "pnpm --filter @uog/admin-web test -- --run src/sites/site-job-vacancy-overview.test.tsx src/sites/site-job-notices-nav.test.tsx",
+    "types": "pnpm --filter @uog/types exec tsc --noEmit"
+  }
+}

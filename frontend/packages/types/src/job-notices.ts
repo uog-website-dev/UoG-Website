@@ -707,3 +707,66 @@ export function jobNoticeSettingsFrom(value: unknown): SiteJobNoticeSettings {
   }
   return result;
 }
+
+/** Lean vacancy row for Site Admin overview / export table (P0-JOB-012). */
+export interface VacancyOverviewRow {
+  id: string;
+  reference_number: string;
+  title: string;
+  slug: string;
+  organization: number | null;
+  organization_name: string | null;
+  organization_code: string | null;
+  categories: string[];
+  category_items: Array<{ id: string; name: string; slug: string; position: number }>;
+  editorial_status: VacancyStatus;
+  status: VacancyStatus;
+  application_status: VacancyApplicationState;
+  lifecycle_override?: VacancyLifecycleOverride | "";
+  employment_category: VacancyEmploymentCategory;
+  employment_type: VacancyEmploymentType;
+  workplace_mode: VacancyWorkplaceMode;
+  location: string;
+  is_featured: boolean;
+  opens_at: string | null;
+  closes_at: string | null;
+  closes_at_display?: string | null;
+  effective_timezone?: string | null;
+  published_at: string | null;
+  updated_at: string | null;
+}
+
+export interface VacancyOverviewOrganizationCount {
+  id: number;
+  name: string;
+  code: string;
+  count: number;
+}
+
+export interface VacancyOverviewCategoryCount {
+  id: string;
+  name: string;
+  slug: string;
+  count: number;
+}
+
+export interface VacancyOverviewPayload {
+  schema_version: number;
+  site: number;
+  generated_at: string;
+  timezone: string;
+  closing_within_days: number;
+  counts: {
+    total: number;
+    editorial: Partial<Record<VacancyStatus, number>>;
+    application: Partial<Record<VacancyApplicationState, number>>;
+    closing_soon: number;
+  };
+  by_organization: VacancyOverviewOrganizationCount[];
+  by_category: VacancyOverviewCategoryCount[];
+  filters: Record<string, unknown>;
+  count: number;
+  page: number;
+  page_size: number;
+  results: VacancyOverviewRow[];
+}

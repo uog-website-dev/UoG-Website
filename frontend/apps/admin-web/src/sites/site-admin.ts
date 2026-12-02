@@ -174,8 +174,9 @@ export function courseCatalogAdminHref(
   return `${siteAdminHref(siteId, "course-catalog")}${suffix}`;
 }
 
-/** In-section Job Notices links: All Vacancies, Add Vacancy, Categories, Settings. */
+/** In-section Job Notices links: Overview, All Vacancies, Add Vacancy, Categories, Settings. */
 export const JOB_NOTICE_NAV_ITEMS = [
+  { key: "overview", label: "Overview", suffix: "/overview" },
   { key: "all", label: "All Vacancies", suffix: "" },
   { key: "new", label: "Add Vacancy", suffix: "/new" },
   { key: "categories", label: "Categories", suffix: "/categories" },
@@ -186,6 +187,7 @@ export function jobNoticesAdminHref(
   siteId: number,
   suffix:
     | ""
+    | "/overview"
     | "/new"
     | "/categories"
     | "/settings"
