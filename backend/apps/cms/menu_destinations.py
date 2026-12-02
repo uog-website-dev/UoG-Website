@@ -68,7 +68,10 @@ def resolve_destinations(items):
         if kind in {"external", "custom"}:
             resolved[_item_key(item)] = _static_target(item)
             continue
-        if kind in {"docs", "events", "staff"}:
+        if kind in {"docs", "events", "staff", "jobs"}:
+            site_ids.add(item.site_id)
+            continue
+        if kind == "jobcat":
             site_ids.add(item.site_id)
             continue
         if kind not in {"page", "post", "news", "category"}:
@@ -107,6 +110,18 @@ def resolve_destinations(items):
         for row in SiteStaffDirectorySettings.objects.filter(site_id__in=staff_sites).only("site_id", "public_list_path"):
             path = (row.public_list_path or "/staff").strip() or "/staff"
             staff_paths[row.site_id] = path if CUSTOM_PATH.fullmatch(path) else "/staff"
+    job_paths = {}
+    jobs_sites = {
+        item.site_id for item in items
+        if item.item_type in {"jobs", "jobcat"}
+        and "JOB_NOTICE_BOARD" in modules_by_site.get(item.site_id, ())
+    }
+    if jobs_sites:
+        from apps.sites.models.job_notice_settings import SiteJobNoticeSettings
+
+        for row in SiteJobNoticeSettings.objects.filter(site_id__in=jobs_sites).only("site_id", "public_list_path"):
+            path = (row.public_list_path or "/jobs").strip() or "/jobs"
+            job_paths[row.site_id] = path if CUSTOM_PATH.fullmatch(path) else "/jobs"
     for item in items:
         key = _item_key(item)
         if key in resolved:
@@ -125,6 +140,12 @@ def resolve_destinations(items):
             resolved[key] = (
                 staff_paths.get(item.site_id, "/staff")
                 if "STAFF_DIRECTORY" in modules_by_site.get(item.site_id, ())
+                else None
+            )
+        elif item.item_type == "jobs":
+            resolved[key] = (
+                job_paths.get(item.site_id, "/jobs")
+                if "JOB_NOTICE_BOARD" in modules_by_site.get(item.site_id, ())
                 else None
             )
     pages = {
@@ -150,6 +171,21 @@ def resolve_destinations(items):
             if category_ids else ()
         )
     }
+    job_category_ids = {
+        item.category_id for item in items
+        if item.item_type == "jobcat" and item.category_id
+    }
+    job_categories = {
+        str(row.pk): row
+        for row in (
+            Category.objects.filter(
+                pk__in=job_category_ids,
+                kind=Category.Kind.JOBS,
+                is_active=True,
+            )
+            if job_category_ids else ()
+        )
+    }
     content_ids = {
         *(row.pk for row in pages.values()),
         *(row.pk for row in posts.values()),
@@ -170,6 +206,17 @@ def resolve_destinations(items):
         if key in resolved:
             continue
         kind = item.item_type
+        if kind == "jobcat":
+            if "JOB_NOTICE_BOARD" not in modules_by_site.get(item.site_id, ()):
+                resolved[key] = None
+                continue
+            obj = job_categories.get(str(item.category_id))
+            if obj is None or obj.site_id != item.site_id:
+                resolved[key] = None
+                continue
+            list_path = job_paths.get(item.site_id, "/jobs")
+            resolved[key] = f"{list_path}?category={obj.slug}"
+            continue
         module = "PAGES" if kind == "page" else "POSTS"
         if module not in modules_by_site.get(item.site_id, ()):
             resolved[key] = None

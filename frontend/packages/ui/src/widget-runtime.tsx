@@ -261,12 +261,31 @@ function StaffFallbackAvatar({name}:{name:string}) {
   return <Box aria-hidden sx={{width:"100%",height:"100%",display:"grid",placeItems:"center",bgcolor:"grey.400",color:"common.white",fontWeight:700}}>{initials}</Box>;
 }
 
-export function LoopGridWidget({source,limit,category,presentation="grid",carousel=false,display="grid",columns,image_hover="zoom",organization,role,sort,profile_ids}:{source:"posts"|"pages"|"events"|"staff"|"leadership";limit:number;category?:string;presentation?:"grid"|"list"|"featured";carousel?:boolean;display?:"grid"|"slider";columns?:number;image_hover?:"none"|"zoom";organization?:number;role?:string;sort?:string;profile_ids?:string[]}) {
+function asJobCard(row:Record<string,unknown>,siteId:number|null){
+  if(siteId!=null && row.site!==siteId)return null;
+  if(typeof row.id!=="string"||typeof row.title!=="string"||typeof row.href!=="string")return null;
+  if(!row.href.startsWith("/"))return null;
+  return {
+    id:row.id,
+    title:row.title,
+    href:row.href,
+    summary:typeof row.summary==="string"?row.summary:"",
+    organization_name:typeof row.organization_name==="string"?row.organization_name:"",
+    closes_at:typeof row.closes_at==="string"?row.closes_at:"",
+    application_status:typeof row.application_status==="string"?row.application_status:"",
+    is_featured:row.is_featured===true,
+    cta:row.cta && typeof row.cta==="object" && !Array.isArray(row.cta)?row.cta as Record<string,unknown>:null,
+  };
+}
+
+export function LoopGridWidget({source,limit,category,presentation="grid",carousel=false,display="grid",columns,image_hover="zoom",organization,role,sort,profile_ids,featured,status}:{source:"posts"|"pages"|"events"|"staff"|"leadership"|"jobs";limit:number;category?:string;presentation?:"grid"|"list"|"featured";carousel?:boolean;display?:"grid"|"slider";columns?:number;image_hover?:"none"|"zoom";organization?:number;role?:string;sort?:string;profile_ids?:string[];featured?:boolean;status?:string}) {
   const scope=useContext(ScopeContext);
   const query:Record<string,string>={source,limit:String(limit)};
   if(category || scope?.filters.category)query.category=category || scope!.filters.category;
-  if(scope?.filters.tag && source!=="events" && source!=="staff" && source!=="leadership")query.tag=scope.filters.tag;
+  if(scope?.filters.tag && source!=="events" && source!=="staff" && source!=="leadership" && source!=="jobs")query.tag=scope.filters.tag;
   if(source==="events")query.lifecycle="upcoming";
+  if(source==="jobs" && status)query.status=status;
+  if(source==="jobs" && featured)query.featured="true";
   if(organization!=null)query.organization=String(organization);
   if(role)query.role=role;
   if(sort)query.sort=sort;
@@ -277,6 +296,7 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
       :source==="events"?"Site events preview: published Events will appear here."
       :source==="staff"?"Staff Directory preview: published Staff will appear here."
       :source==="leadership"?"Leadership preview: current role holders will appear here."
+      :source==="jobs"?"Job Notice Board preview: published vacancies will appear here."
       :"Site pages preview: published Pages will appear here.";
     return <Typography role="status" color="text.secondary">{preview}</Typography>;
   }
@@ -324,6 +344,24 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
           </Box>
         </Box>}];
     }
+    if(source==="jobs"){
+      const job=asJobCard(row,scope?.siteId??null);if(!job)return [];
+      const compact=display!=='slider'&&(presentation==='list'||(presentation==='featured'&&index>0));
+      const ctaLabel=typeof job.cta?.label==="string"?job.cta.label:null;
+      const ctaUrl=typeof job.cta?.external_url==="string"?job.cta.external_url:null;
+      return [{id:job.id,content:
+        <Box component="article" sx={{...newsCardHover,display:'grid',gap:1.25,pb:3,borderBottom:1,borderColor:'divider',height:'100%',minWidth:0}}>
+          <Typography component="h3" variant={compact?'h6':'h5'} sx={{lineHeight:1.4,fontWeight:750}}>
+            <Link href={job.href} color="inherit" underline="hover">{job.title}</Link>
+          </Typography>
+          {job.organization_name?<Typography variant="body2" color="text.secondary">{job.organization_name}</Typography>:null}
+          {job.closes_at?<Typography component="time" dateTime={job.closes_at} variant="body2" color="text.secondary">Closes {new Date(job.closes_at).toLocaleString()}</Typography>:null}
+          {!compact && job.summary?<Typography variant="body2">{job.summary}</Typography>:null}
+          {ctaUrl && ctaLabel?(
+            <Link href={ctaUrl} rel="noopener noreferrer" target="_blank" sx={{fontWeight:700}}>{ctaLabel}</Link>
+          ):null}
+        </Box>}];
+    }
     const post=asPost(row,scope?.siteId??null);if(!post)return [];
     const compact=display!=='slider'&&(presentation==='list'||(presentation==='featured'&&index>0));
     return [{id:post.id,content:<VisualPostProvider post={post} siteId={scope?.siteId??null}>
@@ -336,7 +374,7 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
       </Box>
     </VisualPostProvider>}];
   });
-  const label=source==='posts'?'News':source==='events'?'Events':source==='staff'?'Staff':source==='leadership'?'Leadership':'Pages';
+  const label=source==='posts'?'News':source==='events'?'Events':source==='staff'?'Staff':source==='leadership'?'Leadership':source==='jobs'?'Jobs':'Pages';
   if(display==='slider')return <HorizontalCards items={cards} columns={columns??3} label={`${label} slider`}/>;
   if(carousel)return <ContentCarousel items={cards} label={`${label} carousel`}/>;
   return <Box aria-label={`${label} content grid`} data-news-presentation={presentation} sx={{display:'grid',gridTemplateColumns:presentation==='list'?'minmax(0,1fr)':{xs:'minmax(0,1fr)',md:`repeat(${presentation==='featured'?2:columns??2},minmax(0,1fr))`},gap:3}}>{cards.map((card,index)=><Box key={card.id} sx={{minWidth:0,...(presentation==='featured'&&index===0?{gridRow:{md:`span ${Math.max(1,cards.length-1)}`}}:{})}}>{card.content}</Box>)}</Box>;

@@ -423,6 +423,7 @@ def _snapshot_for(vacancy: Vacancy, *, extra: dict[str, Any] | None = None) -> d
         "description": vacancy.description,
         "duties": vacancy.duties,
         "requirements": vacancy.requirements,
+        "is_featured": bool(vacancy.is_featured),
         "positions_count": vacancy.positions_count,
         "location": vacancy.location,
         "workplace_mode": vacancy.workplace_mode,
@@ -689,6 +690,14 @@ def _validate_and_normalize_fields(
             errors[rich_field] = ["Must be valid rich text."]
         else:
             cleaned[rich_field] = sanitize_rich_text(raw_html)
+
+    # Featured flag for Loop Grid / Featured Jobs widgets
+    if "is_featured" in payload or existing is None:
+        featured_val = _raw("is_featured", False)
+        if not isinstance(featured_val, bool):
+            errors["is_featured"] = ["Featured must be true or false."]
+        else:
+            cleaned["is_featured"] = featured_val
 
     # Positions count (nonnegative integer)
     positions_val = _raw("positions_count", 1)
@@ -1016,6 +1025,7 @@ def duplicate_vacancy(
             "description": source.description,
             "duties": source.duties,
             "requirements": source.requirements,
+            "is_featured": False,
             "positions_count": source.positions_count,
             "location": source.location,
             "workplace_mode": source.workplace_mode,

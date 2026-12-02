@@ -200,6 +200,10 @@ All endpoints require `sites.update` on `{site_pk}` and an enabled `JOB_NOTICE_B
   - URL-synchronized search, Open/Upcoming/Closed status tabs (respecting `SHOW_CLOSED` / `ARCHIVE_TAB` / `HIDE_CLOSED`), Organization/Category/Employment Type/Workplace filters, Sort, and accessible pagination.
   - Responsive semantic `<article>` cards with keyboard-focusable heading links, timezone-formatted deadlines, and distinct accessible Loading, Empty, and No-Match (with Reset) states.
 
+### Menus & Loop Grid widgets (`P0-JOB-011`)
+
+- Menu Manager destinations `jobs` / `jobcat` and Loop Grid `source=jobs` (featured, Open/Upcoming, category, sort, limit). See [job-menu-widgets.md](./job-menu-widgets.md).
+
 ### Alphabetical All / A–Z / Other Browsing (`P0-JOB-010`)
 
 - **Denormalized Title Keys (`cms.0075_vacancy_title_alphabet`)**:

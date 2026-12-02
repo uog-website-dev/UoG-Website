@@ -57,6 +57,11 @@ class WidgetQuery(StrictFields, serializers.Serializer):
     role = serializers.CharField(required=False, max_length=32)
     sort = serializers.CharField(required=False, max_length=32)
     profile_ids = serializers.CharField(required=False, max_length=2000)
+    featured = serializers.BooleanField(required=False)
+    status = serializers.ChoiceField(
+        choices=("OPEN", "UPCOMING", "ALL", "open", "upcoming", "all"),
+        required=False,
+    )
 
     def to_internal_value(self, data):
         if hasattr(data, "getlist") and any(len(data.getlist(key)) != 1 for key in data):
@@ -209,38 +214,13 @@ def widget_data(site, parameters):
         except DjangoValidationError as error:
             raise serializers.ValidationError(getattr(error, "message_dict", error.messages)) from error
     if source == "jobs":
-        from django.utils import timezone as dj_timezone
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from apps.cms.job_widget_public import jobs_widget_results
 
-        from apps.cms.api.public_jobs import (
-            filter_public_vacancies_by_category,
-            serialize_public_vacancy,
-        )
-        from apps.cms.job_vacancy_access import public_vacancies_for_site
-        from apps.sites.jobs import (
-            JOB_NOTICE_BOARD_MODULE_CODE,
-            public_job_notice_settings_payload,
-        )
-
-        if not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
-            raise NotFound()
-        if parameters.get("tag"):
-            raise serializers.ValidationError({"tag": ["Job Notice Board widgets do not support tag filters."]})
-        now = dj_timezone.now()
-        settings_payload = public_job_notice_settings_payload(site)
-        qs = public_vacancies_for_site(site, view="widget", now=now).prefetch_related("categories")
-        if parameters.get("category"):
-            qs = filter_public_vacancies_by_category(qs, str(parameters["category"]))
-        vacancies = list(
-            qs.order_by("-published_at", "-updated_at", "id")[: min(limit, 20)]
-        )
-        return {
-            "site": site.pk,
-            "source": source,
-            "results": [
-                serialize_public_vacancy(v, site_settings=settings_payload, now=now)
-                for v in vacancies
-            ],
-        }
+        try:
+            return jobs_widget_results(site, parameters)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(getattr(error, "message_dict", error.messages)) from error
     if not module_is_available(site.pk, "POSTS"):
         raise NotFound()
     from ..selectors.posts import published_posts

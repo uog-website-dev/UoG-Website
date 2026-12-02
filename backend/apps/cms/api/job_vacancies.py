@@ -84,6 +84,7 @@ class VacancySerializer(StrictFields, serializers.Serializer):
     description = serializers.CharField(required=False, allow_blank=True)
     duties = serializers.CharField(required=False, allow_blank=True)
     requirements = serializers.CharField(required=False, allow_blank=True)
+    is_featured = serializers.BooleanField(required=False)
     positions_count = serializers.IntegerField(required=False)
     location = serializers.CharField(required=False, allow_blank=True, max_length=255)
     workplace_mode = serializers.ChoiceField(
@@ -234,6 +235,7 @@ def serialize_vacancy(vacancy: Vacancy, *, include_etag: bool = False, now=None)
         "description": sanitize_rich_text(vacancy.description),
         "duties": sanitize_rich_text(vacancy.duties),
         "requirements": sanitize_rich_text(vacancy.requirements),
+        "is_featured": bool(vacancy.is_featured),
         "positions_count": vacancy.positions_count,
         "location": vacancy.location,
         "workplace_mode": vacancy.workplace_mode,

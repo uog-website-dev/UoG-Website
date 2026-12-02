@@ -72,6 +72,7 @@ interface FormState {
   description: string;
   duties: string;
   requirements: string;
+  is_featured: boolean;
   positions_count: string;
   location: string;
   workplace_mode: VacancyWorkplaceMode;
@@ -143,6 +144,7 @@ function formFromVacancy(v: VacancyRecord): FormState {
     description: v.description,
     duties: v.duties,
     requirements: v.requirements,
+    is_featured: Boolean(v.is_featured),
     positions_count: String(v.positions_count),
     location: v.location,
     workplace_mode: v.workplace_mode ?? "ON_SITE",
@@ -186,6 +188,7 @@ const EMPTY_FORM: FormState = {
   description: "",
   duties: "",
   requirements: "",
+  is_featured: false,
   positions_count: "1",
   location: "",
   workplace_mode: "ON_SITE",
@@ -318,6 +321,7 @@ export function SiteJobVacancyEditor({
       description: form.description,
       duties: form.duties,
       requirements: form.requirements,
+      is_featured: form.is_featured,
       positions_count: Number.isFinite(parsedPositions) ? parsedPositions : -1,
       location: form.location,
       workplace_mode: form.workplace_mode,
@@ -747,6 +751,16 @@ export function SiteJobVacancyEditor({
                 error={Boolean(fieldErrors.positions_count)}
                 helperText={fieldErrors.positions_count ?? "Nonnegative integer."}
                 sx={{ minWidth: 150 }}
+              />
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={form.is_featured}
+                    onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
+                  />
+                }
+                label="Featured on Job widgets"
+                sx={{ alignSelf: { xs: "flex-start", md: "center" } }}
               />
             </Stack>
 

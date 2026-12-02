@@ -50,20 +50,27 @@ def job_notice_search_cache_key(site_id: int) -> str:
     return f"uog:site:{site_id}:job_notice_board:search"
 
 
+def bump_job_notice_widget_cache(site_id: int) -> None:
+    """Bump the Site widget cache generation so Loop Grid job payloads miss after updates."""
+    import time
+
+    cache.set(job_notice_widget_cache_key(site_id), str(time.time_ns()), timeout=None)
+
+
 def invalidate_job_notice_cache(site_id: int, *, include_main: bool = True, using: str = DEFAULT_DB_ALIAS) -> None:
     """Invalidate cached public Job Notice Board settings, widget and search keys (and Main when eligible)."""
     keys = [
         job_notice_public_cache_key(site_id),
-        job_notice_widget_cache_key(site_id),
         job_notice_search_cache_key(site_id),
     ]
+    bump_job_notice_widget_cache(site_id)
     if include_main:
         for main_id in Site.objects.using(using).filter(is_main=True).values_list("pk", flat=True):
             keys.extend([
                 job_notice_public_cache_key(main_id),
-                job_notice_widget_cache_key(main_id),
                 job_notice_search_cache_key(main_id),
             ])
+            bump_job_notice_widget_cache(main_id)
     cache.delete_many(keys)
 
 

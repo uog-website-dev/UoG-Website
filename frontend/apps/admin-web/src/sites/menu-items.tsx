@@ -46,6 +46,8 @@ const EMPTY_TARGETS: MenuTargets = {
   documentsAvailable: true,
   eventsAvailable: true,
   staffAvailable: true,
+  jobsAvailable: true,
+  jobCategories: [],
 };
 
 function siblings(items: MenuItemRecord[], parent: string | null): MenuItemRecord[] {
@@ -117,6 +119,8 @@ function targetText(item: MenuItemRecord, targets: MenuTargets, language="en"): 
   if (item.item_type === "docs") return documentsCopy(language).menuTarget;
   if (item.item_type === "events") return "Site Events & Calendar";
   if (item.item_type === "staff") return "Site Staff Directory";
+  if (item.item_type === "jobs") return "Site Job Notice Board";
+  if (item.item_type === "jobcat") return (targets.jobCategories ?? []).find(row => row.id === item.category)?.label ?? "Unavailable Job category";
   if (item.item_type === "category") return (targets.categories ?? []).find(row => row.id === item.category)?.label ?? "Unavailable category";
   if (item.item_type === "page") {
     const page = targets.pages.find((row) => row.id === item.page);
@@ -133,6 +137,11 @@ function targetError(kind: MenuItemKind, value: string, targets: MenuTargets, la
   if (kind === "docs") return targets.documentsAvailable ? null : documentsCopy(language).unavailable;
   if (kind === "events") return targets.eventsAvailable ? null : "Events are not available for this Site.";
   if (kind === "staff") return targets.staffAvailable ? null : "Staff Directory is not available for this Site.";
+  if (kind === "jobs") return targets.jobsAvailable ? null : "Job Notice Board is not available for this Site.";
+  if (kind === "jobcat") {
+    if (!targets.jobsAvailable) return "Job Notice Board is not available for this Site.";
+    return (targets.jobCategories ?? []).some((row) => row.id === value) ? null : "Choose a Job category from this Site.";
+  }
   if (kind === "custom") {
     return PATH.test(value) ? null : "Use a same-site path such as /about.";
   }
@@ -395,6 +404,9 @@ export function MenuItemTree({
       {showAvailability && !targets.staffAvailable ? (
         <Alert severity="info">Staff Directory is not available for this Site. Staff targets stay blocked.</Alert>
       ) : null}
+      {showAvailability && !targets.jobsAvailable ? (
+        <Alert severity="info">Job Notice Board is not available for this Site. Job Board targets stay blocked.</Alert>
+      ) : null}
       {items.length === 0 ? (
         <Typography variant="body2" color="text.secondary">This menu has no items yet.</Typography>
       ) : renderItems(null, 0)}
@@ -430,7 +442,7 @@ function ItemForm({
   onSubmit: (input: MenuItemInput) => void;
   language?: string;
 }) {
-  const initialKind: MenuItemKind = initial?.item_type === "page" || initial?.item_type === "post" || initial?.item_type === "category" || initial?.item_type === "news" || initial?.item_type === "external" || initial?.item_type === "docs" || initial?.item_type === "events" || initial?.item_type === "staff"
+  const initialKind: MenuItemKind = initial?.item_type === "page" || initial?.item_type === "post" || initial?.item_type === "category" || initial?.item_type === "news" || initial?.item_type === "external" || initial?.item_type === "docs" || initial?.item_type === "events" || initial?.item_type === "staff" || initial?.item_type === "jobs" || initial?.item_type === "jobcat"
     ? initial.item_type
     : "custom";
   const [label, setLabel] = useState(initial?.label ?? "");
@@ -441,7 +453,7 @@ function ItemForm({
   const [category, setCategory] = useState(initial?.category ?? "");
   const [parent, setParent] = useState(initial?.parent ?? "");
   const [warning, setWarning] = useState<string | null>(null);
-  const value = kind === "page" ? page : kind === "post" ? post : kind === "category" ? category : target;
+  const value = kind === "page" ? page : kind === "post" ? post : kind === "category" || kind === "jobcat" ? category : target;
   const problem = targetError(kind, value, targets, language);
   const copy=documentsCopy(language);
   const parents = items.filter((item) => (
@@ -464,7 +476,7 @@ function ItemForm({
       target: kind === "custom" || kind === "external" ? target.trim() : "",
       page: kind === "page" ? page : null,
       post: kind === "post" ? post : null,
-      category: kind === "category" ? category : null,
+      category: kind === "category" || kind === "jobcat" ? category : null,
       parent: initial ? undefined : parent || null,
     });
     if (!initial) setLabel("");
@@ -504,6 +516,8 @@ function ItemForm({
         <option value="docs" disabled={!targets.documentsAvailable}>{copy.menuLabel}</option>
         <option value="events" disabled={!targets.eventsAvailable}>Events & Calendar</option>
         <option value="staff" disabled={!targets.staffAvailable}>Staff Directory</option>
+        <option value="jobs" disabled={!targets.jobsAvailable}>Job Notice Board</option>
+        <option value="jobcat" disabled={!targets.jobsAvailable}>Job category</option>
         <option value="category" disabled={!targets.postsAvailable}>News category</option>
         <option value="external">External URL</option>
       </TextField>
@@ -523,6 +537,12 @@ function ItemForm({
         <option value="">Choose a category</option>
         {(targets.categories ?? []).map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
       </TextField> : null}
+      {kind === "jobcat" ? (
+        <TextField select size="small" label="Job category" value={category} disabled={!enabled || !targets.jobsAvailable} onChange={(event) => setCategory(event.target.value)} slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}>
+          <option value="">Choose a Job category</option>
+          {(targets.jobCategories ?? []).map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
+        </TextField>
+      ) : null}
       {kind === "custom" ? (
         <TextField size="small" label="Path" value={target} disabled={!enabled} onChange={(event) => setTarget(event.target.value)} required />
       ) : null}

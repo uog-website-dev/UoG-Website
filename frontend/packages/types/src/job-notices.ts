@@ -311,6 +311,7 @@ export interface VacancyRecord {
   description: string;
   duties: string;
   requirements: string;
+  is_featured?: boolean;
   positions_count: number;
   location: string;
   workplace_mode: VacancyWorkplaceMode;
@@ -392,6 +393,7 @@ export interface VacancyWriteInput {
   description?: string;
   duties?: string;
   requirements?: string;
+  is_featured?: boolean;
   positions_count?: number;
   location?: string;
   workplace_mode?: VacancyWorkplaceMode;
@@ -447,6 +449,7 @@ export interface PublicVacancyRecord {
   description: string;
   duties: string;
   requirements: string;
+  is_featured?: boolean;
   positions_count: number;
   location: string;
   workplace_mode: VacancyWorkplaceMode;

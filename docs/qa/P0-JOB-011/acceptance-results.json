@@ -1,0 +1,80 @@
+{
+  "story_id": "P0-JOB-011",
+  "title": "Job Board menu destinations and Loop Grid jobs widgets",
+  "status": "PASS",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Admin can add Job Board to header/footer menus.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_navigation_widgets.py::test_jobs_menu_destination_routes_and_hides_when_disabled",
+        "frontend/apps/admin-web/src/sites/menu-items.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC02",
+      "description": "Menu destinations resolve within current Site context.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_navigation_widgets.py::test_jobs_menu_destination_routes_and_hides_when_disabled",
+        "backend/apps/cms/tests/test_job_navigation_widgets.py::test_job_category_destination_resolves_within_site"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC03",
+      "description": "Widget can display latest Open vacancies and featured vacancies.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_navigation_widgets.py::test_loop_grid_jobs_source_filters_featured_status_module_and_idor"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC04",
+      "description": "Widget filters, limit and sort work.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_navigation_widgets.py::test_loop_grid_jobs_source_filters_featured_status_module_and_idor"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC05",
+      "description": "University Main widget aggregates only eligible published vacancies.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_navigation_widgets.py::test_main_jobs_widget_aggregates_only_eligible_published"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC06",
+      "description": "Disabled module hides or safely suppresses widget output.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_navigation_widgets.py::test_loop_grid_jobs_source_filters_featured_status_module_and_idor",
+        "backend/apps/cms/tests/test_job_navigation_widgets.py::test_jobs_menu_destination_routes_and_hides_when_disabled"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC07",
+      "description": "Status/deadline changes invalidate widget cache.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_navigation_widgets.py::test_jobs_widget_cache_invalidates_on_status_change"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC08",
+      "description": "Widget never shows unauthorized or draft notices.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_navigation_widgets.py::test_loop_grid_jobs_source_filters_featured_status_module_and_idor",
+        "backend/apps/cms/tests/test_job_navigation_widgets.py::test_main_jobs_widget_aggregates_only_eligible_published"
+      ],
+      "status": "PASS"
+    }
+  ],
+  "test_suites": {
+    "backend": "pytest apps/cms/tests/test_job_navigation_widgets.py apps/cms/tests/test_staff_navigation_widgets.py apps/cms/tests/test_event_navigation_widgets.py -v",
+    "admin_web": "pnpm --filter @uog/admin-web test -- --run src/sites/menu-items.test.tsx",
+    "ui_types": "pnpm --filter @uog/ui exec tsc --noEmit && pnpm --filter @uog/types exec tsc --noEmit"
+  }
+}

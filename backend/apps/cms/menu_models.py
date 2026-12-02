@@ -178,6 +178,8 @@ class MenuItem(MenuRecord):
         DOCUMENTS = "docs", "Documents & Files"
         EVENTS = "events", "Events & Calendar"
         STAFF = "staff", "Staff Directory"
+        JOBS = "jobs", "Job Notice Board"
+        JOB_CATEGORY = "jobcat", "Job category"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     menu = models.ForeignKey(Menu, on_delete=models.PROTECT, related_name="items")
@@ -204,7 +206,7 @@ class MenuItem(MenuRecord):
                 deferrable=models.Deferrable.IMMEDIATE,
             ),
             models.CheckConstraint(condition=Q(label__gt=""), name="menu_item_label_required"),
-            models.CheckConstraint(condition=Q(item_type__in=["page", "post", "external", "custom", "news", "category", "docs", "events", "staff"]), name="menu_item_type"),
+            models.CheckConstraint(condition=Q(item_type__in=["page", "post", "external", "custom", "news", "category", "docs", "events", "staff", "jobs", "jobcat"]), name="menu_item_type"),
             models.CheckConstraint(condition=Q(sort_order__gte=0), name="menu_item_sort_order"),
             models.CheckConstraint(
                 condition=~Q(target__contains="://") | Q(item_type="external"),
@@ -256,6 +258,28 @@ class MenuItem(MenuRecord):
                 raise ValidationError({"target": "The STAFF_DIRECTORY module is not enabled for this Site."})
             if self.page_id or self.post_id or self.category_id or self.target:
                 raise ValidationError({"target": "Staff destinations use this Site's public Staff Directory."})
+            return
+        if kind == self.ItemType.JOBS:
+            from apps.sites.selectors.modules import module_is_available
+            if not module_is_available(self.site_id, "JOB_NOTICE_BOARD"):
+                raise ValidationError({"target": "The JOB_NOTICE_BOARD module is not enabled for this Site."})
+            if self.page_id or self.post_id or self.category_id or self.target:
+                raise ValidationError({"target": "Job Board destinations use this Site's public Job Notice Board."})
+            return
+        if kind == self.ItemType.JOB_CATEGORY:
+            from apps.sites.selectors.modules import module_is_available
+            from apps.api.models import Category
+            if not module_is_available(self.site_id, "JOB_NOTICE_BOARD"):
+                raise ValidationError({"target": "The JOB_NOTICE_BOARD module is not enabled for this Site."})
+            if self.page_id or self.post_id or self.target:
+                raise ValidationError({"target": "Job category destinations must belong to this Site and cannot contain a URL."})
+            if (
+                not self.category_id
+                or not Category.objects.filter(
+                    pk=self.category_id, site_id=self.site_id, kind=Category.Kind.JOBS
+                ).exists()
+            ):
+                raise ValidationError({"category": "Choose a Job category from this Site."})
             return
         if kind in {self.ItemType.NEWS, self.ItemType.CATEGORY}:
             from apps.sites.selectors.modules import module_is_available

@@ -180,6 +180,10 @@ class Vacancy(models.Model):
     description = models.TextField(blank=True, default="")
     duties = models.TextField(blank=True, default="")
     requirements = models.TextField(blank=True, default="")
+    is_featured = models.BooleanField(
+        default=False,
+        help_text="When true, vacancy may appear in Featured Jobs Loop Grid widgets.",
+    )
     positions_count = models.PositiveIntegerField(default=1)
     location = models.CharField(max_length=255, blank=True, default="")
     workplace_mode = models.CharField(
@@ -339,6 +343,10 @@ class Vacancy(models.Model):
             models.Index(
                 fields=("title_sort_key", "id"),
                 name="cms_vac_title_sort_key",
+            ),
+            models.Index(
+                fields=("site", "status", "is_featured", "published_at"),
+                name="cms_vac_site_featured",
             ),
         ]
 
