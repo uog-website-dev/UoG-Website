@@ -51,7 +51,7 @@ def menu_errors():
     except DomainValidationError as exc:
         fields = getattr(exc, "message_dict", {"non_field_errors": exc.messages})
         reason = "invalid_tree" if "parent" in fields or "tree" in fields else (
-            "invalid_target" if set(fields) & {"page", "post", "target", "item_type"} else (
+            "invalid_target" if set(fields) & {"page", "post", "target", "item_type", "category"} else (
                 "module_disabled" if "module" in fields else "invalid_order" if "order" in fields else "invalid_menu"
             )
         )
@@ -366,6 +366,8 @@ class MenuViewSet(MenuAPIBase):
         "pagesAvailable": serializers.BooleanField(), "postsAvailable": serializers.BooleanField(), "documentsAvailable": serializers.BooleanField(),
         "eventsAvailable": serializers.BooleanField(),
         "staffAvailable": serializers.BooleanField(),
+        "jobsAvailable": serializers.BooleanField(),
+        "jobCategories": serializers.ListField(child=serializers.DictField()),
     }), description="menu.read. Published eligible same-Site destination choices; disabled modules return empty choices.")
     @action(detail=False, methods=["get"])
     def targets(self, request, *args, **kwargs):
@@ -376,19 +378,34 @@ class MenuViewSet(MenuAPIBase):
         from types import SimpleNamespace
         with menu_errors(), hierarchy_write():
             site = self._site()
+            jobs_on = module_is_available(site.pk, "JOB_NOTICE_BOARD")
             result = {
-                "pages": [], "posts": [], "categories": [],
+                "pages": [], "posts": [], "categories": [], "jobCategories": [],
                 "pagesAvailable": module_is_available(site.pk, "PAGES"),
                 "postsAvailable": module_is_available(site.pk, "POSTS"),
                 "documentsAvailable": module_is_available(site.pk, "DOCUMENTS"),
                 "eventsAvailable": module_is_available(site.pk, "EVENTS"),
                 "staffAvailable": module_is_available(site.pk, "STAFF_DIRECTORY"),
+                "jobsAvailable": jobs_on,
             }
             for kind, model, output in (("page",Page,"pages"),("post",Post,"posts"),("category",Category,"categories")):
                 if not result["pagesAvailable" if kind == "page" else "postsAvailable"]: continue
-                for row in model.objects.filter(site=site,status=ContentStatus.PUBLISHED,**({} if kind=="category" else {"draft_of__isnull":True})).order_by("name" if kind=="category" else "title","pk"):
+                category_filter = {"kind": Category.Kind.POSTS} if kind == "category" else {}
+                for row in model.objects.filter(site=site,status=ContentStatus.PUBLISHED,**({} if kind=="category" else {"draft_of__isnull":True}),**category_filter).order_by("name" if kind=="category" else "title","pk"):
                     item = SimpleNamespace(item_type=kind,site_id=site.pk,page_id=row.pk if kind=="page" else None,post_id=row.pk if kind=="post" else None,category_id=row.pk if kind=="category" else None)
                     if resolve_destination(item): result[output].append({"id":str(row.pk),"label":row.name if kind=="category" else row.title})
+            if jobs_on:
+                for row in Category.objects.filter(site=site, kind=Category.Kind.JOBS, is_active=True).order_by("position", "name", "pk"):
+                    item = SimpleNamespace(
+                        item_type="jobcat",
+                        site_id=site.pk,
+                        page_id=None,
+                        post_id=None,
+                        category_id=row.pk,
+                        target="",
+                    )
+                    if resolve_destination(item):
+                        result["jobCategories"].append({"id": str(row.pk), "label": row.name})
             return Response(result)
 
     @extend_schema(parameters=[ListQuery], responses=MenuOutput(many=True), description="menu.read; includes active and inactive menus. Ordered by name then UUID; search matches name or code. Page size 20, maximum 100.")

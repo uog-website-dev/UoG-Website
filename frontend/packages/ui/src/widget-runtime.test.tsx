@@ -88,6 +88,19 @@ describe("Configured widget runtime",()=>{
     expect((await screen.findByRole("link",{name:"Open day"})).getAttribute("href")).toBe("/events/open-day");
     expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("source=events");
   });
+  it("renders Job Notice cards from the approved Loop Grid jobs source",async()=>{
+    fetchMock.mockResolvedValueOnce(response(11,[{
+      id:"job-1",site:11,title:"Research Fellow",slug:"research-fellow",summary:"Open role",
+      organization_name:"School of Computing",closes_at:"2030-06-01T08:00:00Z",
+      href:"/jobs/research-fellow",is_featured:true,is_accepting_applications:true,
+      cta:{type:"HOW_TO_APPLY",label:"How to Apply",external_url:null},
+    }]));
+    render(<VisualLayoutView siteId={11} pageTitle="Home" layout={layout([{id:"jobs",type:"loop_grid",props:{source:"jobs",limit:3,presentation:"list",featured:true}}])}/>);
+    expect((await screen.findByRole("link",{name:"Research Fellow"})).getAttribute("href")).toBe("/jobs/research-fellow");
+    const requested=String(fetchMock.mock.calls.at(-1)![0]);
+    expect(requested).toContain("source=jobs");
+    expect(requested).toContain("featured=true");
+  });
   it("shows an explicit empty state when this Site has no published news",async()=>{
     fetchMock.mockResolvedValue(response(11,[]));
     render(<VisualLayoutView siteId={11} pageTitle="Home" layout={layout([{id:"news",type:"loop_grid",props:{source:"posts",limit:3}}])}/>);

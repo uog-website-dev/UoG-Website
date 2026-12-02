@@ -27,6 +27,9 @@ const TARGETS: MenuTargets = {
   postsAvailable: true,
   documentsAvailable: true,
   eventsAvailable: true,
+  staffAvailable: true,
+  jobsAvailable: true,
+  jobCategories: [{ id: "job-cat-1", label: "Academic" }],
 };
 
 function state(): MenuLocationState {
@@ -134,6 +137,36 @@ describe("MenuItemTree", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Add link" }));
     expect(createMenuLink).not.toHaveBeenCalled();
     expect(within(form).getByText(/Choose a Page from this Site/)).toBeTruthy();
+  });
+
+  it("creates Job Notice Board and Job category destinations when the module is available", async () => {
+    renderTree();
+    const form = await screen.findByRole("form", { name: "Add to Header" });
+    expect(within(form).getByRole("option", { name: "Job Notice Board" })).toHaveProperty("disabled", false);
+    fireEvent.change(within(form).getByLabelText(/Item label/), { target: { value: "Careers" } });
+    fireEvent.change(within(form).getByLabelText("Item target"), { target: { value: "jobs" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Add link" }));
+    await waitFor(() =>
+      expect(createMenuLink).toHaveBeenCalledWith(
+        11,
+        "menu-1",
+        '"menu-1-v3"',
+        expect.objectContaining({ item_type: "jobs", target: "", category: null }),
+      ),
+    );
+
+    fireEvent.change(within(form).getByLabelText(/Item label/), { target: { value: "Academic jobs" } });
+    fireEvent.change(within(form).getByLabelText("Item target"), { target: { value: "jobcat" } });
+    fireEvent.change(within(form).getByLabelText(/Job category/), { target: { value: "job-cat-1" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Add link" }));
+    await waitFor(() =>
+      expect(createMenuLink).toHaveBeenCalledWith(
+        11,
+        "menu-1",
+        '"menu-1-v3"',
+        expect.objectContaining({ item_type: "jobcat", category: "job-cat-1", target: "" }),
+      ),
+    );
   });
 
   it("saves a Page target and removes a leaf", async () => {

@@ -7623,7 +7623,8 @@
                                   "pages",
                                   "events",
                                   "staff",
-                                  "leadership"
+                                  "leadership",
+                                  "jobs"
                                 ]
                               },
                               "limit": {
@@ -7682,7 +7683,19 @@
                                   "NAME_ASC",
                                   "NAME_DESC",
                                   "TITLE_ASC",
-                                  "DEPARTMENT_ASC"
+                                  "DEPARTMENT_ASC",
+                                  "CLOSING_SOONEST",
+                                  "PUBLISHED_DESC"
+                                ]
+                              },
+                              "featured": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "enum": [
+                                  "OPEN",
+                                  "UPCOMING",
+                                  "ALL"
                                 ]
                               },
                               "profile_ids": {
@@ -7902,7 +7915,8 @@
                                   "pages",
                                   "events",
                                   "staff",
-                                  "leadership"
+                                  "leadership",
+                                  "jobs"
                                 ]
                               },
                               "limit": {
@@ -7961,7 +7975,19 @@
                                   "NAME_ASC",
                                   "NAME_DESC",
                                   "TITLE_ASC",
-                                  "DEPARTMENT_ASC"
+                                  "DEPARTMENT_ASC",
+                                  "CLOSING_SOONEST",
+                                  "PUBLISHED_DESC"
+                                ]
+                              },
+                              "featured": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "enum": [
+                                  "OPEN",
+                                  "UPCOMING",
+                                  "ALL"
                                 ]
                               },
                               "profile_ids": {
@@ -8181,7 +8207,8 @@
                                   "pages",
                                   "events",
                                   "staff",
-                                  "leadership"
+                                  "leadership",
+                                  "jobs"
                                 ]
                               },
                               "limit": {
@@ -8240,7 +8267,19 @@
                                   "NAME_ASC",
                                   "NAME_DESC",
                                   "TITLE_ASC",
-                                  "DEPARTMENT_ASC"
+                                  "DEPARTMENT_ASC",
+                                  "CLOSING_SOONEST",
+                                  "PUBLISHED_DESC"
+                                ]
+                              },
+                              "featured": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "enum": [
+                                  "OPEN",
+                                  "UPCOMING",
+                                  "ALL"
                                 ]
                               },
                               "profile_ids": {
@@ -11279,7 +11318,8 @@
                                   "pages",
                                   "events",
                                   "staff",
-                                  "leadership"
+                                  "leadership",
+                                  "jobs"
                                 ]
                               },
                               "limit": {
@@ -11338,7 +11378,19 @@
                                   "NAME_ASC",
                                   "NAME_DESC",
                                   "TITLE_ASC",
-                                  "DEPARTMENT_ASC"
+                                  "DEPARTMENT_ASC",
+                                  "CLOSING_SOONEST",
+                                  "PUBLISHED_DESC"
+                                ]
+                              },
+                              "featured": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "enum": [
+                                  "OPEN",
+                                  "UPCOMING",
+                                  "ALL"
                                 ]
                               },
                               "profile_ids": {
@@ -11558,7 +11610,8 @@
                                   "pages",
                                   "events",
                                   "staff",
-                                  "leadership"
+                                  "leadership",
+                                  "jobs"
                                 ]
                               },
                               "limit": {
@@ -11617,7 +11670,19 @@
                                   "NAME_ASC",
                                   "NAME_DESC",
                                   "TITLE_ASC",
-                                  "DEPARTMENT_ASC"
+                                  "DEPARTMENT_ASC",
+                                  "CLOSING_SOONEST",
+                                  "PUBLISHED_DESC"
+                                ]
+                              },
+                              "featured": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "enum": [
+                                  "OPEN",
+                                  "UPCOMING",
+                                  "ALL"
                                 ]
                               },
                               "profile_ids": {

@@ -29,7 +29,7 @@ export interface MenuRecord {
   is_global: boolean;
 }
 
-export type MenuItemKind = "page" | "post" | "external" | "custom" | "news" | "category" | "docs" | "events" | "staff";
+export type MenuItemKind = "page" | "post" | "external" | "custom" | "news" | "category" | "docs" | "events" | "staff" | "jobs" | "jobcat";
 
 export interface MenuItemRecord {
   id: string;
@@ -69,6 +69,8 @@ export interface MenuTargets {
   documentsAvailable: boolean;
   eventsAvailable?: boolean;
   staffAvailable?: boolean;
+  jobsAvailable?: boolean;
+  jobCategories?: MenuTargetOption[];
 }
 
 export interface MenuLocationState {
@@ -195,8 +197,8 @@ function itemBody(input: MenuItemInput): Record<string, unknown> {
     item_type: kind,
     page: kind === "page" ? input.page ?? null : null,
     post: kind === "post" ? input.post ?? null : null,
-    category: kind === "category" ? input.category ?? null : null,
-    target: ["page", "post", "category", "news", "docs", "events", "staff"].includes(kind) ? "" : input.target ?? "",
+    category: kind === "category" || kind === "jobcat" ? input.category ?? null : null,
+    target: ["page", "post", "category", "news", "docs", "events", "staff", "jobs", "jobcat"].includes(kind) ? "" : input.target ?? "",
   };
   if (input.parent) body.parent = input.parent;
   return body;

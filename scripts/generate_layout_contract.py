@@ -50,7 +50,7 @@ PROFILES = {
 PROFILES.update({
  "rich_text": obj({"html":LONG}),
  "hero": obj({"asset_id":ASSET,"alt":{"type":"string","maxLength":255},"title":TEXT,"text":LONG},["asset_id","alt","title"]),
- "source": obj({"source":{"enum":["posts","pages","events","staff","leadership"]},"limit":{"type":"integer","minimum":1,"maximum":20},"category":ID},["source","limit"]),
+ "source": obj({"source":{"enum":["posts","pages","events","staff","leadership","jobs"]},"limit":{"type":"integer","minimum":1,"maximum":20},"category":ID,"featured":{"type":"boolean"},"status":{"enum":["OPEN","UPCOMING","ALL"]},"sort":{"enum":["NAME_ASC","NAME_DESC","TITLE_ASC","DEPARTMENT_ASC","CLOSING_SOONEST","PUBLISHED_DESC"]}},["source","limit"]),
  "identity": obj({}),
  "menu": obj({"menu_code":ID}),
  "form": obj({"form_code":ID,"submit_label":TEXT}),
