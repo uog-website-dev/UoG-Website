@@ -1,0 +1,81 @@
+{
+  "story_id": "P0-JOB-013",
+  "title": "Job Notice Board authorization, audit, and security regression",
+  "status": "PASS",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Non-admin users cannot create/edit/publish vacancies.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_security_matrix.py::test_non_admin_roles_cannot_create_edit_publish_or_export"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC02",
+      "description": "Site A Admin cannot alter Site B vacancy, notice, category or document reference.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_security_matrix.py::test_cross_site_idor_bola_and_identical_bulk_auth",
+        "backend/tests/test_job_documents_api.py::test_ac04_site_admin_cannot_attach_other_sites_restricted_or_unauthorized_file"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC03",
+      "description": "Direct-ID and bulk APIs enforce identical authorization.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_security_matrix.py::test_cross_site_idor_bola_and_identical_bulk_auth"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC04",
+      "description": "Public APIs expose only eligible published records and public attachments.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_security_matrix.py::test_public_surfaces_hide_drafts_and_private_fields",
+        "backend/tests/test_job_documents_api.py::test_ac03_restricted_or_draft_documents_cannot_be_retrieved_by_guessing_urls"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC05",
+      "description": "Unsafe URLs and rich-text payloads are rejected/sanitized.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_security_matrix.py::test_xss_and_unsafe_external_urls_are_rejected_or_sanitized"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC06",
+      "description": "Sensitive changes and exports produce audit records.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_security_matrix.py::test_sensitive_changes_and_exports_are_audited",
+        "backend/tests/test_job_documents_api.py::test_ac01_admin_attach_update_reorder_and_detach_documents"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC07",
+      "description": "No applicant personal data is stored by the module.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_security_matrix.py::test_no_applicant_personal_data_surface_and_module_disablement",
+        "backend/tests/test_job_applications_and_deadlines_api.py::test_no_applicant_cv_or_application_submission_endpoints_exist"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC08",
+      "description": "Security regression suite passes with no critical/high findings.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_security_matrix.py",
+        "docs/api/job-security-privacy.md"
+      ],
+      "status": "PASS"
+    }
+  ],
+  "test_suites": {
+    "security_matrix": "pytest apps/cms/tests/test_job_security_matrix.py -v",
+    "job_regression": "pytest tests/test_job_vacancies_api.py tests/test_job_lifecycle_api.py tests/test_job_documents_api.py tests/test_job_follow_up_notices_api.py tests/test_job_vacancy_overview_api.py apps/cms/tests/test_job_security_matrix.py -v",
+    "threat_model": "docs/api/job-security-privacy.md"
+  }
+}

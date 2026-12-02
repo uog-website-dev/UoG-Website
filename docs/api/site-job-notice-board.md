@@ -61,6 +61,12 @@ Per-Site activation, typed configuration, Organization subtree resolution, read-
   - **Settings**: `/sites/{id}/admin/job-notices/settings`
 - Public routes: `/jobs` (`frontend/apps/public-web/src/app/jobs/page.tsx`) and `/jobs/[slug]` (`frontend/apps/public-web/src/app/jobs/[slug]/page.tsx`).
 
+### Authorization, audit & privacy (`P0-JOB-013`)
+
+- Site Administrator (`sites.update`) + `JOB_NOTICE_BOARD` on all admin APIs; nested/bulk/export use the same ownership checks.
+- Dedicated document association audit actions, public `JobNoticePublicThrottle`, and no applicant/CV storage.
+- See [job-security-privacy.md](./job-security-privacy.md) and `docs/qa/P0-JOB-013/`.
+
 ### Vacancy Overview & CSV Export (`P0-JOB-012`)
 
 - **Admin APIs** (owning-Site only; University Main does **not** aggregate college vacancies here):

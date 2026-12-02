@@ -5,8 +5,11 @@ It never exposes application submission, CV upload, or applicant record endpoint
 """
 from __future__ import annotations
 
+import hashlib
+import ipaddress
 import math
 import re
+import time
 from datetime import datetime
 from uuid import UUID
 
@@ -18,6 +21,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.api.models import Category
@@ -56,6 +60,27 @@ from apps.sites.jobs import (
 )
 from apps.sites.models.job_notice_settings import JobNoticeArchiveVisibility, JobNoticeSort
 from apps.sites.selectors.modules import module_is_available
+
+
+class JobNoticePublicThrottle(SimpleRateThrottle):
+    """Bound anonymous Job Notice Board reads per Host Site and visitor IP."""
+
+    scope = "job_notice_public"
+    rate = "120/min"
+
+    def get_cache_key(self, request, view):
+        site = getattr(request, "site", None)
+        peer = request.META.get("REMOTE_ADDR", "")
+        try:
+            from apps.cms.api.widget_runtime import nginx_addresses
+
+            forwarded = request.META.get("HTTP_X_REAL_IP", peer)
+            address = forwarded if peer in nginx_addresses(int(time.monotonic() // 60)) else peer
+            address = str(ipaddress.ip_address(address))
+        except (ValueError, OSError):
+            address = peer
+        visitor = hashlib.sha256(address.encode()).hexdigest()
+        return f"cms:job-notice-public:{site.pk if site else 'none'}:{visitor}"
 
 
 class PublicJobNoticeBoardResponse(serializers.Serializer):
@@ -429,6 +454,7 @@ def serialize_public_vacancy(
 class PublicSiteJobNoticeCategories(APIView):
     authentication_classes = []
     permission_classes = []
+    throttle_classes = [JobNoticePublicThrottle]
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
@@ -451,6 +477,7 @@ class PublicSiteJobNoticeCategories(APIView):
 class PublicSiteJobNotices(APIView):
     authentication_classes = []
     permission_classes = []
+    throttle_classes = [JobNoticePublicThrottle]
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
@@ -638,6 +665,7 @@ class PublicSiteJobNotices(APIView):
 class PublicSiteJobNoticeDetail(APIView):
     authentication_classes = []
     permission_classes = []
+    throttle_classes = [JobNoticePublicThrottle]
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
