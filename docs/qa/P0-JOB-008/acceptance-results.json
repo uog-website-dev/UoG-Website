@@ -1,0 +1,97 @@
+{
+  "story_id": "P0-JOB-008",
+  "title": "Public Vacancy Listing, Search, Filters and Site-Scoped Aggregation",
+  "status": "PASS",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "College Site lists only eligible vacancies owned by its Organization subtree.",
+      "verification": [
+        "backend/tests/test_job_public_listing_and_search_api.py::test_ac01_ac05_college_site_lists_only_own_organization_subtree_and_blocks_param_bypass"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC02",
+      "description": "University Main aggregates eligible vacancies without duplicates.",
+      "verification": [
+        "backend/tests/test_job_public_listing_and_search_api.py::test_ac02_university_main_aggregates_eligible_sites_without_duplicates"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC03",
+      "description": "Search by title/reference/keyword returns correct published results.",
+      "verification": [
+        "backend/tests/test_job_public_listing_and_search_api.py::test_ac03_ac04_search_and_combined_filters_category_employment_status_organization",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC04",
+      "description": "Category, employment type, status and Organization filters combine correctly.",
+      "verification": [
+        "backend/tests/test_job_public_listing_and_search_api.py::test_ac03_ac04_search_and_combined_filters_category_employment_status_organization",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC05",
+      "description": "Users cannot bypass Site scope through query parameters.",
+      "verification": [
+        "backend/tests/test_job_public_listing_and_search_api.py::test_ac01_ac05_college_site_lists_only_own_organization_subtree_and_blocks_param_bypass",
+        "backend/tests/test_job_public_listing_and_search_api.py::test_ac02_university_main_aggregates_eligible_sites_without_duplicates"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC06",
+      "description": "Deadlines and statuses use the configured timezone.",
+      "verification": [
+        "backend/tests/test_job_public_listing_and_search_api.py::test_ac06_deadlines_and_statuses_use_configured_timezone",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC07",
+      "description": "Pagination and sort are stable across identical requests.",
+      "verification": [
+        "backend/tests/test_job_public_listing_and_search_api.py::test_ac07_pagination_and_sort_are_stable_across_identical_requests",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC08",
+      "description": "Draft/archived vacancies never appear in active results.",
+      "verification": [
+        "backend/tests/test_job_public_listing_and_search_api.py::test_ac08_draft_scheduled_archived_vacancies_and_private_notices_never_leak"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC09",
+      "description": "Cards work on mobile and with keyboard navigation.",
+      "verification": [
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC10",
+      "description": "Empty and no-match states are understandable.",
+      "verification": [
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    }
+  ],
+  "test_suites": {
+    "backend": "python manage.py check && pytest --reuse-db tests/test_job_public_listing_and_search_api.py tests/test_job_follow_up_notices_api.py tests/test_job_documents_api.py tests/test_job_lifecycle_api.py tests/test_job_applications_and_deadlines_api.py tests/test_job_categories_and_attributes_api.py tests/test_job_vacancies_api.py tests/test_site_job_notice_settings_api.py -v (51 passed)",
+    "public_web": "pnpm --filter @uog/public-web test -- --run src/public-jobs.test.tsx && pnpm --filter @uog/public-web exec tsc --noEmit && pnpm --filter @uog/types exec tsc --noEmit (12 passed; 0 TS errors)",
+    "admin_web": "pnpm --filter @uog/admin-web test -- --run src/sites/site-job-vacancies.test.tsx src/sites/site-job-vacancy-categories.test.tsx src/sites/site-job-notices-nav.test.tsx (11 passed; 0 job/vacancy TS errors)"
+  }
+}

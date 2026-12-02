@@ -307,6 +307,16 @@ class Vacancy(models.Model):
         indexes = [
             models.Index(fields=("site", "status", "closes_at"), name="cms_vac_site_status_close"),
             models.Index(fields=("site", "organization", "status"), name="cms_vac_site_org_status"),
+            models.Index(fields=("site", "status", "published_at"), name="cms_vac_site_stat_pub"),
+            models.Index(fields=("site", "status", "employment_type"), name="cms_vac_site_stat_emp"),
+            models.Index(
+                fields=("site", "status", "opens_at", "closes_at"),
+                name="cms_vac_site_stat_win",
+            ),
+            models.Index(
+                fields=("organization", "status", "closes_at"),
+                name="cms_vac_org_stat_close",
+            ),
         ]
 
     @classmethod

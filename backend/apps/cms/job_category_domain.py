@@ -331,11 +331,19 @@ def seed_recommended_vacancy_categories(site: Site, *, actor, request=None) -> l
     return list_vacancy_categories(site, actor=actor, include_inactive=True, request=request)
 
 
-def public_applicable_vacancy_categories(site: Site) -> list[dict]:
-    """Return ONLY active, Site-applicable categories that have published non-archived vacancies (AC07)."""
-    published_ids = list(
-        public_vacancies_for_site(site).values_list("pk", flat=True)
-    )
+def public_applicable_vacancy_categories(
+    site: Site,
+    *,
+    view: str = "active",
+    now=None,
+) -> list[dict]:
+    """Return ONLY active, Site-applicable categories that have eligible visible vacancies.
+
+    When University Main aggregates multiple Sites, categories sharing a slug are merged
+    with deduplicated vacancy counts so visitors see one clean filter chip per slug.
+    """
+    visible_qs = public_vacancies_for_site(site, view=view, now=now)
+    published_ids = list(visible_qs.values_list("pk", flat=True))
     if not published_ids:
         return []
     categories = (
@@ -343,28 +351,61 @@ def public_applicable_vacancy_categories(site: Site) -> list[dict]:
             kind=Category.Kind.JOBS,
             is_active=True,
             vacancies__pk__in=published_ids,
-            vacancies__status=VacancyStatus.PUBLISHED,
         )
         .annotate(
             vacancy_count=Count(
                 "vacancies",
-                filter=Q(vacancies__pk__in=published_ids, vacancies__status=VacancyStatus.PUBLISHED),
+                filter=Q(vacancies__pk__in=published_ids),
                 distinct=True,
             )
         )
         .filter(vacancy_count__gt=0)
         .order_by("position", "name", "id")
     )
-    return [
-        {
-            "id": str(cat.pk),
-            "site": cat.site_id,
-            "code": cat.code,
-            "name": cat.name,
-            "slug": cat.slug,
-            "description": cat.description,
-            "position": cat.position,
-            "vacancy_count": int(cat.vacancy_count),
-        }
-        for cat in categories
-    ]
+    if not getattr(site, "is_main", False):
+        return [
+            {
+                "id": str(cat.pk),
+                "site": cat.site_id,
+                "code": cat.code,
+                "name": cat.name,
+                "slug": cat.slug,
+                "description": cat.description,
+                "position": cat.position,
+                "vacancy_count": int(cat.vacancy_count),
+            }
+            for cat in categories
+        ]
+
+    # Deduplicate aggregated categories by slug on University Main using distinct vacancy IDs.
+    pairs = (
+        Vacancy.categories.through.objects.filter(
+            vacancy_id__in=published_ids,
+            category__kind=Category.Kind.JOBS,
+            category__is_active=True,
+        )
+        .values_list("category__slug", "vacancy_id")
+    )
+    vacancy_ids_by_slug: dict[str, set] = {}
+    for slug, vac_id in pairs:
+        vacancy_ids_by_slug.setdefault(slug, set()).add(vac_id)
+
+    merged: list[dict] = []
+    seen_slugs: set[str] = set()
+    for cat in categories:
+        if cat.slug in seen_slugs:
+            continue
+        seen_slugs.add(cat.slug)
+        merged.append(
+            {
+                "id": str(cat.pk),
+                "site": cat.site_id,
+                "code": cat.code,
+                "name": cat.name,
+                "slug": cat.slug,
+                "description": cat.description,
+                "position": cat.position,
+                "vacancy_count": len(vacancy_ids_by_slug.get(cat.slug, ())),
+            }
+        )
+    return merged

@@ -186,6 +186,21 @@ All endpoints require `sites.update` on `{site_pk}` and an enabled `JOB_NOTICE_B
   - `GET /api/v1/site-context/jobs/{slug}/` and `GET /api/v1/site-context/jobs/{slug}/notices/` return ONLY `PUBLISHED` notices in configured `(display_order, published_at)` order with `Cache-Control: private, no-store`, `Vary: Host`.
   - `GET /api/v1/site-context/jobs/{slug}/notices/{notice_id}/documents/{attachment_id}/file/[?inline=1]` re-evaluates live vacancy publication, notice publication (`404` for draft/withdrawn), Document Library visibility (`404` for restricted/draft, `401` for login-required), and READY media status.
 
+### Public Listing, Search, Filters, Aggregation & Pagination (`P0-JOB-008`)
+
+- **Database Indexes (`cms.0074_vacancy_public_search_indexes`)**: Composite indexes on `Vacancy` covering `(site, status, published_at)`, `(site, status, employment_type)`, `(site, status, opens_at, closes_at)`, and `(organization, status, closes_at)` for fast server-side filtering, sorting, and pagination.
+- **Query-Layer Tenancy & Deduplication**:
+  - College/unit Sites strictly evaluate `Q(site_id=site.pk, organization_id__in=subtree(site))`. Client query parameters (`site`, `site_id`, `include_drafts`, out-of-scope `organization`, `status=DRAFT`, `status=ARCHIVED`) can never bypass Host-resolved Site tenancy.
+  - University Main (`is_main=True`) aggregates its own Organization subtree plus each eligible child Site (`JOB_NOTICE_BOARD` enabled and `public_aggregation_eligible=True`) scoped to that child Site's subtree. `Exists` subqueries and UUID deduplication prevent duplicate vacancy rows and merge duplicate category slugs across aggregated Sites.
+- **Server-Side Search, Combined Filters, Sort & Pagination (`GET /api/v1/site-context/jobs/`)**:
+  - Query parameters: `search` (or `q`), `status` (`ALL`, `OPEN`, `UPCOMING`, `CLOSED`), `view` (`active`, `archive`), `category` (UUID or slug), `organization` (ID or code, intersected with allowed Site scope), `employment_type`, `workplace_mode`, `sort` (`CLOSING_SOONEST`, `PUBLISHED_DESC`, `TITLE_ASC`, `DEPARTMENT_ASC`), `page`, `page_size`.
+  - Deterministic sorting uses UUID `id` as final tie-breaker across all sort modes.
+  - Response includes `count`, `next`, `previous`, `page`, `page_size`, `total_pages`, `results`, `categories`, `organizations`, `status_counts` (`all`, `open`, `upcoming`, `closed`), `archive_count`, `sort`, `status`, `timezone`, `settings`, `scope_mode`, and `view`.
+- **Responsive Public UI (`PublicJobNoticeBoardPage`)**:
+  - URL-synchronized search, Open/Upcoming/Closed status tabs (respecting `SHOW_CLOSED` / `ARCHIVE_TAB` / `HIDE_CLOSED`), Organization/Category/Employment Type/Workplace filters, Sort, and accessible pagination.
+  - Responsive semantic `<article>` cards with keyboard-focusable heading links, timezone-formatted deadlines, and distinct accessible Loading, Empty, and No-Match (with Reset) states.
+
+
 
 
 

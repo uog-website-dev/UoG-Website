@@ -421,6 +421,8 @@ export interface VacancyWriteInput {
 export interface PublicVacancyRecord {
   id: string;
   site_code: string | null;
+  site_name?: string | null;
+  organization_id?: number | null;
   organization_name: string | null;
   categories: VacancyCategorySummary[];
   reference_number: string;
@@ -471,6 +473,50 @@ export interface PublicVacancyRecord {
   status?: VacancyStatus;
   published_at: string | null;
 }
+
+export type PublicVacancyStatusFilter = "" | "OPEN" | "UPCOMING" | "CLOSED";
+
+export interface PublicVacancyStatusCounts {
+  all: number;
+  open: number;
+  upcoming: number;
+  closed: number;
+}
+
+export interface PublicVacancyOrganizationFilter {
+  id: number;
+  code: string;
+  name: string;
+  unit_type: string;
+  vacancy_count: number;
+}
+
+export interface PublicJobNoticeBoardResponse {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  page?: number;
+  page_size?: number;
+  total_pages?: number;
+  results: PublicVacancyRecord[];
+  categories?: VacancyCategorySummary[];
+  organizations?: PublicVacancyOrganizationFilter[];
+  status_counts?: PublicVacancyStatusCounts;
+  archive_count?: number;
+  sort?: JobNoticeSort;
+  status?: PublicVacancyStatusFilter;
+  timezone?: string;
+  settings?: SiteJobNoticeSettings;
+  scope_mode?: string;
+  view?: "active" | "archive" | string;
+}
+
+export const VACANCY_SORT_OPTIONS: readonly { value: JobNoticeSort; label: string }[] = [
+  { value: "CLOSING_SOONEST", label: "Closing soonest" },
+  { value: "PUBLISHED_DESC", label: "Newest published" },
+  { value: "TITLE_ASC", label: "Title (A–Z)" },
+  { value: "DEPARTMENT_ASC", label: "Organization (A–Z)" },
+];
 
 export interface SiteJobNoticeSettings {
   page_size: number;

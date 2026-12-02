@@ -1,14 +1,16 @@
-"""Host-resolved public Job Notice Board routes enforcing module activation, scope, categories, lifecycle boundaries, and safe external links.
+"""Host-resolved public Job Notice Board routes enforcing module activation, scope, categories, search, filters, sorting, pagination, lifecycle boundaries, and safe external links.
 
 This module publishes read-only vacancy notices and optional external apply links.
 It never exposes application submission, CV upload, or applicant record endpoints.
 """
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from uuid import UUID
 
-from django.db.models import F, Q
+from django.db.models import Count, Exists, F, OuterRef, Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
@@ -18,24 +20,35 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.api.models import Category
+from apps.authorization.access import organization_ids_in_scope
 from apps.cms.blocks import sanitize_rich_text
 from apps.cms.job_category_domain import public_applicable_vacancy_categories
 from apps.cms.job_document_domain import serialize_public_vacancy_documents
 from apps.cms.job_notice_domain import serialize_public_vacancy_notices
-from apps.cms.job_vacancy_access import public_vacancies_for_site, public_vacancy_by_slug
+from apps.cms.job_vacancy_access import (
+    _closed_or_cancelled_published_q,
+    _open_q,
+    _upcoming_q,
+    filter_public_vacancies_by_status,
+    public_allowed_organization_ids,
+    public_vacancies_for_site,
+    public_vacancy_by_slug,
+)
 from apps.cms.job_vacancy_domain import evaluate_vacancy_application
 from apps.cms.job_vacancy_models import (
     Vacancy,
     VacancyEmploymentType,
     VacancySalaryDisclosure,
+    VacancyStatus,
     VacancyWorkplaceMode,
 )
+from apps.organizations.models import OrganizationUnit
 from apps.sites.jobs import (
     JOB_NOTICE_BOARD_MODULE_CODE,
     public_job_notice_settings_payload,
     resolve_job_notice_organization_scope,
 )
-from apps.sites.models.job_notice_settings import JobNoticeSort
+from apps.sites.models.job_notice_settings import JobNoticeArchiveVisibility, JobNoticeSort
 from apps.sites.selectors.modules import module_is_available
 
 
@@ -43,8 +56,17 @@ class PublicJobNoticeBoardResponse(serializers.Serializer):
     count = serializers.IntegerField()
     next = serializers.URLField(allow_null=True)
     previous = serializers.URLField(allow_null=True)
+    page = serializers.IntegerField()
+    page_size = serializers.IntegerField()
+    total_pages = serializers.IntegerField()
     results = serializers.ListField(child=serializers.DictField())
     categories = serializers.ListField(child=serializers.DictField())
+    organizations = serializers.ListField(child=serializers.DictField())
+    status_counts = serializers.DictField()
+    archive_count = serializers.IntegerField()
+    sort = serializers.CharField()
+    status = serializers.CharField()
+    timezone = serializers.CharField()
     settings = serializers.DictField()
     scope_mode = serializers.CharField()
     view = serializers.CharField()
@@ -53,6 +75,8 @@ class PublicJobNoticeBoardResponse(serializers.Serializer):
 class PublicVacancyDetailResponse(serializers.Serializer):
     id = serializers.UUIDField()
     site_code = serializers.CharField(allow_null=True)
+    site_name = serializers.CharField(allow_null=True)
+    organization_id = serializers.IntegerField(allow_null=True)
     organization_name = serializers.CharField(allow_null=True)
     categories = serializers.ListField(child=serializers.DictField())
     reference_number = serializers.CharField()
@@ -105,25 +129,115 @@ class PublicVacancyDetailResponse(serializers.Serializer):
 
 
 def filter_public_vacancies_by_category(qs, category_identifier: str):
-    """Filter a Site-scoped public vacancy queryset by category UUID or slug (active JOBS only)."""
+    """Filter a Site-scoped public vacancy queryset by category UUID or slug without M2M row duplication."""
     ident = (category_identifier or "").strip()
     if not ident:
         return qs
     try:
         uid = UUID(ident)
-        return qs.filter(
-            categories__pk=uid,
-            categories__kind=Category.Kind.JOBS,
-            categories__is_active=True,
-            categories__site_id=F("site_id"),
-        ).distinct()
+        subq = Category.objects.filter(
+            vacancies=OuterRef("pk"),
+            pk=uid,
+            kind=Category.Kind.JOBS,
+            is_active=True,
+            site_id=OuterRef("site_id"),
+        )
     except ValueError:
-        return qs.filter(
-            categories__slug=ident.lower(),
-            categories__kind=Category.Kind.JOBS,
-            categories__is_active=True,
-            categories__site_id=F("site_id"),
-        ).distinct()
+        subq = Category.objects.filter(
+            vacancies=OuterRef("pk"),
+            slug=ident.lower(),
+            kind=Category.Kind.JOBS,
+            is_active=True,
+            site_id=OuterRef("site_id"),
+        )
+    return qs.filter(Exists(subq))
+
+
+def filter_public_vacancies_by_organization(qs, site, organization_identifier: str):
+    """Filter strictly within the resolved Site's allowed Organization subtree (never bypasses Site scope)."""
+    ident = (organization_identifier or "").strip()
+    if not ident:
+        return qs
+    allowed_org_ids = public_allowed_organization_ids(site)
+    if not allowed_org_ids:
+        return qs.none()
+
+    requested_org = None
+    if ident.isdigit():
+        requested_org = OrganizationUnit.objects.filter(pk=int(ident)).only("id").first()
+    else:
+        requested_org = OrganizationUnit.objects.filter(code__iexact=ident).only("id").first()
+    if requested_org is None:
+        return qs.none()
+
+    # Selecting a parent org filters to its subtree intersected with this Site's allowed scope.
+    requested_subtree = set(organization_ids_in_scope(requested_org.pk))
+    effective_ids = allowed_org_ids & requested_subtree
+    if not effective_ids:
+        return qs.none()
+    return qs.filter(organization_id__in=effective_ids)
+
+
+def filter_public_vacancies_by_search(qs, raw_search: str):
+    """Search published public fields by title, reference number, or keyword without leaking private data."""
+    term = (raw_search or "").strip()
+    if not term:
+        return qs
+    cat_match = Category.objects.filter(
+        vacancies=OuterRef("pk"),
+        kind=Category.Kind.JOBS,
+        is_active=True,
+        site_id=OuterRef("site_id"),
+        name__icontains=term,
+    )
+    return qs.filter(
+        Q(reference_number__icontains=term)
+        | Q(title__icontains=term)
+        | Q(summary__icontains=term)
+        | Q(description__icontains=term)
+        | Q(duties__icontains=term)
+        | Q(requirements__icontains=term)
+        | Q(location__icontains=term)
+        | Q(organization__name__icontains=term)
+        | Q(organization__code__icontains=term)
+        | Exists(cat_match)
+    )
+
+
+def public_applicable_vacancy_organizations(base_qs) -> list[dict]:
+    """Return in-scope Organizations represented in the current public listing queryset."""
+    rows = (
+        base_qs.values(
+            "organization_id",
+            "organization__code",
+            "organization__name",
+            "organization__organization_type__code",
+        )
+        .annotate(vacancy_count=Count("id", distinct=True))
+        .filter(organization_id__isnull=False, vacancy_count__gt=0)
+        .order_by(Lower("organization__name"), "organization_id")
+    )
+    return [
+        {
+            "id": row["organization_id"],
+            "code": row["organization__code"] or "",
+            "name": row["organization__name"] or "",
+            "unit_type": row["organization__organization_type__code"] or "",
+            "vacancy_count": int(row["vacancy_count"]),
+        }
+        for row in rows
+    ]
+
+
+def apply_public_vacancy_sort(qs, sort_key: str):
+    """Apply deterministic sorting with UUID `id` as the final tie-breaker."""
+    if sort_key == JobNoticeSort.PUBLISHED_DESC:
+        return qs.order_by(F("published_at").desc(nulls_last=True), "-updated_at", "id")
+    if sort_key == JobNoticeSort.TITLE_ASC:
+        return qs.order_by(Lower("title"), "title", "id")
+    if sort_key == JobNoticeSort.DEPARTMENT_ASC:
+        return qs.order_by(Lower("organization__name"), Lower("title"), "id")
+    return qs.order_by(F("closes_at").asc(nulls_last=True), F("published_at").desc(nulls_last=True), "id")
 
 
 def serialize_public_vacancy(
@@ -131,6 +245,7 @@ def serialize_public_vacancy(
     *,
     site_settings=None,
     now: datetime | None = None,
+    include_attachments: bool = True,
 ) -> dict:
     disclosed = vacancy.salary_disclosure != VacancySalaryDisclosure.NOT_DISCLOSED
     cats = [
@@ -145,11 +260,13 @@ def serialize_public_vacancy(
         )
     ]
     app_eval = evaluate_vacancy_application(vacancy, site_settings=site_settings, now=now)
-    documents_payload = serialize_public_vacancy_documents(vacancy, now=now)
-    notices_payload = serialize_public_vacancy_notices(vacancy, now=now)
+    documents_payload = serialize_public_vacancy_documents(vacancy, now=now) if include_attachments else []
+    notices_payload = serialize_public_vacancy_notices(vacancy, now=now) if include_attachments else []
     return {
         "id": str(vacancy.pk),
         "site_code": vacancy.site.code if vacancy.site_id else None,
+        "site_name": vacancy.site.name if vacancy.site_id else None,
+        "organization_id": vacancy.organization_id,
         "organization_name": vacancy.organization.name if vacancy.organization_id else None,
         "categories": cats,
         "reference_number": vacancy.reference_number,
@@ -224,16 +341,22 @@ class PublicSiteJobNotices(APIView):
         tags=["Public Job Notice Board"],
         parameters=[
             OpenApiParameter("view", str, OpenApiParameter.QUERY),
+            OpenApiParameter("status", str, OpenApiParameter.QUERY),
             OpenApiParameter("category", str, OpenApiParameter.QUERY),
+            OpenApiParameter("organization", str, OpenApiParameter.QUERY),
             OpenApiParameter("employment_type", str, OpenApiParameter.QUERY),
             OpenApiParameter("workplace_mode", str, OpenApiParameter.QUERY),
             OpenApiParameter("search", str, OpenApiParameter.QUERY),
+            OpenApiParameter("q", str, OpenApiParameter.QUERY),
+            OpenApiParameter("sort", str, OpenApiParameter.QUERY),
+            OpenApiParameter("page", int, OpenApiParameter.QUERY),
+            OpenApiParameter("page_size", int, OpenApiParameter.QUERY),
         ],
         responses={200: PublicJobNoticeBoardResponse},
         description=(
-            "Public Job Notice Board for the Host-resolved Site. Returns 404 when "
-            "JOB_NOTICE_BOARD is disabled for the resolved Site. Evaluates deadline "
-            "boundaries using a single server-side timestamp for list/detail consistency."
+            "Public Job Notice Board for the Host-resolved Site. Enforces strict Site-to-Organization "
+            "subtree tenancy, University Main read-only eligible aggregation without duplicates, "
+            "server-side search, combined filters, deterministic sorting, and pagination."
         ),
     )
     def get(self, request):
@@ -245,55 +368,125 @@ class PublicSiteJobNotices(APIView):
             raise NotFound("Job Notice Board is not available for this Site.")
         scope = resolve_job_notice_organization_scope(site)
         version = settings_payload.get("version", 0)
+        archive_visibility = (
+            settings_payload.get("archive_visibility") or JobNoticeArchiveVisibility.SHOW_CLOSED
+        )
         now = timezone.now()
 
         raw_view = (request.query_params.get("view") or "active").strip().lower()
         view = "archive" if raw_view == "archive" else "active"
 
-        qs = public_vacancies_for_site(site, view=view, now=now).prefetch_related("categories")
+        # Strict query-layer Site & Organization subtree scope (client site/site_id params are ignored).
+        base_qs = public_vacancies_for_site(site, view=view, now=now)
+        organizations_payload = public_applicable_vacancy_organizations(base_qs)
+
+        qs = base_qs
 
         cat_param = (request.query_params.get("category") or "").strip()
         if cat_param:
             qs = filter_public_vacancies_by_category(qs, cat_param)
 
+        org_param = (request.query_params.get("organization") or "").strip()
+        if org_param:
+            qs = filter_public_vacancies_by_organization(qs, site, org_param)
+
         emp_type = (request.query_params.get("employment_type") or "").strip().upper()
-        if emp_type and emp_type in VacancyEmploymentType.values:
-            qs = qs.filter(employment_type=emp_type)
+        if emp_type:
+            if emp_type in VacancyEmploymentType.values:
+                qs = qs.filter(employment_type=emp_type)
+            else:
+                qs = qs.none()
 
         workplace = (request.query_params.get("workplace_mode") or "").strip().upper()
-        if workplace and workplace in VacancyWorkplaceMode.values:
-            qs = qs.filter(workplace_mode=workplace)
+        if workplace:
+            if workplace in VacancyWorkplaceMode.values:
+                qs = qs.filter(workplace_mode=workplace)
+            else:
+                qs = qs.none()
 
-        search = (request.query_params.get("search") or "").strip()
+        search = (request.query_params.get("search") or request.query_params.get("q") or "").strip()
         if search:
-            qs = qs.filter(
-                Q(reference_number__icontains=search)
-                | Q(title__icontains=search)
-                | Q(summary__icontains=search)
-                | Q(location__icontains=search)
-                | Q(organization__name__icontains=search)
+            qs = filter_public_vacancies_by_search(qs, search)
+
+        # Compute status counts before applying the status tab filter using the same server `now`.
+        closed_count_q = _closed_or_cancelled_published_q(now)
+        if view == "archive" and archive_visibility == JobNoticeArchiveVisibility.ARCHIVE_TAB:
+            closed_count_q = closed_count_q | (
+                Q(status=VacancyStatus.ARCHIVED) & Q(published_at__isnull=False)
+            )
+        status_counts = {
+            "all": qs.count(),
+            "open": qs.filter(_open_q(now)).count(),
+            "upcoming": qs.filter(_upcoming_q(now)).count(),
+            "closed": (
+                0
+                if archive_visibility == JobNoticeArchiveVisibility.HIDE_CLOSED
+                else qs.filter(closed_count_q).count()
+            ),
+        }
+
+        status_param = (request.query_params.get("status") or "").strip().upper()
+        active_status = ""
+        if status_param and status_param != "ALL":
+            active_status = status_param
+            qs = filter_public_vacancies_by_status(
+                qs,
+                status_param,
+                now=now,
+                view=view,
+                archive_visibility=archive_visibility,
             )
 
+        requested_sort = (request.query_params.get("sort") or "").strip().upper()
         default_sort = settings_payload.get("default_sort") or JobNoticeSort.CLOSING_SOONEST
-        if default_sort == JobNoticeSort.PUBLISHED_DESC:
-            qs = qs.order_by(F("published_at").desc(nulls_last=True), "-updated_at", "id")
-        elif default_sort == JobNoticeSort.TITLE_ASC:
-            qs = qs.order_by("title", "id")
-        elif default_sort == JobNoticeSort.DEPARTMENT_ASC:
-            qs = qs.order_by("organization__name", "title", "id")
-        else:
-            qs = qs.order_by(F("closes_at").asc(nulls_last=True), "-published_at", "id")
+        active_sort = requested_sort if requested_sort in JobNoticeSort.values else default_sort
+        qs = apply_public_vacancy_sort(qs, active_sort).prefetch_related("categories")
 
         paginator = PageNumberPagination()
         paginator.page_size = int(settings_payload.get("page_size") or 20)
         paginator.page_size_query_param = "page_size"
         paginator.max_page_size = 100
         page = paginator.paginate_queryset(qs, request)
-        paginated = paginator.get_paginated_response(
-            [serialize_public_vacancy(item, site_settings=settings_payload, now=now) for item in page]
-        )
+
+        # Defense-in-depth deduplication by vacancy UUID while preserving deterministic sort order.
+        seen_ids: set[UUID] = set()
+        serialized_results: list[dict] = []
+        for item in page or []:
+            if item.pk in seen_ids:
+                continue
+            seen_ids.add(item.pk)
+            serialized_results.append(
+                serialize_public_vacancy(
+                    item,
+                    site_settings=settings_payload,
+                    now=now,
+                    include_attachments=False,
+                )
+            )
+
+        paginated = paginator.get_paginated_response(serialized_results)
         data = dict(paginated.data)
-        data["categories"] = public_applicable_vacancy_categories(site)
+        effective_page_size = paginator.get_page_size(request) or paginator.page_size
+        total_count = int(data.get("count") or 0)
+        current_page_num = paginator.page.number if getattr(paginator, "page", None) else 1
+        total_pages = math.ceil(total_count / effective_page_size) if total_count > 0 else 0
+
+        archive_count = (
+            public_vacancies_for_site(site, view="archive", now=now).count()
+            if archive_visibility == JobNoticeArchiveVisibility.ARCHIVE_TAB
+            else 0
+        )
+
+        data["page"] = current_page_num
+        data["page_size"] = effective_page_size
+        data["total_pages"] = total_pages
+        data["categories"] = public_applicable_vacancy_categories(site, view=view, now=now)
+        data["organizations"] = organizations_payload
+        data["status_counts"] = status_counts
+        data["archive_count"] = archive_count
+        data["sort"] = active_sort
+        data["status"] = active_status
+        data["timezone"] = settings_payload.get("timezone") or "Africa/Addis_Ababa"
         data["settings"] = {k: v for k, v in settings_payload.items() if k != "version"}
         data["scope_mode"] = scope["mode"]
         data["view"] = view
