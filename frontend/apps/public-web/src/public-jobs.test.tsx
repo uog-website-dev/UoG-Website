@@ -893,6 +893,119 @@ describe("PublicJobNoticeBoardPage", () => {
     expect(window.location.search).toBe("");
   });
 
+  it("supports All/A–Z/Other alphabetical browsing with URL state and pagination reset (P0-JOB-010)", async () => {
+    window.history.replaceState(null, "", "/jobs?letter=A&page=2");
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        count: url.includes("letter=A") ? 3 : 8,
+        next: null,
+        previous: null,
+        page: url.includes("page=2") ? 2 : 1,
+        page_size: 20,
+        total_pages: url.includes("letter=A") ? 1 : 1,
+        letter: url.includes("letter=A") ? "A" : url.includes("letter=OTHER") ? "OTHER" : null,
+        letter_counts: [
+          { value: "A", label: "A", available: true, count: 3 },
+          { value: "B", label: "B", available: true, count: 2 },
+          ..."CDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((value) => ({
+            value,
+            label: value,
+            available: false,
+            count: 0,
+          })),
+          { value: "OTHER", label: "Other", available: true, count: 1 },
+        ],
+        categories: [],
+        organizations: [],
+        status_counts: { all: 3, open: 3, upcoming: 0, closed: 0 },
+        results: [
+          {
+            id: "vac-az-1",
+            site_code: "COI",
+            organization_name: "Department of Computer Science",
+            categories: [],
+            reference_number: "UOG-AZ-A1",
+            title: "Assistant Professor of Algorithms",
+            slug: "assistant-professor-algorithms",
+            summary: "Teach algorithms.",
+            description: "",
+            duties: "",
+            requirements: "",
+            positions_count: 1,
+            location: "Gondar",
+            workplace_mode: "ON_SITE",
+            employment_category: "ACADEMIC",
+            employment_type: "FULL_TIME",
+            experience_level: "SENIOR",
+            experience_years_min: null,
+            experience_years_max: null,
+            salary_disclosure: "NOT_DISCLOSED",
+            salary_min: null,
+            salary_max: null,
+            salary_currency: null,
+            salary_period: null,
+            salary_note: "",
+            opens_at: null,
+            closes_at: null,
+            application_status: "OPEN",
+            published_at: "2026-12-01T06:00:00Z",
+          },
+        ],
+        settings: {
+          page_size: 20,
+          default_sort: "TITLE_ASC",
+          archive_visibility: "SHOW_CLOSED",
+          timezone: "Africa/Addis_Ababa",
+          public_list_path: "/jobs",
+          public_aggregation_eligible: false,
+        },
+        scope_mode: "mapped_organization",
+        view: "active",
+        sort: "TITLE_ASC",
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PublicJobNoticeBoardPage />);
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/site-context/jobs/?letter=A&page=2",
+        expect.anything(),
+      );
+    });
+
+    expect(screen.getByTestId("jobs-az-letter-nav")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show titles starting with A (3)" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Show titles starting with a non-Latin letter, numeral, or symbol (1)",
+      }),
+    ).toBeTruthy();
+
+    // Selecting All removes letter restriction and resets page (AC01, AC04)
+    fireEvent.click(screen.getByRole("button", { name: "Show all title initials" }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/v1/site-context/jobs/", expect.anything());
+    });
+    expect(window.location.search).toBe("");
+
+    // Selecting Other updates URL state (AC03, AC05)
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Show titles starting with a non-Latin letter, numeral, or symbol (1)",
+      }),
+    );
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/site-context/jobs/?letter=OTHER",
+        expect.anything(),
+      );
+    });
+    expect(window.location.search).toBe("?letter=OTHER");
+  });
+
   it("renders SSR-seeded vacancy detail with Site branding, structured overview, SEO metadata, and JSON-LD (P0-JOB-009)", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

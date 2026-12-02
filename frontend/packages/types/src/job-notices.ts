@@ -506,6 +506,15 @@ export interface PublicVacancyOrganizationFilter {
   vacancy_count: number;
 }
 
+export type PublicVacancyLetterFilter = "" | "OTHER" | string;
+
+export interface PublicVacancyLetterCount {
+  value: string;
+  label: string;
+  available: boolean;
+  count: number;
+}
+
 export interface PublicJobNoticeBoardResponse {
   count: number;
   next: string | null;
@@ -517,6 +526,8 @@ export interface PublicJobNoticeBoardResponse {
   categories?: VacancyCategorySummary[];
   organizations?: PublicVacancyOrganizationFilter[];
   status_counts?: PublicVacancyStatusCounts;
+  letter_counts?: PublicVacancyLetterCount[];
+  letter?: PublicVacancyLetterFilter | null;
   archive_count?: number;
   sort?: JobNoticeSort;
   status?: PublicVacancyStatusFilter;
@@ -525,6 +536,8 @@ export interface PublicJobNoticeBoardResponse {
   scope_mode?: string;
   view?: "active" | "archive" | string;
 }
+
+export const VACANCY_LATIN_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" as const;
 
 export const VACANCY_SORT_OPTIONS: readonly { value: JobNoticeSort; label: string }[] = [
   { value: "CLOSING_SOONEST", label: "Closing soonest" },

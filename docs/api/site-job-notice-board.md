@@ -200,6 +200,20 @@ All endpoints require `sites.update` on `{site_pk}` and an enabled `JOB_NOTICE_B
   - URL-synchronized search, Open/Upcoming/Closed status tabs (respecting `SHOW_CLOSED` / `ARCHIVE_TAB` / `HIDE_CLOSED`), Organization/Category/Employment Type/Workplace filters, Sort, and accessible pagination.
   - Responsive semantic `<article>` cards with keyboard-focusable heading links, timezone-formatted deadlines, and distinct accessible Loading, Empty, and No-Match (with Reset) states.
 
+### Alphabetical All / A–Z / Other Browsing (`P0-JOB-010`)
+
+- **Denormalized Title Keys (`cms.0075_vacancy_title_alphabet`)**:
+  - Adds `Vacancy.title_sort_key` (NFC + casefolded normalized title) and `Vacancy.title_letter` (Latin `A`–`Z`, or blank for **Other**) maintained on every save, with indexes `(site, status, title_letter, title_sort_key)` and `(title_sort_key, id)`.
+  - Non-Latin script initials, leading numerals, and residual symbol-only titles are grouped under **Other** (`letter=OTHER`) and remain discoverable via **All** and keyword/reference search (AC05).
+- **Server-Side Letter Filter (`GET /api/v1/site-context/jobs/?letter=`)**:
+  - Query parameter `letter` accepts `A`–`Z`, `OTHER` / `#`, or `all` / omitted (All). Invalid values are treated as All.
+  - Letter browsing combines with `search`, `category`, `organization`, `employment_type`, `workplace_mode`, `status`, and `view` (AC02) while preserving Site/Organization tenancy and UUID deduplication (AC07).
+  - Reference-number search matches remain visible regardless of the selected title letter (AC06).
+  - Response includes `letter` and `letter_counts` (`value`, `label`, `available`, `count` for `A`–`Z` + `OTHER`). Selecting a letter without an explicit `sort` defaults to `TITLE_ASC` for predictable alphabetical reading order.
+- **Accessible Public A–Z Controls**:
+  - Responsive All / A–Z / Other button strip (`data-testid="jobs-az-letter-nav"`) synchronized to the shareable URL (`?letter=`), resets pagination on change (AC04), disables unavailable letters, and exposes clear `aria-label` / `aria-pressed` semantics (AC08).
+
+
 ### Public Vacancy Detail, Canonical SEO Route & Historic Access (`P0-JOB-009`)
 
 - **Canonical Slug & UUID Resolution (`GET /api/v1/site-context/jobs/{slug_or_uuid}/`)**:
