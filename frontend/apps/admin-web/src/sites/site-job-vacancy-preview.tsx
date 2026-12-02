@@ -21,6 +21,7 @@ import {
   formatDocumentBytes,
   formatMimeShort,
 } from "@/sites/site-job-vacancy-documents";
+import { noticeCategoryLabel } from "@/sites/site-job-vacancy-notices";
 import { staffErrorMessage } from "@/sites/staff-error";
 
 function formatSalary(vacancy: VacancyRecord): string | null {
@@ -226,6 +227,44 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
                         label={doc.effective_visibility}
                       />
                     </Stack>
+                  ))}
+                </Stack>
+              </Paper>
+            ) : null}
+
+            {(vacancy.notices ?? []).length > 0 ? (
+              <Paper variant="outlined" sx={{ p: 2.5 }} data-testid="vacancy-preview-notices">
+                <Stack spacing={1.5}>
+                  <Typography variant="h6">Follow-up Notices &amp; Official Results</Typography>
+                  {(vacancy.notices ?? []).map((notice) => (
+                    <Paper key={notice.id} variant="outlined" sx={{ p: 1.5 }}>
+                      <Stack spacing={0.75}>
+                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                          <Chip
+                            size="small"
+                            label={noticeCategoryLabel(notice.category)}
+                            color="primary"
+                            variant="outlined"
+                          />
+                          <Chip
+                            size="small"
+                            label={notice.status}
+                            color={notice.status === "PUBLISHED" ? "success" : "default"}
+                          />
+                          <Typography variant="subtitle2" fontWeight={700}>
+                            {notice.title}
+                          </Typography>
+                        </Stack>
+                        {notice.published_at_display ? (
+                          <Typography variant="caption" color="text.secondary">
+                            Published: {notice.published_at_display}
+                          </Typography>
+                        ) : null}
+                        {notice.body ? (
+                          <Box dangerouslySetInnerHTML={{ __html: notice.body }} />
+                        ) : null}
+                      </Stack>
+                    </Paper>
                   ))}
                 </Stack>
               </Paper>

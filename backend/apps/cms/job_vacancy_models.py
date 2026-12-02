@@ -468,3 +468,243 @@ class VacancyDocumentAttachment(models.Model):
     def __str__(self) -> str:
         return f"{self.vacancy_id} -> {self.document_id or self.document_id_snapshot}"
 
+
+class VacancyNoticeCategory(models.TextChoices):
+    SHORTLIST = "SHORTLIST", "Shortlist"
+    EXAM = "EXAM", "Exam"
+    INTERVIEW = "INTERVIEW", "Interview"
+    RESULT = "RESULT", "Result"
+    OTHER = "OTHER", "Other"
+
+
+class VacancyNoticeStatus(models.TextChoices):
+    DRAFT = "DRAFT", "Draft"
+    PUBLISHED = "PUBLISHED", "Published"
+    WITHDRAWN = "WITHDRAWN", "Withdrawn"
+
+
+class VacancyNoticeRevisionEvent(models.TextChoices):
+    CREATED = "CREATED", "Created"
+    UPDATED = "UPDATED", "Updated"
+    PUBLISHED = "PUBLISHED", "Published"
+    WITHDRAWN = "WITHDRAWN", "Withdrawn"
+    REORDERED = "REORDERED", "Reordered"
+    DOCUMENTS_UPDATED = "DOCUMENTS_UPDATED", "Documents updated"
+
+
+class VacancyNotice(models.Model):
+    """Official HR-approved follow-up notice published independently against a Vacancy."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    site = models.ForeignKey(
+        "sites.Site",
+        on_delete=models.PROTECT,
+        related_name="vacancy_notices",
+    )
+    vacancy = models.ForeignKey(
+        Vacancy,
+        on_delete=models.CASCADE,
+        related_name="notices",
+    )
+    title = models.CharField(max_length=255)
+    category = models.CharField(
+        max_length=32,
+        choices=VacancyNoticeCategory.choices,
+        default=VacancyNoticeCategory.OTHER,
+    )
+    body = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=16,
+        choices=VacancyNoticeStatus.choices,
+        default=VacancyNoticeStatus.DRAFT,
+    )
+    display_order = models.PositiveIntegerField(default=0)
+    hr_approval_confirmed = models.BooleanField(default=False)
+    hr_approval_confirmed_at = models.DateTimeField(null=True, blank=True)
+    hr_approval_confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+    withdrawn_at = models.DateTimeField(null=True, blank=True)
+    withdrawal_reason = models.CharField(max_length=500, blank=True, default="")
+    version = models.PositiveIntegerField(default=1, editable=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("display_order", "published_at", "created_at", "id")
+        indexes = [
+            models.Index(
+                fields=("vacancy", "status", "display_order", "published_at"),
+                name="cms_vacnot_vac_stat_ord_pub",
+            ),
+            models.Index(
+                fields=("site", "status", "published_at"),
+                name="cms_vacnot_site_stat_pub",
+            ),
+        ]
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        if "site_id" in instance.__dict__:
+            instance._original_site_id = instance.__dict__["site_id"]
+        if "vacancy_id" in instance.__dict__:
+            instance._original_vacancy_id = instance.__dict__["vacancy_id"]
+        return instance
+
+    def save(self, *args, **kwargs):
+        from apps.audit.context import database_audit_context
+        from apps.organizations.hierarchy_lock import hierarchy_write
+
+        with hierarchy_write(), database_audit_context():
+            if not self._state.adding:
+                if getattr(self, "_original_site_id", self.site_id) != self.site_id:
+                    raise ValidationError({"site": ["Notice Site ownership is immutable."]})
+                if getattr(self, "_original_vacancy_id", self.vacancy_id) != self.vacancy_id:
+                    raise ValidationError({"vacancy": ["Notice parent vacancy is immutable."]})
+            super().save(*args, **kwargs)
+            self._original_site_id = self.site_id
+            self._original_vacancy_id = self.vacancy_id
+            self.refresh_from_db(fields=["version"])
+
+    def __str__(self) -> str:
+        return f"{self.category}: {self.title}"
+
+
+class VacancyNoticeDocument(models.Model):
+    """Document Library reference attached to a Vacancy follow-up Notice."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    site = models.ForeignKey(
+        "sites.Site",
+        on_delete=models.PROTECT,
+        related_name="vacancy_notice_documents",
+    )
+    notice = models.ForeignKey(
+        VacancyNotice,
+        on_delete=models.CASCADE,
+        related_name="document_attachments",
+    )
+    document = models.ForeignKey(
+        "cms.Document",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="vacancy_notice_attachments",
+    )
+    document_id_snapshot = models.UUIDField(null=True, blank=True, editable=False)
+    title = models.CharField(max_length=255, blank=True, default="")
+    position = models.PositiveIntegerField(default=0)
+    version_policy = models.CharField(
+        max_length=16,
+        choices=VacancyDocumentVersionPolicy.choices,
+        default=VacancyDocumentVersionPolicy.PINNED,
+    )
+    pinned_revision_number = models.PositiveIntegerField(null=True, blank=True)
+    pinned_version_label = models.CharField(max_length=40, blank=True, default="")
+    pinned_file_reference = models.CharField(max_length=512, blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("position", "created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("notice", "document"),
+                condition=models.Q(document__isnull=False),
+                name="cms_vacnotdoc_not_doc_uniq",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("notice", "position"), name="cms_vacnotdoc_not_pos"),
+            models.Index(fields=("site", "notice"), name="cms_vacnotdoc_site_not"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.notice_id} -> {self.document_id or self.document_id_snapshot}"
+
+
+class VacancyNoticeRevision(models.Model):
+    """Append-only immutable audit history for Vacancy follow-up Notices."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    site = models.ForeignKey(
+        "sites.Site",
+        on_delete=models.PROTECT,
+        related_name="vacancy_notice_revisions",
+    )
+    vacancy = models.ForeignKey(
+        Vacancy,
+        on_delete=models.CASCADE,
+        related_name="notice_revisions",
+    )
+    notice = models.ForeignKey(
+        VacancyNotice,
+        on_delete=models.CASCADE,
+        related_name="revisions",
+    )
+    version = models.PositiveIntegerField()
+    event_type = models.CharField(
+        max_length=32,
+        choices=VacancyNoticeRevisionEvent.choices,
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=VacancyNoticeStatus.choices,
+    )
+    reason = models.CharField(max_length=500, blank=True, default="")
+    changed_fields = models.JSONField(default=list)
+    snapshot = models.JSONField(default=dict)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-version", "id")
+        indexes = [
+            models.Index(fields=("notice", "-version"), name="cms_vacnotrev_not_ver"),
+            models.Index(fields=("vacancy", "-created_at"), name="cms_vacnotrev_vac_created"),
+            models.Index(fields=("site", "-created_at"), name="cms_vacnotrev_site_created"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.notice_id} v{self.version} ({self.event_type})"
+

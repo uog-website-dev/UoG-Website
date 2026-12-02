@@ -112,6 +112,109 @@ export interface PublicVacancyDocumentRecord {
   preview_url: string | null;
 }
 
+export type VacancyNoticeCategory = "SHORTLIST" | "EXAM" | "INTERVIEW" | "RESULT" | "OTHER";
+
+export type VacancyNoticeStatus = "DRAFT" | "PUBLISHED" | "WITHDRAWN";
+
+export interface VacancyNoticeDocumentRecord {
+  id: string;
+  notice: string;
+  site: number;
+  document_id: string | null;
+  document_site: number | null;
+  title: string;
+  custom_title: string;
+  document_title: string | null;
+  position: number;
+  version_policy: VacancyDocumentVersionPolicy;
+  effective_version: string;
+  effective_revision_number: number | null;
+  latest_version: string | null;
+  latest_revision_number: number | null;
+  has_newer_version: boolean;
+  document_status: string;
+  effective_visibility: VacancyDocumentEffectiveVisibility;
+  available: boolean;
+  unavailable_reason: string;
+  original_filename: string | null;
+  file_type: string | null;
+  file_size: number | null;
+  can_preview_inline: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface VacancyNoticeRecord {
+  id: string;
+  site: number;
+  vacancy: string;
+  title: string;
+  category: VacancyNoticeCategory;
+  body: string;
+  status: VacancyNoticeStatus;
+  display_order: number;
+  hr_approval_confirmed: boolean;
+  hr_approval_confirmed_at: string | null;
+  hr_approval_confirmed_by: number | null;
+  published_at: string | null;
+  published_at_display: string | null;
+  withdrawn_at: string | null;
+  withdrawal_reason: string;
+  version: number;
+  documents: VacancyNoticeDocumentRecord[];
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: string | null;
+  updated_at: string | null;
+  etag?: string;
+}
+
+export interface VacancyNoticeRevisionRecord {
+  id: string;
+  site: number;
+  vacancy: string;
+  notice: string;
+  version: number;
+  event_type: string;
+  status: VacancyNoticeStatus;
+  reason: string;
+  changed_fields: string[];
+  snapshot: Record<string, unknown>;
+  actor: number | null;
+  actor_email: string | null;
+  created_at: string | null;
+}
+
+export interface PublicVacancyNoticeDocumentRecord {
+  id: string;
+  title: string;
+  position: number;
+  version_policy: VacancyDocumentVersionPolicy;
+  version: string;
+  revision_number: number | null;
+  effective_visibility: "PUBLIC" | "LOGIN_REQUIRED" | "UNAVAILABLE";
+  available: boolean;
+  unavailable_reason: string;
+  original_filename: string | null;
+  file_type: string | null;
+  file_size: number | null;
+  can_preview_inline: boolean;
+  require_login: boolean;
+  download_url: string | null;
+  preview_url: string | null;
+}
+
+export interface PublicVacancyNoticeRecord {
+  id: string;
+  title: string;
+  category: VacancyNoticeCategory;
+  body: string;
+  display_order: number;
+  published_at: string | null;
+  published_at_display: string | null;
+  documents: PublicVacancyNoticeDocumentRecord[];
+}
+
 export interface VacancyCtaMetadata {
   type: VacancyCtaType;
   label: string;
@@ -251,6 +354,7 @@ export interface VacancyRecord {
   is_accepting_applications?: boolean;
   cta?: VacancyCtaMetadata;
   documents?: VacancyDocumentAttachmentRecord[];
+  notices?: VacancyNoticeRecord[];
   status: VacancyStatus;
   published_at: string | null;
   archived_at: string | null;
@@ -363,6 +467,7 @@ export interface PublicVacancyRecord {
   is_accepting_applications?: boolean;
   cta?: VacancyCtaMetadata;
   documents?: PublicVacancyDocumentRecord[];
+  notices?: PublicVacancyNoticeRecord[];
   status?: VacancyStatus;
   published_at: string | null;
 }
@@ -405,6 +510,17 @@ export const VACANCY_DOCUMENT_VERSION_POLICIES: readonly {
 }[] = [
   { value: "PINNED", label: "Pinned version (preserve attached version)" },
   { value: "LATEST", label: "Always latest approved version" },
+];
+
+export const VACANCY_NOTICE_CATEGORIES: readonly {
+  value: VacancyNoticeCategory;
+  label: string;
+}[] = [
+  { value: "SHORTLIST", label: "Shortlist" },
+  { value: "EXAM", label: "Exam Notice" },
+  { value: "INTERVIEW", label: "Interview Notice" },
+  { value: "RESULT", label: "Final Result" },
+  { value: "OTHER", label: "Other Update" },
 ];
 
 export const VACANCY_EMPLOYMENT_CATEGORIES: readonly { value: VacancyEmploymentCategory; label: string }[] = [

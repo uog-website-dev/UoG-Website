@@ -1,0 +1,80 @@
+{
+  "story_id": "P0-JOB-007",
+  "title": "Publish Vacancy Follow-up Notices and Results",
+  "status": "PASS",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Admin can publish a follow-up notice to an existing vacancy.",
+      "verification": [
+        "backend/tests/test_job_follow_up_notices_api.py::test_ac01_ac02_publish_notice_with_hr_confirmation_without_altering_vacancy",
+        "frontend/apps/admin-web/src/sites/site-job-vacancies.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC02",
+      "description": "Publishing a notice does not republish or alter the vacancy itself.",
+      "verification": [
+        "backend/tests/test_job_follow_up_notices_api.py::test_ac01_ac02_publish_notice_with_hr_confirmation_without_altering_vacancy"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC03",
+      "description": "Visitors see only published notices in configured order.",
+      "verification": [
+        "backend/tests/test_job_follow_up_notices_api.py::test_ac03_ac04_public_timeline_order_and_draft_withdrawn_inaccessible",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC04",
+      "description": "Draft/withdrawn notices are not publicly accessible.",
+      "verification": [
+        "backend/tests/test_job_follow_up_notices_api.py::test_ac03_ac04_public_timeline_order_and_draft_withdrawn_inaccessible"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC05",
+      "description": "Notices can be published after the vacancy deadline.",
+      "verification": [
+        "backend/tests/test_job_follow_up_notices_api.py::test_ac05_notices_can_be_published_after_vacancy_deadline",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC06",
+      "description": "Attachments obey Document Library visibility and permissions.",
+      "verification": [
+        "backend/tests/test_job_follow_up_notices_api.py::test_ac06_notice_attachments_obey_document_library_visibility_and_permissions",
+        "frontend/apps/public-web/src/public-jobs.test.tsx"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC07",
+      "description": "No shortlist computation, applicant scoring, interview scheduling or candidate record management is implemented.",
+      "verification": [
+        "backend/tests/test_job_follow_up_notices_api.py::test_ac07_no_hr_evaluation_candidate_tables_scoring_or_scheduling_workflows"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC08",
+      "description": "Cross-Site notice modifications are rejected.",
+      "verification": [
+        "backend/tests/test_job_follow_up_notices_api.py::test_ac08_cross_site_notice_modifications_and_restricted_docs_rejected"
+      ],
+      "status": "PASS"
+    }
+  ],
+  "test_suites": {
+    "backend": "python manage.py check && pytest --reuse-db tests/test_job_follow_up_notices_api.py tests/test_job_documents_api.py tests/test_job_lifecycle_api.py tests/test_job_applications_and_deadlines_api.py tests/test_job_categories_and_attributes_api.py tests/test_job_vacancies_api.py tests/test_site_job_notice_settings_api.py -v (45 passed)",
+    "admin_web": "pnpm --filter @uog/admin-web test -- --run src/sites/site-job-vacancies.test.tsx src/sites/site-job-vacancy-categories.test.tsx src/sites/site-job-notices-nav.test.tsx (11 passed; 0 job/vacancy TS errors)",
+    "public_web": "pnpm --filter @uog/public-web test -- --run src/public-jobs.test.tsx && pnpm --filter @uog/public-web exec tsc --noEmit && pnpm --filter @uog/types exec tsc --noEmit (10 passed; 0 TS errors)"
+  }
+}

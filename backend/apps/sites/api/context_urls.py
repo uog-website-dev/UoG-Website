@@ -36,6 +36,10 @@ from apps.cms.api.event_gallery import PublicSiteEventGallery
 from apps.cms.api.event_updates import PublicSiteEventNotices, PublicSiteEventUpdates
 from apps.cms.api.public_staff import PublicSiteStaffProfiles, PublicSiteStaffProfileDetail
 from apps.cms.api.job_documents import PublicSiteJobNoticeDocumentFile
+from apps.cms.api.job_notices import (
+    PublicSiteJobNoticeFollowUpDocumentFile,
+    PublicSiteJobNoticeFollowUps,
+)
 from apps.cms.api.public_jobs import (
     PublicSiteJobNoticeCategories,
     PublicSiteJobNoticeDetail,
@@ -70,6 +74,16 @@ urlpatterns = [
         "jobs/<slug:slug>/documents/<uuid:attachment_id>/file/",
         PublicSiteJobNoticeDocumentFile.as_view(),
         name="public-jobs-document-file",
+    ),
+    path(
+        "jobs/<slug:slug>/notices/",
+        PublicSiteJobNoticeFollowUps.as_view(),
+        name="public-jobs-notices-list",
+    ),
+    path(
+        "jobs/<slug:slug>/notices/<uuid:notice_id>/documents/<uuid:attachment_id>/file/",
+        PublicSiteJobNoticeFollowUpDocumentFile.as_view(),
+        name="public-jobs-notice-document-file",
     ),
     path("jobs/<slug:slug>/", PublicSiteJobNoticeDetail.as_view(), name="public-jobs-detail"),
     path("events/", PublicSiteEvents.as_view(), name="public-event-list"),

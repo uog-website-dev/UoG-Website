@@ -622,4 +622,106 @@ describe("PublicJobNoticeBoardPage", () => {
     expect(screen.getByText("This document is currently unavailable.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Download Archived Addendum/ })).toBeNull();
   });
+
+  it("renders chronological follow-up notices timeline with published dates and authorized attachments", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: "99999999-9999-4999-8999-999999999999",
+          site_code: "COI",
+          organization_name: "HR Directorate",
+          categories: [],
+          reference_number: "UOG-HR-2026-99",
+          title: "Senior Accountant",
+          slug: "senior-accountant",
+          summary: "Closed vacancy with published follow-up notices.",
+          description: "<p>Vacancy description.</p>",
+          duties: "",
+          requirements: "",
+          positions_count: 1,
+          location: "Gondar",
+          workplace_mode: "ON_SITE",
+          employment_category: "ADMINISTRATIVE",
+          employment_type: "FULL_TIME",
+          experience_level: "SENIOR",
+          experience_years_min: 5,
+          experience_years_max: null,
+          salary_disclosure: "NOT_DISCLOSED",
+          salary_min: null,
+          salary_max: null,
+          salary_currency: null,
+          salary_period: null,
+          salary_note: "",
+          opens_at: null,
+          closes_at: null,
+          editorial_status: "PUBLISHED",
+          application_status: "CLOSED",
+          application_state: "CLOSED",
+          documents: [],
+          notices: [
+            {
+              id: "not-1",
+              title: "Shortlisted Candidates for Written Exam",
+              category: "SHORTLIST",
+              body: "<p>Exam takes place on <strong>Monday at 9:00 AM</strong>.</p>",
+              display_order: 0,
+              published_at: "2026-12-05T06:00:00Z",
+              published_at_display: "Dec 5, 2026, 09:00 EAT (Africa/Addis_Ababa)",
+              documents: [
+                {
+                  id: "natt-1",
+                  title: "Approved Shortlist PDF",
+                  position: 0,
+                  version_policy: "PINNED",
+                  version: "1.0",
+                  revision_number: 1,
+                  effective_visibility: "PUBLIC",
+                  available: true,
+                  unavailable_reason: "",
+                  original_filename: "shortlist.pdf",
+                  file_type: "application/pdf",
+                  file_size: 102400,
+                  can_preview_inline: true,
+                  require_login: false,
+                  download_url:
+                    "/api/v1/site-context/jobs/senior-accountant/notices/not-1/documents/natt-1/file/",
+                  preview_url:
+                    "/api/v1/site-context/jobs/senior-accountant/notices/not-1/documents/natt-1/file/?inline=1",
+                },
+              ],
+            },
+            {
+              id: "not-2",
+              title: "Final Selection Result",
+              category: "RESULT",
+              body: "<p>HR-approved final selection posted.</p>",
+              display_order: 1,
+              published_at: "2026-12-12T06:00:00Z",
+              published_at_display: "Dec 12, 2026, 09:00 EAT (Africa/Addis_Ababa)",
+              documents: [],
+            },
+          ],
+          status: "PUBLISHED",
+          published_at: "2026-11-15T06:00:00Z",
+        }),
+      }),
+    );
+
+    render(<PublicJobNoticeDetailPage slug="senior-accountant" />);
+    await waitFor(() => {
+      expect(screen.getByTestId("public-vacancy-notices-timeline")).toBeTruthy();
+    });
+    expect(screen.getByText("Shortlisted Candidates for Written Exam")).toBeTruthy();
+    expect(screen.getByText("Final Selection Result")).toBeTruthy();
+    expect(screen.getByText(/Published Dec 5, 2026, 09:00 EAT/)).toBeTruthy();
+    const previewLink = screen.getByRole("link", {
+      name: "Preview Approved Shortlist PDF (PDF, 100 KB)",
+    });
+    expect(previewLink.getAttribute("href")).toContain(
+      "/notices/not-1/documents/natt-1/file/?inline=1",
+    );
+  });
 });
