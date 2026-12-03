@@ -67,6 +67,12 @@ Per-Site activation, typed configuration, Organization subtree resolution, read-
 - Dedicated document association audit actions, public `JobNoticePublicThrottle`, and no applicant/CV storage.
 - See [job-security-privacy.md](./job-security-privacy.md) and `docs/qa/P0-JOB-013/`.
 
+### Pilot verification & Go/No-Go (`P0-JOB-014`)
+
+- Ops seed: `python manage.py seed_job_pilot --site-code <CODE> --publish --aggregation-eligible --replace`
+- Release harness: `apps/cms/tests/test_job_release_pilot.py`
+- Evidence pack: [job-release-gate.md](./job-release-gate.md) and `docs/qa/P0-JOB-014/`
+
 ### Vacancy Overview & CSV Export (`P0-JOB-012`)
 
 - **Admin APIs** (owning-Site only; University Main does **not** aggregate college vacancies here):

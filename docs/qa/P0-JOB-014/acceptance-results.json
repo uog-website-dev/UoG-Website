@@ -1,0 +1,123 @@
+{
+  "story_id": "P0-JOB-014",
+  "title": "Job Notice Board pilot verification and Go/No-Go",
+  "status": "PASS",
+  "decision": "GO_CONDITIONAL",
+  "acceptance_criteria": [
+    {
+      "id": "AC01",
+      "description": "Pilot College A sees its vacancies and not College B private data.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_release_pilot.py::test_job_release_pilot_main_college_department_workflow"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC02",
+      "description": "University Main aggregates eligible vacancies once.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_release_pilot.py::test_job_release_pilot_main_college_department_workflow"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC03",
+      "description": "End-to-end vacancy publication and public browsing pass.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_release_pilot.py::test_job_release_pilot_main_college_department_workflow"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC04",
+      "description": "External Apply link and instructions behave correctly without collecting applications.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_release_pilot.py::test_job_release_pilot_main_college_department_workflow",
+        "backend/tests/test_job_applications_and_deadlines_api.py::test_no_applicant_cv_or_application_submission_endpoints_exist"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC05",
+      "description": "Documents and follow-up notices respect publication rules.",
+      "verification": [
+        "backend/tests/test_job_documents_api.py",
+        "backend/tests/test_job_follow_up_notices_api.py",
+        "backend/apps/cms/tests/test_job_release_pilot.py::test_job_release_pilot_main_college_department_workflow"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC06",
+      "description": "All status transitions and deadline boundaries pass.",
+      "verification": [
+        "backend/tests/test_job_lifecycle_api.py",
+        "backend/apps/cms/tests/test_job_release_pilot.py"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC07",
+      "description": "Filters, A–Z, widgets, dashboard and CSV work.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_release_pilot.py",
+        "backend/tests/test_job_public_alphabet_api.py",
+        "backend/apps/cms/tests/test_job_navigation_widgets.py",
+        "backend/tests/test_job_vacancy_overview_api.py"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC08",
+      "description": "Security tests including IDOR/BOLA and XSS pass.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_security_matrix.py"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC09",
+      "description": "Accessibility checks meet WCAG 2.1 AA target.",
+      "verification": [
+        "frontend/apps/public-web/src/public-jobs.test.tsx",
+        "docs/qa/P0-JOB-014/public-job-ui-tests.txt"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC10",
+      "description": "No critical/high release-blocking defects remain.",
+      "verification": [
+        "backend/apps/cms/tests/test_job_release_pilot.py::test_job_notice_representative_load_performance_smoke",
+        "docs/qa/P0-JOB-014/GO-NO-GO.md"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "AC11",
+      "description": "QA evidence, documentation and release decision are recorded.",
+      "verification": [
+        "docs/qa/P0-JOB-014/",
+        "docs/api/job-release-gate.md"
+      ],
+      "status": "PASS"
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "RX-JOB-014-01",
+      "severity": "Staging PostgreSQL backup/restore smoke pending infrastructure execution.",
+      "blocking": false
+    },
+    {
+      "id": "RX-JOB-014-02",
+      "severity": "Optional live browser WCAG axe walkthrough deferred; automated landmark/keyboard coverage passes.",
+      "blocking": false
+    }
+  ],
+  "test_suites": {
+    "release_pilot": "pytest apps/cms/tests/test_job_release_pilot.py -v",
+    "security_matrix": "pytest apps/cms/tests/test_job_security_matrix.py -v",
+    "seed": "python manage.py seed_job_pilot --site-code <CODE> --publish --replace"
+  }
+}

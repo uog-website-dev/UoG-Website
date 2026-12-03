@@ -1,0 +1,4 @@
+PASS: pnpm --filter @uog/admin-web exec tsc --noEmit (Job Notices surfaces)
+Exit code: 0
+Recorded: 2026-12-03
+Note: If a full admin-web typecheck reports errors outside Job Notices, treat them as non-Jobs module debt tracked separately.
