@@ -1,0 +1,27 @@
+﻿
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/workspace/apps/admin-web[39m
+
+ [32m✓[39m src/sites/site-job-vacancy-categories.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1594[2mms[22m[39m
+   [32m✓[39m SiteJobVacancyCategories [2m(2)[22m
+     [33m[2m✓[22m[39m lists categories, creates a custom category, and keeps slug stable on rename[33m 1256[2mms[22m[39m
+     [33m[2m✓[22m[39m requires reassignment before deleting a referenced category[33m 336[2mms[22m[39m
+ [32m✓[39m src/sites/site-job-vacancy-overview.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 803[2mms[22m[39m
+   [32m✓[39m SiteJobVacancyOverview [2m(2)[22m
+     [33m[2m✓[22m[39m renders dashboard counts and searchable vacancy metadata[33m 503[2mms[22m[39m
+ [32m✓[39m src/sites/site-job-notices-nav.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 222[2mms[22m[39m
+ [32m✓[39m src/sites/site-job-vacancies.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 7352[2mms[22m[39m
+   [32m✓[39m Job Vacancies admin UI [2m(7)[22m
+     [33m[2m✓[22m[39m renders list with search, category chip, duplicate-as-draft and archive actions[33m 897[2mms[22m[39m
+     [33m[2m✓[22m[39m surfaces field-level validation errors on create form and renders category checkboxes[33m 863[2mms[22m[39m
+     [33m[2m✓[22m[39m displays separated editorial/application status chips and requires an audit reason when closing[33m 2499[2mms[22m[39m
+     [33m[2m✓[22m[39m manages attached official vacancy documents (reorder, sync version, detach) in edit mode[33m 1432[2mms[22m[39m
+     [33m[2m✓[22m[39m requires explicit HR confirmation before publishing a follow-up notice independently[33m 1506[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m13 passed[39m[22m[90m (13)[39m
+[2m   Start at [22m 22:30:08
+[2m   Duration [22m 11.30s[2m (tests 48%, import 24%, environment 15%, transform 9%, setup 3%)[22m
+
+[2m    Isolate [22m [33m4 workers spawned[39m[2m · ~1.01s startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~1.01s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
