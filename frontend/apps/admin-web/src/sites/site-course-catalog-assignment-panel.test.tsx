@@ -44,17 +44,36 @@ const draft: CourseCatalogCurriculum = {
       title: "Autumn",
       position: 1,
       assignments: [],
+      elective_groups: [],
       total_ects: "0.00",
+      required_total_ects: "0.00",
+      core_ects: "0.00",
+      required_elective_ects: "0.00",
+      available_elective_ects: "0.00",
       classification_ects: {CORE: "0.00", ELECTIVE: "0.00"},
       validation_messages: ["No Courses are assigned."],
+      validation_results: [],
     }],
     total_ects: "0.00",
+    required_total_ects: "0.00",
+    core_ects: "0.00",
+    required_elective_ects: "0.00",
+    available_elective_ects: "0.00",
     classification_ects: {CORE: "0.00", ELECTIVE: "0.00"},
     validation_messages: ["No Courses are assigned."],
+    validation_results: [],
   }],
   total_ects: "0.00",
+  required_total_ects: "0.00",
+  core_ects: "0.00",
+  required_elective_ects: "0.00",
+  available_elective_ects: "0.00",
+  target_ects: null,
+  ects_tolerance: "0.00",
+  ects_mismatch_policy: "BLOCK",
   classification_ects: {CORE: "0.00", ELECTIVE: "0.00"},
   validation_messages: ["No Courses are assigned."],
+  validation_results: [],
 };
 
 describe("Program curriculum editor accessibility and responsive layout", () => {
@@ -95,5 +114,107 @@ describe("Program curriculum editor accessibility and responsive layout", () => 
     expect(css).toContain("grid-template-columns:1fr");
     expect(css).toMatch(/@media\s*\(min-width:900px\)/);
     expect(css).toContain("grid-template-columns:2fr 1fr auto auto");
+  });
+
+  it("displays server warnings and requires explicit acknowledgment before publishing", async () => {
+    const user = userEvent.setup();
+    const warning = {
+      code: "program_target_mismatch",
+      severity: "WARNING" as const,
+      scope: "program" as const,
+      message: "Required curriculum total is 65.00 ECTS; target is 68.00 ECTS.",
+      fix: "Adjust core/group requirements or update the target policy.",
+      year_id: null,
+      year: null,
+      term_id: null,
+      term: null,
+      group_id: null,
+      group: null,
+      course_id: null,
+      course: null,
+    };
+    const warned = {...draft, validation_results: [warning]};
+    mocks.listCurricula.mockResolvedValue({ok: true, data: [warned]});
+    mocks.getCurriculum.mockResolvedValue({
+      ok: true,
+      data: {data: warned, etag: '"course-curriculum-11-r2"'},
+    });
+    mocks.publishCurriculum.mockResolvedValue({ok: true, data: {...warned, status: "PUBLISHED"}});
+
+    render(<SiteCourseCatalogAssignmentPanel programId={7} programTitle="Computer Science" />);
+    expect(await screen.findByText(warning.message)).toBeTruthy();
+    const publish = screen.getByRole("button", {name: "Publish curriculum"});
+    expect(publish).toHaveProperty("disabled", true);
+    await user.click(screen.getByRole("checkbox", {
+      name: "I reviewed these policy warnings and acknowledge the mismatch.",
+    }));
+    expect(publish).toHaveProperty("disabled", false);
+    await user.click(publish);
+    expect(mocks.publishCurriculum).toHaveBeenCalledWith(
+      5, 7, 11, '"course-curriculum-11-r2"', true,
+    );
+  });
+
+  it("creates an elective group from eligible elective Course assignments", async () => {
+    const user = userEvent.setup();
+    const offered = {
+      ...draft,
+      years: draft.years.map((year) => ({
+        ...year,
+        terms: year.terms.map((term) => ({
+          ...term,
+          assignments: [{
+            id: 41,
+            course_id: 501,
+            code: "HUM101",
+            title: "Humanities",
+            contact_hours: {lecture: 0, lab: 0, tutorial: 0, practical: 0, other: 0},
+            ects: "4.00",
+            classification: "ELECTIVE" as const,
+            elective_group: "",
+            elective_group_id: null,
+            local_notes: "",
+            position: 1,
+          }],
+        })),
+      })),
+    };
+    mocks.listCurricula.mockResolvedValue({ok: true, data: [offered]});
+    mocks.getCurriculum.mockResolvedValue({
+      ok: true,
+      data: {data: offered, etag: '"course-curriculum-11-r2"'},
+    });
+    mocks.saveCurriculum.mockResolvedValue({
+      ok: true,
+      data: {data: offered, etag: '"course-curriculum-11-r3"'},
+    });
+
+    render(<SiteCourseCatalogAssignmentPanel programId={7} programTitle="Computer Science" />);
+    await screen.findByRole("heading", {name: "Program Curriculum: Computer Science"});
+    await user.click(screen.getByRole("button", {name: "Add elective group"}));
+    await user.click(screen.getByRole("button", {name: "Save draft"}));
+
+    expect(mocks.saveCurriculum).toHaveBeenCalledWith(
+      5,
+      7,
+      11,
+      '"course-curriculum-11-r2"',
+      expect.objectContaining({
+        years: [expect.objectContaining({
+          terms: [expect.objectContaining({
+            elective_groups: [{
+              name: "Group 1",
+              required_selection_count: 1,
+              required_ects: null,
+              eligible_course_ids: [501],
+            }],
+            assignments: [expect.objectContaining({
+              elective_group: "Group 1",
+              classification: "ELECTIVE",
+            })],
+          })],
+        })],
+      }),
+    );
   });
 });
