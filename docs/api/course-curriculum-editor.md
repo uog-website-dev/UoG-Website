@@ -19,12 +19,17 @@ each term with ordered Course `assignments`. `position` values are one-based
 and consecutive. Institutions may provide different numbers of terms in each
 year. Assignment ECTS and classification are Program-specific; canonical
 lecture, laboratory, tutorial, practical, and other hours are read from the
-Course record.
+Course record. Elective groups and the target ECTS policy are stored on the
+curriculum version, not on the mutable Program, so every validation result is
+reproducible for that version.
 
 Example `PATCH` document:
 
 ```json
 {
+  "target_ects": "180.00",
+  "ects_tolerance": "2.00",
+  "ects_mismatch_policy": "WARN",
   "years": [
     {
       "title": "Year 1",
@@ -33,11 +38,32 @@ Example `PATCH` document:
         {
           "title": "Autumn",
           "position": 1,
+          "elective_groups": [
+            {
+              "name": "Humanities",
+              "required_selection_count": 1,
+              "required_ects": "5.00",
+              "eligible_course_ids": [72, 73]
+            }
+          ],
           "assignments": [
             {
               "course_id": 42,
               "ects": "6.00",
-              "classification": "CORE"
+              "classification": "CORE",
+              "elective_group": ""
+            },
+            {
+              "course_id": 72,
+              "ects": "5.00",
+              "classification": "ELECTIVE",
+              "elective_group": "Humanities"
+            },
+            {
+              "course_id": 73,
+              "ects": "7.00",
+              "classification": "ELECTIVE",
+              "elective_group": "Humanities"
             }
           ]
         }
@@ -54,10 +80,28 @@ the replacement and audit event in one transaction. A missing token returns
 the old document. Published versions are immutable; edit by creating a new
 draft version.
 
-Responses include server-calculated `total_ects`, core/elective subtotals, and
-validation messages at the version, year, and term levels. Public Program
-details expose only the latest published curriculum and omit internal notes,
-editor IDs, and draft data. The existing assignment API remains available for
+`required_selection_count` and `required_ects` may be supplied individually or
+together; at least one must be positive. When a group specifies only a
+selection count, its required elective credit contribution is the sum of the
+lowest-ECTS required number of eligible assigned Courses. When `required_ects`
+is supplied, that configured credit amount contributes to graduation totals.
+All assigned elective choices remain visible as `available_elective_ects` and
+are never all counted toward graduation requirements. Core credits plus
+required group credits form `required_total_ects`.
+
+The version-level `target_ects` is optional. When configured, a difference
+greater than `ects_tolerance` produces a validation result. `BLOCK` makes it a
+publication error; `WARN` permits publishing only after the caller explicitly
+sends `{"acknowledge_warnings": true}` to the publish route. Critical
+validation errors always prevent publication. Validation results include a
+severity, stable code, actionable fix, and affected year, term, group, and/or
+Course where applicable. The same server-generated results and credit totals
+are returned to the admin editor; the client does not recalculate them.
+
+Responses include required/core/elective-credit totals and validation results
+at the version, year, and term levels. Public Program details expose only the
+latest published curriculum and omit internal notes, editor IDs, validation
+messages, and draft data. The existing assignment API remains available for
 older unstructured curriculum records; new editor versions are stored with
 explicit year and term relationships.
 
@@ -65,11 +109,13 @@ explicit year and term relationships.
 
 Open the Program's **Curriculum** panel in Site administration, create a draft,
 add the required year and term structure, search for Courses and assign them.
-Set the Program ECTS and classification for each assignment, then save to
-refresh authoritative totals. A `412` requires reloading the draft and
-reapplying unsaved edits. Publishing requires at least one year and term and
-ECTS on every assigned Course; it locks the version. Start later changes with
-a new draft.
+Set the Program ECTS and classification for each assignment. Configure each
+elective group's eligible Courses and selection/ECTS requirement, then set the
+version's target, tolerance, and mismatch policy as needed. Save to refresh
+authoritative totals and validation. Resolve all errors; review and explicitly
+acknowledge warnings to publish under the `WARN` policy. A `412` requires
+reloading the draft and reapplying unsaved edits. Publishing locks the version.
+Start later changes with a new draft.
 
 Deploy the backend migration before the frontend that uses these routes:
 
@@ -77,6 +123,7 @@ Deploy the backend migration before the frontend that uses these routes:
 python manage.py migrate sites
 ```
 
-The migration adds curriculum version, year, and term tables and explicit
-assignment-to-term links. Existing unstructured assignment rows are retained
-and are not inferred into academic years or terms.
+The migration adds curriculum version target policy, term-scoped elective
+groups, and explicit assignment-to-group links. Existing unstructured
+assignment rows are retained and are not inferred into academic years, terms,
+or elective groups.

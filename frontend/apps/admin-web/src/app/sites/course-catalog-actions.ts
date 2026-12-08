@@ -403,6 +403,7 @@ export interface CourseCatalogCurriculumAssignmentRow extends Omit<CurriculumAss
   contact_hours: CourseCatalogCourse["contact_hours"];
   position: number;
   ects: string | null;
+  elective_group_id: number | null;
 }
 
 export interface CourseCatalogCurriculumTerm {
@@ -410,9 +411,39 @@ export interface CourseCatalogCurriculumTerm {
   title: string;
   position: number;
   assignments: CourseCatalogCurriculumAssignmentRow[];
+  elective_groups: CourseCatalogElectiveGroup[];
   total_ects: string;
+  required_total_ects: string;
+  core_ects: string;
+  required_elective_ects: string;
+  available_elective_ects: string;
   classification_ects: Record<"CORE" | "ELECTIVE", string>;
   validation_messages: string[];
+  validation_results: CourseCatalogCurriculumValidation[];
+}
+
+export interface CourseCatalogElectiveGroup {
+  id: number;
+  name: string;
+  required_selection_count: number | null;
+  required_ects: string | null;
+  eligible_course_ids: number[];
+}
+
+export interface CourseCatalogCurriculumValidation {
+  code: string;
+  severity: "ERROR" | "WARNING";
+  scope: "course" | "group" | "term" | "year" | "program";
+  message: string;
+  fix: string;
+  year_id: number | null;
+  year: string | null;
+  term_id: number | null;
+  term: string | null;
+  group_id: number | null;
+  group: string | null;
+  course_id: number | null;
+  course: string | null;
 }
 
 export interface CourseCatalogCurriculumYear {
@@ -421,8 +452,13 @@ export interface CourseCatalogCurriculumYear {
   position: number;
   terms: CourseCatalogCurriculumTerm[];
   total_ects: string;
+  required_total_ects: string;
+  core_ects: string;
+  required_elective_ects: string;
+  available_elective_ects: string;
   classification_ects: Record<"CORE" | "ELECTIVE", string>;
   validation_messages: string[];
+  validation_results: CourseCatalogCurriculumValidation[];
 }
 
 export interface CourseCatalogCurriculum {
@@ -432,19 +468,36 @@ export interface CourseCatalogCurriculum {
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   revision: number;
   published_at: string | null;
+  target_ects: string | null;
+  ects_tolerance: string;
+  ects_mismatch_policy: "BLOCK" | "WARN";
   years: CourseCatalogCurriculumYear[];
   total_ects: string;
+  required_total_ects: string;
+  core_ects: string;
+  required_elective_ects: string;
+  available_elective_ects: string;
   classification_ects: Record<"CORE" | "ELECTIVE", string>;
   validation_messages: string[];
+  validation_results: CourseCatalogCurriculumValidation[];
 }
 
 export interface CurriculumDocumentInput {
+  target_ects?: string | null;
+  ects_tolerance?: string;
+  ects_mismatch_policy?: "BLOCK" | "WARN";
   years: Array<{
     title: string;
     position: number;
     terms: Array<{
       title: string;
       position: number;
+      elective_groups: Array<{
+        name: string;
+        required_selection_count: number | null;
+        required_ects: string | null;
+        eligible_course_ids: number[];
+      }>;
       assignments: CurriculumAssignmentInput[];
     }>;
   }>;
@@ -521,13 +574,14 @@ export async function publishCourseCatalogCurriculum(
   program: number,
   curriculumId: number,
   etag: string,
+  acknowledgeWarnings = false,
 ): Promise<ActionResult<CourseCatalogCurriculum>> {
   try {
     return {
       ok: true,
       data: await (await api()).post<CourseCatalogCurriculum>(
         `${curriculumPath(site, program)}${curriculumId}/publish/`,
-        {},
+        {acknowledge_warnings: acknowledgeWarnings},
         {headers: {"If-Match": etag}},
       ),
     };

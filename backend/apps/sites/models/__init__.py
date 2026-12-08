@@ -20,6 +20,7 @@ from .course_catalog import (
     CourseCatalogCurriculumVersion,
     CourseCatalogCurriculumYear,
     CourseCatalogCurriculumTerm,
+    CourseCatalogElectiveGroup,
 )
 
 __all__ = [
@@ -27,5 +28,5 @@ __all__ = [
     "Site", "SiteDomain", "SiteModule", "SiteModuleOperation", "SiteModuleOperationChange", "SiteTemplate",
     "SiteCourseCatalogSettings", "CourseCatalogProgram", "CourseCatalogProgramRedirect", "CourseCatalogCourse",
     "CourseCatalogCurriculumAssignment", "CourseCatalogCourseRelationship", "CourseCatalogCurriculumVersion",
-    "CourseCatalogCurriculumYear", "CourseCatalogCurriculumTerm",
+    "CourseCatalogCurriculumYear", "CourseCatalogCurriculumTerm", "CourseCatalogElectiveGroup",
 ]

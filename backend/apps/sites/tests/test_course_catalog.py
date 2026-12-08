@@ -518,7 +518,10 @@ def test_curriculum_editor_reorders_terms_calculates_totals_and_rejects_stale_wr
                     {"title": "Autumn", "position": 1, "assignments": [
                         {"course_id": courses[0].pk, "ects": "3.25", "classification": "CORE"},
                     ]},
-                    {"title": "Spring", "position": 2, "assignments": [
+                    {"title": "Spring", "position": 2, "elective_groups": [{
+                        "name": "A", "required_selection_count": 1,
+                        "required_ects": None, "eligible_course_ids": [courses[1].pk],
+                    }], "assignments": [
                         {"course_id": courses[1].pk, "ects": "4.00", "classification": "ELECTIVE", "elective_group": "A"},
                     ]},
                 ],
@@ -564,7 +567,10 @@ def test_curriculum_editor_reorders_terms_calculates_totals_and_rejects_stale_wr
                 "title": "Advanced Year",
                 "position": 2,
                 "terms": [
-                    {"title": "Trimester", "position": 1, "assignments": [
+                    {"title": "Trimester", "position": 1, "elective_groups": [{
+                        "name": "A", "required_selection_count": 1,
+                        "required_ects": None, "eligible_course_ids": [courses[1].pk],
+                    }], "assignments": [
                         {"course_id": courses[1].pk, "ects": "4.00", "classification": "ELECTIVE", "elective_group": "A"},
                     ]},
                 ],
@@ -576,6 +582,196 @@ def test_curriculum_editor_reorders_terms_calculates_totals_and_rejects_stale_wr
     assert [term["title"] for term in changed.json()["years"][0]["terms"]] == ["Spring", "Autumn"]
     assert changed.json()["years"][1]["terms"][0]["assignments"][0]["course_id"] == courses[1].pk
     assert changed.json()["total_ects"] == "7.25"
+
+
+def test_elective_credit_policy_validation_publication_and_version_isolation(hierarchy, monkeypatch):
+    from apps.sites.api import course_catalog as curriculum_api
+
+    root, college, department = hierarchy
+    site = Site.objects.create(code="ELECTIVE_POLICY_TEST", name="Elective Policy", organization_unit=college)
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="ELECTIVEPOLICY",
+        slug="elective-policy", title="Elective Policy", academic_level="UNDERGRADUATE",
+        status=CatalogRecordStatus.PUBLISHED,
+    )
+    courses = [
+        CourseCatalogCourse.objects.create(
+            site=site, organization_unit=college, code=f"EP{index}",
+            slug=f"ep-{index}", title=f"Elective Policy Course {index}",
+            status=CatalogRecordStatus.PUBLISHED,
+        )
+        for index in range(1, 5)
+    ]
+    actor = get_user_model().objects.create_user(username="elective-policy-editor")
+    client = APIClient()
+    client.force_authenticate(actor)
+    monkeypatch.setattr(curriculum_api, "_catalog_site", lambda request, site_pk: site)
+    monkeypatch.setattr(curriculum_api, "_authorized_program_org_ids", lambda request, scoped_site: {college.pk})
+    monkeypatch.setattr(curriculum_api, "record_event", lambda **kwargs: None)
+
+    collection_url = f"/api/v1/sites/{site.pk}/course-catalog/programs/{program.pk}/curriculum/"
+    created = client.post(collection_url, {}, format="json")
+    curriculum_id = created.json()["id"]
+    detail_url = f"{collection_url}{curriculum_id}/"
+    document = {
+        "target_ects": "66.00",
+        "ects_tolerance": "1.00",
+        "ects_mismatch_policy": "WARN",
+        "years": [{
+            "title": "Year 1", "position": 1, "terms": [{
+                "title": "Semester 1", "position": 1,
+                "elective_groups": [{
+                    "name": "Humanities", "required_selection_count": 1,
+                    "required_ects": "5.00",
+                    "eligible_course_ids": [courses[1].pk, courses[2].pk, courses[3].pk],
+                }],
+                "assignments": [
+                    {"course_id": courses[0].pk, "ects": "60.00", "classification": "CORE"},
+                    {"course_id": courses[1].pk, "ects": "4.00", "classification": "ELECTIVE", "elective_group": "Humanities"},
+                    {"course_id": courses[2].pk, "ects": "6.00", "classification": "ELECTIVE", "elective_group": "Humanities"},
+                    {"course_id": courses[3].pk, "ects": "8.00", "classification": "ELECTIVE", "elective_group": "Humanities"},
+                ],
+            }],
+        }],
+    }
+    saved = client.patch(detail_url, document, format="json", HTTP_IF_MATCH=created["ETag"])
+    assert saved.status_code == 200, saved.content
+    result = saved.json()
+    assert result["core_ects"] == "60.00"
+    assert result["required_elective_ects"] == "5.00"
+    assert result["available_elective_ects"] == "18.00"
+    assert result["required_total_ects"] == "65.00"
+    assert not any(item["code"] == "program_target_mismatch" for item in result["validation_results"])
+
+    document["target_ects"] = "68.00"
+    warned = client.patch(detail_url, document, format="json", HTTP_IF_MATCH=saved["ETag"])
+    assert warned.status_code == 200, warned.content
+    warning = next(item for item in warned.json()["validation_results"] if item["code"] == "program_target_mismatch")
+    assert warning["severity"] == "WARNING"
+    assert warning["code"] == "program_target_mismatch"
+    assert client.get(detail_url).json()["validation_results"] == warned.json()["validation_results"]
+
+    publish_url = f"{detail_url}publish/"
+    refused = client.post(publish_url, {}, format="json", HTTP_IF_MATCH=warned["ETag"])
+    assert refused.status_code == 400
+    published = client.post(
+        publish_url, {"acknowledge_warnings": True}, format="json", HTTP_IF_MATCH=warned["ETag"],
+    )
+    assert published.status_code == 200, published.content
+    assert published.json()["status"] == CatalogRecordStatus.PUBLISHED
+    from apps.sites.api.course_catalog import PublicCourseCatalogProgramSerializer
+    public = PublicCourseCatalogProgramSerializer(program).data["curriculum"]
+    assert public["required_total_ects"] == "65.00"
+    assert public["available_elective_ects"] == "18.00"
+    assert public["years"][0]["terms"][0]["elective_groups"][0]["name"] == "Humanities"
+
+    next_draft = client.post(collection_url, {}, format="json")
+    next_detail_url = f"{collection_url}{next_draft.json()['id']}/"
+    changed_draft = {
+        "years": [{
+            "title": "Year 1", "position": 1, "terms": [{
+                "title": "Semester 1", "position": 1,
+                "elective_groups": [{
+                    "name": "Science", "required_selection_count": 1,
+                    "required_ects": "3.00", "eligible_course_ids": [courses[1].pk],
+                }],
+                "assignments": [
+                    {"course_id": courses[0].pk, "ects": "60.00", "classification": "CORE"},
+                    {"course_id": courses[1].pk, "ects": "4.00", "classification": "ELECTIVE", "elective_group": "Science"},
+                ],
+            }],
+        }],
+    }
+    draft_saved = client.patch(
+        next_detail_url, changed_draft, format="json", HTTP_IF_MATCH=next_draft["ETag"],
+    )
+    assert draft_saved.status_code == 200, draft_saved.content
+    original = client.get(detail_url).json()
+    assert original["years"][0]["terms"][0]["elective_groups"][0]["name"] == "Humanities"
+    assert original["years"][0]["terms"][0]["elective_groups"][0]["required_ects"] == "5.00"
+
+
+def test_critical_curriculum_validation_blocks_publication(hierarchy, monkeypatch):
+    from apps.sites.api import course_catalog as curriculum_api
+
+    root, college, department = hierarchy
+    site = Site.objects.create(code="CURRICULUM_BLOCK_TEST", name="Curriculum Block", organization_unit=college)
+    program = CourseCatalogProgram.objects.create(
+        site=site, organization_unit=college, code="CURRICULUMBLOCK",
+        slug="curriculum-block", title="Curriculum Block", academic_level="UNDERGRADUATE",
+    )
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="ZEROECTS",
+        slug="zero-ects", title="Zero ECTS", status=CatalogRecordStatus.PUBLISHED,
+    )
+    elective = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=college, code="ONECHOICE",
+        slug="one-choice", title="Single elective choice", status=CatalogRecordStatus.PUBLISHED,
+    )
+    actor = get_user_model().objects.create_user(username="curriculum-block-publisher")
+    client = APIClient()
+    client.force_authenticate(actor)
+    monkeypatch.setattr(curriculum_api, "_catalog_site", lambda request, site_pk: site)
+    monkeypatch.setattr(curriculum_api, "_authorized_program_org_ids", lambda request, scoped_site: {college.pk})
+    monkeypatch.setattr(curriculum_api, "record_event", lambda **kwargs: None)
+
+    collection_url = f"/api/v1/sites/{site.pk}/course-catalog/programs/{program.pk}/curriculum/"
+    created = client.post(collection_url, {}, format="json")
+    detail_url = f"{collection_url}{created.json()['id']}/"
+    missing_course = client.patch(detail_url, {
+        "years": [{
+            "title": "Year 1", "position": 1, "terms": [{
+                "title": "Semester 1", "position": 1,
+                "assignments": [{"course_id": 999999, "ects": "6.00", "classification": "CORE"}],
+            }],
+        }],
+    }, format="json", HTTP_IF_MATCH=created["ETag"])
+    assert missing_course.status_code == 400
+    missing_result = missing_course.json()["error"]["details"]["validation_results"][0]
+    assert missing_result["code"] == "missing_course"
+    assert missing_result["year"] == "Year 1"
+    assert missing_result["term"] == "Semester 1"
+    invalid_group = client.patch(detail_url, {
+        "years": [{
+            "title": "Year 1", "position": 1, "terms": [{
+                "title": "Semester 1", "position": 1,
+                "elective_groups": [{
+                    "name": "Invalid", "required_selection_count": None,
+                    "required_ects": None, "eligible_course_ids": [],
+                }],
+            }],
+        }],
+    }, format="json", HTTP_IF_MATCH=created["ETag"])
+    assert invalid_group.status_code == 400
+    assert "elective_groups" in str(invalid_group.json()["error"]["details"])
+    saved = client.patch(detail_url, {
+        "years": [{
+            "title": "Year 1", "position": 1, "terms": [{
+                "title": "Semester 1", "position": 1,
+                "elective_groups": [{
+                    "name": "Choices", "required_selection_count": 2,
+                    "required_ects": None, "eligible_course_ids": [elective.pk],
+                }],
+                "assignments": [
+                    {"course_id": course.pk, "ects": "0.00", "classification": "CORE"},
+                    {"course_id": elective.pk, "ects": "6.00", "classification": "ELECTIVE", "elective_group": "Choices"},
+                ],
+            }],
+        }],
+    }, format="json", HTTP_IF_MATCH=created["ETag"])
+    assert saved.status_code == 200, saved.content
+    results = saved.json()["validation_results"]
+    assert any(item["code"] == "invalid_ects" and item["course"] == course.code for item in results)
+    shortfall = next(item for item in results if item["code"] == "elective_selection_shortfall")
+    assert shortfall["year"] == "Year 1"
+    assert shortfall["term"] == "Semester 1"
+    assert shortfall["group"] == "Choices"
+    blocked = client.post(
+        f"{detail_url}publish/", {}, format="json", HTTP_IF_MATCH=saved["ETag"],
+    )
+    assert blocked.status_code == 400
+    details = blocked.json()["error"]["details"]
+    assert any(item["code"] == "invalid_ects" for item in details["validation_results"])
 
 
 def test_curriculum_publication_is_immutable_and_public_payload_hides_notes(hierarchy, monkeypatch):
