@@ -1,0 +1,30 @@
+{
+  "run": "P0-COURSE-011",
+  "date": "2026-12-09T13:24:27.927Z",
+  "ac": "AC09",
+  "results": [
+    {
+      "id": "AC09-desktop",
+      "status": "PASS",
+      "width": 1440,
+      "detail": "No horizontal overflow; responsive card layout rendered."
+    },
+    {
+      "id": "AC09-tablet",
+      "status": "PASS",
+      "width": 768,
+      "detail": "No horizontal overflow; responsive card layout rendered."
+    },
+    {
+      "id": "AC09-mobile",
+      "status": "PASS",
+      "width": 390,
+      "detail": "No horizontal overflow; responsive card layout rendered."
+    },
+    {
+      "id": "AC09-keyboard-detail",
+      "status": "PASS",
+      "detail": "Card link received focus, Enter opened the stable UUID detail route."
+    }
+  ]
+}
