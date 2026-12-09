@@ -385,7 +385,7 @@ def serialize_public_resources(owner, *, site_id):
         asset = _ready_asset(document)
         available = asset is not None
         file_url = (
-            f"/api/v1/sites/public/{site_id}/course-catalog/resources/{resource.pk}/file/"
+            f"/api/v1/site-context/course-catalog/resources/{resource.pk}/file/"
             if available else None
         )
         results.append({

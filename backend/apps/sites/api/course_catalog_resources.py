@@ -25,6 +25,7 @@ from apps.sites.course_catalog_resources import (
     update_resource,
 )
 from apps.sites.models import Site
+from apps.sites.course_catalog import resolve_catalog_scope
 from apps.sites.models.course_catalog import CourseCatalogResourceType, CourseCatalogResourceVisibility
 
 from .course_catalog import _authorized_program_org_ids, _catalog_site
@@ -175,9 +176,19 @@ class PublicCourseCatalogResourceFile(APIView):
 
     def get(self, request, site_pk, resource_id):
         site = get_object_or_404(Site, pk=site_pk)
+        resolved_site = getattr(request, "site", None)
+        if resolved_site is not None:
+            resolved_scope = resolve_catalog_scope(resolved_site)
+            if site.pk not in {resolved_site.pk, *resolved_scope["aggregation_site_ids"]}:
+                raise Http404("Academic resource is unavailable.")
         resource = public_resource_by_id(site, resource_id)
         if resource is None or resource.document is None:
             raise Http404("Academic resource is unavailable.")
+        if resolved_site is not None:
+            source_scope = resolve_catalog_scope(site)
+            owner = getattr(resource, "program", None) or getattr(resource, "course", None)
+            if owner is None or owner.organization_unit_id not in set(source_scope["organization_ids"]):
+                raise Http404("Academic resource is unavailable.")
         document_site = get_object_or_404(Site, pk=resource.document.site_id)
         document, asset, bucket, key = authorize_document_file(
             document_id=resource.document_id,
@@ -192,6 +203,40 @@ class PublicCourseCatalogResourceFile(APIView):
             bucket=bucket,
             key=key,
         )
+
+
+class PublicSiteCourseCatalogResourceFile(PublicCourseCatalogResourceFile):
+    """Resource download constrained to the Site resolved from the Host."""
+
+    def get(self, request, resource_id):
+        resolved_site = getattr(request, "site", None)
+        if resolved_site is None:
+            raise Http404("Academic resource is unavailable.")
+        scope = resolve_catalog_scope(resolved_site)
+        allowed_site_ids = {resolved_site.pk, *scope["aggregation_site_ids"]}
+        for source_site in Site.objects.filter(pk__in=allowed_site_ids, status=Site.Status.ACTIVE):
+            resource = public_resource_by_id(source_site, resource_id)
+            if resource is None or resource.document is None:
+                continue
+            owner = getattr(resource, "program", None) or getattr(resource, "course", None)
+            source_scope = resolve_catalog_scope(source_site)
+            if owner is None or owner.organization_unit_id not in set(source_scope["organization_ids"]):
+                continue
+            document_site = get_object_or_404(Site, pk=resource.document.site_id)
+            document, asset, bucket, key = authorize_document_file(
+                document_id=resource.document_id,
+                site=document_site,
+                user=request.user,
+                request=request,
+            )
+            return document_file_response(
+                request=request,
+                document=document,
+                asset=asset,
+                bucket=bucket,
+                key=key,
+            )
+        raise Http404("Academic resource is unavailable.")
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)

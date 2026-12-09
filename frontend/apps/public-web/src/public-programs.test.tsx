@@ -49,10 +49,25 @@ const program: ProgramDetailRecord = {
   },
   overview: "Build software and computational systems.",
   curriculum: {
+    stable_id: "22222222-2222-2222-2222-222222222222",
+    version: 1,
     label: "Curriculum 2026",
     effective_academic_year: "2026/27",
-    total_ects: "240",
+    required_total_ects: "240.00",
+    core_ects: "210.00",
+    required_elective_ects: "30.00",
+    available_elective_ects: "48.00",
     current: true,
+    years: [{
+      title: "Year 1", position: 1, required_total_ects: "60.00", terms: [{
+        title: "Semester 1", position: 1, required_total_ects: "30.00",
+        elective_groups: [{name: "Humanities", required_selection_count: 1, required_ects: "6.00"}],
+        assignments: [
+          {code: "CS101", title: "Introduction to Computing", slug: "intro-computing", canonical_url: "/academics/courses/intro-computing", ects: "6.00", classification: "CORE", elective_group: null},
+          {code: "EL101", title: "Humanities Option A", slug: "humanities-a", canonical_url: "/academics/courses/humanities-a", ects: "6.00", classification: "ELECTIVE", elective_group: "Humanities"},
+        ],
+      }],
+    }],
   },
 };
 
@@ -71,6 +86,11 @@ describe("Public Program pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Computer Science" })).toBeTruthy();
     expect(screen.getByText(/Owned by Computer Science/)).toBeTruthy();
     expect(screen.getByText(/Curriculum 2026/)).toBeTruthy();
+    expect(screen.getByText(/Required total: 240.00 ECTS/)).toBeTruthy();
+    expect(screen.getByText(/available elective options: 48.00 ECTS/)).toBeTruthy();
+    expect(screen.getByText(/choose 1 option\(s\) for 6.00 ECTS/)).toBeTruthy();
+    expect(screen.getByRole("link", {name: "Introduction to Computing"}).getAttribute("href"))
+      .toBe("/academics/courses/intro-computing");
     expect(screen.getByRole("link", { name: "Back to Academic Programs" }).getAttribute("href"))
       .toBe("/academics");
   });

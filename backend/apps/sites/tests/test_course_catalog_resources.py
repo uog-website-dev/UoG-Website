@@ -313,9 +313,7 @@ def test_public_catalog_exposes_only_eligible_resources_with_stable_urls(resourc
     from apps.sites.api.course_catalog import PublicCourseCatalogProgramSerializer
     payload = PublicCourseCatalogProgramSerializer(program).data
     [public_resource] = payload["resources"]
-    expected_file_url = (
-        f"/api/v1/sites/public/{site.pk}/course-catalog/resources/{resource.pk}/file/"
-    )
+    expected_file_url = f"/api/v1/site-context/course-catalog/resources/{resource.pk}/file/"
     assert public_resource["id"] == str(resource.pk)
     assert public_resource["download_url"] == expected_file_url
     assert public_resource["preview_url"] == f"{expected_file_url}?inline=1"

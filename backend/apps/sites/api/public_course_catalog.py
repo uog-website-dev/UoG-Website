@@ -18,7 +18,10 @@ from apps.cms.services.publication_cache import get_public_cache, set_public_cac
 from apps.sites.api.course_catalog import PublicCourseCatalogProgramSerializer
 from apps.sites.course_catalog import public_catalog_settings_payload, resolve_catalog_scope
 from apps.sites.models import Site
-from apps.sites.models.course_catalog import CatalogRecordStatus, CourseCatalogProgram
+from apps.sites.models.course_catalog import (
+    CatalogRecordStatus, CourseCatalogCourse, CourseCatalogCurriculumVersion,
+    CourseCatalogProgram,
+)
 
 
 DIRECTORY_SORTS = {
@@ -358,3 +361,72 @@ class PublicSiteCourseCatalogProgram(APIView):
         }
         set_public_cache(site.pk, cache_key, payload)
         return Response(payload)
+
+
+class PublicSiteCourseCatalogCurricula(APIView):
+    """Published curriculum history for a Program visible on the resolved Site."""
+    authentication_classes = ()
+    permission_classes = ()
+
+    def get(self, request, stable_id, version_id=None):
+        site, settings_payload = _public_site_and_settings(request)
+        programs, _ = _public_program_queryset(site, settings_payload)
+        program = get_object_or_404(programs, stable_id=stable_id)
+        versions = program.curriculum_versions.filter(
+            status=CatalogRecordStatus.PUBLISHED,
+        ).order_by("-number", "stable_id")
+        program_settings = public_catalog_settings_payload(program.site)
+        if program_settings is None:
+            raise NotFound("Course Catalog is disabled or private.")
+        if not program_settings["allow_program_without_current_curriculum"] and not versions.filter(is_current=True).exists():
+            raise NotFound("Published Program or current curriculum was not found.")
+        if version_id:
+            version = get_object_or_404(versions, stable_id=version_id)
+            payload = PublicCourseCatalogProgramSerializer(
+                program, context={"curriculum_version": version},
+            ).data["curriculum"]
+            return Response(payload)
+        return Response({
+            "program": str(program.stable_id),
+            "current_version": str(versions.filter(is_current=True).values_list("stable_id", flat=True).first() or ""),
+            "results": [
+                PublicCourseCatalogProgramSerializer(
+                    program, context={"curriculum_version": version},
+                ).data["curriculum"]
+                for version in versions
+            ],
+        })
+
+
+class PublicSiteCourseCatalogCourse(APIView):
+    """Course detail constrained to the resolved Site's catalog scope."""
+    authentication_classes = ()
+    permission_classes = ()
+
+    def get(self, request, slug):
+        site, settings_payload = _public_site_and_settings(request)
+        scope = resolve_catalog_scope(site)
+        candidate_site_ids = [site.pk, *scope["aggregation_site_ids"]]
+        course = (
+            CourseCatalogCourse.objects.select_related("organization_unit").filter(
+                site_id__in=candidate_site_ids,
+                site__status=Site.Status.ACTIVE,
+                organization_unit__status=OrganizationUnit.Status.ACTIVE,
+                status=CatalogRecordStatus.PUBLISHED,
+                slug=slug,
+                organization_unit_id__in=set().union(*(
+                    set(resolve_catalog_scope(source).get("organization_ids", []))
+                    for source in Site.objects.filter(pk__in=candidate_site_ids, status=Site.Status.ACTIVE)
+                )),
+            ).order_by("site_id", "code", "stable_id").first()
+        )
+        if course is None:
+            raise NotFound("Published Course was not found.")
+        return Response({
+            "stable_id": str(course.stable_id), "code": course.code,
+            "slug": course.slug, "title": course.title,
+            "description": course.description, "syllabus": course.syllabus,
+            "learning_outcomes": course.learning_outcomes,
+            "contact_hours": course.contact_hours,
+            "canonical_url": course.canonical_url or f"/academics/courses/{course.slug}",
+        })
