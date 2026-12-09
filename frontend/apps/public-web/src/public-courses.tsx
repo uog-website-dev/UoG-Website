@@ -42,14 +42,17 @@ export function PublicCoursesDirectoryPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const search = searchParams.get("search") ?? "";
+  const code = searchParams.get("code") ?? "";
+  const rawLetter = searchParams.get("letter")?.toUpperCase() ?? "";
+  const letter = rawLetter === "ALL" ? "" : rawLetter;
   const department = searchParams.get("department") ?? "";
   const program = searchParams.get("program") ?? "";
   const classification = searchParams.get("classification") ?? "";
   const sort = searchParams.get("sort") ?? "CODE_ASC";
   const page = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
   const pageSize = searchParams.get("page_size") ?? "";
-  const identity = JSON.stringify([site.id, search, department, program, classification, sort, page, pageSize]);
-  const [draft, setDraft] = useState({search, department, program, classification, sort});
+  const identity = JSON.stringify([site.id, search, code, letter, department, program, classification, sort, page, pageSize]);
+  const [draft, setDraft] = useState({search, code, letter, department, program, classification, sort});
   const [view, setView] = useState<{key: string; phase: "loading" | "ready" | "disabled" | "error"; data: Directory | null; message: string}>({key: "", phase: "loading", data: null, message: ""});
   const current = view.key === identity ? view : null;
   const data = current?.data ?? null;
@@ -58,7 +61,7 @@ export function PublicCoursesDirectoryPage() {
   const programPath = site.courseCatalog?.publicListPath ?? "/academics";
   usePublicBreadcrumbTitle("Courses");
 
-  useEffect(() => setDraft({search, department, program, classification, sort}), [search, department, program, classification, sort]);
+  useEffect(() => setDraft({search, code, letter, department, program, classification, sort}), [search, code, letter, department, program, classification, sort]);
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
@@ -71,6 +74,8 @@ export function PublicCoursesDirectoryPage() {
       try {
         const params = new URLSearchParams();
         if (search.trim()) params.set("search", search.trim());
+        if (code.trim()) params.set("code", code.trim());
+        if (letter) params.set("letter", letter);
         if (department) params.set("department", department);
         if (program) params.set("program", program);
         if (classification) params.set("classification", classification);
@@ -89,13 +94,15 @@ export function PublicCoursesDirectoryPage() {
     }
     void load();
     return () => { cancelled = true; controller.abort(); };
-  }, [identity, site.id, site.modules.courseCatalog, search, department, program, classification, sort, page, pageSize]);
+  }, [identity, site.id, site.modules.courseCatalog, search, code, letter, department, program, classification, sort, page, pageSize]);
 
   function navigate(values: Partial<typeof draft> & {page?: number; clear?: boolean}) {
     const params = new URLSearchParams();
     if (!values.clear) {
       const state = {...draft, ...values};
       if (state.search.trim()) params.set("search", state.search.trim());
+      if (state.code.trim()) params.set("code", state.code.trim());
+      if (state.letter) params.set("letter", state.letter);
       if (state.department) params.set("department", state.department);
       if (state.program) params.set("program", state.program);
       if (state.classification) params.set("classification", state.classification);
@@ -108,8 +115,13 @@ export function PublicCoursesDirectoryPage() {
 
   return <Box component="section" aria-labelledby="courses-heading" aria-busy={loading} sx={{display: "grid", gap: 3}}>
     <Box><Typography component="h1" id="courses-heading" variant="h4" sx={{fontWeight: 700}}>Courses</Typography><Typography color="text.secondary">Published Courses owned by {site.displayName} or used in its eligible published Programs.</Typography><Button component={Link} href={programPath} sx={{mt: 1}}>Browse Programs</Button></Box>
+    <Box role="group" aria-label="Browse Courses by first letter" sx={{display: "flex", flexWrap: "wrap", gap: 0.5}}>
+      <Button size="small" aria-pressed={!letter} variant={!letter ? "contained" : "outlined"} onClick={() => navigate({...draft, letter: ""})}>All</Button>
+      {Array.from({length: 26}, (_, index) => String.fromCharCode(65 + index)).map((item) => <Button key={item} size="small" aria-pressed={letter === item} variant={letter === item ? "contained" : "outlined"} onClick={() => navigate({...draft, letter: item})}>{item}</Button>)}
+    </Box>
     <Box component="form" aria-label="Course filters" onSubmit={(event) => {event.preventDefault(); navigate(draft);}} sx={{display: "grid", gap: 2, gridTemplateColumns: {xs: "1fr", sm: "1fr 1fr", lg: "2fr 1fr 1fr 1fr"}, alignItems: "start"}}>
-      <TextField label="Search Courses" placeholder="Course code or title" size="small" value={draft.search} onChange={(event) => setDraft((row) => ({...row, search: event.target.value}))} />
+      <TextField label="Search Course titles" placeholder="Course title" size="small" value={draft.search} onChange={(event) => setDraft((row) => ({...row, search: event.target.value}))} />
+      <TextField label="Course code" placeholder="Exact or code prefix" size="small" value={draft.code} onChange={(event) => setDraft((row) => ({...row, code: event.target.value}))} />
       <TextField select label="Owning or Program Department" size="small" value={draft.department} onChange={(event) => setDraft((row) => ({...row, department: event.target.value}))}><MenuItem value="">All Departments</MenuItem>{(data?.filters.departments ?? []).map((row) => <MenuItem key={row.id} value={String(row.id)}>{row.name}</MenuItem>)}</TextField>
       <TextField select label="Program" size="small" value={draft.program} onChange={(event) => setDraft((row) => ({...row, program: event.target.value}))}><MenuItem value="">All Programs</MenuItem>{(data?.filters.programs ?? []).map((row) => <MenuItem key={row.stable_id} value={row.stable_id}>{row.code} · {row.title}</MenuItem>)}</TextField>
       <TextField select label="Program classification" size="small" value={draft.classification} onChange={(event) => setDraft((row) => ({...row, classification: event.target.value}))}><MenuItem value="">All classifications</MenuItem>{(data?.filters.classifications ?? []).map((row) => <MenuItem key={row.value} value={row.value}>{row.label}</MenuItem>)}</TextField>

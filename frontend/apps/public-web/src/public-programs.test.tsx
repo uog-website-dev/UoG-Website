@@ -1,10 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: navigationMocks.routerPush }),
+  useSearchParams: () => navigationMocks.searchParams,
 }));
+
+const navigationMocks = vi.hoisted(() => ({routerPush: vi.fn(), searchParams: new URLSearchParams()}));
 
 vi.mock("@uog/ui", async () => {
   const actual = await vi.importActual<typeof import("@uog/ui")>("@uog/ui");
@@ -74,6 +76,8 @@ const program: ProgramDetailRecord = {
 describe("Public Program pages", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
+    navigationMocks.routerPush.mockClear();
+    navigationMocks.searchParams = new URLSearchParams();
   });
 
   it("renders stable-link detail content and a keyboard-accessible back link", () => {
@@ -93,6 +97,22 @@ describe("Public Program pages", () => {
       .toBe("/academics/courses/intro-computing");
     expect(screen.getByRole("link", { name: "Back to Academic Programs" }).getAttribute("href"))
       .toBe("/academics");
+  });
+
+  it("preserves Program letter state and resets pagination when a letter is selected", async () => {
+    navigationMocks.searchParams = new URLSearchParams("college=7&page=4&search=biology");
+    vi.mocked(fetch).mockResolvedValue({ok: true, status: 200, json: async () => ({
+      count: 0, page: 1, page_size: 20, next: null, previous: null, results: [],
+      filters: {colleges: [], departments: [], degree_levels: [], study_modes: [], sorts: []},
+    })} as Response);
+    const {PublicProgramsDirectoryPage} = await import("./public-programs");
+    render(<PublicProgramsDirectoryPage />);
+    const letterButton = await screen.findByRole("button", {name: "E", pressed: false});
+    fireEvent.click(letterButton);
+    expect(navigationMocks.routerPush).toHaveBeenCalledWith(expect.stringContaining("letter=E"), {scroll: false});
+    expect(navigationMocks.routerPush.mock.calls[0][0]).toContain("college=7");
+    expect(navigationMocks.routerPush.mock.calls[0][0]).toContain("search=biology");
+    expect(navigationMocks.routerPush.mock.calls[0][0]).not.toContain("page=4");
   });
 
   it("exports the directory component for frontend module loading", async () => {

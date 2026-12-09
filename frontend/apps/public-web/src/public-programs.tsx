@@ -127,10 +127,12 @@ export function PublicProgramsDirectoryPage() {
   const degreeLevel = selectedValue(searchParams, "degree_level");
   const studyMode = selectedValue(searchParams, "study_mode");
   const sort = selectedValue(searchParams, "sort");
+  const rawLetter = selectedValue(searchParams, "letter").toUpperCase();
+  const letter = rawLetter === "ALL" ? "" : rawLetter;
   const page = Math.max(1, Number.parseInt(selectedValue(searchParams, "page") || "1", 10) || 1);
   const pageSize = selectedValue(searchParams, "page_size");
   const identity = JSON.stringify([
-    site.id, search, college, department, degreeLevel, studyMode, sort, page, pageSize, attempt,
+    site.id, search, college, department, degreeLevel, studyMode, sort, letter, page, pageSize, attempt,
   ]);
   const [draft, setDraft] = useState({
     search,
@@ -139,6 +141,7 @@ export function PublicProgramsDirectoryPage() {
     degreeLevel,
     studyMode,
     sort,
+    letter,
   });
   const [view, setView] = useState<{
     key: string;
@@ -153,8 +156,8 @@ export function PublicProgramsDirectoryPage() {
   usePublicBreadcrumbTitle("Academic Programs");
 
   useEffect(() => {
-    setDraft({search, college, department, degreeLevel, studyMode, sort});
-  }, [search, college, department, degreeLevel, studyMode, sort]);
+    setDraft({search, college, department, degreeLevel, studyMode, sort, letter});
+  }, [search, college, department, degreeLevel, studyMode, sort, letter]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -174,6 +177,7 @@ export function PublicProgramsDirectoryPage() {
         if (degreeLevel) params.set("degree_level", degreeLevel);
         if (studyMode) params.set("study_mode", studyMode);
         if (sort) params.set("sort", sort);
+        if (letter) params.set("letter", letter);
         if (page > 1) params.set("page", String(page));
         if (pageSize) params.set("page_size", pageSize);
         const suffix = params.size ? `?${params}` : "";
@@ -212,9 +216,9 @@ export function PublicProgramsDirectoryPage() {
       cancelled = true;
       controller.abort();
     };
-  }, [identity, site.id, site.modules.courseCatalog, search, college, department, degreeLevel, studyMode, sort, page, pageSize]);
+  }, [identity, site.id, site.modules.courseCatalog, search, college, department, degreeLevel, studyMode, sort, letter, page, pageSize]);
 
-  const hasFilters = Boolean(search || college || department || degreeLevel || studyMode || sort);
+  const hasFilters = Boolean(search || college || department || degreeLevel || studyMode || sort || letter);
   const totalPages = data ? Math.max(1, Math.ceil(data.count / data.page_size)) : 1;
   function navigate(next: Partial<typeof draft> & {page?: number; clear?: boolean}) {
     const params = new URLSearchParams();
@@ -226,6 +230,7 @@ export function PublicProgramsDirectoryPage() {
       if (state.degreeLevel) params.set("degree_level", state.degreeLevel);
       if (state.studyMode) params.set("study_mode", state.studyMode);
       if (state.sort) params.set("sort", state.sort);
+      if (state.letter) params.set("letter", state.letter);
       if (pageSize && pageSize !== String(data?.page_size ?? 20)) params.set("page_size", pageSize);
       const nextPage = next.page ?? 1;
       if (nextPage > 1) params.set("page", String(nextPage));
@@ -262,6 +267,13 @@ export function PublicProgramsDirectoryPage() {
           Search published Programs across {site.displayName}.
         </Typography>
         <Button component={Link} href="/academics/courses" sx={{mt: 1}}>Browse Courses</Button>
+      </Box>
+
+      <Box role="group" aria-label="Browse Programs by first letter" sx={{display: "flex", flexWrap: "wrap", gap: 0.5}}>
+        <Button size="small" aria-pressed={!letter} variant={!letter ? "contained" : "outlined"} onClick={() => navigate({...draft, letter: ""})}>All</Button>
+        {Array.from({length: 26}, (_, index) => String.fromCharCode(65 + index)).map((item) => (
+          <Button key={item} size="small" aria-pressed={letter === item} variant={letter === item ? "contained" : "outlined"} onClick={() => navigate({...draft, letter: item})}>{item}</Button>
+        ))}
       </Box>
 
       <Box

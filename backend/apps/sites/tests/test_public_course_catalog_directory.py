@@ -402,7 +402,7 @@ def test_public_courses_directory_search_filters_owner_use_and_hides_draft_only_
 
     response = APIClient().get(
         "/api/v1/site-context/course-catalog/courses/"
-        f"?search=USED101&department={department.pk}&program={program.stable_id}"
+        f"?search=Public&code=USED101&department={department.pk}&program={program.stable_id}"
         "&classification=CORE&sort=CODE_DESC&page=1&page_size=1",
         HTTP_HOST=host,
     )
@@ -603,3 +603,66 @@ def test_course_detail_shows_only_public_relationships_and_versioned_program_ect
         HTTP_HOST=site.domains.get(is_primary=True).hostname,
     )
     assert missing.status_code == 404
+
+
+def test_program_and_course_title_letters_normalize_unicode_and_combine_filters(college_catalog):
+    _root, college, department, site = college_catalog
+    settings_row = site.course_catalog_settings
+    settings_row.allow_program_without_current_curriculum = True
+    settings_row.save(update_fields=["allow_program_without_current_curriculum"])
+    programs = [
+        _program(site, department, title="\u00c9cology", code="LETTERECO"),
+        _program(site, department, title="Biology", code="LETTERBIO"),
+        _program(site, department, title="Животные", code="LETTERCYR"),
+        _program(site, department, title="#Computing", code="LETTERSYM"),
+        _program(site, department, title="7th Century History", code="LETTERDIG"),
+    ]
+    courses = [
+        CourseCatalogCourse.objects.create(
+            site=site, organization_unit=department, code=f"LCOURSE{index}",
+            slug=f"letter-course-{index}", title=title,
+            status=CatalogRecordStatus.PUBLISHED,
+        )
+        for index, title in enumerate(["\u00c9conomics", "Biology", "Животные", "!Computing", "8th Century"])
+    ]
+    client = APIClient()
+    host = site.domains.get(is_primary=True).hostname
+
+    program_letter = client.get(
+        f"/api/v1/site-context/course-catalog/?letter=e&college={college.pk}&page=1",
+        HTTP_HOST=host,
+    )
+    assert program_letter.status_code == 200, program_letter.content
+    assert [row["code"] for row in program_letter.json()["results"]] == ["LETTERECO"]
+
+    invalid_program_letter = client.get(
+        "/api/v1/site-context/course-catalog/?letter=Ж", HTTP_HOST=host,
+    )
+    assert invalid_program_letter.status_code == 400
+
+    course_letter = client.get(
+        f"/api/v1/site-context/course-catalog/courses/?letter=E&department={department.pk}&code=LCOURSE0&page=1",
+        HTTP_HOST=host,
+    )
+    assert course_letter.status_code == 200, course_letter.content
+    assert [row["stable_id"] for row in course_letter.json()["results"]] == [str(courses[0].stable_id)]
+
+    code_independent = client.get(
+        "/api/v1/site-context/course-catalog/courses/?letter=B&code=LCOURSE1",
+        HTTP_HOST=host,
+    )
+    assert code_independent.status_code == 200, code_independent.content
+    assert [row["code"] for row in code_independent.json()["results"]] == [courses[1].code]
+
+    non_latin = client.get(
+        "/api/v1/site-context/course-catalog/courses/?letter=J", HTTP_HOST=host,
+    )
+    assert non_latin.status_code == 200
+    assert non_latin.json()["count"] == 0
+    all_courses = client.get(
+        "/api/v1/site-context/course-catalog/courses/", HTTP_HOST=host,
+    )
+    assert all_courses.status_code == 200
+    assert {row["stable_id"] for row in all_courses.json()["results"]} >= {str(courses[2].stable_id), str(courses[3].stable_id), str(courses[4].stable_id)}
+
+    assert programs[0].status == CatalogRecordStatus.PUBLISHED
