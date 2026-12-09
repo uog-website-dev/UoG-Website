@@ -15,6 +15,7 @@ from apps.sites.models import (
 from apps.sites.models.course_catalog import (
     CatalogRecordStatus,
     CourseCatalogCourse,
+    CourseCatalogCourseRelationship,
     CourseCatalogCurriculumAssignment,
     CourseCatalogCurriculumTerm,
     CourseCatalogCurriculumVersion,
@@ -509,3 +510,96 @@ def test_course_directory_cache_is_partitioned_by_resolved_site(college_catalog)
     assert first.status_code == second.status_code == 200
     assert [row["stable_id"] for row in first.json()["results"]] == [str(own.stable_id)]
     assert [row["stable_id"] for row in second.json()["results"]] == [str(other_course.stable_id)]
+
+
+def test_course_detail_shows_only_public_relationships_and_versioned_program_ects(college_catalog):
+    _root, _college, department, site = college_catalog
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=department, code="SHARED201",
+        slug="shared-201", title="Shared Course", status=CatalogRecordStatus.PUBLISHED,
+    )
+    prerequisite = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=department, code="PREREQ101",
+        slug="prerequisite-101", title="Prerequisite Course", status=CatalogRecordStatus.PUBLISHED,
+    )
+    draft_related = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=department, code="DRAFTREL1",
+        slug="draft-related", title="Draft Related Course", status=CatalogRecordStatus.DRAFT,
+    )
+    CourseCatalogCourseRelationship.objects.create(
+        course=course, related_course=prerequisite,
+        kind=CourseCatalogCourseRelationship.Kind.PREREQUISITE,
+    )
+    CourseCatalogCourseRelationship.objects.create(
+        course=course, related_course=draft_related,
+        kind=CourseCatalogCourseRelationship.Kind.COREQUISITE,
+    )
+
+    def version_with_assignment(program, *, number, label, year_label, ects, current, status=CatalogRecordStatus.PUBLISHED):
+        version = CourseCatalogCurriculumVersion.objects.create(
+            program=program, number=number, label=label,
+            effective_academic_year=year_label,
+            status=CatalogRecordStatus.DRAFT,
+        )
+        year = CourseCatalogCurriculumYear.objects.create(
+            curriculum=version, title="Year 1", position=1,
+        )
+        term = CourseCatalogCurriculumTerm.objects.create(
+            year=year, title="Semester 1", position=1,
+        )
+        assignment = CourseCatalogCurriculumAssignment.objects.create(
+            site=site, program=program, course=course, term=term,
+            curriculum_version=number, ects=ects, classification="CORE",
+            status=CatalogRecordStatus.DRAFT,
+        )
+        if status == CatalogRecordStatus.PUBLISHED:
+            CourseCatalogCurriculumVersion.objects.filter(pk=version.pk).update(
+                status=CatalogRecordStatus.PUBLISHED, is_current=current,
+                published_at=timezone.now(),
+            )
+            CourseCatalogCurriculumAssignment.objects.filter(pk=assignment.pk).update(
+                status=CatalogRecordStatus.PUBLISHED, published_at=timezone.now(),
+            )
+        return version
+
+    program_a = _program(site, department, title="Program A", code="SHAREDPROGA")
+    program_b = _program(site, department, title="Program B", code="SHAREDPROGB")
+    draft_program = _program(
+        site, department, title="Unpublished Program", code="SHAREDDRAFTP",
+        status=CatalogRecordStatus.DRAFT,
+    )
+    version_with_assignment(program_a, number=1, label="Old plan", year_label="2025/26", ects="4.00", current=False)
+    version_with_assignment(program_a, number=2, label="New plan", year_label="2026/27", ects="6.00", current=True)
+    draft_version = version_with_assignment(
+        program_a, number=3, label="Draft plan", year_label="2027/28",
+        ects="99.00", current=False, status=CatalogRecordStatus.DRAFT,
+    )
+    version_with_assignment(program_b, number=1, label="Program B plan", year_label="2026/27", ects="9.00", current=True)
+    version_with_assignment(draft_program, number=1, label="Unpublished plan", year_label="2026/27", ects="88.00", current=True)
+    assert draft_version.status == CatalogRecordStatus.DRAFT
+
+    response = APIClient().get(
+        "/api/v1/site-context/course-catalog/courses/shared-201/",
+        HTTP_HOST=site.domains.get(is_primary=True).hostname,
+    )
+    assert response.status_code == 200, response.content
+    payload = response.json()
+    assert payload["stable_id"] == str(course.stable_id)
+    assert [row["course"]["code"] for row in payload["relationships"]] == ["PREREQ101"]
+    assert len(payload["program_associations"]) == 3
+    ects = {(row["program"]["code"], row["curriculum"]["effective_academic_year"]): row["ects"] for row in payload["program_associations"]}
+    assert ects[("SHAREDPROGA", "2025/26")] == "4.00"
+    assert ects[("SHAREDPROGA", "2026/27")] == "6.00"
+    assert ects[("SHAREDPROGB", "2026/27")] == "9.00"
+    assert all(row["curriculum"]["version"] != 3 for row in payload["program_associations"])
+    assert all(row["program"]["code"] != "SHAREDDRAFTP" for row in payload["program_associations"])
+
+    hidden = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=department, code="HIDDEN401",
+        slug="hidden-course", title="Unpublished Course", status=CatalogRecordStatus.DRAFT,
+    )
+    missing = APIClient().get(
+        f"/api/v1/site-context/course-catalog/courses/{hidden.slug}/",
+        HTTP_HOST=site.domains.get(is_primary=True).hostname,
+    )
+    assert missing.status_code == 404

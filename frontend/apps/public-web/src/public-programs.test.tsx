@@ -28,7 +28,7 @@ vi.mock("@/public-menus", () => ({
   usePublicBreadcrumbTitle: vi.fn(),
 }));
 
-import { PublicProgramDetailPage, type ProgramDetailRecord } from "./public-programs";
+import { PublicCourseDetailPage, PublicProgramDetailPage, type ProgramDetailRecord } from "./public-programs";
 
 const program: ProgramDetailRecord = {
   stable_id: "11111111-1111-1111-1111-111111111111",
@@ -98,5 +98,36 @@ describe("Public Program pages", () => {
   it("exports the directory component for frontend module loading", async () => {
     const mod = await import("./public-programs");
     expect(typeof mod.PublicProgramsDirectoryPage).toBe("function");
+  });
+
+  it("renders public Course relationships and version-specific Program ECTS", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        stable_id: "33333333-3333-3333-3333-333333333333",
+        slug: "shared-course", code: "SHARED201", title: "Shared Course",
+        owner: {id: 4, code: "CS", name: "Computer Science", type: "DEPARTMENT"},
+        contact_hours: {lecture: 2, lab: 1, tutorial: 0},
+        relationships: [{kind: "PREREQUISITE", course: {
+          stable_id: "44444444-4444-4444-4444-444444444444",
+          code: "PREREQ101", title: "Prerequisite Course", slug: "prerequisite-101",
+          canonical_url: "/academics/courses/prerequisite-101",
+        }}],
+        program_associations: [
+          {program: {stable_id: "55555555-5555-5555-5555-555555555555", code: "PROGA", title: "Program A", slug: "program-a", canonical_url: "/academics/programs/55555555-5555-5555-5555-555555555555", organization: "Computer Science"}, curriculum: {stable_id: "66666666-6666-6666-6666-666666666666", version: 1, label: "Old plan", effective_academic_year: "2025/26", current: false}, ects: "4.00", classification: "CORE", term: "Semester 1", year: "Year 1"},
+          {program: {stable_id: "55555555-5555-5555-5555-555555555555", code: "PROGA", title: "Program A", slug: "program-a", canonical_url: "/academics/programs/55555555-5555-5555-5555-555555555555", organization: "Computer Science"}, curriculum: {stable_id: "77777777-7777-7777-7777-777777777777", version: 2, label: "New plan", effective_academic_year: "2026/27", current: true}, ects: "6.00", classification: "ELECTIVE", term: "Semester 2", year: "Year 1"},
+        ],
+      }),
+    } as Response);
+    render(<PublicCourseDetailPage slug="shared-course" />);
+    expect(await screen.findByRole("heading", {level: 1, name: "Shared Course"})).toBeTruthy();
+    expect(screen.getByText(/Owned by Computer Science/)).toBeTruthy();
+    expect(screen.getByRole("link", {name: "PREREQ101 - Prerequisite Course"}).getAttribute("href"))
+      .toBe("/academics/courses/prerequisite-101");
+    expect(screen.getByText("4.00")).toBeTruthy();
+    expect(screen.getByText("6.00")).toBeTruthy();
+    expect(screen.getByText(/2025\/26/)).toBeTruthy();
+    expect(screen.getByText(/2026\/27/)).toBeTruthy();
   });
 });

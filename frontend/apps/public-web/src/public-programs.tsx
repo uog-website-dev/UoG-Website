@@ -553,26 +553,75 @@ export function PublicProgramDetailPage({
 }
 
 
+type PublicCourseDetail = {
+  stable_id: string;
+  slug: string;
+  code: string;
+  title: string;
+  description?: string;
+  syllabus?: string;
+  learning_outcomes?: Array<{id?: string; text?: string}>;
+  contact_hours?: Record<string, number>;
+  owner?: Organization;
+  relationships?: Array<{kind: "PREREQUISITE" | "COREQUISITE"; course: {stable_id: string; code: string; title: string; slug: string; canonical_url: string}}>;
+  program_associations?: Array<{
+    program: {stable_id: string; code: string; title: string; slug: string; canonical_url: string; organization: string};
+    curriculum: {stable_id: string; version: number; label: string; effective_academic_year: string; current: boolean};
+    ects: string | null;
+    classification: "CORE" | "ELECTIVE";
+    term: string;
+    year: string;
+  }>;
+  resources?: Array<{id: string; title: string; description?: string; resource_type: string; visibility: string; available: boolean; download_url: string | null; preview_url: string | null; can_preview_inline: boolean; file_type: string | null}>;
+  canonical_url?: string;
+};
+
 export function PublicCourseDetailPage({slug}: {slug: string}) {
   const site = usePublicSiteBranding();
-  const [course, setCourse] = useState<{code: string; title: string; description?: string; syllabus?: string; learning_outcomes?: Array<string | {id?: string; text?: string; title?: string; description?: string}>; contact_hours?: Record<string, unknown>} | null>(null);
+  const [course, setCourse] = useState<PublicCourseDetail | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
+  usePublicBreadcrumbTitle(course?.title ?? "Course");
   useEffect(() => {
     const controller = new AbortController();
     fetch(`/api/v1/site-context/course-catalog/courses/${encodeURIComponent(slug)}/`, {...publicFetchInit(), signal: controller.signal})
-      .then(async (response) => { if (response.status === 404) { setStatus("missing"); return null; } if (!response.ok) throw new Error("Course details are temporarily unavailable."); return response.json(); })
-      .then((body) => { if (body) { setCourse(body); setStatus("ready"); } })
+      .then(async (response) => {
+        if (response.status === 404) { setStatus("missing"); return null; }
+        if (!response.ok) throw new Error("Course details are temporarily unavailable.");
+        return response.json();
+      })
+      .then((body) => {
+        if (body) {
+          if (typeof body.stable_id !== "string" || body.slug !== slug || typeof body.title !== "string") throw new Error("Course details could not be loaded safely.");
+          setCourse(body as PublicCourseDetail);
+          setStatus("ready");
+        }
+      })
       .catch(() => { if (!controller.signal.aborted) setStatus("error"); });
     return () => controller.abort();
-  }, [site.id, slug]);
-  if (status === "loading") return <Typography role="status">Loading Course details?</Typography>;
+  }, [site.id, site.modules.courseCatalog, slug]);
+
+  if (status === "loading") return <Typography role="status">Loading Course details...</Typography>;
   if (status === "missing") return <Typography role="status">Course not found.</Typography>;
   if (status === "error" || !course) return <Alert severity="error">Course details are temporarily unavailable.</Alert>;
-  return <Stack component="article" spacing={2} aria-labelledby="course-detail-title">
-    <Typography component="h1" id="course-detail-title" variant="h4">{course.title}</Typography>
-    <Typography color="text.secondary">{course.code}</Typography>
-    {course.description ? <Box component="section"><Typography component="h2" variant="h6">Description</Typography><Typography sx={{whiteSpace: "pre-line"}}>{course.description}</Typography></Box> : null}
-    {course.syllabus ? <Box component="section"><Typography component="h2" variant="h6">Syllabus</Typography><Box component="div" dangerouslySetInnerHTML={{__html: course.syllabus}} /></Box> : null}
-    {course.learning_outcomes?.length ? <Box component="section"><Typography component="h2" variant="h6">Learning outcomes</Typography><Box component="ul">{course.learning_outcomes.map((outcome, i) => <Box component="li" key={typeof outcome === "string" ? `${i}-${outcome}` : outcome.id ?? i}>{typeof outcome === "string" ? outcome : outcome.text ? <span dangerouslySetInnerHTML={{__html: outcome.text}} /> : `${outcome.title ?? ""} ${outcome.description ?? ""}`}</Box>)}</Box></Box> : null}
+  const listPath = site.courseCatalog?.publicListPath ?? "/academics";
+  const hours = Object.entries(course.contact_hours ?? {}).filter(([, value]) => Number(value) > 0);
+  const prerequisites = (course.relationships ?? []).filter((row) => row.kind === "PREREQUISITE");
+  const corequisites = (course.relationships ?? []).filter((row) => row.kind === "COREQUISITE");
+  return <Stack component="article" spacing={2.5} aria-labelledby="course-detail-title">
+    <Box component="nav" aria-label="Breadcrumbs"><Link href={listPath}>Academic Programs</Link><Typography component="span"> / </Typography><Link href="/academics/courses">Courses</Link><Typography component="span" aria-current="page"> / {course.title}</Typography></Box>
+    <Box>
+      <Typography component="h1" id="course-detail-title" variant="h4" sx={{fontWeight: 700}}>{course.title}</Typography>
+      <Typography color="text.secondary">{course.code}</Typography>
+      {course.owner ? <Typography>Owned by {course.owner.name} ({course.owner.type.toLowerCase()})</Typography> : null}
+    </Box>
+    {course.description ? <Box component="section" aria-label="Description"><Typography component="h2" variant="h6">Description</Typography><Typography sx={{whiteSpace: "pre-line"}}>{course.description}</Typography></Box> : null}
+    {course.learning_outcomes?.length ? <Box component="section" aria-label="Learning outcomes"><Typography component="h2" variant="h6">Learning outcomes</Typography><Box component="ul">{course.learning_outcomes.map((outcome, index) => <Box component="li" key={outcome.id ?? index}>{outcome.text ? <span dangerouslySetInnerHTML={{__html: outcome.text}} /> : null}</Box>)}</Box></Box> : null}
+    {course.syllabus ? <Box component="section" aria-label="Syllabus"><Typography component="h2" variant="h6">Syllabus</Typography><Box component="div" sx={{"& p": {my: 1}, "& ul, & ol": {pl: 3}}} dangerouslySetInnerHTML={{__html: course.syllabus}} /></Box> : null}
+    {hours.length ? <Box component="section" aria-label="Contact hours"><Typography component="h2" variant="h6">Contact hours</Typography><Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>{hours.map(([kind, value]) => <Typography key={kind}>{titleCase(kind)}: {value}</Typography>)}</Stack></Box> : null}
+    {prerequisites.length ? <Box component="section" aria-label="Prerequisites"><Typography component="h2" variant="h6">Prerequisites</Typography><Box component="ul">{prerequisites.map((row) => <li key={row.course.stable_id}><Link href={row.course.canonical_url}>{row.course.code} - {row.course.title}</Link></li>)}</Box></Box> : null}
+    {corequisites.length ? <Box component="section" aria-label="Corequisites"><Typography component="h2" variant="h6">Corequisites</Typography><Box component="ul">{corequisites.map((row) => <li key={row.course.stable_id}><Link href={row.course.canonical_url}>{row.course.code} - {row.course.title}</Link></li>)}</Box></Box> : null}
+    {course.program_associations?.length ? <Box component="section" aria-label="Programs using this Course" sx={{display: "grid", gap: 1}}><Typography component="h2" variant="h6">Programs using this Course</Typography><TableContainer sx={{overflowX: "auto"}}><Table size="small" aria-label="Course Program associations"><TableHead><TableRow><TableCell>Program</TableCell><TableCell>Curriculum</TableCell><TableCell>Effective year</TableCell><TableCell>Year / semester</TableCell><TableCell>ECTS</TableCell><TableCell>Classification</TableCell></TableRow></TableHead><TableBody>{course.program_associations.map((row, index) => <TableRow key={`${row.program.stable_id}-${row.curriculum.stable_id}-${index}`}><TableCell><Link href={row.program.canonical_url}>{row.program.code} - {row.program.title}</Link><Typography variant="caption" display="block">{row.program.organization}</Typography></TableCell><TableCell>{row.curriculum.label}{row.curriculum.current ? " (Current)" : " (Historical)"}</TableCell><TableCell>{row.curriculum.effective_academic_year}</TableCell><TableCell>{[row.year, row.term].filter(Boolean).join(" / ") || "--"}</TableCell><TableCell>{row.ects ?? "--"}</TableCell><TableCell>{row.classification === "CORE" ? "Core" : "Elective"}</TableCell></TableRow>)}</TableBody></Table></TableContainer></Box> : null}
+    {course.resources?.length ? <Box component="section" aria-label="Approved documents"><Typography component="h2" variant="h6">Approved documents</Typography><Stack component="ul" spacing={1} sx={{pl: 3}}>{course.resources.map((resource) => <li key={resource.id}><Typography component="span">{resource.title}{resource.description ? ` - ${resource.description}` : ""}</Typography>{resource.available && resource.download_url ? <> - <Link href={resource.preview_url ?? resource.download_url}>{resource.visibility === "LOGIN_REQUIRED" ? "Sign in to view" : resource.can_preview_inline ? "View PDF" : "Download"}</Link></> : <Typography component="span" color="text.secondary"> (currently unavailable)</Typography>}</li>)}</Stack></Box> : null}
+    <Button component={Link} href="/academics/courses" variant="outlined" sx={{alignSelf: "start"}}>Back to Courses</Button>
   </Stack>;
 }

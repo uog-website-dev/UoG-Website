@@ -216,6 +216,33 @@ export async function courseCatalogCoursesMetadata(): Promise<Metadata> {
   };
 }
 
+export async function publicCourseCatalogCoursePayload(slug: string): Promise<PublicApiResponse | null> {
+  const resolved = await resolvedSite();
+  if (!resolved || !resolved.site.modules.courseCatalog || !/^[a-z0-9-]{1,255}$/i.test(slug)) return null;
+  const host = (await headers()).get("host");
+  return publicDocumentForHost(host, `course-catalog/courses/${encodeURIComponent(slug)}/`);
+}
+
+export async function courseCatalogCourseMetadata(slug: string): Promise<Metadata> {
+  const resolved = await resolvedSite();
+  if (!resolved || !resolved.site.modules.courseCatalog || !/^[a-z0-9-]{1,255}$/i.test(slug)) return {};
+  const response = await publicCourseCatalogCoursePayload(slug);
+  if (!response || response.status !== 200) return {};
+  const course = record(response.body);
+  if (!course || course.slug !== slug || typeof course.title !== "string") return {};
+  const path = typeof course.canonical_url === "string" && course.canonical_url.startsWith("/") && !course.canonical_url.startsWith("//")
+    ? course.canonical_url
+    : `/academics/courses/${encodeURIComponent(slug)}`;
+  const canonical = new URL(path, resolved.origin).toString();
+  const title = `${plainText(course.title, 255)} | ${resolved.site.displayName}`;
+  const description = plainText(course.description, 300)
+    || `Published Course ${plainText(course.code, 64)} at ${resolved.site.displayName}.`;
+  return {
+    title, description, alternates: {canonical},
+    openGraph: {type: "article", url: canonical, title, description},
+  };
+}
+
 export async function courseCatalogProgramMetadata(stableId: string): Promise<Metadata> {
   const resolved = await resolvedSite();
   if (
