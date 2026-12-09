@@ -261,6 +261,7 @@ export function PublicProgramsDirectoryPage() {
         <Typography color="text.secondary">
           Search published Programs across {site.displayName}.
         </Typography>
+        <Button component={Link} href="/academics/courses" sx={{mt: 1}}>Browse Courses</Button>
       </Box>
 
       <Box

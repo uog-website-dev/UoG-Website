@@ -50,6 +50,7 @@ from .public_course_catalog import (
     PublicSiteCourseCatalog,
     PublicSiteCourseCatalogCourse,
     PublicSiteCourseCatalogCurricula,
+    PublicSiteCourseCatalogCourses,
     PublicSiteCourseCatalogProgram,
 )
 from apps.cms.api.staff_leadership import PublicSiteLeadership
@@ -83,6 +84,7 @@ urlpatterns = [
     ),
     path("course-catalog/programs/<uuid:stable_id>/curricula/", PublicSiteCourseCatalogCurricula.as_view(), name="public-course-catalog-program-curricula"),
     path("course-catalog/programs/<uuid:stable_id>/curricula/<uuid:version_id>/", PublicSiteCourseCatalogCurricula.as_view(), name="public-course-catalog-program-curriculum"),
+    path("course-catalog/courses/", PublicSiteCourseCatalogCourses.as_view(), name="public-course-catalog-courses"),
     path("course-catalog/courses/<slug:slug>/", PublicSiteCourseCatalogCourse.as_view(), name="public-course-catalog-course-detail"),
     path("course-catalog/resources/<uuid:resource_id>/file/", PublicSiteCourseCatalogResourceFile.as_view(), name="public-course-catalog-resource-file"),
     path("jobs/categories/", PublicSiteJobNoticeCategories.as_view(), name="public-jobs-categories"),
