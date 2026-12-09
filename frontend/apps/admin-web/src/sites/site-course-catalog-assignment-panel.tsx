@@ -14,6 +14,9 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import Dialog from "@mui/material/Dialog";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
 import {useEffect, useMemo, useRef, useState} from "react";
 
 import {
@@ -60,6 +63,7 @@ function apiErrorMessage(error: {message: string; details: unknown}): string {
 export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {programId: number; programTitle: string}) {
   const {site} = useSiteAdmin();
   const [curriculum, setCurriculum] = useState<CourseCatalogCurriculum | null>(null);
+  const [versions, setVersions] = useState<CourseCatalogCurriculum[]>([]);
   const [etag, setEtag] = useState<string | null>(null);
   const [courses, setCourses] = useState<CourseCatalogCourse[]>([]);
   const [courseSearch, setCourseSearch] = useState("");
@@ -71,6 +75,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
   const [notice, setNotice] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [warningAcknowledged, setWarningAcknowledged] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const nextLocalId = useRef(-1);
   const terms = useMemo(
     () => curriculum?.years.flatMap((year) => year.terms) ?? [],
@@ -90,7 +95,10 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
       setError("Curriculum versions could not be loaded.");
       return;
     }
-    const current = listed.data[0];
+    setVersions(listed.data);
+    const current = listed.data.find((item) => item.status === "DRAFT")
+      ?? listed.data.find((item) => item.is_current)
+      ?? listed.data[0];
     if (!current) {
       setCurriculum(null);
       setEtag(null);
@@ -114,13 +122,18 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
   async function createDraft() {
     setBusy(true);
     setError(null);
-    const result = await createCourseCatalogCurriculum(site.id, programId);
+    const result = await createCourseCatalogCurriculum(site.id, programId, {
+      cloneFrom: curriculum?.status === "PUBLISHED"
+        ? curriculum.id
+        : versions.find((item) => item.is_current)?.id,
+    });
     setBusy(false);
     if (!result.ok) {
       setError("A draft curriculum could not be created.");
       return;
     }
     setCurriculum(result.data.data);
+    setVersions((current) => [result.data.data, ...current]);
     setEtag(result.data.etag);
     setDirty(false);
     setTargetTerm("");
@@ -150,6 +163,8 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
           })),
         })),
       })),
+      label: value.label,
+      effective_academic_year: value.effective_academic_year,
       target_ects: value.target_ects || null,
       ects_tolerance: value.ects_tolerance,
       ects_mismatch_policy: value.ects_mismatch_policy,
@@ -175,6 +190,8 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
       return;
     }
     setCurriculum(result.data.data);
+    setVersions((current) => current.map((item) =>
+      item.id === result.data.data.id ? result.data.data : item));
     setEtag(result.data.etag);
     setDirty(false);
     setWarningAcknowledged(false);
@@ -202,6 +219,21 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
     }
     setNotice(`Curriculum version ${result.data.number} published and locked.`);
     await load();
+  }
+
+  async function selectVersion(versionId: number) {
+    setLoading(true);
+    setError(null);
+    const result = await getCourseCatalogCurriculum(site.id, programId, versionId);
+    setLoading(false);
+    if (!result.ok) {
+      setError("The selected curriculum could not be loaded.");
+      return;
+    }
+    setCurriculum(result.data.data);
+    setEtag(result.data.etag);
+    setDirty(false);
+    setTargetTerm(result.data.data.years[0]?.terms[0]?.id ?? "");
   }
 
   async function searchCourses() {
@@ -453,10 +485,26 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
       {curriculum ? (
         <>
           <Box sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1}}>
-            <Typography fontWeight={700}>Version {curriculum.number} · {curriculum.status}</Typography>
-            {!editable ? <Button variant="outlined" onClick={() => void createDraft()} disabled={busy}>New draft version</Button> : null}
+            <TextField select size="small" label="Curriculum version" value={curriculum.id}
+              onChange={(event) => void selectVersion(Number(event.target.value))}
+              disabled={busy || loading} sx={{minWidth: 250}}>
+              {versions.map((version) => (
+                <MenuItem key={version.id} value={version.id}>
+                  {version.label || `Version ${version.number}`} · {version.status}{version.is_current ? " · Current" : ""}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Typography fontWeight={700}>{curriculum.effective_academic_year || "Academic year not set"}</Typography>
+            {!editable ? <Button variant="outlined" onClick={() => void createDraft()} disabled={busy}>Clone as new draft</Button> : null}
                   {editable ? (
                     <>
+                      <TextField label="Version label" value={curriculum.label}
+                        onChange={(event) => updateCurriculum((current) => ({...current, label: event.target.value}))} />
+                      <TextField label="Effective academic year" placeholder="e.g. 2026/27"
+                        value={curriculum.effective_academic_year}
+                        onChange={(event) => updateCurriculum((current) => ({
+                          ...current, effective_academic_year: event.target.value,
+                        }))} />
                       <TextField label="Program target ECTS" type="number" inputProps={{min: 0.01, step: 0.01}}
                         value={curriculum.target_ects ?? ""}
                         onChange={(event) => updateCurriculum((current) => ({...current, target_ects: event.target.value || null}))} />
@@ -473,6 +521,16 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
                     </>
                   ) : null}
           </Box>
+          {curriculum.based_on ? (
+            <Alert severity="info">
+              Compared with {curriculum.based_on.label || `Version ${curriculum.based_on.number}`}
+              {" · "}Required ECTS change {curriculum.based_on.required_total_ects_delta}
+              {" · "}Course assignment count change {curriculum.based_on.assignment_count_delta}
+            </Alert>
+          ) : null}
+          <Button variant="outlined" onClick={() => setPreviewOpen(true)} disabled={loading}>
+            Preview curriculum
+          </Button>
                 <Typography variant="body2" role="status">
                   Required graduation total: {curriculum.required_total_ects} ECTS
                   {" · "}Core: {curriculum.core_ects} ECTS
@@ -687,8 +745,9 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
           {editable ? (
             <Box sx={{display: "flex", flexWrap: "wrap", gap: 1}}>
               <Button variant="contained" onClick={() => void save()} disabled={busy || loading}>Save draft</Button>
+              <Button variant="outlined" onClick={() => setPreviewOpen(true)} disabled={loading}>Preview changes</Button>
               <Button variant="outlined" onClick={() => void publish()}
-                disabled={busy || loading || curriculum.revision === 1 || dirty || hasBlockingErrors || (hasWarnings && !warningAcknowledged)}>
+                disabled={busy || loading || curriculum.revision === 1 || dirty || !curriculum.effective_academic_year.trim() || hasBlockingErrors || (hasWarnings && !warningAcknowledged)}>
                 Publish curriculum
               </Button>
             </Box>
@@ -700,6 +759,38 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
           <Button sx={{mt: 1}} variant="contained" onClick={() => void createDraft()} disabled={busy}>Create curriculum draft</Button>
         </Box>
       ) : null}
+      <Dialog open={previewOpen} onClose={() => setPreviewOpen(false)} fullWidth maxWidth="md">
+        <DialogTitle>Curriculum preview: {curriculum?.label}</DialogTitle>
+        <DialogContent dividers>
+          {curriculum ? (
+            <Stack spacing={2}>
+              <Typography>{curriculum.effective_academic_year || "Effective academic year not set"} · Version {curriculum.number}</Typography>
+              <Typography>Required graduation total: {curriculum.required_total_ects} ECTS</Typography>
+              {curriculum.years.map((year) => (
+                <Box component="section" key={year.id}>
+                  <Typography component="h3" variant="h6">{year.title}</Typography>
+                  {year.terms.map((term) => (
+                    <Box component="section" key={term.id} sx={{pl: 2, py: 1}}>
+                      <Typography fontWeight={700}>{term.title}</Typography>
+                      {term.assignments.map((assignment) => (
+                        <Typography key={assignment.id} variant="body2">
+                          {assignment.code} — {assignment.title} · {assignment.ects ?? "ECTS not set"} ECTS · {assignment.classification}
+                        </Typography>
+                      ))}
+                    </Box>
+                  ))}
+                </Box>
+              ))}
+              {validationResults.map((result, index) => (
+                <Alert key={`${result.code}-${index}`} severity={result.severity === "ERROR" ? "error" : "warning"}>
+                  {result.message} {result.fix}
+                </Alert>
+              ))}
+              {dirty ? <Alert severity="warning">Changes are not saved; totals and validation reflect the last saved revision.</Alert> : null}
+            </Stack>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </Stack>
   );
 }

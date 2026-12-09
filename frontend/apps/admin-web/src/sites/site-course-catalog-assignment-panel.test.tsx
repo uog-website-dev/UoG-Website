@@ -30,9 +30,14 @@ import {SiteCourseCatalogAssignmentPanel} from "./site-course-catalog-assignment
 
 const draft: CourseCatalogCurriculum = {
   id: 11,
+  stable_id: "c18110aa-7a8e-45c1-8c37-1dd359c3a810",
   program: 7,
   number: 1,
+  label: "Initial curriculum",
+  effective_academic_year: "2026/27",
+  based_on: null,
   status: "DRAFT",
+  is_current: false,
   revision: 2,
   published_at: null,
   years: [{

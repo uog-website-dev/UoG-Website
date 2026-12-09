@@ -32,6 +32,7 @@ export function SiteCourseCatalogSettingsPanel() {
     permitted_academic_levels: ["UNDERGRADUATE", "POSTGRADUATE"],
     main_aggregate_enabled: false,
     public_aggregation_eligible: false,
+    allow_program_without_current_curriculum: false,
   });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -101,6 +102,7 @@ export function SiteCourseCatalogSettingsPanel() {
             <FormControlLabel control={<Switch checked={values.main_aggregate_enabled} onChange={(event) => set("main_aggregate_enabled", event.target.checked)} disabled={busy} />} label="Aggregate eligible child catalog records" />
           ) : null}
           <FormControlLabel control={<Switch checked={values.public_aggregation_eligible} onChange={(event) => set("public_aggregation_eligible", event.target.checked)} disabled={busy} />} label="Eligible for University Main aggregation" />
+          <FormControlLabel control={<Switch checked={values.allow_program_without_current_curriculum} onChange={(event) => set("allow_program_without_current_curriculum", event.target.checked)} disabled={busy} />} label="Allow public Programs without a current published curriculum" />
           <Alert severity="info">Organization scope is resolved server-side. Organization #{loaded.scope.organization_unit_id}. Mode: {loaded.scope.mode}. Cross-Site write access: no.</Alert>
           <Button variant="contained" onClick={() => void save()} disabled={busy || !etag}>Save Catalog settings</Button>
         </Box>
