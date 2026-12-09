@@ -15,6 +15,7 @@ export interface CourseCatalogSettings {
   permitted_academic_levels: string[];
   main_aggregate_enabled: boolean;
   public_aggregation_eligible: boolean;
+  allow_program_without_current_curriculum: boolean;
 }
 
 export interface CourseCatalogSettingsEnvelope {
@@ -463,9 +464,23 @@ export interface CourseCatalogCurriculumYear {
 
 export interface CourseCatalogCurriculum {
   id: number;
+  stable_id: string;
   program: number;
   number: number;
+  label: string;
+  effective_academic_year: string;
+  based_on: null | {
+    stable_id: string;
+    number: number;
+    label: string;
+    effective_academic_year: string;
+    assignment_count: number;
+    required_total_ects: string;
+    required_total_ects_delta: string;
+    assignment_count_delta: number;
+  };
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  is_current: boolean;
   revision: number;
   published_at: string | null;
   target_ects: string | null;
@@ -483,6 +498,8 @@ export interface CourseCatalogCurriculum {
 }
 
 export interface CurriculumDocumentInput {
+  label?: string;
+  effective_academic_year?: string;
   target_ects?: string | null;
   ects_tolerance?: string;
   ects_mismatch_policy?: "BLOCK" | "WARN";
@@ -523,11 +540,16 @@ export async function listCourseCatalogCurricula(
 export async function createCourseCatalogCurriculum(
   site: number,
   program: number,
+  options: {cloneFrom?: number; label?: string; effectiveAcademicYear?: string} = {},
 ): Promise<ActionResult<{data: CourseCatalogCurriculum; etag: string | null}>> {
   try {
     const response = await (await api()).postDetailed<CourseCatalogCurriculum>(
       curriculumPath(site, program),
-      {},
+      {
+        ...(options.cloneFrom ? {clone_from: options.cloneFrom} : {}),
+        ...(options.label ? {label: options.label} : {}),
+        ...(options.effectiveAcademicYear ? {effective_academic_year: options.effectiveAcademicYear} : {}),
+      },
     );
     return {ok: true, data: {data: response.data, etag: response.etag}};
   } catch (cause) {

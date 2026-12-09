@@ -310,8 +310,15 @@ class CourseCatalogCurriculumVersion(models.Model):
     program = models.ForeignKey(
         CourseCatalogProgram, on_delete=models.PROTECT, related_name="curriculum_versions",
     )
+    stable_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     number = models.PositiveIntegerField()
+    label = models.CharField(max_length=128, blank=True, default="")
+    effective_academic_year = models.CharField(max_length=32, blank=True, default="")
+    based_on = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="cloned_versions",
+    )
     status = models.CharField(max_length=16, choices=CatalogRecordStatus.choices, default=CatalogRecordStatus.DRAFT)
+    is_current = models.BooleanField(default=False)
     revision = models.PositiveIntegerField(default=1)
     target_ects = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     ects_tolerance = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal("0.00"))
@@ -328,6 +335,14 @@ class CourseCatalogCurriculumVersion(models.Model):
         ordering = ("-number",)
         constraints = [
             models.UniqueConstraint(fields=("program", "number"), name="course_catalog_curriculum_version_uniq"),
+            models.UniqueConstraint(
+                fields=("program",), condition=models.Q(is_current=True),
+                name="course_catalog_curriculum_one_current",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_current=False) | models.Q(status=CatalogRecordStatus.PUBLISHED),
+                name="course_catalog_current_must_be_published",
+            ),
             models.CheckConstraint(condition=models.Q(number__gte=1), name="course_catalog_curriculum_version_number"),
             models.CheckConstraint(condition=models.Q(revision__gte=1), name="course_catalog_curriculum_revision"),
             models.CheckConstraint(condition=models.Q(target_ects__isnull=True) | models.Q(target_ects__gt=0), name="course_catalog_curriculum_target_ects_positive"),
@@ -336,6 +351,10 @@ class CourseCatalogCurriculumVersion(models.Model):
 
     def clean(self):
         super().clean()
+        if self.is_current and self.status != CatalogRecordStatus.PUBLISHED:
+            raise ValidationError({"is_current": "Only a published curriculum version can be current."})
+        if self.status == CatalogRecordStatus.PUBLISHED and not self.effective_academic_year.strip():
+            raise ValidationError({"effective_academic_year": "Published curricula need an effective academic year."})
         if self.target_ects is not None and self.target_ects <= 0:
             raise ValidationError({"target_ects": "Program target ECTS must be greater than zero."})
         if self.ects_tolerance < 0:

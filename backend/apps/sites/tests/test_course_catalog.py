@@ -1,3 +1,4 @@
+import json
 import pytest
 from django.core.exceptions import ValidationError
 from django.core.exceptions import PermissionDenied
@@ -607,13 +608,26 @@ def test_elective_credit_policy_validation_publication_and_version_isolation(hie
     client.force_authenticate(actor)
     monkeypatch.setattr(curriculum_api, "_catalog_site", lambda request, site_pk: site)
     monkeypatch.setattr(curriculum_api, "_authorized_program_org_ids", lambda request, scoped_site: {college.pk})
-    monkeypatch.setattr(curriculum_api, "record_event", lambda **kwargs: None)
+    audit_events = []
+    monkeypatch.setattr(curriculum_api, "record_event", lambda **kwargs: audit_events.append(kwargs))
+    from apps.sites.models import SiteModule, SiteCourseCatalogSettings
+    SiteModule.objects.create(site=site, module=Module.objects.get(code="COURSE_CATALOG"), is_enabled=True)
+    public_program_url = f"/api/v1/sites/public/{site.pk}/course-catalog/programs/{program.slug}/"
+    assert client.get(public_program_url).status_code == 404
+    catalog_settings = SiteCourseCatalogSettings.objects.create(
+        site=site, allow_program_without_current_curriculum=True,
+    )
+    assert client.get(public_program_url).status_code == 200
+    catalog_settings.allow_program_without_current_curriculum = False
+    catalog_settings.save()
 
     collection_url = f"/api/v1/sites/{site.pk}/course-catalog/programs/{program.pk}/curriculum/"
     created = client.post(collection_url, {}, format="json")
     curriculum_id = created.json()["id"]
     detail_url = f"{collection_url}{curriculum_id}/"
     document = {
+        "label": "Initial curriculum",
+        "effective_academic_year": "2026/27",
         "target_ects": "66.00",
         "ects_tolerance": "1.00",
         "ects_mismatch_policy": "WARN",
@@ -659,15 +673,39 @@ def test_elective_credit_policy_validation_publication_and_version_isolation(hie
     )
     assert published.status_code == 200, published.content
     assert published.json()["status"] == CatalogRecordStatus.PUBLISHED
+    assert published.json()["stable_id"]
+    assert published.json()["published_at"]
+    assert published.json()["updated_by_id"] == actor.pk
+    assert client.get(public_program_url).status_code == 200
     from apps.sites.api.course_catalog import PublicCourseCatalogProgramSerializer
     public = PublicCourseCatalogProgramSerializer(program).data["curriculum"]
     assert public["required_total_ects"] == "65.00"
     assert public["available_elective_ects"] == "18.00"
     assert public["years"][0]["terms"][0]["elective_groups"][0]["name"] == "Humanities"
 
-    next_draft = client.post(collection_url, {}, format="json")
+    next_draft = client.post(collection_url, {
+        "clone_from": curriculum_id,
+        "effective_academic_year": "2027/28",
+    }, format="json")
+    assert next_draft.status_code == 201, next_draft.content
+    assert next_draft.json()["based_on"]["stable_id"] == published.json()["stable_id"]
+    assert isinstance(audit_events[-1]["after"]["created_at"], str)
+    json.dumps(audit_events[-1]["after"])
+    assert len(next_draft.json()["years"][0]["terms"][0]["assignments"]) == 4
+    assert client.get(
+        f"/api/v1/sites/public/{site.pk}/course-catalog/programs/{program.slug}/curricula/"
+        f"{next_draft.json()['stable_id']}/",
+    ).status_code == 404
+    assert client.get(
+        f"/api/v1/sites/public/{site.pk}/course-catalog/programs/{program.slug}/curricula/",
+    ).json()["results"][0]["stable_id"] == published.json()["stable_id"]
+    stable_url = public["url"]
+    assert stable_url == f"/api/v1/sites/public/{site.pk}/course-catalog/curricula/{published.json()['stable_id']}/"
+    assert client.get(stable_url).status_code == 200
     next_detail_url = f"{collection_url}{next_draft.json()['id']}/"
     changed_draft = {
+        "label": "Revised curriculum",
+        "effective_academic_year": "2027/28",
         "years": [{
             "title": "Year 1", "position": 1, "terms": [{
                 "title": "Semester 1", "position": 1,
@@ -689,6 +727,68 @@ def test_elective_credit_policy_validation_publication_and_version_isolation(hie
     original = client.get(detail_url).json()
     assert original["years"][0]["terms"][0]["elective_groups"][0]["name"] == "Humanities"
     assert original["years"][0]["terms"][0]["elective_groups"][0]["required_ects"] == "5.00"
+    assert original["status"] == CatalogRecordStatus.PUBLISHED
+    assert original["is_current"] is True
+    assert original["effective_academic_year"] == "2026/27"
+    second_published = client.post(
+        f"{next_detail_url}publish/", {"acknowledge_warnings": True},
+        format="json", HTTP_IF_MATCH=draft_saved["ETag"],
+    )
+    assert second_published.status_code == 200, second_published.content
+    original = client.get(detail_url).json()
+    assert original["is_current"] is False
+    assert second_published.json()["is_current"] is True
+    assert CourseCatalogCurriculumVersion.objects.filter(
+        program=program, status=CatalogRecordStatus.PUBLISHED, is_current=True,
+    ).count() == 1
+    public_versions = client.get(
+        f"/api/v1/sites/public/{site.pk}/course-catalog/programs/{program.slug}/curricula/",
+    ).json()["results"]
+    assert len(public_versions) == 2
+    historical = client.get(
+        f"/api/v1/sites/public/{site.pk}/course-catalog/programs/{program.slug}/curricula/"
+        f"{published.json()['stable_id']}/",
+    )
+    assert historical.status_code == 200
+    assert historical.json()["effective_academic_year"] == "2026/27"
+    rollback_draft = client.post(collection_url, {
+        "clone_from": curriculum_id,
+        "label": "Rollback clone",
+        "effective_academic_year": "2028/29",
+    }, format="json")
+    assert rollback_draft.status_code == 201, rollback_draft.content
+    assert rollback_draft.json()["years"][0]["terms"][0]["elective_groups"][0]["name"] == "Humanities"
+    rollback_publish = client.post(
+        f"{collection_url}{rollback_draft.json()['id']}/publish/",
+        {"acknowledge_warnings": True},
+        format="json",
+        HTTP_IF_MATCH=rollback_draft["ETag"],
+    )
+    assert rollback_publish.status_code == 200, rollback_publish.content
+    assert rollback_publish.json()["based_on"]["stable_id"] == published.json()["stable_id"]
+    assert rollback_publish.json()["is_current"] is True
+    after_rollback = client.get(
+        f"/api/v1/sites/public/{site.pk}/course-catalog/programs/{program.slug}/curricula/",
+    ).json()
+    assert after_rollback["current_version"] == rollback_publish.json()["stable_id"]
+    assert len(after_rollback["results"]) == 3
+    assert CourseCatalogCurriculumVersion.objects.filter(
+        program=program, status=CatalogRecordStatus.PUBLISHED, is_current=True,
+    ).count() == 1
+    from django.db import IntegrityError, transaction
+    with pytest.raises(IntegrityError):
+        with transaction.atomic():
+            CourseCatalogCurriculumVersion.objects.create(
+                program=program, number=999, label="Race", effective_academic_year="2029/30",
+                status=CatalogRecordStatus.PUBLISHED, is_current=True,
+            )
+    actions = [event["action"] for event in audit_events]
+    assert "COURSE_CATALOG_CURRICULUM_VERSION_CREATED" in actions
+    assert actions.count("COURSE_CATALOG_CURRICULUM_PUBLISHED") == 3
+    assert actions.count("COURSE_CATALOG_CURRICULUM_SUPERSEDED") == 2
+    program.slug = "elective-policy-renamed"
+    program.save(update_fields=("slug",))
+    assert client.get(stable_url).status_code == 200
 
 
 def test_critical_curriculum_validation_blocks_publication(hierarchy, monkeypatch):
@@ -745,6 +845,8 @@ def test_critical_curriculum_validation_blocks_publication(hierarchy, monkeypatc
     assert invalid_group.status_code == 400
     assert "elective_groups" in str(invalid_group.json()["error"]["details"])
     saved = client.patch(detail_url, {
+        "label": "First published version",
+        "effective_academic_year": "2026/27",
         "years": [{
             "title": "Year 1", "position": 1, "terms": [{
                 "title": "Semester 1", "position": 1,
@@ -801,6 +903,8 @@ def test_curriculum_publication_is_immutable_and_public_payload_hides_notes(hier
     curriculum_id = created.json()["id"]
     detail_url = f"{collection_url}{curriculum_id}/"
     saved = client.patch(detail_url, {
+        "label": "Validation fixture",
+        "effective_academic_year": "2026/27",
         "years": [{
             "title": "Year One", "position": 1, "terms": [{
                 "title": "Semester A", "position": 1, "assignments": [{
@@ -816,6 +920,7 @@ def test_curriculum_publication_is_immutable_and_public_payload_hides_notes(hier
     )
     assert published.status_code == 200, published.content
     assert published.json()["status"] == CatalogRecordStatus.PUBLISHED
+    assert published.json()["effective_academic_year"] == "2026/27"
     blocked = client.patch(detail_url, {"years": []}, format="json", HTTP_IF_MATCH=published["ETag"])
     assert blocked.status_code == 400
     public = PublicCourseCatalogProgramSerializer(program).data
@@ -845,3 +950,9 @@ def test_curriculum_editor_enforces_program_scope(hierarchy, monkeypatch):
         f"/api/v1/sites/{site.pk}/course-catalog/programs/{program.pk}/curriculum/{curriculum.pk}/",
     )
     assert response.status_code == 403
+    publish_response = client.post(
+        f"/api/v1/sites/{site.pk}/course-catalog/programs/{program.pk}/curriculum/{curriculum.pk}/publish/",
+        {},
+        format="json",
+    )
+    assert publish_response.status_code == 403

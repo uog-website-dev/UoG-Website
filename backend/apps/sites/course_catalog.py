@@ -30,6 +30,7 @@ DEFAULT_COURSE_CATALOG_SETTINGS: dict[str, Any] = {
     "permitted_academic_levels": [CourseCatalogAcademicLevel.UNDERGRADUATE, CourseCatalogAcademicLevel.POSTGRADUATE],
     "main_aggregate_enabled": False,
     "public_aggregation_eligible": False,
+    "allow_program_without_current_curriculum": False,
 }
 PAGE_SIZE_MIN = 5
 PAGE_SIZE_MAX = 100
@@ -112,7 +113,10 @@ def validate_course_catalog_settings(payload: dict[str, Any]) -> dict[str, Any]:
         else:
             cleaned["permitted_academic_levels"] = list(dict.fromkeys(levels))
 
-    for field in ("main_aggregate_enabled", "public_aggregation_eligible"):
+    for field in (
+        "main_aggregate_enabled", "public_aggregation_eligible",
+        "allow_program_without_current_curriculum",
+    ):
         value = payload.get(field, DEFAULT_COURSE_CATALOG_SETTINGS[field])
         if not isinstance(value, bool):
             errors[field] = ["Must be true or false."]
