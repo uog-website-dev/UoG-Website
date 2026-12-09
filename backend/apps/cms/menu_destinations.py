@@ -1,5 +1,6 @@
 """Shared menu destination eligibility. Never return private target metadata."""
 from types import SimpleNamespace
+import re
 
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -13,6 +14,7 @@ SNAPSHOT_FIELDS = (
     "id", "site_id", "label", "item_type", "page_id", "post_id", "category_id",
     "target", "parent_id", "sort_order", "is_active",
 )
+PROGRAM_ROUTE = re.compile(r"^/academics/programs/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?$")
 
 
 def snapshot_items(menu):
@@ -62,11 +64,16 @@ def resolve_destinations(items):
     resolved = {}
     page_ids, post_ids, category_ids = set(), set(), set()
     site_ids = set()
+    program_routes = {}
 
     for item in items:
         kind = item.item_type
         if kind in {"external", "custom"}:
-            resolved[_item_key(item)] = _static_target(item)
+            match = PROGRAM_ROUTE.fullmatch(item.target or "") if kind == "custom" else None
+            if match:
+                program_routes.setdefault(item.site_id, []).append((item, match.group(1)))
+            else:
+                resolved[_item_key(item)] = _static_target(item)
             continue
         if kind in {"docs", "events", "staff", "jobs"}:
             site_ids.add(item.site_id)
@@ -82,8 +89,26 @@ def resolve_destinations(items):
             page_ids.add(item.page_id)
         elif kind == "category" and item.category_id:
             category_ids.add(item.category_id)
-        elif kind in {"post"} and item.post_id:
+        elif kind == "post" and item.post_id:
             post_ids.add(item.post_id)
+
+    for site_id, routes in program_routes.items():
+        from apps.sites.models import Site
+        from apps.sites.course_catalog import public_catalog_settings_payload
+        from apps.sites.api.public_course_catalog import _public_program_queryset
+
+        site = Site.objects.filter(pk=site_id, status=Site.Status.ACTIVE).first()
+        settings_payload = public_catalog_settings_payload(site) if site else None
+        if settings_payload is None:
+            for item, _stable_id in routes:
+                resolved[_item_key(item)] = None
+            continue
+        programs, _scope = _public_program_queryset(site, settings_payload)
+        visible = {str(value) for value in programs.filter(
+            stable_id__in=[stable_id for _item, stable_id in routes],
+        ).values_list("stable_id", flat=True)}
+        for item, stable_id in routes:
+            resolved[_item_key(item)] = item.target if stable_id in visible else None
 
     modules_by_site = {
         site_id: available_module_codes(site_id) for site_id in site_ids

@@ -36,7 +36,7 @@ class WidgetQuery(StrictFields, serializers.Serializer):
     source = serializers.ChoiceField(
         choices=(
             "identity", "posts", "pages", "taxonomy", "menu", "breadcrumbs",
-            "documents", "events", "staff", "leadership", "jobs",
+            "documents", "events", "staff", "leadership", "jobs", "programs", "courses",
         ),
     )
     page_id = serializers.UUIDField(required=False)
@@ -54,6 +54,8 @@ class WidgetQuery(StrictFields, serializers.Serializer):
         default="upcoming",
     )
     organization = serializers.IntegerField(required=False, min_value=1)
+    degree_level = serializers.CharField(required=False, max_length=32)
+    program = serializers.CharField(required=False, max_length=64)
     role = serializers.CharField(required=False, max_length=32)
     sort = serializers.CharField(required=False, max_length=32)
     profile_ids = serializers.CharField(required=False, max_length=2000)
@@ -103,6 +105,55 @@ def widget_data(site, parameters):
             "logo_asset_id": str(asset.pk) if asset else None,
             "logo_url": "/api/v1/site-context/identity/logo/" if asset else None,
         }]}
+    if source in {"programs", "courses"}:
+        from apps.sites.api.public_course_catalog import (
+            _public_program_queryset, _public_course_directory_data,
+        )
+        from apps.sites.course_catalog import public_catalog_settings_payload
+
+        settings_payload = public_catalog_settings_payload(site)
+        if settings_payload is None:
+            raise NotFound()
+        organization_id = parameters.get("organization")
+        degree_level = parameters.get("degree_level")
+        program_filter = parameters.get("program")
+        if source == "programs":
+            rows, _ = _public_program_queryset(site, settings_payload)
+            if organization_id:
+                rows = rows.filter(organization_unit_id=organization_id)
+            if degree_level:
+                rows = rows.filter(academic_level=degree_level)
+            ordering = ("-title", "stable_id") if parameters.get("sort") == "TITLE_DESC" else ("title", "stable_id")
+            results = [{
+                "id": str(row.stable_id), "code": row.code, "title": row.title,
+                "summary": row.summary or "", "academic_level": row.academic_level,
+                "organization": row.organization_unit.name,
+                "href": row.canonical_url or f"/academics/programs/{row.stable_id}",
+            } for row in rows.order_by(*ordering)[:min(limit, 20)]]
+        else:
+            courses, program_rows, associations, _owned_ids, _ = _public_course_directory_data(site, settings_payload)
+            if organization_id:
+                courses = [row for row in courses if row.organization_unit_id == organization_id]
+            if program_filter:
+                try:
+                    from uuid import UUID
+                    program_uuid = UUID(program_filter)
+                except (ValueError, TypeError):
+                    raise serializers.ValidationError({"program": ["Choose a published Program identifier."]})
+                program_ids = {row.pk for row in program_rows.values() if row.stable_id == program_uuid}
+                courses = [row for row in courses if any(a.program_id in program_ids for a in associations.get(row.pk, []))]
+            if degree_level:
+                matching_program_ids = {row.pk for row in program_rows.values() if row.academic_level == degree_level}
+                courses = [row for row in courses if any(a.program_id in matching_program_ids for a in associations.get(row.pk, []))]
+            reverse_sort = parameters.get("sort") == "TITLE_DESC"
+            results = [{
+                "id": str(row.stable_id), "code": row.code, "title": row.title,
+                "summary": row.description or "", "owner": row.organization_unit.name,
+                "href": row.canonical_url or f"/academics/courses/{row.slug}",
+                "programs": [{"title": a.program.title, "href": a.program.canonical_url or f"/academics/programs/{a.program.stable_id}"}
+                             for a in associations.get(row.pk, [])],
+            } for row in sorted(courses, key=lambda item: (item.title.casefold(), str(item.stable_id)), reverse=reverse_sort)[:min(limit, 20)]]
+        return {"site": site.pk, "source": source, "results": results}
     locale = _locale(site, parameters.get("locale"))
     if source == "breadcrumbs":
         if not module_is_available(site.pk,"PAGES") or not parameters.get("page_id"):
