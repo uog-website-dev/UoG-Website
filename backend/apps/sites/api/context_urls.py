@@ -45,6 +45,10 @@ from apps.cms.api.public_jobs import (
     PublicSiteJobNoticeDetail,
     PublicSiteJobNotices,
 )
+from .public_course_catalog import (
+    PublicSiteCourseCatalog,
+    PublicSiteCourseCatalogProgram,
+)
 from apps.cms.api.staff_leadership import PublicSiteLeadership
 from .context import SiteContextView
 from apps.media.delivery import PublicMediaImage
@@ -68,6 +72,12 @@ urlpatterns = [
     path("staff/", PublicSiteStaffProfiles.as_view(), name="public-staff-list"),
     path("leadership/", PublicSiteLeadership.as_view(), name="public-leadership-list"),
     path("staff/<slug:slug>/", PublicSiteStaffProfileDetail.as_view(), name="public-staff-detail"),
+    path("course-catalog/", PublicSiteCourseCatalog.as_view(), name="public-course-catalog-list"),
+    path(
+        "course-catalog/programs/<uuid:stable_id>/",
+        PublicSiteCourseCatalogProgram.as_view(),
+        name="public-course-catalog-program-detail",
+    ),
     path("jobs/categories/", PublicSiteJobNoticeCategories.as_view(), name="public-jobs-categories"),
     path("jobs/", PublicSiteJobNotices.as_view(), name="public-jobs-list"),
     path(

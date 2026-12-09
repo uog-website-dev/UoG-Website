@@ -1,0 +1,294 @@
+from uuid import uuid4
+
+import pytest
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.organizations.models import OrganizationType, OrganizationUnit
+from apps.sites.models import (
+    Module,
+    Site,
+    SiteCourseCatalogSettings,
+    SiteDomain,
+    SiteModule,
+)
+from apps.sites.models.course_catalog import (
+    CatalogRecordStatus,
+    CourseCatalogCurriculumVersion,
+    CourseCatalogProgram,
+)
+from apps.sites.services.lifecycle import activate_site
+
+pytestmark = pytest.mark.django_db
+
+
+def _organization_type(code, name):
+    row, _ = OrganizationType.objects.get_or_create(code=code, defaults={"name": name})
+    return row
+
+
+def _active_site(organization, code, name, hostname, *, is_main=False):
+    site = Site.objects.create(
+        organization_unit=organization,
+        code=f"{code}_{uuid4().hex[:6].upper()}",
+        name=name,
+        is_main=is_main,
+    )
+    activate_site(site.pk)
+    SiteDomain.objects.create(
+        site=site,
+        hostname=hostname,
+        is_primary=True,
+        status=SiteDomain.Status.ACTIVE,
+    )
+    SiteModule.objects.create(
+        site=site,
+        module=Module.objects.get(code="COURSE_CATALOG"),
+        is_enabled=True,
+    )
+    return site
+
+
+def _program(site, organization, *, title, code, status=CatalogRecordStatus.PUBLISHED, **changes):
+    defaults = {
+        "site": site,
+        "organization_unit": organization,
+        "code": code,
+        "slug": f"{code.lower()}-{uuid4().hex[:6]}",
+        "title": title,
+        "summary": f"{title} program summary",
+        "academic_level": "UNDERGRADUATE",
+        "degree_award": "Bachelor of Science",
+        "duration_unit": "YEARS",
+        "duration_value": 4,
+        "study_modes": ["FULL_TIME"],
+        "status": status,
+    }
+    defaults.update(changes)
+    return CourseCatalogProgram.objects.create(**defaults)
+
+
+def _current_curriculum(program):
+    return CourseCatalogCurriculumVersion.objects.create(
+        program=program,
+        number=1,
+        label="Current curriculum",
+        effective_academic_year="2026/27",
+        status=CatalogRecordStatus.PUBLISHED,
+        is_current=True,
+        published_at=timezone.now(),
+    )
+
+
+@pytest.fixture
+def college_catalog():
+    university_type = _organization_type("UNIVERSITY", "University")
+    college_type = _organization_type("COLLEGE", "College")
+    department_type = _organization_type("DEPARTMENT", "Department")
+    root = OrganizationUnit.objects.create(
+        code=f"UOG_{uuid4().hex[:8].upper()}",
+        name="University of Gondar",
+        organization_type=university_type,
+    )
+    college = OrganizationUnit.objects.create(
+        code=f"COL_{uuid4().hex[:8].upper()}",
+        name="College of Informatics",
+        organization_type=college_type,
+        parent=root,
+    )
+    department = OrganizationUnit.objects.create(
+        code=f"DEPT_{uuid4().hex[:8].upper()}",
+        name="Computer Science",
+        organization_type=department_type,
+        parent=college,
+    )
+    site = _active_site(college, "INFORMATICS", "College of Informatics", f"catalog-{uuid4().hex[:8]}.uog.edu.et")
+    SiteCourseCatalogSettings.objects.create(
+        site=site,
+        allow_program_without_current_curriculum=False,
+        permitted_academic_levels=["UNDERGRADUATE", "POSTGRADUATE"],
+    )
+    return root, college, department, site
+
+
+def test_college_directory_scopes_to_organization_descendants_and_ignores_scope_overrides(college_catalog):
+    root, _college, department, site = college_catalog
+    foreign_type = _organization_type("INSTITUTE", "Institute")
+    foreign_org = OrganizationUnit.objects.create(
+        code=f"FOREIGN_{uuid4().hex[:6].upper()}",
+        name="Foreign Institute",
+        organization_type=foreign_type,
+        parent=root,
+    )
+    own_program = _program(site, department, title="Computer Science", code="CS101")
+    _current_curriculum(own_program)
+    foreign_site = _active_site(
+        foreign_org, "FOREIGN", "Foreign Site", f"foreign-{uuid4().hex[:8]}.uog.edu.et",
+    )
+    foreign_program = _program(
+        foreign_site, foreign_org, title="Foreign Program", code="FP101",
+    )
+
+    response = APIClient().get(
+        f"/api/v1/site-context/course-catalog/?site={foreign_site.pk}"
+        f"&organization={foreign_org.pk}",
+        HTTP_HOST=site.domains.get(is_primary=True).hostname,
+    )
+
+    assert response.status_code == 200, response.content
+    assert "Host" in response["Vary"].split(", ")
+    assert response["Cache-Control"] == "public, max-age=0, must-revalidate"
+    payload = response.json()
+    assert payload["count"] == 1
+    assert payload["results"][0]["code"] == "CS101"
+    assert str(foreign_program.stable_id) not in {
+        row["stable_id"] for row in payload["results"]
+    }
+
+
+def test_directory_public_cache_is_partitioned_by_resolved_site(college_catalog):
+    root, _college, department, site = college_catalog
+    own = _program(site, department, title="Site scoped", code="SITECACHE1")
+    _current_curriculum(own)
+    other_org = OrganizationUnit.objects.create(
+        code=f"OTHER_{uuid4().hex[:8].upper()}",
+        name="Other College",
+        organization_type=_organization_type("COLLEGE", "College"),
+        parent=root,
+    )
+    other_site = _active_site(
+        other_org, "OTHER", "Other College", f"other-{uuid4().hex[:8]}.uog.edu.et",
+    )
+    SiteCourseCatalogSettings.objects.create(
+        site=other_site,
+        allow_program_without_current_curriculum=True,
+        permitted_academic_levels=["UNDERGRADUATE", "POSTGRADUATE"],
+    )
+    foreign = _program(other_site, other_org, title="Other Site", code="SITECACHE2")
+
+    client = APIClient()
+    first = client.get(
+        "/api/v1/site-context/course-catalog/?page=1",
+        HTTP_HOST=site.domains.get(is_primary=True).hostname,
+    )
+    second = client.get(
+        "/api/v1/site-context/course-catalog/?page=1",
+        HTTP_HOST=other_site.domains.get(is_primary=True).hostname,
+    )
+
+    assert first.status_code == second.status_code == 200
+    assert [row["stable_id"] for row in first.json()["results"]] == [str(own.stable_id)]
+    assert [row["stable_id"] for row in second.json()["results"]] == [str(foreign.stable_id)]
+
+
+def test_directory_search_combined_filters_and_stable_pagination(college_catalog):
+    _root, college, department, site = college_catalog
+    second_department = OrganizationUnit.objects.create(
+        code=f"DEPT_{uuid4().hex[:8].upper()}",
+        name="Information Systems",
+        organization_type=_organization_type("DEPARTMENT", "Department"),
+        parent=college,
+    )
+    first = _program(
+        site, department, title="Computer Science", code="CS101",
+        study_modes=["FULL_TIME", "DISTANCE"],
+    )
+    advanced = _program(
+        site, department, title="Computer Science Advanced", code="CS201",
+        academic_level="POSTGRADUATE", study_modes=["FULL_TIME"],
+    )
+    information_systems = _program(
+        site, second_department, title="Information Systems", code="IS101",
+        study_modes=["PART_TIME"],
+    )
+    _current_curriculum(first)
+    _current_curriculum(advanced)
+    _current_curriculum(information_systems)
+    host = site.domains.get(is_primary=True).hostname
+
+    filtered = APIClient().get(
+        "/api/v1/site-context/course-catalog/"
+        f"?search=CS&college={college.pk}&department={department.pk}"
+        "&degree_level=UNDERGRADUATE&study_mode=distance"
+        "&sort=CODE_DESC&page=1&page_size=1",
+        HTTP_HOST=host,
+    )
+
+    assert filtered.status_code == 200, filtered.content
+    body = filtered.json()
+    assert body["count"] == 1
+    assert body["results"][0]["stable_id"] == str(first.stable_id)
+    assert body["results"][0]["organization"]["name"] == "Computer Science"
+    assert body["results"][0]["duration_value"] == 4
+    assert body["results"][0]["study_modes"] == ["FULL_TIME", "DISTANCE"]
+    assert body["filters"]["colleges"][0]["id"] == college.pk
+
+    paged = APIClient().get(
+        "/api/v1/site-context/course-catalog/?sort=CODE_ASC&page_size=1&page=2",
+        HTTP_HOST=host,
+    )
+    assert paged.status_code == 200, paged.content
+    assert paged.json()["count"] == 3
+    assert paged.json()["page"] == 2
+    assert paged.json()["next"] == 3
+    assert paged.json()["previous"] == 1
+
+
+def test_public_directory_excludes_drafts_archived_and_missing_current_curriculum(college_catalog):
+    _root, _college, department, site = college_catalog
+    eligible = _program(site, department, title="Eligible", code="ELIGIBLE1")
+    _current_curriculum(eligible)
+    _program(site, department, title="Draft", code="DRAFT1", status=CatalogRecordStatus.DRAFT)
+    _program(site, department, title="Archived", code="ARCHIVED1", status=CatalogRecordStatus.ARCHIVED)
+    _program(site, department, title="No curriculum", code="NOCURRIC1")
+
+    response = APIClient().get(
+        "/api/v1/site-context/course-catalog/",
+        HTTP_HOST=site.domains.get(is_primary=True).hostname,
+    )
+
+    assert response.status_code == 200, response.content
+    assert [row["code"] for row in response.json()["results"]] == ["ELIGIBLE1"]
+
+
+def test_main_directory_aggregates_only_opted_in_sites_and_detail_uses_stable_id(college_catalog):
+    root, college, department, source_site = college_catalog
+    main = _active_site(
+        root, "MAIN", "University Main", f"main-{uuid4().hex[:8]}.uog.edu.et",
+        is_main=True,
+    )
+    SiteCourseCatalogSettings.objects.create(
+        site=main,
+        main_aggregate_enabled=True,
+        permitted_academic_levels=["UNDERGRADUATE"],
+    )
+    source_settings = source_site.course_catalog_settings
+    source_settings.public_aggregation_eligible = True
+    source_settings.save()
+    eligible = _program(source_site, department, title="Main listing", code="MAINLIST1")
+    _current_curriculum(eligible)
+    _program(source_site, department, title="Not published", code="DRAFTMAIN1", status=CatalogRecordStatus.DRAFT)
+
+    list_response = APIClient().get(
+        "/api/v1/site-context/course-catalog/?site=999999",
+        HTTP_HOST=main.domains.get(is_primary=True).hostname,
+    )
+    assert list_response.status_code == 200, list_response.content
+    assert [row["stable_id"] for row in list_response.json()["results"]] == [str(eligible.stable_id)]
+
+    detail_response = APIClient().get(
+        f"/api/v1/site-context/course-catalog/programs/{eligible.stable_id}/",
+        HTTP_HOST=main.domains.get(is_primary=True).hostname,
+    )
+    assert detail_response.status_code == 200, detail_response.content
+    assert detail_response.json()["stable_id"] == str(eligible.stable_id)
+
+    hidden_draft = _program(
+        source_site, department, title="Hidden draft", code="HIDDENDRAFT1",
+        status=CatalogRecordStatus.DRAFT,
+    )
+    missing_response = APIClient().get(
+        f"/api/v1/site-context/course-catalog/programs/{hidden_draft.stable_id}/",
+        HTTP_HOST=main.domains.get(is_primary=True).hostname,
+    )
+    assert missing_response.status_code == 404
