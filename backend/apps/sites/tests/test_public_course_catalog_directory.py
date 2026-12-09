@@ -14,6 +14,7 @@ from apps.sites.models import (
 )
 from apps.sites.models.course_catalog import (
     CatalogRecordStatus,
+    CourseCatalogCourse,
     CourseCatalogCurriculumVersion,
     CourseCatalogProgram,
 )
@@ -292,3 +293,56 @@ def test_main_directory_aggregates_only_opted_in_sites_and_detail_uses_stable_id
         HTTP_HOST=main.domains.get(is_primary=True).hostname,
     )
     assert missing_response.status_code == 404
+
+
+def test_host_scoped_curriculum_history_and_courses_follow_public_scope(college_catalog):
+    root, _college, department, site = college_catalog
+    program = _program(site, department, title="Versioned Program", code="VERSIONED1")
+    old = _current_curriculum(program)
+    CourseCatalogCurriculumVersion.objects.filter(pk=old.pk).update(is_current=False)
+    current = CourseCatalogCurriculumVersion.objects.create(
+        program=program, number=2, label="Current curriculum",
+        effective_academic_year="2027/28", status=CatalogRecordStatus.PUBLISHED,
+        is_current=True, published_at=timezone.now(),
+    )
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=department, code="COURSE101",
+        slug="course-101", title="Course 101", status=CatalogRecordStatus.PUBLISHED,
+    )
+    host = site.domains.get(is_primary=True).hostname
+    client = APIClient()
+
+    history = client.get(
+        f"/api/v1/site-context/course-catalog/programs/{program.stable_id}/curricula/",
+        HTTP_HOST=host,
+    )
+    assert history.status_code == 200, history.content
+    assert history.json()["current_version"] == str(current.stable_id)
+    assert [item["stable_id"] for item in history.json()["results"]] == [
+        str(current.stable_id), str(old.stable_id),
+    ]
+    historical = client.get(
+        f"/api/v1/site-context/course-catalog/programs/{program.stable_id}/curricula/{old.stable_id}/",
+        HTTP_HOST=host,
+    )
+    assert historical.status_code == 200, historical.content
+    assert historical.json()["effective_academic_year"] == "2026/27"
+
+    visible_course = client.get(
+        "/api/v1/site-context/course-catalog/courses/course-101/", HTTP_HOST=host,
+    )
+    assert visible_course.status_code == 200, visible_course.content
+    assert visible_course.json()["stable_id"] == str(course.stable_id)
+
+    foreign_site = _active_site(
+        root, "FOREIGNCOURSE", "Foreign Course Site", f"course-{uuid4().hex[:8]}.uog.edu.et",
+    )
+    CourseCatalogCourse.objects.create(
+        site=foreign_site, organization_unit=foreign_site.organization_unit,
+        code="FOREIGN101", slug="foreign-101", title="Foreign Course",
+        status=CatalogRecordStatus.PUBLISHED,
+    )
+    foreign = client.get(
+        "/api/v1/site-context/course-catalog/courses/foreign-101/", HTTP_HOST=host,
+    )
+    assert foreign.status_code == 404

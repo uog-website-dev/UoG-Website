@@ -267,6 +267,8 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
                         {
                             "code": row.course.code,
                             "title": row.course.title,
+                            "slug": row.course.slug,
+                            "canonical_url": row.course.canonical_url or f"/academics/courses/{row.course.slug}",
                             "contact_hours": _canonical_contact_hours(row.course),
                             "ects": str(row.ects) if row.ects is not None else None,
                             "classification": row.classification,
@@ -311,7 +313,7 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
             "overview", "objectives", "learning_outcomes", "academic_level",
             "degree_award", "duration_unit", "duration_value", "study_modes",
             "admission_requirements", "graduation_requirements",
-            "career_opportunities", "delivery_language", "academic_contact",
+            "career_opportunities", "delivery_language", "academic_contact", "contacts",
             "admission_notes", "external_references", "image_asset_url", "image_alt_text",
             "canonical_url", "curriculum",
             "resources",
@@ -335,6 +337,8 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
             data.pop("image_alt_text", None)
         if not data.get("academic_contact"):
             data.pop("academic_contact", None)
+        if not data.get("contacts"):
+            data.pop("contacts", None)
         if not data.get("curriculum"):
             data.pop("curriculum", None)
         if not data.get("resources"):
