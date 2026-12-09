@@ -20,9 +20,10 @@ from apps.sites.course_catalog import public_catalog_settings_payload, resolve_c
 from apps.sites.models import Site
 from apps.sites.models.course_catalog import (
     CatalogRecordStatus, CourseCatalogCourse, CourseCatalogCurriculumAssignment,
-    CourseCatalogCurriculumVersion,
+    CourseCatalogCourseRelationship, CourseCatalogCurriculumVersion,
     CourseCatalogProgram,
 )
+from apps.sites.course_catalog_resources import serialize_public_resources
 
 
 DIRECTORY_SORTS = {
@@ -406,16 +407,62 @@ class PublicSiteCourseCatalogCourse(APIView):
 
     def get(self, request, slug):
         site, settings_payload = _public_site_and_settings(request)
-        courses, _programs, associations, _owned_ids, _owners = _public_course_directory_data(site, settings_payload)
+        courses, _programs, associations, _owned_ids, _owners = _public_course_directory_data(
+            site, settings_payload, include_history=True,
+        )
         course = next((row for row in sorted(courses, key=lambda item: (item.site_id, item.code, str(item.stable_id))) if row.slug == slug), None)
         if course is None:
             raise NotFound("Published Course was not found.")
+        visible_keys = {_canonical_course_key(row) for row in courses}
+        relationships = []
+        for relationship in CourseCatalogCourseRelationship.objects.filter(
+            course=course,
+        ).select_related("related_course", "related_course__organization_unit", "related_course__organization_unit__organization_type"):
+            related = relationship.related_course
+            if related.status != CatalogRecordStatus.PUBLISHED or _canonical_course_key(related) not in visible_keys:
+                continue
+            relationships.append({
+                "kind": relationship.kind,
+                "course": {
+                    "stable_id": str(related.stable_id), "code": related.code,
+                    "title": related.title, "slug": related.slug,
+                    "canonical_url": related.canonical_url or f"/academics/courses/{related.slug}",
+                },
+            })
+        program_associations = []
+        for assignment in associations.get(course.pk, []):
+            version = getattr(assignment, "_public_curriculum", None)
+            if version is None:
+                continue
+            program = assignment.program
+            term = assignment.term
+            program_associations.append({
+                "program": {
+                    "stable_id": str(program.stable_id), "code": program.code,
+                    "title": program.title, "slug": program.slug,
+                    "canonical_url": f"/academics/programs/{program.stable_id}",
+                    "organization": program.organization_unit.name,
+                },
+                "curriculum": {
+                    "stable_id": str(version.stable_id), "version": version.number,
+                    "label": version.label,
+                    "effective_academic_year": version.effective_academic_year,
+                    "current": version.is_current,
+                },
+                "ects": str(assignment.ects) if assignment.ects is not None else None,
+                "classification": assignment.classification,
+                "term": term.title if term else "",
+                "year": term.year.title if term else "",
+            })
         return Response({
             "stable_id": str(course.stable_id), "code": course.code,
             "slug": course.slug, "title": course.title,
             "description": course.description, "syllabus": course.syllabus,
             "learning_outcomes": course.learning_outcomes,
             "contact_hours": course.contact_hours,
+            "relationships": relationships,
+            "program_associations": program_associations,
+            "resources": serialize_public_resources(course, site_id=course.site_id),
             "owner": {
                 "id": course.organization_unit_id,
                 "code": course.organization_unit.code,
@@ -439,20 +486,30 @@ COURSE_DIRECTORY_SORTS = {
 }
 
 
-def _public_course_directory_data(site, settings_payload):
+def _canonical_course_key(course):
+    if course.canonical_url:
+        return ("URL", course.canonical_url.rstrip("/").casefold())
+    if course.stewardship == CourseCatalogCourse.Stewardship.CANONICAL:
+        return ("CANONICAL", course.organization_unit_id, course.code.casefold(), course.locale.casefold())
+    return ("LOCAL", str(course.stable_id))
+
+
+def _public_course_directory_data(site, settings_payload, *, include_history=False):
     programs, _ = _public_program_queryset(site, settings_payload)
     program_rows = list(programs.select_related("organization_unit", "organization_unit__organization_type"))
     program_by_id = {row.pk: row for row in program_rows}
-    current_versions = {
-        row.program_id: row.number
-        for row in CourseCatalogCurriculumVersion.objects.filter(
+    version_query = CourseCatalogCurriculumVersion.objects.filter(
             program_id__in=program_by_id,
             status=CatalogRecordStatus.PUBLISHED,
-            is_current=True,
         )
+    if not include_history:
+        version_query = version_query.filter(is_current=True)
+    version_rows = list(version_query)
+    version_by_program_number = {
+        (row.program_id, row.number): row for row in version_rows
     }
     assignment_scope = Q(pk__in=[])
-    for program_id, version_number in current_versions.items():
+    for program_id, version_number in version_by_program_number:
         assignment_scope |= Q(program_id=program_id, curriculum_version=version_number)
     assignments = list(
         CourseCatalogCurriculumAssignment.objects.filter(
@@ -461,6 +518,7 @@ def _public_course_directory_data(site, settings_payload):
         ).select_related(
             "course", "course__site", "course__organization_unit", "course__organization_unit__organization_type",
             "program", "program__organization_unit", "program__organization_unit__organization_type",
+            "term", "term__year",
         ).order_by("course__code", "program__title", "position", "pk")
     )
     associations = {}
@@ -468,6 +526,9 @@ def _public_course_directory_data(site, settings_payload):
         course = assignment.course
         if course.status != CatalogRecordStatus.PUBLISHED or course.site.status != Site.Status.ACTIVE:
             continue
+        assignment._public_curriculum = version_by_program_number.get(
+            (assignment.program_id, assignment.curriculum_version),
+        )
         associations.setdefault(course.pk, []).append(assignment)
 
     site_scope = resolve_catalog_scope(site)
@@ -495,16 +556,9 @@ def _public_course_directory_data(site, settings_payload):
             organization_unit__status=OrganizationUnit.Status.ACTIVE,
         ).select_related("organization_unit", "organization_unit__organization_type")
     )
-    def canonical_key(course):
-        if course.canonical_url:
-            return ("URL", course.canonical_url.rstrip("/").casefold())
-        if course.stewardship == CourseCatalogCourse.Stewardship.CANONICAL:
-            return ("CANONICAL", course.organization_unit_id, course.code.casefold(), course.locale.casefold())
-        return ("LOCAL", str(course.stable_id))
-
     grouped = {}
     for course in courses:
-        grouped.setdefault(canonical_key(course), []).append(course)
+        grouped.setdefault(_canonical_course_key(course), []).append(course)
     representatives = []
     canonical_associations = {}
     canonical_owned_ids = set()
@@ -653,7 +707,7 @@ class PublicSiteCourseCatalogCourses(APIView):
                 associated_programs.setdefault(program.pk, {
                     "stable_id": str(program.stable_id), "code": program.code,
                     "title": program.title, "slug": program.slug,
-                    "canonical_url": program.canonical_url or f"/academics/programs/{program.stable_id}",
+                    "canonical_url": f"/academics/programs/{program.stable_id}",
                     "department": program.organization_unit.name,
                     "classifications": set(),
                 })["classifications"].add(assignment.classification)

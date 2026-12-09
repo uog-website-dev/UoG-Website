@@ -1997,19 +1997,22 @@ class PublicCourseCatalogCourseSerializer(serializers.ModelSerializer):
 
     def get_relationships(self, obj):
         rows = []
-        for relationship in obj.course_relationships.select_related("related_course").all():
-            if relationship.related_course.status == CatalogRecordStatus.ARCHIVED:
-                label = f"{relationship.related_course.code} — Archived"
-            else:
-                label = relationship.related_course.code
+        visible_course_ids = self.context.get("visible_course_ids")
+        queryset = obj.course_relationships.select_related("related_course").filter(
+            related_course__status=CatalogRecordStatus.PUBLISHED,
+            related_course__site=obj.site,
+            related_course__organization_unit__status="ACTIVE",
+        )
+        if visible_course_ids is not None:
+            queryset = queryset.filter(related_course_id__in=visible_course_ids)
+        for relationship in queryset:
             rows.append({
                 "kind": relationship.kind,
-                "course": relationship.related_course_id,
+                "course": str(relationship.related_course.stable_id),
                 "code": relationship.related_course.code,
                 "title": relationship.related_course.title,
                 "status": relationship.related_course.status,
-                "label": label,
-                "notes": relationship.notes,
+                "label": relationship.related_course.code,
             })
         return rows
 
@@ -2044,13 +2047,25 @@ class PublicCourseCatalogCourse(APIView):
         settings_payload = public_catalog_settings_payload(site)
         if settings_payload is None:
             raise serializers.ValidationError({"course_catalog": ["Course Catalog is disabled or private."]})
-        course = get_object_or_404(
-            CourseCatalogCourse,
-            site=site,
-            slug=slug,
-            status=CatalogRecordStatus.PUBLISHED,
+        from apps.sites.api.public_course_catalog import _public_course_directory_data
+
+        resolved_site = getattr(request, "site", None) or site
+        resolved_settings = public_catalog_settings_payload(resolved_site)
+        if resolved_settings is None:
+            raise NotFound("Published Course was not found.")
+        from ..course_catalog import resolve_catalog_scope
+        allowed_site_ids = {resolved_site.pk, *resolve_catalog_scope(resolved_site)["aggregation_site_ids"]}
+        if site.pk not in allowed_site_ids:
+            raise NotFound("Published Course was not found.")
+        visible_courses, _programs, _associations, _owned, _organizations = _public_course_directory_data(
+            resolved_site, resolved_settings,
         )
-        return Response(PublicCourseCatalogCourseSerializer(course).data)
+        course = next((row for row in visible_courses if row.site_id == site.pk and row.slug == slug), None)
+        if course is None:
+            raise NotFound("Published Course was not found.")
+        return Response(PublicCourseCatalogCourseSerializer(
+            course, context={"visible_course_ids": [row.pk for row in visible_courses]},
+        ).data)
 
 
 class PublicCourseCatalogProgram(APIView):
