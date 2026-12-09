@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import unicodedata
 
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -33,6 +34,33 @@ DIRECTORY_SORTS = {
     "CODE_DESC": ("-code", "stable_id"),
     "ORGANIZATION_ASC": ("organization_unit__name", "title", "stable_id"),
 }
+
+
+def normalize_public_text(value):
+    """Casefold and remove diacritics for stable public title collation."""
+    decomposed = unicodedata.normalize("NFKD", str(value or "")).casefold()
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def public_initial_letter(value):
+    """Return an A-Z bucket; accented Latin letters fold to their base letter."""
+    for char in normalize_public_text(value):
+        if char.isalpha():
+            return char.upper() if char.isascii() and char.isalpha() else None
+        if char.isdigit():
+            return None
+        if unicodedata.category(char)[0] not in {"P", "S", "Z"}:
+            return None
+    return None
+
+
+def requested_letter(params):
+    value = (params.get("letter") or "").strip().upper()
+    if value in {"", "ALL"}:
+        return None
+    if len(value) != 1 or value not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        raise serializers.ValidationError({"letter": ["Choose All or one letter from A to Z."]})
+    return value
 
 
 class PublicProgramDirectorySerializer(serializers.ModelSerializer):
@@ -199,6 +227,7 @@ class PublicSiteCourseCatalog(APIView):
             OpenApiParameter("department", int),
             OpenApiParameter("degree_level", str),
             OpenApiParameter("study_mode", str),
+            OpenApiParameter("letter", str, description="First normalized public title letter, A-Z, or ALL."),
             OpenApiParameter("sort", str, enum=list(DIRECTORY_SORTS)),
             OpenApiParameter("page", int),
             OpenApiParameter("page_size", int),
@@ -208,7 +237,8 @@ class PublicSiteCourseCatalog(APIView):
             "Host-resolved public Program directory. College scope is the mapped "
             "Organization subtree; University Main includes only opted-in public "
             "Catalog Sites. Draft, archived, disallowed-level, and policy-ineligible "
-            "Programs are excluded before all query filters."
+            "Programs are excluded before all query filters. Titles use Unicode NFKD "
+            "normalization and diacritics are folded for A-Z browsing."
         ),
     )
     def get(self, request):
@@ -225,6 +255,13 @@ class PublicSiteCourseCatalog(APIView):
                 )
 
         params = request.query_params
+        letter = requested_letter(params)
+        if letter:
+            matching_ids = [
+                program_id for program_id, title in queryset.values_list("pk", "title")
+                if public_initial_letter(title) == letter
+            ]
+            queryset = queryset.filter(pk__in=matching_ids)
         search = (params.get("search") or params.get("q") or "").strip()
         if len(search) > 128:
             raise serializers.ValidationError({"search": ["Search text must be 128 characters or fewer."]})
@@ -272,7 +309,20 @@ class PublicSiteCourseCatalog(APIView):
         sort = (params.get("sort") or "TITLE_ASC").strip().upper()
         if sort not in DIRECTORY_SORTS:
             raise serializers.ValidationError({"sort": ["Choose a supported sort order."]})
-        queryset = queryset.order_by(*DIRECTORY_SORTS[sort])
+        program_rows = list(queryset.select_related("organization_unit", "organization_unit__organization_type"))
+        if sort == "TITLE_DESC":
+            program_rows.sort(key=lambda row: (normalize_public_text(row.title), str(row.stable_id)), reverse=True)
+        elif sort == "CODE_ASC":
+            program_rows.sort(key=lambda row: (normalize_public_text(row.code), str(row.stable_id)))
+        elif sort == "CODE_DESC":
+            program_rows.sort(key=lambda row: (normalize_public_text(row.code), str(row.stable_id)), reverse=True)
+        elif sort == "ORGANIZATION_ASC":
+            program_rows.sort(key=lambda row: (
+                normalize_public_text(row.organization_unit.name),
+                normalize_public_text(row.title), str(row.stable_id),
+            ))
+        else:
+            program_rows.sort(key=lambda row: (normalize_public_text(row.title), str(row.stable_id)))
 
         page = _positive_integer(params, "page", default=1)
         page_size = _positive_integer(
@@ -293,9 +343,9 @@ class PublicSiteCourseCatalog(APIView):
         cached = get_public_cache(site.pk, cache_key)
         if cached is not None:
             return Response(cached)
-        count = queryset.count()
+        count = len(program_rows)
         start = (page - 1) * page_size
-        results = queryset[start:start + page_size]
+        results = program_rows[start:start + page_size]
         payload = {
             "count": count,
             "page": page,
@@ -594,7 +644,9 @@ class PublicSiteCourseCatalogCourses(APIView):
         operation_id="v1_site_context_course_catalog_courses",
         tags=["Public Course Catalog"],
         parameters=[
-            OpenApiParameter("search", str), OpenApiParameter("q", str),
+            OpenApiParameter("search", str, description="Search public Course titles."),
+            OpenApiParameter("code", str, description="Exact or prefix Course code search."),
+            OpenApiParameter("q", str), OpenApiParameter("letter", str, description="First normalized title letter, A-Z, or ALL."),
             OpenApiParameter("department", int), OpenApiParameter("program", str),
             OpenApiParameter("classification", str, enum=["CORE", "ELECTIVE"]),
             OpenApiParameter("sort", str, enum=list(COURSE_DIRECTORY_SORTS)),
@@ -606,7 +658,9 @@ class PublicSiteCourseCatalogCourses(APIView):
             "owned within the visible Organization scope or assigned in an eligible "
             "published current Program curriculum. Standalone canonical Courses are "
             "public only after the Course itself is published. Draft-only associations "
-            "do not expose Courses."
+            "do not expose Courses. A-Z title browsing uses Unicode NFKD normalization "
+            "and folds diacritics; punctuation is skipped, while non-Latin and digit-led "
+            "titles remain in All without an A-Z bucket."
         ),
     )
     def get(self, request):
@@ -645,6 +699,10 @@ class PublicSiteCourseCatalogCourses(APIView):
         search = (params.get("search") or params.get("q") or "").strip()
         if len(search) > 128:
             raise serializers.ValidationError({"search": ["Search text must be 128 characters or fewer."]})
+        code_search = (params.get("code") or "").strip().upper()
+        if len(code_search) > 64:
+            raise serializers.ValidationError({"code": ["Course code search must be 64 characters or fewer."]})
+        letter = requested_letter(params)
         department_id = _positive_integer(params, "department", default=None) if params.get("department") else None
         program_id = (params.get("program") or "").strip()
         classification = (params.get("classification") or "").strip().upper()
@@ -675,7 +733,11 @@ class PublicSiteCourseCatalogCourses(APIView):
                 )
                 if not owner_department and not program_department:
                     continue
-            if search and search.casefold() not in course.code.casefold() and search.casefold() not in course.title.casefold():
+            if letter and public_initial_letter(course.title) != letter:
+                continue
+            if search and normalize_public_text(search) not in normalize_public_text(course.title):
+                continue
+            if code_search and not course.code.upper().startswith(code_search):
                 continue
             filtered.append(course)
 
@@ -684,7 +746,7 @@ class PublicSiteCourseCatalogCourses(APIView):
             raise serializers.ValidationError({"sort": ["Choose a supported sort order."]})
         def sort_value(row, field):
             value = getattr(row, field) if "__" not in field else getattr(getattr(row, field.split("__")[0]), field.split("__")[1])
-            return value.casefold() if isinstance(value, str) else str(value)
+            return normalize_public_text(value) if isinstance(value, str) else str(value)
 
         sort_fields = COURSE_DIRECTORY_SORTS[sort]
         if sort in {"CODE_DESC", "TITLE_DESC"}:

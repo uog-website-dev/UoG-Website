@@ -1,10 +1,11 @@
-﻿import {render, screen} from "@testing-library/react";
+import {fireEvent, render, screen} from "@testing-library/react";
 import {beforeEach, describe, expect, it, vi} from "vitest";
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({push: vi.fn()}),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({push: navigationMocks.routerPush}),
+  useSearchParams: () => navigationMocks.searchParams,
 }));
+const navigationMocks = vi.hoisted(() => ({routerPush: vi.fn(), searchParams: new URLSearchParams()}));
 vi.mock("@uog/ui", async () => {
   const actual = await vi.importActual<typeof import("@uog/ui")>("@uog/ui");
   return {
@@ -31,7 +32,7 @@ const directory = {
 };
 
 describe("Public Courses directory", () => {
-  beforeEach(() => vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok: true, status: 200, json: async () => directory})));
+  beforeEach(() => { navigationMocks.routerPush.mockClear(); navigationMocks.searchParams = new URLSearchParams(); vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok: true, status: 200, json: async () => directory})); });
 
   it("shows owner, eligible Program use, and canonical Course link", async () => {
     render(<PublicCoursesDirectoryPage />);
@@ -43,4 +44,17 @@ describe("Public Courses directory", () => {
     expect(screen.getByRole("link", {name: "Software Engineering"}).getAttribute("href"))
       .toBe("/academics/programs/22222222-2222-2222-2222-222222222222");
   });
+
+  it("preserves Course code and Program filters when selecting a title letter", async () => {
+    navigationMocks.searchParams = new URLSearchParams("department=5&program=22222222-2222-2222-2222-222222222222&page=3&code=CS");
+    render(<PublicCoursesDirectoryPage />);
+    fireEvent.click(await screen.findByRole("button", {name: "B", pressed: false}));
+    const target = navigationMocks.routerPush.mock.calls[0][0] as string;
+    expect(target).toContain("letter=B");
+    expect(target).toContain("code=CS");
+    expect(target).toContain("department=5");
+    expect(target).toContain("program=22222222");
+    expect(target).not.toContain("page=3");
+  });
+
 });
