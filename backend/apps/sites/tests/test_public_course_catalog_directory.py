@@ -666,3 +666,52 @@ def test_program_and_course_title_letters_normalize_unicode_and_combine_filters(
     assert {row["stable_id"] for row in all_courses.json()["results"]} >= {str(courses[2].stable_id), str(courses[3].stable_id), str(courses[4].stable_id)}
 
     assert programs[0].status == CatalogRecordStatus.PUBLISHED
+
+
+def test_catalog_loop_grid_widgets_are_public_scoped_filterable_and_module_gated(college_catalog):
+    _root, _college, department, site = college_catalog
+    program = _program(site, department, title="Widget Program", code="WIDGETPROG1")
+    _current_curriculum(program)
+    course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=department, code="WIDGET101",
+        slug="widget-101", title="Widget Course", status=CatalogRecordStatus.PUBLISHED,
+    )
+    host = site.domains.get(is_primary=True).hostname
+    client = APIClient()
+
+    programs = client.get(
+        "/api/v1/site-context/widgets/?source=programs&degree_level=UNDERGRADUATE&limit=3",
+        HTTP_HOST=host,
+    )
+    assert programs.status_code == 200, programs.content
+    assert [row["id"] for row in programs.json()["results"]] == [str(program.stable_id)]
+    assert programs.json()["results"][0]["href"] == f"/academics/programs/{program.stable_id}"
+    from types import SimpleNamespace
+    from apps.cms.menu_destinations import resolve_destination
+    hidden_program = _program(site, department, title="Hidden Widget Program", code="HIDDENWIDGET1", status=CatalogRecordStatus.DRAFT)
+    assert resolve_destination(SimpleNamespace(
+        item_type="custom", site_id=site.pk,
+        target=f"/academics/programs/{program.stable_id}",
+    )) == f"/academics/programs/{program.stable_id}"
+    assert resolve_destination(SimpleNamespace(
+        item_type="custom", site_id=site.pk,
+        target=f"/academics/programs/{hidden_program.stable_id}",
+    )) is None
+
+    courses = client.get(
+        f"/api/v1/site-context/widgets/?source=courses&organization={department.pk}&limit=3",
+        HTTP_HOST=host,
+    )
+    assert courses.status_code == 200, courses.content
+    assert [row["id"] for row in courses.json()["results"]] == [str(course.stable_id)]
+    assert courses.json()["results"][0]["href"] == "/academics/courses/widget-101"
+    assert client.get(
+        f"/api/v1/site-context/widgets/?source=programs&organization={department.pk}&site=999",
+        HTTP_HOST=host,
+    ).status_code == 400
+
+    from apps.sites.services.modules import disable_module_for_site
+    disable_module_for_site(site.pk, Module.objects.get(code="COURSE_CATALOG").pk)
+    assert client.get(
+        "/api/v1/site-context/widgets/?source=programs", HTTP_HOST=host,
+    ).status_code == 404
