@@ -266,6 +266,163 @@ export interface CourseCatalogRelationship {
   notes: string;
 }
 
+export type CourseCatalogResourceType =
+  | "BROCHURE"
+  | "CURRICULUM"
+  | "SYLLABUS"
+  | "COURSE_OUTLINE"
+  | "ACADEMIC_RESOURCE";
+
+export type CourseCatalogResourceVisibility = "PUBLIC" | "RESTRICTED";
+
+export interface AvailableCourseCatalogDocument {
+  id: string;
+  site: number;
+  title: string;
+  slug: string;
+  description: string;
+  version: string;
+  status: string;
+  visibility: string;
+  visible_to_public: boolean;
+  require_login_to_download: boolean;
+  is_cross_site: boolean;
+  is_publicly_eligible: boolean;
+  original_filename: string;
+  file_type: string;
+  file_size: number;
+}
+
+export interface CourseCatalogResource {
+  id: string;
+  site: number;
+  owner_type: "program" | "course";
+  owner_id: number;
+  document_id: string | null;
+  document_site_id: number | null;
+  document_title: string | null;
+  title: string;
+  description: string;
+  resource_type: CourseCatalogResourceType;
+  visibility: CourseCatalogResourceVisibility;
+  position: number;
+  document_status: string;
+  document_version: string | null;
+  effective_visibility: "PUBLIC" | "LOGIN_REQUIRED" | "DRAFT" | "RESTRICTED" | "UNAVAILABLE";
+  available: boolean;
+  unavailable_reason: string;
+  original_filename: string | null;
+  file_type: string | null;
+  file_size: number | null;
+  can_preview_inline: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export async function listAvailableCourseCatalogDocuments(
+  site: number,
+  search = "",
+): Promise<ActionResult<AvailableCourseCatalogDocument[]>> {
+  try {
+    const query = new URLSearchParams();
+    if (search.trim()) query.set("search", search.trim());
+    const response = await (await api()).get<{results: AvailableCourseCatalogDocument[]}>(
+      `/v1/sites/${site}/course-catalog/available-documents/?${query}`,
+    );
+    return {ok: true, data: response.results};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function listCourseCatalogResources(
+  site: number,
+  ownerType: "programs" | "courses",
+  ownerId: number,
+): Promise<ActionResult<CourseCatalogResource[]>> {
+  try {
+    const response = await (await api()).get<{results: CourseCatalogResource[]}>(
+      `/v1/sites/${site}/course-catalog/${ownerType}/${ownerId}/resources/`,
+    );
+    return {ok: true, data: response.results};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function attachCourseCatalogResource(
+  site: number,
+  ownerType: "programs" | "courses",
+  ownerId: number,
+  resource: {
+    document_id: string;
+    title?: string;
+    description?: string;
+    resource_type: CourseCatalogResourceType;
+    visibility: CourseCatalogResourceVisibility;
+    position?: number;
+  },
+): Promise<ActionResult<CourseCatalogResource>> {
+  try {
+    return {ok: true, data: await (await api()).post(
+      `/v1/sites/${site}/course-catalog/${ownerType}/${ownerId}/resources/`,
+      resource,
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function updateCourseCatalogResource(
+  site: number,
+  ownerType: "programs" | "courses",
+  ownerId: number,
+  resourceId: string,
+  changes: Partial<Pick<CourseCatalogResource, "title" | "description" | "resource_type" | "visibility">>,
+): Promise<ActionResult<CourseCatalogResource>> {
+  try {
+    return {ok: true, data: await (await api()).patch(
+      `/v1/sites/${site}/course-catalog/${ownerType}/${ownerId}/resources/${resourceId}/`,
+      changes,
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function detachCourseCatalogResource(
+  site: number,
+  ownerType: "programs" | "courses",
+  ownerId: number,
+  resourceId: string,
+): Promise<ActionResult<null>> {
+  try {
+    await (await api()).delete(
+      `/v1/sites/${site}/course-catalog/${ownerType}/${ownerId}/resources/${resourceId}/`,
+    );
+    return {ok: true, data: null};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function reorderCourseCatalogResources(
+  site: number,
+  ownerType: "programs" | "courses",
+  ownerId: number,
+  resourceIds: string[],
+): Promise<ActionResult<CourseCatalogResource[]>> {
+  try {
+    const response = await (await api()).post<{results: CourseCatalogResource[]}>(
+      `/v1/sites/${site}/course-catalog/${ownerType}/${ownerId}/resources/reorder/`,
+      {resource_ids: resourceIds},
+    );
+    return {ok: true, data: response.results};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
 export async function listCourseCatalogRelationships(
   site: number,
   course: number,

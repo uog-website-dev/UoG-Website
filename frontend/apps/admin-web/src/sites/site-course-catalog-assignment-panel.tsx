@@ -545,8 +545,8 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
                       {result.term ? `${result.term} · ` : ""}
                       {result.group ? `${result.group} · ` : ""}
                       {result.course ? `${result.course}: ` : ""}
-                      {result.message}
                     </Typography>
+                    <Typography>{result.message}</Typography>
                     <Typography variant="body2">{result.fix}</Typography>
                   </Alert>
                 ))}
@@ -665,7 +665,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
                               })),
                             })),
                           }))}>Remove group</Button>
-                          <TextField select multiple label="Eligible Courses"
+                          <TextField select label="Eligible Courses"
                             value={group.eligible_course_ids}
                             onChange={(event) => {
                               const value = event.target.value;
@@ -674,7 +674,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
                                 ...current, eligible_course_ids: ids,
                               }));
                             }}
-                            SelectProps={{renderValue: (selected) => {
+                            SelectProps={{multiple: true, renderValue: (selected) => {
                               const ids = selected as number[];
                               return term.assignments
                                 .filter((assignment) => ids.includes(assignment.course_id))

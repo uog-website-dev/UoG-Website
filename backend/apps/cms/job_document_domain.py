@@ -15,8 +15,7 @@ from rest_framework.exceptions import NotAuthenticated, NotFound
 from apps.audit.context import audit_context, current_audit_context
 from apps.audit.writer import record_event
 from apps.authorization.access import effective_scope_for_site
-from apps.authorization.services import permission_granted, record_decision
-from apps.cms.authorization import cms_administrator_allows
+from apps.authorization.services import record_decision
 from apps.cms.job_vacancy_domain import (
     _record_revision,
     editorial_status_for,
@@ -31,6 +30,10 @@ from apps.cms.job_vacancy_models import (
     VacancyStatus,
 )
 from apps.cms.models import ContentStatus, Document, Visibility
+from apps.cms.services.document_access import (
+    actor_can_attach_cross_site_document,
+    document_is_public_eligible,
+)
 from apps.media.document_references import validate_document_file
 from apps.media.models import MediaAsset
 from apps.organizations.hierarchy_lock import hierarchy_write
@@ -49,13 +52,7 @@ ALLOWED_DOCUMENT_BUCKETS = frozenset({"platform-private", "platform-documents"})
 
 
 def _is_document_public_eligible(document: Document, *, now: datetime) -> bool:
-    return bool(
-        document.status == ContentStatus.PUBLISHED
-        and document.published_at is not None
-        and document.published_at <= now
-        and document.visibility == Visibility.PUBLIC
-        and document.visible_to_public
-    )
+    return document_is_public_eligible(document, now=now)
 
 
 def _resolve_ready_asset_for_reference(file_reference: str, doc_site_id: int) -> MediaAsset | None:
@@ -83,25 +80,7 @@ def _resolve_ready_asset_for_reference(file_reference: str, doc_site_id: int) ->
 
 
 def _can_actor_attach_cross_site_document(actor, document: Document, *, now: datetime) -> bool:
-    """Explicit cross-Site document access check.
-
-    A Site Admin may attach a document from another Site ONLY if:
-    1. The actor ALSO holds explicit authorization on the document's owning Site, AND
-    2. The document is publicly published and NOT restricted (PUBLIC, visible_to_public,
-       and does not require login).
-    """
-    if not _is_document_public_eligible(document, now=now) or document.require_login_to_download:
-        return False
-    doc_org_id = effective_scope_for_site(document.site_id)
-    has_site_grant = permission_granted(
-        actor,
-        "sites.update",
-        site_id=document.site_id,
-        organization_id=doc_org_id,
-        audit=False,
-    )
-    has_cms_grant = cms_administrator_allows(actor, document.site_id)
-    return bool(has_site_grant or has_cms_grant)
+    return actor_can_attach_cross_site_document(actor, document, now=now)
 
 
 def authorize_document_for_vacancy_attach(
