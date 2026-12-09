@@ -302,6 +302,118 @@ class CourseCatalogCourseRelationship(models.Model):
             stack.extend(graph.get(current, set()))
 
 
+class CourseCatalogResourceType(models.TextChoices):
+    BROCHURE = "BROCHURE", "Brochure"
+    CURRICULUM = "CURRICULUM", "Curriculum"
+    SYLLABUS = "SYLLABUS", "Syllabus"
+    COURSE_OUTLINE = "COURSE_OUTLINE", "Course outline"
+    ACADEMIC_RESOURCE = "ACADEMIC_RESOURCE", "Academic resource"
+
+
+class CourseCatalogResourceVisibility(models.TextChoices):
+    PUBLIC = "PUBLIC", "Public"
+    RESTRICTED = "RESTRICTED", "Restricted"
+
+
+class CourseCatalogResource(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    site = models.ForeignKey("sites.Site", on_delete=models.PROTECT, related_name="+")
+    document = models.ForeignKey(
+        "cms.Document",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    document_id_snapshot = models.UUIDField(null=True, blank=True, editable=False)
+    title = models.CharField(max_length=255, blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    resource_type = models.CharField(
+        max_length=32,
+        choices=CourseCatalogResourceType.choices,
+        default=CourseCatalogResourceType.ACADEMIC_RESOURCE,
+    )
+    visibility = models.CharField(
+        max_length=16,
+        choices=CourseCatalogResourceVisibility.choices,
+        default=CourseCatalogResourceVisibility.RESTRICTED,
+    )
+    position = models.PositiveIntegerField(default=0)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+",
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if self.document_id:
+            self.document_id_snapshot = self.document_id
+        self.full_clean(exclude=("created_by", "updated_by"))
+        return super().save(*args, **kwargs)
+
+
+class CourseCatalogProgramResource(CourseCatalogResource):
+    program = models.ForeignKey(
+        CourseCatalogProgram, on_delete=models.CASCADE, related_name="academic_resources",
+    )
+
+    class Meta:
+        ordering = ("position", "created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("program", "document"),
+                condition=models.Q(document__isnull=False),
+                name="course_catalog_program_resource_doc_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(position__gte=0),
+                name="course_catalog_program_resource_position",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("site", "program", "position"), name="course_catalog_program_res_idx"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.program_id and self.program.site_id != self.site_id:
+            raise ValidationError({"program": "Resource and Program must belong to the same Site."})
+
+
+class CourseCatalogCourseResource(CourseCatalogResource):
+    course = models.ForeignKey(
+        CourseCatalogCourse, on_delete=models.CASCADE, related_name="academic_resources",
+    )
+
+    class Meta:
+        ordering = ("position", "created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("course", "document"),
+                condition=models.Q(document__isnull=False),
+                name="course_catalog_course_resource_doc_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(position__gte=0),
+                name="course_catalog_course_resource_position",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("site", "course", "position"), name="course_catalog_course_res_idx"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.course_id and self.course.site_id != self.site_id:
+            raise ValidationError({"course": "Resource and Course must belong to the same Site."})
+
+
 class CourseCatalogCurriculumVersion(models.Model):
     class EctsMismatchPolicy(models.TextChoices):
         BLOCK = "BLOCK", "Block publication"

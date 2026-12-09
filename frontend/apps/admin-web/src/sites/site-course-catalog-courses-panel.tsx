@@ -26,6 +26,7 @@ import type {CourseCatalogCourse} from "@/app/sites/course-catalog-actions";
 import type {CourseCatalogRelationship} from "@/app/sites/course-catalog-actions";
 import {useSiteAdmin} from "@/sites/site-admin-frame";
 import {SiteCourseCatalogNav} from "@/sites/site-course-catalog-nav";
+import {SiteCourseCatalogResourcesPanel} from "@/sites/site-course-catalog-resources";
 
 export function SiteCourseCatalogCoursesPanel() {
   const {site} = useSiteAdmin();
@@ -216,6 +217,9 @@ export function SiteCourseCatalogCoursesPanel() {
                 }
               }}>Add relationship</Button>
             </>
+          ) : null}
+          {editing.id > 0 ? (
+            <SiteCourseCatalogResourcesPanel siteId={site.id} ownerType="courses" ownerId={editing.id} />
           ) : null}
           <Typography variant="body2" sx={{alignSelf: "center"}}>ECTS and core/elective classification belong to curriculum assignments, not this canonical Course.</Typography>
           <Box sx={{gridColumn: "1 / -1", display: "flex", gap: 1}}>

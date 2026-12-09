@@ -5,6 +5,13 @@ from rest_framework.routers import SimpleRouter
 
 from apps.cms.api.pages import SitePageViewSet
 from apps.cms.api.documents import SiteDocuments, SiteDocumentCategories, SiteDocumentCategoryDetail, SiteDocumentDetail, SiteDocumentWorkflow, SiteDocumentFilePreview
+from .course_catalog_resources import (
+    CourseCatalogAvailableDocuments,
+    CourseCatalogResourceDetail,
+    CourseCatalogResourceReorder,
+    CourseCatalogResources,
+    PublicCourseCatalogResourceFile,
+)
 from apps.cms.api.events import SiteEvents, SiteEventDetail, SiteEventAction, SiteEventPreview
 from apps.cms.api.staff_profiles import (
     SiteStaffProfiles,
@@ -160,6 +167,7 @@ router.register(r"(?P<site_pk>[^/.]+)/domains", SiteDomainViewSet, basename="sit
 router.register(r"(?P<site_pk>[^/.]+)/modules", SiteModuleViewSet, basename="sitemodule")
 router.register("", SiteViewSet, basename="site")
 urlpatterns = [
+    path("public/<int:site_pk>/course-catalog/resources/<uuid:resource_id>/file/", PublicCourseCatalogResourceFile.as_view(), name="public-course-catalog-resource-file"),
     path("public/<int:site_pk>/course-catalog/courses/<slug:slug>/", PublicCourseCatalogCourse.as_view(), name="public-course-catalog-course"),
     path("public/<int:site_pk>/course-catalog/curricula/<uuid:stable_id>/", PublicCourseCatalogCurriculum.as_view(), name="public-course-catalog-curriculum-stable"),
     path("public/<int:site_pk>/course-catalog/programs/<slug:slug>/", PublicCourseCatalogProgram.as_view(), name="public-course-catalog-program"),
@@ -170,6 +178,10 @@ urlpatterns = [
     path("<int:site_pk>/course-catalog/programs/<int:program_id>/restore/", CourseCatalogProgramRestore.as_view(), name="course-catalog-program-restore"),
     path("public/<int:site_pk>/course-catalog/", PublicCourseCatalog.as_view(), name="public-course-catalog"),
     path("<int:site_pk>/course-catalog/programs/", CourseCatalogPrograms.as_view(), name="course-catalog-programs"),
+    path("<int:site_pk>/course-catalog/available-documents/", CourseCatalogAvailableDocuments.as_view(), name="course-catalog-available-documents"),
+    path("<int:site_pk>/course-catalog/<str:owner_type>/<int:owner_id>/resources/reorder/", CourseCatalogResourceReorder.as_view(), name="course-catalog-resources-reorder"),
+    path("<int:site_pk>/course-catalog/<str:owner_type>/<int:owner_id>/resources/<uuid:resource_id>/", CourseCatalogResourceDetail.as_view(), name="course-catalog-resource-detail"),
+    path("<int:site_pk>/course-catalog/<str:owner_type>/<int:owner_id>/resources/", CourseCatalogResources.as_view(), name="course-catalog-resources"),
     path("<int:site_pk>/course-catalog/programs/<int:program_id>/", CourseCatalogProgramDetail.as_view(), name="course-catalog-program-detail"),
     path("<int:site_pk>/course-catalog/programs/<int:program_id>/assignments/", CourseCatalogAssignments.as_view(), name="course-catalog-assignments"),
     path("<int:site_pk>/course-catalog/programs/<int:program_id>/assignments/<int:assignment_id>/", CourseCatalogAssignmentDetail.as_view(), name="course-catalog-assignment-detail"),

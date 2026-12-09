@@ -22,6 +22,7 @@ from ..course_catalog import (
     get_catalog_settings_payload,
     resolve_catalog_scope,
 )
+from ..course_catalog_resources import serialize_public_resources
 from ..selectors.modules import available_module_codes
 from ..models.course_catalog import (
     CourseCatalogCourse,
@@ -205,6 +206,7 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
     image_asset_url = serializers.SerializerMethodField()
     image_alt_text = serializers.SerializerMethodField()
     curriculum = serializers.SerializerMethodField()
+    resources = serializers.SerializerMethodField()
 
     def get_learning_outcomes(self, obj):
         return [item for item in obj.learning_outcomes if isinstance(item, dict) and str(item.get("text") or "").strip()]
@@ -222,6 +224,9 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
 
     def get_image_alt_text(self, obj):
         return obj.image_asset.alt_text if obj.image_asset_id else ""
+
+    def get_resources(self, obj):
+        return serialize_public_resources(obj, site_id=obj.site_id)
 
     def get_curriculum(self, obj):
         curriculum = self.context.get("curriculum_version") or obj.curriculum_versions.filter(
@@ -309,6 +314,7 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
             "career_opportunities", "delivery_language", "academic_contact",
             "admission_notes", "external_references", "image_asset_url", "image_alt_text",
             "canonical_url", "curriculum",
+            "resources",
         )
 
     def to_representation(self, instance):
@@ -331,6 +337,8 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
             data.pop("academic_contact", None)
         if not data.get("curriculum"):
             data.pop("curriculum", None)
+        if not data.get("resources"):
+            data.pop("resources", None)
         return data
 
 
@@ -1972,9 +1980,13 @@ class PublicCourseCatalogCourseSerializer(serializers.ModelSerializer):
     learning_outcomes = serializers.SerializerMethodField()
     relationships = serializers.SerializerMethodField()
     contact_hours = serializers.SerializerMethodField()
+    resources = serializers.SerializerMethodField()
 
     def get_contact_hours(self, obj):
         return _canonical_contact_hours(obj)
+
+    def get_resources(self, obj):
+        return serialize_public_resources(obj, site_id=obj.site_id)
 
     def get_learning_outcomes(self, obj):
         return [item for item in obj.learning_outcomes if isinstance(item, dict) and str(item.get("text") or "").strip()]
@@ -2003,6 +2015,7 @@ class PublicCourseCatalogCourseSerializer(serializers.ModelSerializer):
             "stable_id", "code", "slug", "title", "description", "syllabus",
             "learning_outcomes", "contact_hours", "locale", "status",
             "canonical_url", "relationships",
+            "resources",
         )
 
     def to_representation(self, instance):
@@ -2013,6 +2026,8 @@ class PublicCourseCatalogCourseSerializer(serializers.ModelSerializer):
             data.pop("learning_outcomes", None)
         if not data.get("relationships"):
             data.pop("relationships", None)
+        if not data.get("resources"):
+            data.pop("resources", None)
         return data
 
 
