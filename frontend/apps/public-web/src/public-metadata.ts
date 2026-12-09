@@ -199,6 +199,23 @@ export async function courseCatalogDirectoryMetadata(): Promise<Metadata> {
   };
 }
 
+export async function courseCatalogCoursesMetadata(): Promise<Metadata> {
+  const resolved = await resolvedSite();
+  if (!resolved || !resolved.site.modules.courseCatalog) return {};
+  const base = resolved.site.courseCatalog?.publicListPath ?? "/academics";
+  if (!base.startsWith("/") || base.startsWith("//")) return {};
+  const path = `${base.replace(/\/+$/, "")}/courses`;
+  const canonical = new URL(path, resolved.origin).toString();
+  const title = `Courses | ${resolved.site.displayName}`;
+  const description = `Explore published Courses owned by or used in eligible Programs at ${resolved.site.displayName}.`;
+  return {
+    title,
+    description,
+    alternates: {canonical},
+    openGraph: {type: "website", url: canonical, title, description},
+  };
+}
+
 export async function courseCatalogProgramMetadata(stableId: string): Promise<Metadata> {
   const resolved = await resolvedSite();
   if (

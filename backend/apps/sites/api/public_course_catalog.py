@@ -19,7 +19,8 @@ from apps.sites.api.course_catalog import PublicCourseCatalogProgramSerializer
 from apps.sites.course_catalog import public_catalog_settings_payload, resolve_catalog_scope
 from apps.sites.models import Site
 from apps.sites.models.course_catalog import (
-    CatalogRecordStatus, CourseCatalogCourse, CourseCatalogCurriculumVersion,
+    CatalogRecordStatus, CourseCatalogCourse, CourseCatalogCurriculumAssignment,
+    CourseCatalogCurriculumVersion,
     CourseCatalogProgram,
 )
 
@@ -405,21 +406,8 @@ class PublicSiteCourseCatalogCourse(APIView):
 
     def get(self, request, slug):
         site, settings_payload = _public_site_and_settings(request)
-        scope = resolve_catalog_scope(site)
-        candidate_site_ids = [site.pk, *scope["aggregation_site_ids"]]
-        course = (
-            CourseCatalogCourse.objects.select_related("organization_unit").filter(
-                site_id__in=candidate_site_ids,
-                site__status=Site.Status.ACTIVE,
-                organization_unit__status=OrganizationUnit.Status.ACTIVE,
-                status=CatalogRecordStatus.PUBLISHED,
-                slug=slug,
-                organization_unit_id__in=set().union(*(
-                    set(resolve_catalog_scope(source).get("organization_ids", []))
-                    for source in Site.objects.filter(pk__in=candidate_site_ids, status=Site.Status.ACTIVE)
-                )),
-            ).order_by("site_id", "code", "stable_id").first()
-        )
+        courses, _programs, associations, _owned_ids, _owners = _public_course_directory_data(site, settings_payload)
+        course = next((row for row in sorted(courses, key=lambda item: (item.site_id, item.code, str(item.stable_id))) if row.slug == slug), None)
         if course is None:
             raise NotFound("Published Course was not found.")
         return Response({
@@ -428,5 +416,287 @@ class PublicSiteCourseCatalogCourse(APIView):
             "description": course.description, "syllabus": course.syllabus,
             "learning_outcomes": course.learning_outcomes,
             "contact_hours": course.contact_hours,
+            "owner": {
+                "id": course.organization_unit_id,
+                "code": course.organization_unit.code,
+                "name": course.organization_unit.name,
+                "type": course.organization_unit.organization_type.code,
+            },
+            "programs": [
+                {"stable_id": str(row.program.stable_id), "code": row.program.code, "title": row.program.title, "canonical_url": row.program.canonical_url or f"/academics/programs/{row.program.stable_id}"}
+                for row in associations.get(course.pk, [])
+            ],
             "canonical_url": course.canonical_url or f"/academics/courses/{course.slug}",
         })
+
+
+COURSE_DIRECTORY_SORTS = {
+    "CODE_ASC": ("code", "stable_id"),
+    "CODE_DESC": ("-code", "stable_id"),
+    "TITLE_ASC": ("title", "stable_id"),
+    "TITLE_DESC": ("-title", "stable_id"),
+    "OWNER_ASC": ("organization_unit__name", "code", "stable_id"),
+}
+
+
+def _public_course_directory_data(site, settings_payload):
+    programs, _ = _public_program_queryset(site, settings_payload)
+    program_rows = list(programs.select_related("organization_unit", "organization_unit__organization_type"))
+    program_by_id = {row.pk: row for row in program_rows}
+    current_versions = {
+        row.program_id: row.number
+        for row in CourseCatalogCurriculumVersion.objects.filter(
+            program_id__in=program_by_id,
+            status=CatalogRecordStatus.PUBLISHED,
+            is_current=True,
+        )
+    }
+    assignment_scope = Q(pk__in=[])
+    for program_id, version_number in current_versions.items():
+        assignment_scope |= Q(program_id=program_id, curriculum_version=version_number)
+    assignments = list(
+        CourseCatalogCurriculumAssignment.objects.filter(
+            assignment_scope,
+            status=CatalogRecordStatus.PUBLISHED,
+        ).select_related(
+            "course", "course__site", "course__organization_unit", "course__organization_unit__organization_type",
+            "program", "program__organization_unit", "program__organization_unit__organization_type",
+        ).order_by("course__code", "program__title", "position", "pk")
+    )
+    associations = {}
+    for assignment in assignments:
+        course = assignment.course
+        if course.status != CatalogRecordStatus.PUBLISHED or course.site.status != Site.Status.ACTIVE:
+            continue
+        associations.setdefault(course.pk, []).append(assignment)
+
+    site_scope = resolve_catalog_scope(site)
+    source_site_ids = [site.pk, *site_scope["aggregation_site_ids"]]
+    ownership_scope = Q(pk__in=[])
+    owner_organization_ids = set()
+    for source in Site.objects.filter(pk__in=source_site_ids, status=Site.Status.ACTIVE):
+        source_scope = resolve_catalog_scope(source)
+        ids = set(source_scope["organization_ids"])
+        owner_organization_ids.update(ids)
+        ownership_scope |= Q(site_id=source.pk, organization_unit_id__in=ids)
+
+    owned_ids = set(CourseCatalogCourse.objects.filter(
+        ownership_scope,
+        status=CatalogRecordStatus.PUBLISHED,
+        site__status=Site.Status.ACTIVE,
+        organization_unit__status=OrganizationUnit.Status.ACTIVE,
+    ).values_list("pk", flat=True))
+    visible_course_ids = owned_ids | set(associations)
+    courses = list(
+        CourseCatalogCourse.objects.filter(
+            pk__in=visible_course_ids,
+            status=CatalogRecordStatus.PUBLISHED,
+            site__status=Site.Status.ACTIVE,
+            organization_unit__status=OrganizationUnit.Status.ACTIVE,
+        ).select_related("organization_unit", "organization_unit__organization_type")
+    )
+    def canonical_key(course):
+        if course.canonical_url:
+            return ("URL", course.canonical_url.rstrip("/").casefold())
+        if course.stewardship == CourseCatalogCourse.Stewardship.CANONICAL:
+            return ("CANONICAL", course.organization_unit_id, course.code.casefold(), course.locale.casefold())
+        return ("LOCAL", str(course.stable_id))
+
+    grouped = {}
+    for course in courses:
+        grouped.setdefault(canonical_key(course), []).append(course)
+    representatives = []
+    canonical_associations = {}
+    canonical_owned_ids = set()
+    for group in grouped.values():
+        group.sort(key=lambda row: (
+            row.stewardship != CourseCatalogCourse.Stewardship.CANONICAL,
+            row.site_id,
+            str(row.stable_id),
+        ))
+        representative = group[0]
+        representatives.append(representative)
+        group_ids = {row.pk for row in group}
+        canonical_associations[representative.pk] = [
+            assignment for course_id in group_ids for assignment in associations.get(course_id, [])
+        ]
+        if group_ids & owned_ids:
+            canonical_owned_ids.add(representative.pk)
+    return representatives, program_by_id, canonical_associations, canonical_owned_ids, owner_organization_ids
+
+
+class PublicSiteCourseCatalogCourses(APIView):
+    """Host-scoped public Courses owned by or used within eligible Programs."""
+    authentication_classes = ()
+    permission_classes = ()
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "public, max-age=0, must-revalidate"
+        response["Vary"] = "Host"
+        return response
+
+    @extend_schema(
+        operation_id="v1_site_context_course_catalog_courses",
+        tags=["Public Course Catalog"],
+        parameters=[
+            OpenApiParameter("search", str), OpenApiParameter("q", str),
+            OpenApiParameter("department", int), OpenApiParameter("program", str),
+            OpenApiParameter("classification", str, enum=["CORE", "ELECTIVE"]),
+            OpenApiParameter("sort", str, enum=list(COURSE_DIRECTORY_SORTS)),
+            OpenApiParameter("page", int), OpenApiParameter("page_size", int),
+        ],
+        responses={200: serializers.DictField()},
+        description=(
+            "Host-resolved Course directory. Courses must be published and either "
+            "owned within the visible Organization scope or assigned in an eligible "
+            "published current Program curriculum. Standalone canonical Courses are "
+            "public only after the Course itself is published. Draft-only associations "
+            "do not expose Courses."
+        ),
+    )
+    def get(self, request):
+        site, settings_payload = _public_site_and_settings(request)
+        params = request.query_params
+        query = json.dumps({key: values for key, values in sorted(params.lists())}, sort_keys=True, separators=(",", ":"))
+        cache_key = f"course-catalog:courses:{hashlib.sha256(query.encode()).hexdigest()}"
+        cached = get_public_cache(site.pk, cache_key)
+        if cached is not None:
+            return Response(cached)
+        courses, program_by_id, associations, owned_ids, owner_org_ids = _public_course_directory_data(site, settings_payload)
+        organization_ids = owner_org_ids | {
+            row.organization_unit_id for row in program_by_id.values()
+        } | {
+            row.program.organization_unit_id for rows in associations.values() for row in rows
+        } | {
+            row.course.organization_unit_id for rows in associations.values() for row in rows
+        }
+        organizations = {
+            row.pk: row for row in OrganizationUnit.objects.filter(
+                pk__in=organization_ids,
+                status=OrganizationUnit.Status.ACTIVE,
+            ).select_related("organization_type")
+        }
+
+        department_ids = set()
+        for course in courses:
+            owner = organizations.get(course.organization_unit_id)
+            if owner and owner.organization_type.code == "DEPARTMENT":
+                department_ids.add(owner.pk)
+            for assignment in associations.get(course.pk, []):
+                organization = organizations.get(assignment.program.organization_unit_id)
+                if organization and organization.organization_type.code == "DEPARTMENT":
+                    department_ids.add(organization.pk)
+
+        search = (params.get("search") or params.get("q") or "").strip()
+        if len(search) > 128:
+            raise serializers.ValidationError({"search": ["Search text must be 128 characters or fewer."]})
+        department_id = _positive_integer(params, "department", default=None) if params.get("department") else None
+        program_id = (params.get("program") or "").strip()
+        classification = (params.get("classification") or "").strip().upper()
+        if classification and classification not in {"CORE", "ELECTIVE"}:
+            raise serializers.ValidationError({"classification": ["Choose CORE or ELECTIVE."]})
+        if department_id is not None and department_id not in department_ids:
+            raise serializers.ValidationError({"department": ["Choose a Department in this public directory."]})
+        if program_id and not any(str(row.stable_id) == program_id for row in program_by_id.values()):
+            raise serializers.ValidationError({"program": ["Choose a Program in this public directory."]})
+
+        query_program = next((row for row in program_by_id.values() if str(row.stable_id) == program_id), None) if program_id else None
+        filtered = []
+        for course in courses:
+            rows = associations.get(course.pk, [])
+            if query_program:
+                rows = [row for row in rows if row.program_id == query_program.pk]
+                if not rows:
+                    continue
+            if classification:
+                rows = [row for row in rows if row.classification == classification]
+                if not rows:
+                    continue
+            if department_id is not None:
+                owner_department = course.organization_unit_id in _organization_subtree(department_id, organizations)
+                program_department = any(
+                    assignment.program.organization_unit_id in _organization_subtree(department_id, organizations)
+                    for assignment in rows
+                )
+                if not owner_department and not program_department:
+                    continue
+            if search and search.casefold() not in course.code.casefold() and search.casefold() not in course.title.casefold():
+                continue
+            filtered.append(course)
+
+        sort = (params.get("sort") or "CODE_ASC").strip().upper()
+        if sort not in COURSE_DIRECTORY_SORTS:
+            raise serializers.ValidationError({"sort": ["Choose a supported sort order."]})
+        def sort_value(row, field):
+            value = getattr(row, field) if "__" not in field else getattr(getattr(row, field.split("__")[0]), field.split("__")[1])
+            return value.casefold() if isinstance(value, str) else str(value)
+
+        sort_fields = COURSE_DIRECTORY_SORTS[sort]
+        if sort in {"CODE_DESC", "TITLE_DESC"}:
+            primary = sort_fields[0].lstrip("-")
+            filtered.sort(key=lambda row: (sort_value(row, primary), str(row.stable_id)), reverse=True)
+        else:
+            filtered.sort(key=lambda row: tuple(sort_value(row, field) for field in sort_fields))
+
+        page = _positive_integer(params, "page", default=1)
+        page_size = _positive_integer(params, "page_size", default=settings_payload["page_size"], maximum=100)
+        def serialize(course):
+            owner = course.organization_unit
+            associated_programs = {}
+            for assignment in associations.get(course.pk, []):
+                if query_program and assignment.program_id != query_program.pk:
+                    continue
+                if classification and assignment.classification != classification:
+                    continue
+                program = assignment.program
+                associated_programs.setdefault(program.pk, {
+                    "stable_id": str(program.stable_id), "code": program.code,
+                    "title": program.title, "slug": program.slug,
+                    "canonical_url": program.canonical_url or f"/academics/programs/{program.stable_id}",
+                    "department": program.organization_unit.name,
+                    "classifications": set(),
+                })["classifications"].add(assignment.classification)
+            return {
+                "stable_id": str(course.stable_id), "code": course.code,
+                "title": course.title, "summary": course.description,
+                "slug": course.slug,
+                "canonical_url": course.canonical_url or f"/academics/courses/{course.slug}",
+                "owner": {"id": owner.pk, "code": owner.code, "name": owner.name, "type": owner.organization_type.code},
+                "is_owned": course.pk in owned_ids,
+                "is_used_in_published_program": bool(associations.get(course.pk)),
+                "visibility_reason": (
+                    "OWNED_AND_USED" if course.pk in owned_ids and associations.get(course.pk)
+                    else "OWNED" if course.pk in owned_ids
+                    else "USED_IN_PROGRAM"
+                ),
+                "programs": [
+                    {**program, "classifications": sorted(program["classifications"])}
+                    for program in sorted(associated_programs.values(), key=lambda item: (item["title"].casefold(), item["code"]))
+                ],
+            }
+
+        count = len(filtered)
+        start = (page - 1) * page_size
+        results = [serialize(course) for course in filtered[start:start + page_size]]
+        payload = {
+            "count": count, "page": page, "page_size": page_size,
+            "next": page + 1 if start + page_size < count else None,
+            "previous": page - 1 if page > 1 else None,
+            "results": results,
+            "filters": {
+                "departments": [
+                    {"id": row.pk, "code": row.code, "name": row.name}
+                    for row in sorted((organizations[pk] for pk in department_ids if pk in organizations), key=lambda row: (row.name.casefold(), row.code))
+                ],
+                "programs": [
+                    {"stable_id": str(row.stable_id), "code": row.code, "title": row.title}
+                    for row in sorted(program_by_id.values(), key=lambda row: (row.title.casefold(), row.code))
+                ],
+                "classifications": [{"value": value, "label": value.title()} for value in ("CORE", "ELECTIVE")],
+                "sorts": [{"value": key, "label": key.replace("_", " ").title()} for key in COURSE_DIRECTORY_SORTS],
+            },
+            "settings": {"page_size": settings_payload["page_size"]},
+        }
+        set_public_cache(site.pk, cache_key, payload)
+        return Response(payload)

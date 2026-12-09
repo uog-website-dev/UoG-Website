@@ -15,7 +15,10 @@ from apps.sites.models import (
 from apps.sites.models.course_catalog import (
     CatalogRecordStatus,
     CourseCatalogCourse,
+    CourseCatalogCurriculumAssignment,
+    CourseCatalogCurriculumTerm,
     CourseCatalogCurriculumVersion,
+    CourseCatalogCurriculumYear,
     CourseCatalogProgram,
 )
 from apps.sites.services.lifecycle import activate_site
@@ -346,3 +349,163 @@ def test_host_scoped_curriculum_history_and_courses_follow_public_scope(college_
         "/api/v1/site-context/course-catalog/courses/foreign-101/", HTTP_HOST=host,
     )
     assert foreign.status_code == 404
+
+
+def test_public_courses_directory_search_filters_owner_use_and_hides_draft_only_associations(college_catalog):
+    root, _college, department, site = college_catalog
+    outside = OrganizationUnit.objects.create(
+        code=f"OUTSIDE_{uuid4().hex[:7].upper()}", name="Outside Institute",
+        organization_type=_organization_type("INSTITUTE", "Institute"), parent=root,
+    )
+    program = _program(site, department, title="Directory Program", code="DIRPROG1")
+    current = CourseCatalogCurriculumVersion.objects.create(
+        program=program, number=1, label="Current", effective_academic_year="2026/27",
+        status=CatalogRecordStatus.DRAFT,
+    )
+    year = CourseCatalogCurriculumYear.objects.create(curriculum=current, title="Year 1", position=1)
+    term = CourseCatalogCurriculumTerm.objects.create(year=year, title="Semester 1", position=1)
+    used_course = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=outside, code="USED101", slug="used-course",
+        title="Used Public Course", description="Listed through a public Program.",
+        status=CatalogRecordStatus.PUBLISHED,
+    )
+    draft_only = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=outside, code="DRAFTUSE1", slug="draft-only-course",
+        title="Draft Association Course", status=CatalogRecordStatus.PUBLISHED,
+    )
+    standalone = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=department, code="OWNED101", slug="owned-course",
+        title="Owned Standalone Course", status=CatalogRecordStatus.PUBLISHED,
+    )
+    draft_standalone = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=department, code="DRAFTCOURSE1", slug="draft-course",
+        title="Draft Standalone Course", status=CatalogRecordStatus.DRAFT,
+    )
+    published_assignment = CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program, course=used_course, term=term,
+        curriculum_version=1, ects="6.00", classification="CORE",
+        status=CatalogRecordStatus.DRAFT,
+    )
+    CourseCatalogCurriculumAssignment.objects.create(
+        site=site, program=program, course=draft_only, term=term,
+        curriculum_version=1, ects="3.00", classification="ELECTIVE",
+        status=CatalogRecordStatus.DRAFT,
+    )
+    CourseCatalogCurriculumVersion.objects.filter(pk=current.pk).update(
+        status=CatalogRecordStatus.PUBLISHED, is_current=True, published_at=timezone.now(),
+    )
+    CourseCatalogCurriculumAssignment.objects.filter(pk=published_assignment.pk).update(
+        status=CatalogRecordStatus.PUBLISHED, published_at=timezone.now(),
+    )
+    host = site.domains.get(is_primary=True).hostname
+
+    response = APIClient().get(
+        "/api/v1/site-context/course-catalog/courses/"
+        f"?search=USED101&department={department.pk}&program={program.stable_id}"
+        "&classification=CORE&sort=CODE_DESC&page=1&page_size=1",
+        HTTP_HOST=host,
+    )
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert body["count"] == 1
+    assert body["results"][0]["stable_id"] == str(used_course.stable_id)
+    assert body["results"][0]["owner"]["name"] == outside.name
+    assert body["results"][0]["is_owned"] is False
+    assert body["results"][0]["is_used_in_published_program"] is True
+    assert body["results"][0]["programs"][0]["classifications"] == ["CORE"]
+    borrowed_detail = APIClient().get(
+        "/api/v1/site-context/course-catalog/courses/used-course/", HTTP_HOST=host,
+    )
+    assert borrowed_detail.status_code == 200, borrowed_detail.content
+    assert borrowed_detail.json()["stable_id"] == str(used_course.stable_id)
+    draft_detail = APIClient().get(
+        "/api/v1/site-context/course-catalog/courses/draft-only-course/", HTTP_HOST=host,
+    )
+    assert draft_detail.status_code == 404
+
+    all_courses = APIClient().get(
+        "/api/v1/site-context/course-catalog/courses/", HTTP_HOST=host,
+    )
+    assert all_courses.status_code == 200, all_courses.content
+    codes = {row["code"] for row in all_courses.json()["results"]}
+    assert codes == {"USED101", "OWNED101"}
+    assert draft_only.code not in codes
+    assert draft_standalone.code not in codes
+    assert standalone.code in codes
+
+
+def test_main_courses_directory_deduplicates_canonical_records(college_catalog):
+    root, _college, _department, _source = college_catalog
+    main = _active_site(
+        root, "COURSEMAIN", "University Main", f"courses-main-{uuid4().hex[:8]}.uog.edu.et",
+        is_main=True,
+    )
+    SiteCourseCatalogSettings.objects.create(
+        site=main, main_aggregate_enabled=True,
+        permitted_academic_levels=["UNDERGRADUATE"],
+    )
+    college_type = _organization_type("COLLEGE", "College")
+    duplicates = []
+    for suffix in ("A", "B"):
+        college = OrganizationUnit.objects.create(
+            code=f"CANON_{suffix}_{uuid4().hex[:5].upper()}",
+            name=f"Canonical College {suffix}", organization_type=college_type, parent=root,
+        )
+        child_site = _active_site(
+            college, f"CANON{suffix}", f"Canonical College {suffix}",
+            f"canonical-{suffix.lower()}-{uuid4().hex[:8]}.uog.edu.et",
+        )
+        child_settings, _ = SiteCourseCatalogSettings.objects.get_or_create(site=child_site)
+        child_settings.public_aggregation_eligible = True
+        child_settings.save(update_fields=["public_aggregation_eligible"])
+        duplicates.append(CourseCatalogCourse.objects.create(
+            site=child_site, organization_unit=college, code="CANON101",
+            slug=f"canonical-course-{suffix.lower()}", title="Canonical Course",
+            canonical_url="https://catalog.uog.edu.et/academics/courses/canon101",
+            status=CatalogRecordStatus.PUBLISHED,
+        ))
+
+    response = APIClient().get(
+        "/api/v1/site-context/course-catalog/courses/",
+        HTTP_HOST=main.domains.get(is_primary=True).hostname,
+    )
+    assert response.status_code == 200, response.content
+    matching = [row for row in response.json()["results"] if row["canonical_url"] == duplicates[0].canonical_url]
+    assert len(matching) == 1
+    assert matching[0]["code"] == "CANON101"
+
+
+def test_course_directory_cache_is_partitioned_by_resolved_site(college_catalog):
+    root, _college, department, site = college_catalog
+    own = CourseCatalogCourse.objects.create(
+        site=site, organization_unit=department, code="CACHECOURSE1",
+        slug="cache-course-one", title="First Site Course",
+        status=CatalogRecordStatus.PUBLISHED,
+    )
+    other_org = OrganizationUnit.objects.create(
+        code=f"CACHECOL_{uuid4().hex[:6].upper()}", name="Cache College",
+        organization_type=_organization_type("COLLEGE", "College"), parent=root,
+    )
+    other_site = _active_site(
+        other_org, "CACHEOTHER", "Cache Other Site", f"cache-other-{uuid4().hex[:8]}.uog.edu.et",
+    )
+    SiteCourseCatalogSettings.objects.create(
+        site=other_site, permitted_academic_levels=["UNDERGRADUATE"],
+    )
+    other_course = CourseCatalogCourse.objects.create(
+        site=other_site, organization_unit=other_org, code="CACHECOURSE2",
+        slug="cache-course-two", title="Second Site Course",
+        status=CatalogRecordStatus.PUBLISHED,
+    )
+    client = APIClient()
+    first = client.get(
+        f"/api/v1/site-context/course-catalog/courses/?site={other_site.pk}&organization={other_org.pk}",
+        HTTP_HOST=site.domains.get(is_primary=True).hostname,
+    )
+    second = client.get(
+        "/api/v1/site-context/course-catalog/courses/",
+        HTTP_HOST=other_site.domains.get(is_primary=True).hostname,
+    )
+    assert first.status_code == second.status_code == 200
+    assert [row["stable_id"] for row in first.json()["results"]] == [str(own.stable_id)]
+    assert [row["stable_id"] for row in second.json()["results"]] == [str(other_course.stable_id)]
