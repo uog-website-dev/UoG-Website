@@ -715,3 +715,94 @@ def test_catalog_loop_grid_widgets_are_public_scoped_filterable_and_module_gated
     assert client.get(
         "/api/v1/site-context/widgets/?source=programs", HTTP_HOST=host,
     ).status_code == 404
+
+
+def test_pilot_main_and_two_colleges_scope_and_aggregate_shared_course_ects():
+    university = _organization_type("UNIVERSITY", "University")
+    college_type = _organization_type("COLLEGE", "College")
+    department_type = _organization_type("DEPARTMENT", "Department")
+    root = OrganizationUnit.objects.create(
+        code=f"PILOT_{uuid4().hex[:8].upper()}", name="University of Gondar",
+        organization_type=university,
+    )
+    college_a = OrganizationUnit.objects.create(
+        code=f"PILOTA_{uuid4().hex[:7].upper()}", name="College A",
+        organization_type=college_type, parent=root,
+    )
+    college_b = OrganizationUnit.objects.create(
+        code=f"PILOTB_{uuid4().hex[:7].upper()}", name="College B",
+        organization_type=college_type, parent=root,
+    )
+    department_a = OrganizationUnit.objects.create(
+        code=f"PILOTDA_{uuid4().hex[:6].upper()}", name="Computing Department",
+        organization_type=department_type, parent=college_a,
+    )
+    department_b = OrganizationUnit.objects.create(
+        code=f"PILOTDB_{uuid4().hex[:6].upper()}", name="Engineering Department",
+        organization_type=department_type, parent=college_b,
+    )
+    site_a = _active_site(college_a, "PILOTA", "College A Site", f"pilot-a-{uuid4().hex[:8]}.uog.edu.et")
+    site_b = _active_site(college_b, "PILOTB", "College B Site", f"pilot-b-{uuid4().hex[:8]}.uog.edu.et")
+    main = _active_site(root, "PILOTMAIN", "University Main", f"pilot-main-{uuid4().hex[:8]}.uog.edu.et", is_main=True)
+    SiteCourseCatalogSettings.objects.create(
+        site=site_a, permitted_academic_levels=["UNDERGRADUATE"], public_aggregation_eligible=True,
+    )
+    SiteCourseCatalogSettings.objects.create(
+        site=site_b, permitted_academic_levels=["UNDERGRADUATE"], public_aggregation_eligible=True,
+    )
+    SiteCourseCatalogSettings.objects.create(
+        site=main, permitted_academic_levels=["UNDERGRADUATE"], main_aggregate_enabled=True,
+    )
+
+    pilot_programs = []
+    for site, department, college_name, ects, stewardship in (
+        (site_a, department_a, "College A", "6.00", CourseCatalogCourse.Stewardship.CANONICAL),
+        (site_b, department_b, "College B", "9.00", CourseCatalogCourse.Stewardship.LOCAL),
+    ):
+        program = _program(site, department, title=f"{college_name} Computing", code=f"{college_name.replace(' ', '').upper()}PROG1")
+        curriculum = CourseCatalogCurriculumVersion.objects.create(
+            program=program, number=1, label="Pilot 2026/27",
+            effective_academic_year="2026/27", status=CatalogRecordStatus.DRAFT,
+        )
+        year = CourseCatalogCurriculumYear.objects.create(curriculum=curriculum, title="Year 1", position=1)
+        term = CourseCatalogCurriculumTerm.objects.create(year=year, title="Semester 1", position=1)
+        course = CourseCatalogCourse.objects.create(
+            site=site, organization_unit=department, code="SHARED101", slug="shared-101",
+            title="Shared Foundations", status=CatalogRecordStatus.PUBLISHED,
+            stewardship=stewardship, canonical_url="/academics/courses/shared-foundations",
+        )
+        assignment = CourseCatalogCurriculumAssignment.objects.create(
+            site=site, program=program, course=course, term=term, curriculum_version=1,
+            ects=ects, classification="CORE", status=CatalogRecordStatus.DRAFT,
+        )
+        CourseCatalogCurriculumVersion.objects.filter(pk=curriculum.pk).update(
+            status=CatalogRecordStatus.PUBLISHED, is_current=True, published_at=timezone.now(),
+        )
+        CourseCatalogCurriculumAssignment.objects.filter(pk=assignment.pk).update(
+            status=CatalogRecordStatus.PUBLISHED, published_at=timezone.now(),
+        )
+        pilot_programs.append((site, program, course))
+
+    client = APIClient()
+    for site, expected_code in ((site_a, "COLLEGEAPROG1"), (site_b, "COLLEGEBPROG1")):
+        host = site.domains.get(is_primary=True).hostname
+        programs = client.get("/api/v1/site-context/course-catalog/", HTTP_HOST=host)
+        courses = client.get("/api/v1/site-context/course-catalog/courses/", HTTP_HOST=host)
+        assert programs.status_code == courses.status_code == 200
+        assert [row["code"] for row in programs.json()["results"]] == [expected_code]
+        assert [row["code"] for row in courses.json()["results"]] == ["SHARED101"]
+
+    main_host = main.domains.get(is_primary=True).hostname
+    programs = client.get("/api/v1/site-context/course-catalog/", HTTP_HOST=main_host)
+    courses = client.get("/api/v1/site-context/course-catalog/courses/", HTTP_HOST=main_host)
+    assert programs.status_code == courses.status_code == 200
+    assert {row["code"] for row in programs.json()["results"]} == {"COLLEGEAPROG1", "COLLEGEBPROG1"}
+    assert [row["code"] for row in courses.json()["results"]] == ["SHARED101"]
+    shared_detail = client.get(
+        "/api/v1/site-context/course-catalog/courses/shared-101/", HTTP_HOST=main_host,
+    )
+    assert shared_detail.status_code == 200, shared_detail.content
+    associations = shared_detail.json()["program_associations"]
+    assert {row["program"]["code"]: row["ects"] for row in associations} == {
+        "COLLEGEAPROG1": "6.00", "COLLEGEBPROG1": "9.00",
+    }
