@@ -1,17 +1,11 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
 import Typography from "@mui/material/Typography";
-import { PublicProgramsDirectoryPage } from "@/public-programs";
-import { courseCatalogDirectoryMetadata } from "@/public-metadata";
+import { PublicAcademicsPage } from "@/public-academics";
 
-export async function generateMetadata(): Promise<Metadata> {
-  return courseCatalogDirectoryMetadata();
-}
-
-export default function AcademicProgramsPage() {
+export default function AcademicsRoute() {
   return (
-    <Suspense fallback={<Typography role="status">Loading academic Programs…</Typography>}>
-      <PublicProgramsDirectoryPage />
+    <Suspense fallback={<Typography role="status">Loading academics…</Typography>}>
+      <PublicAcademicsPage />
     </Suspense>
   );
 }

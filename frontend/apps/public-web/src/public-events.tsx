@@ -2,18 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
-import Skeleton from "@mui/material/Skeleton";
-import Tab from "@mui/material/Tab";
-import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { publicFetchInit, usePublicSiteBranding } from "@uog/ui";
+import {
+  publicFetchInit,
+  usePublicSiteBranding,
+  PublicDirectoryPage,
+  PublicDirectoryTabs,
+  PublicDirectorySearch,
+  PublicDirectoryLoading,
+  PublicDirectoryError,
+  PublicDirectoryEmpty,
+  PublicDirectoryPagination,
+} from "@uog/ui";
 import type { SiteEventRecord } from "@uog/types";
 
 interface PageResult {
@@ -103,32 +108,39 @@ function monthMatrix(year: number, month: number) {
 }
 
 function EventCard({ event }: { event: SiteEventRecord }) {
+  const meta = [
+    registrationLabel(event),
+    event.lifecycle ? String(event.lifecycle).replaceAll("_", " ") : null,
+    event.category_name,
+    event.site_code,
+  ].filter(Boolean);
   return (
     <Box
       component="article"
       sx={{
         display: "flex",
         flexDirection: "column",
-        gap: 1,
+        gap: 0.75,
         py: 2,
         borderBottom: "1px solid",
         borderColor: "divider",
       }}
     >
-      <Typography variant="h3" component="h2" sx={{ fontSize: "1.25rem", fontWeight: 700 }}>
+      <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: "0.06em" }}>
+        {formatWhen(event)}
+      </Typography>
+      <Typography variant="h3" component="h2" sx={{ fontSize: "1.15rem", fontWeight: 650 }}>
         <Link href={`/events/${encodeURIComponent(event.slug)}`} underline="hover" color="inherit">
           {event.title}
         </Link>
       </Typography>
-      <Typography variant="body2" color="text.secondary">{formatWhen(event)}</Typography>
-      {event.venue ? <Typography variant="body2">{event.venue}</Typography> : null}
-      {event.summary ? <Typography variant="body1">{event.summary}</Typography> : null}
-      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-        <Chip size="small" label={registrationLabel(event)} />
-        {event.lifecycle ? <Chip size="small" variant="outlined" label={String(event.lifecycle).replace("_", " ")} /> : null}
-        {event.category_name ? <Chip size="small" variant="outlined" label={event.category_name} /> : null}
-        {event.site_code ? <Chip size="small" variant="outlined" label={event.site_code} /> : null}
-      </Box>
+      {event.venue ? <Typography variant="body2" color="text.secondary">{event.venue}</Typography> : null}
+      {event.summary ? <Typography color="text.secondary" sx={{ lineHeight: 1.6 }}>{event.summary}</Typography> : null}
+      {meta.length ? (
+        <Typography variant="body2" color="text.secondary">
+          {meta.join(" · ")}
+        </Typography>
+      ) : null}
     </Box>
   );
 }
@@ -305,28 +317,21 @@ export function PublicEventsPage() {
   const monthLabel = new Date(year, month - 1, 1).toLocaleString(undefined, { month: "long", year: "numeric" });
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }} aria-busy={loading}>
-      <Typography
-        ref={heading}
-        tabIndex={-1}
-        variant="h1"
-        component="h1"
-        sx={{ fontSize: { xs: "2rem", sm: "2.75rem" }, fontWeight: 700 }}
-      >
-        Events &amp; Calendar
-      </Typography>
-      <Typography color="text.secondary">
-        Discover upcoming and past activities by date, category, and Site.
-      </Typography>
-
-      <Tabs
+    <PublicDirectoryPage
+      title="Events & Calendar"
+      description="Discover upcoming and past activities by date, category, and campus site."
+      headingRef={heading}
+      headingId="events-heading"
+    >
+      <PublicDirectoryTabs
+        ariaLabel="Event directory tabs"
         value={tab}
-        onChange={(_, value: "upcoming" | "past") => navigate({ tab: value, page: "1" })}
-        aria-label="Event directory tabs"
-      >
-        <Tab value="upcoming" label="Upcoming" />
-        <Tab value="past" label="Past" />
-      </Tabs>
+        onChange={(value) => navigate({ tab: value, page: "1" })}
+        tabs={[
+          { value: "upcoming", label: "Upcoming" },
+          { value: "past", label: "Past" },
+        ]}
+      />
 
       <Box
         sx={{
@@ -403,93 +408,64 @@ export function PublicEventsPage() {
         </Box>
 
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <Box
-            component="form"
-            aria-label="Event filters"
-            onSubmit={(event) => {
-              event.preventDefault();
-              navigate({ q: draftQ.trim(), category: draftCategory, page: "1" });
-            }}
-            sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, gap: 2, alignItems: { sm: "center" } }}
+          <PublicDirectorySearch
+            label="Search events"
+            value={draftQ}
+            onChange={setDraftQ}
+            placeholder="Title or summary"
+            clearEnabled={Boolean(q || category || onDate || draftQ.trim())}
+            onClear={() => navigate({ q: "", category: "", on_date: "", page: "1" })}
+            onSubmit={() => navigate({ q: draftQ.trim(), category: draftCategory, page: "1" })}
           >
-            <TextField
-              label="Search"
-              value={draftQ}
-              onChange={(event) => setDraftQ(event.target.value)}
-              size="small"
-              fullWidth
-            />
             <TextField
               select
               label="Category"
               value={draftCategory}
               onChange={(event) => setDraftCategory(event.target.value)}
               size="small"
-              sx={{ minWidth: 180 }}
+              fullWidth
             >
               <MenuItem value="">All categories</MenuItem>
               {categories.map((row) => (
                 <MenuItem key={row.id} value={row.slug}>{row.name}</MenuItem>
               ))}
             </TextField>
-            <Button type="submit" variant="contained">Apply</Button>
-            {q || category || onDate ? (
-              <Button onClick={() => navigate({ q: "", category: "", on_date: "", page: "1" })}>Clear</Button>
-            ) : null}
-          </Box>
+          </PublicDirectorySearch>
 
-          {loading ? (
-            <>
-              <Typography role="status">Loading events…</Typography>
-              <Box aria-hidden sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                {[0, 1, 2].map((index) => <Skeleton key={index} variant="rounded" height={96} />)}
-              </Box>
-            </>
-          ) : null}
+          {loading ? <PublicDirectoryLoading label="Loading events…" rows={3} /> : null}
           {current?.phase === "disabled" ? (
             <Typography role="status">Events are not available for this Site.</Typography>
           ) : null}
           {current?.phase === "error" ? (
-            <Alert
-              severity="error"
-              action={
-                <Button color="inherit" onClick={() => { focusAfterLoad.current = true; setAttempt((value) => value + 1); }}>
-                  Try again
-                </Button>
-              }
-            >
-              {current.message}
-            </Alert>
+            <PublicDirectoryError
+              message={current.message}
+              onRetry={() => { focusAfterLoad.current = true; setAttempt((value) => value + 1); }}
+            />
           ) : null}
           {current?.phase === "ready" && data ? (
             <>
               {data.count === 0 ? (
-                <Typography role="status">
-                  No {tab} events match these filters. Try another date or clear filters.
-                </Typography>
+                <PublicDirectoryEmpty
+                  title={`No ${tab} events`}
+                  description="Try another date, category, or clear filters."
+                />
               ) : (
                 <Box component="section" aria-label={`${tab} events`}>
                   {data.results.map((event) => <EventCard key={event.id} event={event} />)}
                 </Box>
               )}
-              {data.count > 0 ? (
-                <Box component="nav" aria-label="Events pagination" sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
-                  <Button disabled={!data.previous} onClick={() => navigate({ page: String(Number(page) - 1) })}>
-                    Previous page
-                  </Button>
-                  <Typography variant="body2" color="text.secondary">
-                    Page {page} · {data.count} events
-                  </Typography>
-                  <Button disabled={!data.next} onClick={() => navigate({ page: String(Number(page) + 1) })}>
-                    Next page
-                  </Button>
-                </Box>
-              ) : null}
+              <PublicDirectoryPagination
+                page={Math.max(1, Number(page) || 1)}
+                count={data.count}
+                pageSize={20}
+                label="Events pagination"
+                onPageChange={(nextPage) => navigate({ page: String(nextPage) })}
+              />
             </>
           ) : null}
         </Box>
       </Box>
-    </Box>
+    </PublicDirectoryPage>
   );
 }
 

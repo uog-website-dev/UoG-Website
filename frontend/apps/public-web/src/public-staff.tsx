@@ -1,21 +1,27 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Alert from "@mui/material/Alert";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
-import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { PublicStaffProfile, SiteStaffDirectorySettings } from "@uog/types";
 import { defaultSiteStaffDirectorySettings, staffDirectorySettingsFrom } from "@uog/types";
-import { publicFetchInit, usePublicSiteBranding } from "@uog/ui";
+import {
+  publicFetchInit,
+  usePublicSiteBranding,
+  PublicDirectoryPage,
+  PublicDirectorySearch,
+  PublicDirectoryLoading,
+  PublicDirectoryError,
+  PublicDirectoryEmpty,
+  PublicDirectoryPagination,
+} from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
 
 type FilterOption = { id?: number; value?: string; label?: string; name?: string; code?: string };
@@ -226,41 +232,15 @@ export function PublicStaffDirectoryPage() {
     router.push(params.size ? `/staff?${params}` : "/staff", { scroll: false });
   }
 
-  function applyFilters(event: FormEvent) {
-    event.preventDefault();
-    navigate({
-      search: draftSearch,
-      category: draftCategory,
-      college: draftCollege,
-      department: draftDepartment,
-      rank: draftRank,
-      specialization: draftSpecialization,
-      sort: draftSort,
-      letter,
-      page: 1,
-    });
-  }
-
   const hasFilters = Boolean(search || category || college || department || rank || specialization || sort || letter);
 
   return (
-    <Box
-      component="section"
-      aria-labelledby="staff-directory-heading"
-      aria-busy={loading}
-      sx={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}
+    <PublicDirectoryPage
+      title="Staff Directory"
+      description="Find faculty and staff by name, role, college, or specialization."
+      headingRef={heading}
+      headingId="staff-directory-heading"
     >
-      <Typography
-        ref={heading}
-        id="staff-directory-heading"
-        tabIndex={-1}
-        component="h1"
-        variant="h4"
-        sx={{ fontWeight: 700 }}
-      >
-        Staff Directory
-      </Typography>
-
       <Box
         component="nav"
         aria-label="Alphabetical staff index"
@@ -277,6 +257,8 @@ export function PublicStaffDirectoryPage() {
         <Button
           size="small"
           variant={letter ? "outlined" : "contained"}
+          color="inherit"
+          disableElevation
           aria-current={!letter ? "true" : undefined}
           onClick={() => navigate({ letter: "", page: 1 })}
         >
@@ -294,6 +276,8 @@ export function PublicStaffDirectoryPage() {
               key={row.value}
               size="small"
               variant={selected ? "contained" : "outlined"}
+              color="inherit"
+              disableElevation
               aria-current={selected ? "true" : undefined}
               aria-label={
                 available
@@ -310,25 +294,27 @@ export function PublicStaffDirectoryPage() {
         })}
       </Box>
 
-      <Box
-        component="form"
-        aria-label="Staff directory filters"
-        onSubmit={applyFilters}
-        sx={{
-          display: "grid",
-          gap: 2,
-          gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "2fr 1fr 1fr" },
-          alignItems: "start",
-        }}
+      <PublicDirectorySearch
+        label="Search staff"
+        value={draftSearch}
+        onChange={setDraftSearch}
+        placeholder="Name, title, affiliation or specialization"
+        clearEnabled={hasFilters || Boolean(draftSearch.trim())}
+        onClear={() => navigate({ clear: true })}
+        onSubmit={() =>
+          navigate({
+            search: draftSearch,
+            category: draftCategory,
+            college: draftCollege,
+            department: draftDepartment,
+            rank: draftRank,
+            specialization: draftSpecialization,
+            sort: draftSort,
+            letter,
+            page: 1,
+          })
+        }
       >
-        <TextField
-          label="Search"
-          value={draftSearch}
-          onChange={(e) => setDraftSearch(e.target.value)}
-          size="small"
-          fullWidth
-          placeholder="Name, title, affiliation or specialization"
-        />
         <TextField select label="Category" value={draftCategory} onChange={(e) => setDraftCategory(e.target.value)} size="small" fullWidth>
           <MenuItem value="">All categories</MenuItem>
           {(filters?.categories ?? []).map((row) => (
@@ -370,48 +356,30 @@ export function PublicStaffDirectoryPage() {
             <MenuItem key={row.value} value={row.value}>{row.label || row.value}</MenuItem>
           ))}
         </TextField>
-        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", gridColumn: { xs: "1", md: "1 / -1" } }}>
-          <Button type="submit" variant="contained">Apply filters</Button>
-          {hasFilters ? (
-            <Button type="button" onClick={() => navigate({ clear: true })}>Clear filters</Button>
-          ) : null}
-        </Box>
-      </Box>
+      </PublicDirectorySearch>
 
-      {loading ? (
-        <>
-          <Typography role="status">Loading staff…</Typography>
-          <Box aria-hidden sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: presentation === "CARDS" ? "repeat(2, 1fr)" : "1fr" } }}>
-            {[0, 1, 2].map((index) => <Skeleton key={index} variant="rounded" height={96} />)}
-          </Box>
-        </>
-      ) : null}
+      {loading ? <PublicDirectoryLoading label="Loading staff…" rows={3} /> : null}
       {current?.phase === "disabled" ? (
         <Typography role="status">Staff Directory is not available on this Site.</Typography>
       ) : null}
       {current?.phase === "error" ? (
-        <Alert
-          severity="error"
-          action={
-            <Button color="inherit" onClick={() => { focusAfterLoad.current = true; setAttempt((value) => value + 1); }}>
-              Try again
-            </Button>
-          }
-        >
-          {current.message}
-        </Alert>
+        <PublicDirectoryError
+          message={current.message}
+          onRetry={() => { focusAfterLoad.current = true; setAttempt((value) => value + 1); }}
+        />
       ) : null}
 
       {current?.phase === "ready" && data ? (
         <>
           {data.count === 0 ? (
-            <Typography role="status">
-              {letter
-                ? `No staff whose names start with “${letter}” match the current filters.`
-                : hasFilters
-                  ? "No staff match these filters. Clear filters or try a different search."
-                  : "No published staff profiles are available."}
-            </Typography>
+            <PublicDirectoryEmpty
+              title={letter ? `No staff for “${letter}”` : hasFilters ? "No matching staff" : "No published staff yet"}
+              description={
+                letter || hasFilters
+                  ? "Try another letter, clear filters, or broaden your search."
+                  : "Published staff profiles for this site will appear here."
+              }
+            />
           ) : (
             <Box
               component="ul"
@@ -479,25 +447,17 @@ export function PublicStaffDirectoryPage() {
             </Box>
           )}
 
-          {data.count > 0 ? (
-            <Box
-              component="nav"
-              aria-label="Staff directory pagination"
-              sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}
-            >
-              <Button disabled={!data.previous} onClick={() => navigate({ page: pageNumber - 1, search, category, college, department, rank, specialization, sort, letter })}>
-                Previous page
-              </Button>
-              <Typography role="status">
-                Page {pageNumber} of {totalPages} · {data.count} staff
-              </Typography>
-              <Button disabled={!data.next} onClick={() => navigate({ page: pageNumber + 1, search, category, college, department, rank, specialization, sort, letter })}>
-                Next page
-              </Button>
-            </Box>
-          ) : null}
+          <PublicDirectoryPagination
+            page={pageNumber}
+            count={data.count}
+            pageSize={effectivePageSize}
+            label="Staff directory pagination"
+            onPageChange={(nextPage) =>
+              navigate({ page: nextPage, search, category, college, department, rank, specialization, sort, letter })
+            }
+          />
         </>
       ) : null}
-    </Box>
+    </PublicDirectoryPage>
   );
 }

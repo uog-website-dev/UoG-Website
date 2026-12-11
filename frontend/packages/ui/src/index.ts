@@ -105,3 +105,16 @@ export { PublicSiteHeader } from "./public-site-header";
 export type { PublicSiteHeaderProps } from "./public-site-header";
 
 export {PublicSiteSearch} from "./public-site-search";
+
+export {
+  PublicDirectoryPage,
+  PublicDirectoryTabs,
+  PublicDirectorySearch,
+  PublicDirectoryLoading,
+  PublicDirectoryError,
+  PublicDirectoryEmpty,
+  PublicDirectoryList,
+  PublicDirectoryRow,
+  PublicDirectoryPagination,
+} from "./public-directory";
+export type { PublicDirectoryTab } from "./public-directory";

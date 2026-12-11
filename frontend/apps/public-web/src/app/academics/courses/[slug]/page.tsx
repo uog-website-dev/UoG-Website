@@ -1,12 +1,16 @@
-﻿import {PublicCourseDetailPage} from "@/public-programs";
-import {courseCatalogCourseMetadata} from "@/public-metadata";
+import { Suspense } from "react";
+import Typography from "@mui/material/Typography";
+import { PublicCourseDetailPage } from "@/public-academics";
 
-export async function generateMetadata({params}: {params: Promise<{slug: string}>}) {
-  const {slug} = await params;
-  return courseCatalogCourseMetadata(slug);
-}
-
-export default async function AcademicCourseDetailPage({params}: {params: Promise<{slug: string}>}) {
-  const {slug} = await params;
-  return <PublicCourseDetailPage slug={slug} />;
+export default async function AcademicsCourseRoute({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  return (
+    <Suspense fallback={<Typography role="status">Loading course…</Typography>}>
+      <PublicCourseDetailPage slug={slug} />
+    </Suspense>
+  );
 }
