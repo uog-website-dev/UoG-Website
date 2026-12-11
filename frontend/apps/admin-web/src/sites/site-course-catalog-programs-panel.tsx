@@ -19,6 +19,7 @@ import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import {RichTextEditor} from "@/sites/rich-text-editor";
 import {SiteCourseCatalogAssignmentPanel} from "@/sites/site-course-catalog-assignment-panel";
+import {SiteCourseCatalogResourcesPanel} from "@/sites/site-course-catalog-resources";
 
 import {archiveCourseCatalogProgram, createCourseCatalogProgram, listCourseCatalogPrograms, updateCourseCatalogProgram} from "@/app/sites/course-catalog-actions";
 import type {CourseCatalogProgram} from "@/app/sites/course-catalog-actions";
@@ -253,6 +254,9 @@ export function SiteCourseCatalogProgramsPanel() {
                 {label: "", url: ""},
               ])}>Add external reference</Button>
             </>
+          ) : null}
+          {editing?.id ? (
+            <SiteCourseCatalogResourcesPanel siteId={site.id} ownerType="programs" ownerId={editing.id} />
           ) : null}
         </DialogContent>
         <DialogActions>

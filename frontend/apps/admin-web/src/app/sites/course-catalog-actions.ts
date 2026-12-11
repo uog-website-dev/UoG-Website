@@ -15,6 +15,7 @@ export interface CourseCatalogSettings {
   permitted_academic_levels: string[];
   main_aggregate_enabled: boolean;
   public_aggregation_eligible: boolean;
+  allow_program_without_current_curriculum: boolean;
 }
 
 export interface CourseCatalogSettingsEnvelope {
@@ -265,6 +266,163 @@ export interface CourseCatalogRelationship {
   notes: string;
 }
 
+export type CourseCatalogResourceType =
+  | "BROCHURE"
+  | "CURRICULUM"
+  | "SYLLABUS"
+  | "COURSE_OUTLINE"
+  | "ACADEMIC_RESOURCE";
+
+export type CourseCatalogResourceVisibility = "PUBLIC" | "RESTRICTED";
+
+export interface AvailableCourseCatalogDocument {
+  id: string;
+  site: number;
+  title: string;
+  slug: string;
+  description: string;
+  version: string;
+  status: string;
+  visibility: string;
+  visible_to_public: boolean;
+  require_login_to_download: boolean;
+  is_cross_site: boolean;
+  is_publicly_eligible: boolean;
+  original_filename: string;
+  file_type: string;
+  file_size: number;
+}
+
+export interface CourseCatalogResource {
+  id: string;
+  site: number;
+  owner_type: "program" | "course";
+  owner_id: number;
+  document_id: string | null;
+  document_site_id: number | null;
+  document_title: string | null;
+  title: string;
+  description: string;
+  resource_type: CourseCatalogResourceType;
+  visibility: CourseCatalogResourceVisibility;
+  position: number;
+  document_status: string;
+  document_version: string | null;
+  effective_visibility: "PUBLIC" | "LOGIN_REQUIRED" | "DRAFT" | "RESTRICTED" | "UNAVAILABLE";
+  available: boolean;
+  unavailable_reason: string;
+  original_filename: string | null;
+  file_type: string | null;
+  file_size: number | null;
+  can_preview_inline: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export async function listAvailableCourseCatalogDocuments(
+  site: number,
+  search = "",
+): Promise<ActionResult<AvailableCourseCatalogDocument[]>> {
+  try {
+    const query = new URLSearchParams();
+    if (search.trim()) query.set("search", search.trim());
+    const response = await (await api()).get<{results: AvailableCourseCatalogDocument[]}>(
+      `/v1/sites/${site}/course-catalog/available-documents/?${query}`,
+    );
+    return {ok: true, data: response.results};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function listCourseCatalogResources(
+  site: number,
+  ownerType: "programs" | "courses",
+  ownerId: number,
+): Promise<ActionResult<CourseCatalogResource[]>> {
+  try {
+    const response = await (await api()).get<{results: CourseCatalogResource[]}>(
+      `/v1/sites/${site}/course-catalog/${ownerType}/${ownerId}/resources/`,
+    );
+    return {ok: true, data: response.results};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function attachCourseCatalogResource(
+  site: number,
+  ownerType: "programs" | "courses",
+  ownerId: number,
+  resource: {
+    document_id: string;
+    title?: string;
+    description?: string;
+    resource_type: CourseCatalogResourceType;
+    visibility: CourseCatalogResourceVisibility;
+    position?: number;
+  },
+): Promise<ActionResult<CourseCatalogResource>> {
+  try {
+    return {ok: true, data: await (await api()).post(
+      `/v1/sites/${site}/course-catalog/${ownerType}/${ownerId}/resources/`,
+      resource,
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function updateCourseCatalogResource(
+  site: number,
+  ownerType: "programs" | "courses",
+  ownerId: number,
+  resourceId: string,
+  changes: Partial<Pick<CourseCatalogResource, "title" | "description" | "resource_type" | "visibility">>,
+): Promise<ActionResult<CourseCatalogResource>> {
+  try {
+    return {ok: true, data: await (await api()).patch(
+      `/v1/sites/${site}/course-catalog/${ownerType}/${ownerId}/resources/${resourceId}/`,
+      changes,
+    )};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function detachCourseCatalogResource(
+  site: number,
+  ownerType: "programs" | "courses",
+  ownerId: number,
+  resourceId: string,
+): Promise<ActionResult<null>> {
+  try {
+    await (await api()).delete(
+      `/v1/sites/${site}/course-catalog/${ownerType}/${ownerId}/resources/${resourceId}/`,
+    );
+    return {ok: true, data: null};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
+export async function reorderCourseCatalogResources(
+  site: number,
+  ownerType: "programs" | "courses",
+  ownerId: number,
+  resourceIds: string[],
+): Promise<ActionResult<CourseCatalogResource[]>> {
+  try {
+    const response = await (await api()).post<{results: CourseCatalogResource[]}>(
+      `/v1/sites/${site}/course-catalog/${ownerType}/${ownerId}/resources/reorder/`,
+      {resource_ids: resourceIds},
+    );
+    return {ok: true, data: response.results};
+  } catch (cause) {
+    return {ok: false, error: serializeApiError(cause)};
+  }
+}
+
 export async function listCourseCatalogRelationships(
   site: number,
   course: number,
@@ -403,6 +561,7 @@ export interface CourseCatalogCurriculumAssignmentRow extends Omit<CurriculumAss
   contact_hours: CourseCatalogCourse["contact_hours"];
   position: number;
   ects: string | null;
+  elective_group_id: number | null;
 }
 
 export interface CourseCatalogCurriculumTerm {
@@ -410,9 +569,39 @@ export interface CourseCatalogCurriculumTerm {
   title: string;
   position: number;
   assignments: CourseCatalogCurriculumAssignmentRow[];
+  elective_groups: CourseCatalogElectiveGroup[];
   total_ects: string;
+  required_total_ects: string;
+  core_ects: string;
+  required_elective_ects: string;
+  available_elective_ects: string;
   classification_ects: Record<"CORE" | "ELECTIVE", string>;
   validation_messages: string[];
+  validation_results: CourseCatalogCurriculumValidation[];
+}
+
+export interface CourseCatalogElectiveGroup {
+  id: number;
+  name: string;
+  required_selection_count: number | null;
+  required_ects: string | null;
+  eligible_course_ids: number[];
+}
+
+export interface CourseCatalogCurriculumValidation {
+  code: string;
+  severity: "ERROR" | "WARNING";
+  scope: "course" | "group" | "term" | "year" | "program";
+  message: string;
+  fix: string;
+  year_id: number | null;
+  year: string | null;
+  term_id: number | null;
+  term: string | null;
+  group_id: number | null;
+  group: string | null;
+  course_id: number | null;
+  course: string | null;
 }
 
 export interface CourseCatalogCurriculumYear {
@@ -421,30 +610,68 @@ export interface CourseCatalogCurriculumYear {
   position: number;
   terms: CourseCatalogCurriculumTerm[];
   total_ects: string;
+  required_total_ects: string;
+  core_ects: string;
+  required_elective_ects: string;
+  available_elective_ects: string;
   classification_ects: Record<"CORE" | "ELECTIVE", string>;
   validation_messages: string[];
+  validation_results: CourseCatalogCurriculumValidation[];
 }
 
 export interface CourseCatalogCurriculum {
   id: number;
+  stable_id: string;
   program: number;
   number: number;
+  label: string;
+  effective_academic_year: string;
+  based_on: null | {
+    stable_id: string;
+    number: number;
+    label: string;
+    effective_academic_year: string;
+    assignment_count: number;
+    required_total_ects: string;
+    required_total_ects_delta: string;
+    assignment_count_delta: number;
+  };
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  is_current: boolean;
   revision: number;
   published_at: string | null;
+  target_ects: string | null;
+  ects_tolerance: string;
+  ects_mismatch_policy: "BLOCK" | "WARN";
   years: CourseCatalogCurriculumYear[];
   total_ects: string;
+  required_total_ects: string;
+  core_ects: string;
+  required_elective_ects: string;
+  available_elective_ects: string;
   classification_ects: Record<"CORE" | "ELECTIVE", string>;
   validation_messages: string[];
+  validation_results: CourseCatalogCurriculumValidation[];
 }
 
 export interface CurriculumDocumentInput {
+  label?: string;
+  effective_academic_year?: string;
+  target_ects?: string | null;
+  ects_tolerance?: string;
+  ects_mismatch_policy?: "BLOCK" | "WARN";
   years: Array<{
     title: string;
     position: number;
     terms: Array<{
       title: string;
       position: number;
+      elective_groups: Array<{
+        name: string;
+        required_selection_count: number | null;
+        required_ects: string | null;
+        eligible_course_ids: number[];
+      }>;
       assignments: CurriculumAssignmentInput[];
     }>;
   }>;
@@ -470,11 +697,16 @@ export async function listCourseCatalogCurricula(
 export async function createCourseCatalogCurriculum(
   site: number,
   program: number,
+  options: {cloneFrom?: number; label?: string; effectiveAcademicYear?: string} = {},
 ): Promise<ActionResult<{data: CourseCatalogCurriculum; etag: string | null}>> {
   try {
     const response = await (await api()).postDetailed<CourseCatalogCurriculum>(
       curriculumPath(site, program),
-      {},
+      {
+        ...(options.cloneFrom ? {clone_from: options.cloneFrom} : {}),
+        ...(options.label ? {label: options.label} : {}),
+        ...(options.effectiveAcademicYear ? {effective_academic_year: options.effectiveAcademicYear} : {}),
+      },
     );
     return {ok: true, data: {data: response.data, etag: response.etag}};
   } catch (cause) {
@@ -521,13 +753,14 @@ export async function publishCourseCatalogCurriculum(
   program: number,
   curriculumId: number,
   etag: string,
+  acknowledgeWarnings = false,
 ): Promise<ActionResult<CourseCatalogCurriculum>> {
   try {
     return {
       ok: true,
       data: await (await api()).post<CourseCatalogCurriculum>(
         `${curriculumPath(site, program)}${curriculumId}/publish/`,
-        {},
+        {acknowledge_warnings: acknowledgeWarnings},
         {headers: {"If-Match": etag}},
       ),
     };

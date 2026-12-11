@@ -13,6 +13,7 @@ from apps.cms.api.public import (
     PublicDocumentListView,
     PublicDocumentFileView,
 )
+from apps.sites.api.course_catalog_resources import PublicSiteCourseCatalogResourceFile
 
 from apps.cms.api.public_search import PublicSearch
 from apps.cms.api.events import (
@@ -45,6 +46,13 @@ from apps.cms.api.public_jobs import (
     PublicSiteJobNoticeDetail,
     PublicSiteJobNotices,
 )
+from .public_course_catalog import (
+    PublicSiteCourseCatalog,
+    PublicSiteCourseCatalogCourse,
+    PublicSiteCourseCatalogCurricula,
+    PublicSiteCourseCatalogCourses,
+    PublicSiteCourseCatalogProgram,
+)
 from apps.cms.api.staff_leadership import PublicSiteLeadership
 from .context import SiteContextView
 from apps.media.delivery import PublicMediaImage
@@ -68,6 +76,17 @@ urlpatterns = [
     path("staff/", PublicSiteStaffProfiles.as_view(), name="public-staff-list"),
     path("leadership/", PublicSiteLeadership.as_view(), name="public-leadership-list"),
     path("staff/<slug:slug>/", PublicSiteStaffProfileDetail.as_view(), name="public-staff-detail"),
+    path("course-catalog/", PublicSiteCourseCatalog.as_view(), name="public-course-catalog-list"),
+    path(
+        "course-catalog/programs/<uuid:stable_id>/",
+        PublicSiteCourseCatalogProgram.as_view(),
+        name="public-course-catalog-program-detail",
+    ),
+    path("course-catalog/programs/<uuid:stable_id>/curricula/", PublicSiteCourseCatalogCurricula.as_view(), name="public-course-catalog-program-curricula"),
+    path("course-catalog/programs/<uuid:stable_id>/curricula/<uuid:version_id>/", PublicSiteCourseCatalogCurricula.as_view(), name="public-course-catalog-program-curriculum"),
+    path("course-catalog/courses/", PublicSiteCourseCatalogCourses.as_view(), name="public-course-catalog-courses"),
+    path("course-catalog/courses/<slug:slug>/", PublicSiteCourseCatalogCourse.as_view(), name="public-course-catalog-course-detail"),
+    path("course-catalog/resources/<uuid:resource_id>/file/", PublicSiteCourseCatalogResourceFile.as_view(), name="public-course-catalog-resource-file"),
     path("jobs/categories/", PublicSiteJobNoticeCategories.as_view(), name="public-jobs-categories"),
     path("jobs/", PublicSiteJobNotices.as_view(), name="public-jobs-list"),
     path(

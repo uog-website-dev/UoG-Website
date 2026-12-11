@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from decimal import Decimal
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction, IntegrityError
 from django.db.models import Q
@@ -21,6 +22,7 @@ from ..course_catalog import (
     get_catalog_settings_payload,
     resolve_catalog_scope,
 )
+from ..course_catalog_resources import serialize_public_resources
 from ..selectors.modules import available_module_codes
 from ..models.course_catalog import (
     CourseCatalogCourse,
@@ -31,6 +33,7 @@ from ..models.course_catalog import (
     CourseCatalogCurriculumVersion,
     CourseCatalogCurriculumYear,
     CourseCatalogCurriculumTerm,
+    CourseCatalogElectiveGroup,
     CatalogRecordStatus,
 )
 from .access import Conflict, PreconditionFailed, PreconditionRequired, require_if_match
@@ -60,6 +63,7 @@ class CourseCatalogSettingsSerializer(StrictFields, serializers.Serializer):
     )
     main_aggregate_enabled = serializers.BooleanField(required=False)
     public_aggregation_eligible = serializers.BooleanField(required=False)
+    allow_program_without_current_curriculum = serializers.BooleanField(required=False)
 
 
 class CourseCatalogScopeSerializer(serializers.Serializer):
@@ -202,6 +206,7 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
     image_asset_url = serializers.SerializerMethodField()
     image_alt_text = serializers.SerializerMethodField()
     curriculum = serializers.SerializerMethodField()
+    resources = serializers.SerializerMethodField()
 
     def get_learning_outcomes(self, obj):
         return [item for item in obj.learning_outcomes if isinstance(item, dict) and str(item.get("text") or "").strip()]
@@ -220,45 +225,85 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
     def get_image_alt_text(self, obj):
         return obj.image_asset.alt_text if obj.image_asset_id else ""
 
+    def get_resources(self, obj):
+        return serialize_public_resources(obj, site_id=obj.site_id)
+
     def get_curriculum(self, obj):
-        curriculum = obj.curriculum_versions.filter(status=CatalogRecordStatus.PUBLISHED).order_by("-number").first()
+        curriculum = self.context.get("curriculum_version") or obj.curriculum_versions.filter(
+            status=CatalogRecordStatus.PUBLISHED,
+            is_current=True,
+        ).first()
         if not curriculum:
             return None
         years = []
         all_assignments = []
-        for year in curriculum.years.prefetch_related("terms__assignments__course").all():
+        all_groups = []
+        for year in curriculum.years.prefetch_related(
+            "terms__assignments__course",
+            "terms__assignments__elective_group_definition",
+            "terms__elective_groups",
+        ).all():
             terms = []
             year_assignments = []
+            year_groups = []
             for term in year.terms.all():
                 assignments = list(term.assignments.all().order_by("position", "course__code"))
+                groups = list(term.elective_groups.all())
                 year_assignments.extend(assignments)
                 all_assignments.extend(assignments)
+                year_groups.extend(groups)
                 terms.append({
                     "title": term.title,
                     "position": term.position,
+                    "elective_groups": [
+                        {
+                            "name": group.name,
+                            "required_selection_count": group.required_selection_count,
+                            "required_ects": str(group.required_ects) if group.required_ects is not None else None,
+                        }
+                        for group in groups
+                    ],
                     "assignments": [
                         {
                             "code": row.course.code,
                             "title": row.course.title,
+                            "slug": row.course.slug,
+                            "canonical_url": row.course.canonical_url or f"/academics/courses/{row.course.slug}",
                             "contact_hours": _canonical_contact_hours(row.course),
                             "ects": str(row.ects) if row.ects is not None else None,
                             "classification": row.classification,
-                            "elective_group": row.elective_group,
+                            "elective_group": row.elective_group_definition.name if row.elective_group_definition_id else row.elective_group,
                         }
                         for row in assignments
                     ],
-                    **_curriculum_totals(assignments),
+                    **_curriculum_totals(assignments, groups),
                 })
+            all_groups.extend(year_groups)
             years.append({
                 "title": year.title,
                 "position": year.position,
                 "terms": terms,
-                **_curriculum_totals(year_assignments),
+                **_curriculum_totals(year_assignments, year_groups),
             })
         return {
+            "stable_id": str(curriculum.stable_id),
             "version": curriculum.number,
+            "label": curriculum.label,
+            "effective_academic_year": curriculum.effective_academic_year,
+            "published_at": curriculum.published_at,
+            "current": curriculum.is_current,
+            "url": (
+                f"/api/v1/sites/public/{obj.site_id}/course-catalog/curricula/"
+                f"{curriculum.stable_id}/"
+            ),
+            "history_url": (
+                f"/api/v1/sites/public/{obj.site_id}/course-catalog/programs/"
+                f"{obj.slug}/curricula/"
+            ),
             "years": years,
-            **_curriculum_totals(all_assignments),
+            "target_ects": str(curriculum.target_ects) if curriculum.target_ects is not None else None,
+            "ects_tolerance": str(curriculum.ects_tolerance),
+            **_curriculum_totals(all_assignments, all_groups),
         }
 
     class Meta:
@@ -268,9 +313,10 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
             "overview", "objectives", "learning_outcomes", "academic_level",
             "degree_award", "duration_unit", "duration_value", "study_modes",
             "admission_requirements", "graduation_requirements",
-            "career_opportunities", "delivery_language", "academic_contact",
+            "career_opportunities", "delivery_language", "academic_contact", "contacts",
             "admission_notes", "external_references", "image_asset_url", "image_alt_text",
             "canonical_url", "curriculum",
+            "resources",
         )
 
     def to_representation(self, instance):
@@ -291,8 +337,12 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
             data.pop("image_alt_text", None)
         if not data.get("academic_contact"):
             data.pop("academic_contact", None)
+        if not data.get("contacts"):
+            data.pop("contacts", None)
         if not data.get("curriculum"):
             data.pop("curriculum", None)
+        if not data.get("resources"):
+            data.pop("resources", None)
         return data
 
 
@@ -1057,11 +1107,44 @@ class CurriculumAssignmentInputSerializer(StrictFields, serializers.Serializer):
     elective_group = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     local_notes = serializers.CharField(required=False, allow_blank=True, default="")
 
+    def validate_elective_group(self, value):
+        return value.strip()
+
+
+class CurriculumElectiveGroupInputSerializer(StrictFields, serializers.Serializer):
+    name = serializers.CharField(max_length=64)
+    required_selection_count = serializers.IntegerField(
+        min_value=1, max_value=32767, allow_null=True, required=False,
+    )
+    required_ects = serializers.DecimalField(
+        max_digits=6, decimal_places=2, min_value=Decimal("0.01"),
+        allow_null=True, required=False,
+    )
+    eligible_course_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), allow_empty=True,
+    )
+
+    def validate_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Enter an elective group name.")
+        return value
+
+    def validate(self, attrs):
+        if attrs.get("required_selection_count") is None and attrs.get("required_ects") is None:
+            raise serializers.ValidationError(
+                "Configure a required selection count, required ECTS, or both.",
+            )
+        if len(attrs["eligible_course_ids"]) != len(set(attrs["eligible_course_ids"])):
+            raise serializers.ValidationError({"eligible_course_ids": "Eligible Courses must be unique."})
+        return attrs
+
 
 class CurriculumTermInputSerializer(StrictFields, serializers.Serializer):
     title = serializers.CharField(max_length=128, allow_blank=False)
     position = serializers.IntegerField(min_value=1, max_value=100)
     assignments = CurriculumAssignmentInputSerializer(many=True, required=False, default=list)
+    elective_groups = CurriculumElectiveGroupInputSerializer(many=True, required=False, default=list)
 
     def validate_title(self, value):
         value = value.strip()
@@ -1091,6 +1174,19 @@ class CurriculumYearInputSerializer(StrictFields, serializers.Serializer):
 
 class CurriculumDocumentInputSerializer(StrictFields, serializers.Serializer):
     years = CurriculumYearInputSerializer(many=True, required=False, default=list)
+    label = serializers.CharField(max_length=128, required=False, allow_blank=False)
+    effective_academic_year = serializers.CharField(max_length=32, required=False, allow_blank=False)
+    target_ects = serializers.DecimalField(
+        max_digits=6, decimal_places=2, min_value=Decimal("0.01"),
+        allow_null=True, required=False,
+    )
+    ects_tolerance = serializers.DecimalField(
+        max_digits=6, decimal_places=2, min_value=0, required=False,
+    )
+    ects_mismatch_policy = serializers.ChoiceField(
+        choices=CourseCatalogCurriculumVersion.EctsMismatchPolicy.choices,
+        required=False,
+    )
 
     def validate_years(self, value):
         if len(value) > 50:
@@ -1099,47 +1195,258 @@ class CurriculumDocumentInputSerializer(StrictFields, serializers.Serializer):
             raise serializers.ValidationError("Year positions must be consecutive and start at 1.")
         return value
 
+    def validate_label(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Enter a version label.")
+        return value
+
+    def validate_effective_academic_year(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Enter an effective academic year.")
+        return value
+
+
+class CurriculumCreateInputSerializer(StrictFields, serializers.Serializer):
+    clone_from = serializers.IntegerField(min_value=1, required=False)
+    label = serializers.CharField(max_length=128, required=False, allow_blank=False)
+    effective_academic_year = serializers.CharField(max_length=32, required=False, allow_blank=True)
+
+    def validate_label(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Enter a version label.")
+        return value
+
+    def validate_effective_academic_year(self, value):
+        return value.strip()
+
 
 def _curriculum_etag(curriculum):
     return f'"course-curriculum-{curriculum.pk}-r{curriculum.revision}"'
 
 
-def _curriculum_totals(assignments):
+def _curriculum_totals(assignments, elective_groups=()):
     from decimal import Decimal
 
-    total = Decimal("0.00")
-    classification = {"CORE": Decimal("0.00"), "ELECTIVE": Decimal("0.00")}
-    messages = []
-    for assignment in assignments:
-        if assignment.ects is None:
-            messages.append(f"{assignment.course.code} has no Program-assigned ECTS value.")
-            continue
-        total += assignment.ects
-        classification[assignment.classification] += assignment.ects
-    if not assignments:
-        messages.append("No Courses are assigned.")
+    assignments = list(assignments)
+    groups = list(elective_groups)
+    zero = Decimal("0.00")
+    core_ects = sum(
+        (row.ects for row in assignments if row.classification == "CORE" and row.ects is not None),
+        zero,
+    )
+    available_elective_ects = sum(
+        (row.ects for row in assignments if row.classification == "ELECTIVE" and row.ects is not None),
+        zero,
+    )
+    assignments_by_group = {}
+    for row in assignments:
+        if row.elective_group_definition_id and row.ects is not None:
+            assignments_by_group.setdefault(row.elective_group_definition_id, []).append(row)
+    required_elective_ects = zero
+    for group in groups:
+        group_assignments = assignments_by_group.get(group.pk, [])
+        if group.required_ects is not None:
+            required_elective_ects += group.required_ects
+        elif group.required_selection_count is not None:
+            credits = sorted(row.ects for row in group_assignments)
+            if len(credits) >= group.required_selection_count:
+                required_elective_ects += sum(credits[:group.required_selection_count], zero)
+
+    total_ects = core_ects + required_elective_ects
     return {
-        "total_ects": f"{total:.2f}",
-        "classification_ects": {key: f"{value:.2f}" for key, value in classification.items()},
-        "validation_messages": messages,
+        "total_ects": f"{total_ects:.2f}",
+        "required_total_ects": f"{total_ects:.2f}",
+        "core_ects": f"{core_ects:.2f}",
+        "required_elective_ects": f"{required_elective_ects:.2f}",
+        "available_elective_ects": f"{available_elective_ects:.2f}",
+        "classification_ects": {
+            "CORE": f"{core_ects:.2f}",
+            "ELECTIVE": f"{required_elective_ects:.2f}",
+        },
+        "validation_messages": [],
     }
+
+
+def _curriculum_validation(curriculum, groups, assignments):
+    results = []
+    group_assignments = {}
+    seen_courses = {}
+    eligible_courses = {
+        group.pk: {course.pk for course in group.eligible_courses.all()}
+        for group in groups
+    }
+
+    def add(code, severity, message, fix, *, year=None, term=None, group=None, course=None, scope=None):
+        if scope is None:
+            scope = "course" if course else "group" if group else "term" if term else "year" if year else "program"
+        results.append({
+            "code": code,
+            "severity": severity,
+            "scope": scope,
+            "message": message,
+            "fix": fix,
+            "year_id": year.pk if year else None,
+            "year": year.title if year else None,
+            "term_id": term.pk if term else None,
+            "term": term.title if term else None,
+            "group_id": group.pk if group else None,
+            "group": group.name if group else None,
+            "course_id": course.pk if course else None,
+            "course": course.code if course else None,
+        })
+
+    for assignment in assignments:
+        term = assignment.term
+        year = term.year if term else None
+        previous = seen_courses.get(assignment.course_id)
+        if previous is not None:
+            add(
+                "duplicate_course", "ERROR",
+                f"{assignment.course.code} is assigned more than once in this curriculum.",
+                "Remove the duplicate placement or use a distinct Course record.",
+                year=year, term=term, course=assignment.course,
+            )
+        else:
+            seen_courses[assignment.course_id] = assignment
+
+        if assignment.ects is None or assignment.ects <= 0:
+            add(
+                "invalid_ects", "ERROR",
+                f"{assignment.course.code} must have positive Program-assigned ECTS.",
+                "Set a Program ECTS value greater than zero.",
+                year=year, term=term, course=assignment.course,
+            )
+        if assignment.classification == "ELECTIVE":
+            group = assignment.elective_group_definition
+            if group is None:
+                add(
+                    "elective_group_missing", "ERROR",
+                    f"{assignment.course.code} is an elective without a configured group.",
+                    "Create an elective group and attach this Course to it.",
+                    year=year, term=term, course=assignment.course,
+                )
+            elif assignment.course_id not in eligible_courses.get(group.pk, set()):
+                add(
+                    "course_not_eligible", "ERROR",
+                    f"{assignment.course.code} is not eligible for elective group {group.name}.",
+                    "Add the Course to the group's eligible Courses or change its group.",
+                    year=year, term=term, group=group, course=assignment.course,
+                )
+            else:
+                group_assignments.setdefault(group.pk, []).append(assignment)
+        elif assignment.elective_group_definition_id:
+            add(
+                "core_in_elective_group", "ERROR",
+                f"Core Course {assignment.course.code} cannot belong to an elective group.",
+                "Remove the group from this Course or classify it as elective.",
+                year=year, term=term, group=assignment.elective_group_definition, course=assignment.course,
+            )
+
+    for group in groups:
+        term = group.term
+        year = term.year
+        offers = group_assignments.get(group.pk, [])
+        eligible_ids = eligible_courses.get(group.pk, set())
+        if not eligible_ids:
+            add(
+                "elective_group_empty", "ERROR",
+                f"Elective group {group.name} has no eligible Courses.",
+                "Add eligible Courses to the group.",
+                year=year, term=term, group=group,
+            )
+        assigned_ids = {assignment.course_id for assignment in offers}
+        if eligible_ids - assigned_ids:
+            add(
+                "eligible_course_unassigned", "ERROR",
+                f"Elective group {group.name} lists eligible Courses that are not assigned to the group in this term.",
+                "Assign each eligible Course to this elective group or remove it from the eligible list.",
+                year=year, term=term, group=group,
+            )
+        if group.required_selection_count is not None and len(offers) < group.required_selection_count:
+            add(
+                "elective_selection_shortfall", "ERROR",
+                f"Elective group {group.name} requires {group.required_selection_count} selections but offers {len(offers)} assigned Courses.",
+                "Assign more eligible Courses to this term or lower the required selection count.",
+                year=year, term=term, group=group,
+            )
+        offered_credits = [
+            row.ects for row in offers
+            if row.ects is not None and row.ects > 0
+        ]
+        available_ects = sum(
+            offered_credits,
+            Decimal("0.00"),
+        )
+        selectable_ects = available_ects
+        if group.required_selection_count is not None:
+            selectable_ects = sum(
+                sorted(offered_credits, reverse=True)[:group.required_selection_count],
+                Decimal("0.00"),
+            )
+        if group.required_ects is not None and selectable_ects < group.required_ects:
+            add(
+                "elective_ects_shortfall", "ERROR",
+                f"Elective group {group.name} requires {group.required_ects:.2f} ECTS but its selectable Courses provide at most {selectable_ects:.2f}.",
+                "Assign more positive-ECTS eligible Courses, revise the selection count, or lower the group's required ECTS.",
+                year=year, term=term, group=group,
+            )
+
+    totals = _curriculum_totals(assignments, groups)
+    if not assignments:
+        add(
+            "curriculum_empty", "ERROR",
+            "The curriculum has no assigned Courses.",
+            "Assign core Courses and configure any required elective groups.",
+        )
+    if curriculum.target_ects is not None:
+        required = Decimal(totals["required_total_ects"])
+        difference = abs(required - curriculum.target_ects)
+        if difference > curriculum.ects_tolerance:
+            severity = "ERROR" if curriculum.ects_mismatch_policy == "BLOCK" else "WARNING"
+            add(
+                "program_target_mismatch", severity,
+                f"Required curriculum total is {required:.2f} ECTS; target is {curriculum.target_ects:.2f} ECTS with ±{curriculum.ects_tolerance:.2f} tolerance.",
+                "Adjust core/group requirements or update the version's target and tolerance policy.",
+            )
+    return results
 
 
 def _curriculum_payload(curriculum):
     years = []
-    total_terms = []
-    semester_number = 0
-    for year in curriculum.years.prefetch_related("terms__assignments__course").all():
+    all_groups = []
+    all_assignments = []
+    for year in curriculum.years.prefetch_related(
+        "terms__assignments__course",
+        "terms__assignments__elective_group_definition__eligible_courses",
+        "terms__elective_groups__eligible_courses",
+    ).all():
         terms = []
         year_assignments = []
+        year_groups = []
         for term in year.terms.all():
             assignments = list(term.assignments.all().order_by("position", "course__code"))
+            groups = list(term.elective_groups.all())
             year_assignments.extend(assignments)
-            total_terms.append(assignments)
+            all_assignments.extend(assignments)
+            year_groups.extend(groups)
+            all_groups.extend(groups)
             term_payload = {
                 "id": term.pk,
                 "title": term.title,
                 "position": term.position,
+                "elective_groups": [
+                    {
+                        "id": group.pk,
+                        "name": group.name,
+                        "required_selection_count": group.required_selection_count,
+                        "required_ects": str(group.required_ects) if group.required_ects is not None else None,
+                        "eligible_course_ids": [course.pk for course in group.eligible_courses.all()],
+                    }
+                    for group in groups
+                ],
                 "assignments": [
                     {
                         "id": row.pk,
@@ -1149,13 +1456,14 @@ def _curriculum_payload(curriculum):
                         "contact_hours": _canonical_contact_hours(row.course),
                         "ects": str(row.ects) if row.ects is not None else None,
                         "classification": row.classification,
-                        "elective_group": row.elective_group,
+                        "elective_group": row.elective_group_definition.name if row.elective_group_definition_id else row.elective_group,
+                        "elective_group_id": row.elective_group_definition_id,
                         "local_notes": row.local_notes,
                         "position": row.position,
                     }
                     for row in assignments
                 ],
-                **_curriculum_totals(assignments),
+                **_curriculum_totals(assignments, groups),
             }
             terms.append(term_payload)
         years.append({
@@ -1163,18 +1471,72 @@ def _curriculum_payload(curriculum):
             "title": year.title,
             "position": year.position,
             "terms": terms,
-            **_curriculum_totals(year_assignments),
+            **_curriculum_totals(year_assignments, year_groups),
         })
-    all_assignments = [assignment for assignments in total_terms for assignment in assignments]
+    flat_results = _curriculum_validation(curriculum, all_groups, all_assignments)
+    for year_payload in years:
+        year_payload["validation_results"] = [
+            result for result in flat_results if result["year_id"] == year_payload["id"]
+        ]
+        for term_payload in year_payload["terms"]:
+            term_payload["validation_results"] = [
+                result for result in flat_results if result["term_id"] == term_payload["id"]
+            ]
+            term_payload["validation_messages"] = [
+                result["message"] for result in term_payload["validation_results"]
+            ]
+        year_payload["validation_messages"] = [
+            result["message"] for result in year_payload["validation_results"]
+        ]
+    totals = _curriculum_totals(all_assignments, all_groups)
+    comparison = None
+    if curriculum.based_on_id:
+        based_on = curriculum.based_on
+        comparison_assignments = CourseCatalogCurriculumAssignment.objects.filter(
+            program=based_on.program,
+            curriculum_version=based_on.number,
+            term__year__curriculum=based_on,
+        )
+        comparison_totals = _curriculum_totals(
+            comparison_assignments,
+            based_on.elective_groups.all(),
+        )
+        comparison = {
+            "stable_id": str(based_on.stable_id),
+            "number": based_on.number,
+            "label": based_on.label,
+            "effective_academic_year": based_on.effective_academic_year,
+            "assignment_count": comparison_assignments.count(),
+            "required_total_ects": comparison_totals["required_total_ects"],
+            "required_total_ects_delta": str(
+                Decimal(totals["required_total_ects"])
+                - Decimal(comparison_totals["required_total_ects"])
+            ),
+            "assignment_count_delta": len(all_assignments) - comparison_assignments.count(),
+        }
     return {
         "id": curriculum.pk,
+        "stable_id": str(curriculum.stable_id),
         "program": curriculum.program_id,
         "number": curriculum.number,
+        "label": curriculum.label,
+        "effective_academic_year": curriculum.effective_academic_year,
+        "based_on": comparison,
         "status": curriculum.status,
+        "is_current": curriculum.is_current,
         "revision": curriculum.revision,
-        "published_at": curriculum.published_at,
+        "published_at": curriculum.published_at.isoformat() if curriculum.published_at else None,
+        "created_at": curriculum.created_at.isoformat(),
+        "updated_at": curriculum.updated_at.isoformat(),
+        "created_by_id": curriculum.created_by_id,
+        "updated_by_id": curriculum.updated_by_id,
+        "target_ects": str(curriculum.target_ects) if curriculum.target_ects is not None else None,
+        "ects_tolerance": str(curriculum.ects_tolerance),
+        "ects_mismatch_policy": curriculum.ects_mismatch_policy,
         "years": years,
-        **_curriculum_totals(all_assignments),
+        **totals,
+        "validation_results": flat_results,
+        "validation_messages": [result["message"] for result in flat_results],
     }
 
 
@@ -1191,8 +1553,9 @@ class CourseCatalogCurricula(APIView):
 
     def post(self, request, site_pk, program_id):
         site = _catalog_site(request, site_pk)
-        if request.data:
-            raise serializers.ValidationError({"non_field_errors": ["Curriculum version creation does not accept a request body."]})
+        serializer = CurriculumCreateInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data
         with transaction.atomic():
             program = get_object_or_404(
                 CourseCatalogProgram.objects.select_for_update(), pk=program_id, site=site,
@@ -1208,17 +1571,93 @@ class CourseCatalogCurricula(APIView):
             previous = CourseCatalogCurriculumVersion.objects.filter(program=program).order_by("-number").first()
             legacy_number = CourseCatalogCurriculumAssignment.objects.filter(program=program).order_by("-curriculum_version").values_list("curriculum_version", flat=True).first() or 0
             number = max(previous.number if previous else 0, legacy_number) + 1
+            source = None
+            if values.get("clone_from"):
+                source = get_object_or_404(
+                    CourseCatalogCurriculumVersion.objects.filter(
+                        program=program, status=CatalogRecordStatus.PUBLISHED,
+                    ),
+                    pk=values["clone_from"],
+                )
             curriculum = CourseCatalogCurriculumVersion.objects.create(
-                program=program, number=number, created_by=request.user, updated_by=request.user,
+                program=program,
+                number=number,
+                label=values.get("label") or f"Version {number}",
+                effective_academic_year=values.get(
+                    "effective_academic_year",
+                    source.effective_academic_year if source else "",
+                ),
+                based_on=source,
+                target_ects=source.target_ects if source else None,
+                ects_tolerance=source.ects_tolerance if source else Decimal("0.00"),
+                ects_mismatch_policy=source.ects_mismatch_policy if source else CourseCatalogCurriculumVersion.EctsMismatchPolicy.BLOCK,
+                created_by=request.user,
+                updated_by=request.user,
             )
+            if source:
+                _clone_curriculum_structure(source, curriculum, request.user)
             record_event(
                 action="COURSE_CATALOG_CURRICULUM_VERSION_CREATED",
                 entity_type="sites.course_catalog_curriculum_version",
                 entity_id=str(curriculum.pk),
+                before={"cloned_from": str(source.stable_id)} if source else None,
                 after=_curriculum_payload(curriculum),
-                changed_fields=("program", "number", "status"),
+                changed_fields=("program", "number", "status", "based_on", "label", "effective_academic_year"),
             )
         return Response(_curriculum_payload(curriculum), status=201, headers={"ETag": _curriculum_etag(curriculum), "Cache-Control": "private, no-store"})
+
+
+def _clone_curriculum_structure(source, target, actor):
+    source_assignments = CourseCatalogCurriculumAssignment.objects.filter(
+        program=source.program,
+        curriculum_version=source.number,
+        term__year__curriculum=source,
+    )
+    for source_year in source.years.all():
+        target_year = CourseCatalogCurriculumYear.objects.create(
+            curriculum=target,
+            title=source_year.title,
+            position=source_year.position,
+        )
+        for source_term in source_year.terms.all():
+            target_term = CourseCatalogCurriculumTerm.objects.create(
+                year=target_year,
+                title=source_term.title,
+                position=source_term.position,
+            )
+            groups_by_id = {}
+            for source_group in source_term.elective_groups.prefetch_related("eligible_courses").all():
+                group = CourseCatalogElectiveGroup.objects.create(
+                    curriculum=target,
+                    term=target_term,
+                    name=source_group.name,
+                    required_selection_count=source_group.required_selection_count,
+                    required_ects=source_group.required_ects,
+                )
+                group.eligible_courses.set(source_group.eligible_courses.all())
+                groups_by_id[source_group.pk] = group
+            for row in source_assignments.filter(term=source_term).select_related(
+                "course", "elective_group_definition",
+            ):
+                CourseCatalogCurriculumAssignment.objects.create(
+                    site=row.site,
+                    program=row.program,
+                    course=row.course,
+                    term=target_term,
+                    position=row.position,
+                    classification=row.classification,
+                    semester=row.semester,
+                    elective_group=row.elective_group,
+                    elective_group_definition=groups_by_id.get(row.elective_group_definition_id),
+                    curriculum_version=target.number,
+                    ects=row.ects,
+                    repeat_allowed=row.repeat_allowed,
+                    local_notes=row.local_notes,
+                    status=CatalogRecordStatus.DRAFT,
+                    version=1,
+                    created_by=actor,
+                    updated_by=actor,
+                )
 
 
 class CourseCatalogCurriculumDetail(APIView):
@@ -1251,16 +1690,18 @@ class CourseCatalogCurriculumDetail(APIView):
                 raise serializers.ValidationError({"status": ["Only draft curriculum versions can be edited."]})
             serializer = CurriculumDocumentInputSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
-            years_data = serializer.validated_data["years"]
-            for year_data in years_data:
-                for term_data in year_data["terms"]:
-                    term_course_ids = [assignment["course_id"] for assignment in term_data["assignments"]]
-                    if len(term_course_ids) != len(set(term_course_ids)):
-                        raise serializers.ValidationError({"assignments": ["A Course can only appear once in a term."]})
+            validated = serializer.validated_data
+            years_data = validated["years"]
             course_ids = {
                 assignment["course_id"]
                 for year in years_data for term in year["terms"] for assignment in term["assignments"]
             }
+            course_ids.update(
+                course_id
+                for year in years_data for term in year["terms"]
+                for group in term["elective_groups"]
+                for course_id in group["eligible_course_ids"]
+            )
             courses = {
                 course.pk: course
                 for course in CourseCatalogCourse.objects.select_for_update().filter(
@@ -1268,7 +1709,46 @@ class CourseCatalogCurriculumDetail(APIView):
                 )
             }
             if len(courses) != len(course_ids):
-                raise serializers.ValidationError({"assignments": ["Choose Courses belonging to this Site."]})
+                missing = []
+                for year_data in years_data:
+                    for term_data in year_data["terms"]:
+                        for assignment_data in term_data["assignments"]:
+                            course_id = assignment_data["course_id"]
+                            if course_id not in courses:
+                                missing.append({
+                                    "code": "missing_course",
+                                    "severity": "ERROR",
+                                    "scope": "course",
+                                    "message": f"Course ID {course_id} is not available in this Site.",
+                                    "fix": "Choose a Course from this Site's authorized Course Catalog.",
+                                    "year_id": None,
+                                    "year": year_data["title"],
+                                    "term_id": None,
+                                    "term": term_data["title"],
+                                    "group_id": None,
+                                    "group": None,
+                                    "course_id": course_id,
+                                    "course": None,
+                                })
+                        for group_data in term_data["elective_groups"]:
+                            for course_id in group_data["eligible_course_ids"]:
+                                if course_id not in courses:
+                                    missing.append({
+                                        "code": "missing_course",
+                                        "severity": "ERROR",
+                                        "scope": "group",
+                                        "message": f"Eligible Course ID {course_id} is not available in this Site.",
+                                        "fix": "Choose an eligible Course from this Site's authorized Course Catalog.",
+                                        "year_id": None,
+                                        "year": year_data["title"],
+                                        "term_id": None,
+                                        "term": term_data["title"],
+                                        "group_id": None,
+                                        "group": group_data["name"],
+                                        "course_id": course_id,
+                                        "course": None,
+                                    })
+                raise serializers.ValidationError({"validation_results": missing})
             allowed = _authorized_program_org_ids(request, curriculum.program.site)
             for course in courses.values():
                 if course.organization_unit_id not in allowed and course.status != CatalogRecordStatus.PUBLISHED:
@@ -1283,6 +1763,15 @@ class CourseCatalogCurriculumDetail(APIView):
                 term__year__curriculum=curriculum,
             ).delete()
             curriculum.years.all().delete()
+            curriculum.label = validated.get("label", curriculum.label)
+            curriculum.effective_academic_year = validated.get(
+                "effective_academic_year", curriculum.effective_academic_year,
+            )
+            curriculum.target_ects = validated.get("target_ects", curriculum.target_ects)
+            curriculum.ects_tolerance = validated.get("ects_tolerance", curriculum.ects_tolerance)
+            curriculum.ects_mismatch_policy = validated.get(
+                "ects_mismatch_policy", curriculum.ects_mismatch_policy,
+            )
             semester_number = 0
             for year_data in years_data:
                 year = CourseCatalogCurriculumYear.objects.create(
@@ -1294,8 +1783,26 @@ class CourseCatalogCurriculumDetail(APIView):
                     term = CourseCatalogCurriculumTerm.objects.create(
                         year=year, title=term_data["title"], position=term_data["position"],
                     )
+                    groups_by_name = {}
+                    for group_data in term_data["elective_groups"]:
+                        if group_data["name"] in groups_by_name:
+                            raise serializers.ValidationError({
+                                "elective_groups": [f"Elective group name {group_data['name']} is duplicated in {term.title}."],
+                            })
+                        group = CourseCatalogElectiveGroup.objects.create(
+                            curriculum=curriculum,
+                            term=term,
+                            name=group_data["name"],
+                            required_selection_count=group_data.get("required_selection_count"),
+                            required_ects=group_data.get("required_ects"),
+                        )
+                        group.eligible_courses.set(
+                            courses[course_id] for course_id in group_data["eligible_course_ids"]
+                        )
+                        groups_by_name[group.name] = group
                     for position, assignment_data in enumerate(term_data["assignments"], start=1):
                         course = courses[assignment_data["course_id"]]
+                        elective_group_name = assignment_data.get("elective_group", "")
                         assignment = CourseCatalogCurriculumAssignment(
                             site=curriculum.program.site,
                             program=curriculum.program,
@@ -1306,7 +1813,8 @@ class CourseCatalogCurriculumDetail(APIView):
                             semester=semester_number,
                             ects=assignment_data["ects"],
                             classification=assignment_data["classification"],
-                            elective_group=assignment_data.get("elective_group", ""),
+                            elective_group=elective_group_name,
+                            elective_group_definition=groups_by_name.get(elective_group_name),
                             local_notes=assignment_data.get("local_notes", ""),
                             created_by=request.user,
                             updated_by=request.user,
@@ -1321,7 +1829,10 @@ class CourseCatalogCurriculumDetail(APIView):
 
             curriculum.revision += 1
             curriculum.updated_by = request.user
-            curriculum.save(update_fields=("revision", "updated_by", "updated_at"))
+            curriculum.save(update_fields=(
+                "revision", "label", "effective_academic_year", "target_ects",
+                "ects_tolerance", "ects_mismatch_policy", "updated_by", "updated_at",
+            ))
             after = _curriculum_payload(curriculum)
             record_event(
                 action="COURSE_CATALOG_CURRICULUM_UPDATED",
@@ -1340,7 +1851,9 @@ class CourseCatalogCurriculumPublish(APIView):
     def post(self, request, site_pk, program_id, curriculum_id):
         with transaction.atomic():
             site = _catalog_site(request, site_pk)
-            program = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
+            program = get_object_or_404(
+                CourseCatalogProgram.objects.select_for_update(), pk=program_id, site=site,
+            )
             if program.organization_unit_id not in _authorized_program_org_ids(request, site):
                 raise PermissionDenied("Only the authorized Program owner may publish curriculum versions.")
             curriculum = get_object_or_404(
@@ -1350,27 +1863,66 @@ class CourseCatalogCurriculumPublish(APIView):
             require_if_match(request, _curriculum_etag(curriculum))
             if curriculum.status != CatalogRecordStatus.DRAFT:
                 raise serializers.ValidationError({"status": ["Only draft curriculum versions can be published."]})
+            if not curriculum.effective_academic_year.strip():
+                raise serializers.ValidationError({
+                    "effective_academic_year": ["Set the effective academic year before publishing."],
+                })
             if not curriculum.years.exists() or not curriculum.years.filter(terms__isnull=False).exists():
                 raise serializers.ValidationError({"years": ["Add at least one academic year and term before publishing."]})
             assignments = CourseCatalogCurriculumAssignment.objects.filter(
                 program=program, curriculum_version=curriculum.number,
                 term__year__curriculum=curriculum,
             )
-            if assignments.filter(ects__isnull=True).exists():
-                raise serializers.ValidationError({"assignments": ["Every assigned Course needs Program-assigned ECTS before publishing."]})
+            payload = _curriculum_payload(curriculum)
+            errors = [
+                result for result in payload["validation_results"]
+                if result["severity"] == "ERROR"
+            ]
+            warnings = [
+                result for result in payload["validation_results"]
+                if result["severity"] == "WARNING"
+            ]
+            if errors:
+                raise serializers.ValidationError({
+                    "validation_results": errors,
+                    "detail": "Resolve critical curriculum validation errors before publishing.",
+                })
+            if warnings and request.data.get("acknowledge_warnings") is not True:
+                raise serializers.ValidationError({
+                    "validation_results": warnings,
+                    "detail": "Review and explicitly acknowledge curriculum warnings before publishing.",
+                })
             now = timezone.now()
+            current = CourseCatalogCurriculumVersion.objects.filter(
+                program=program, is_current=True,
+            ).first()
+            if current:
+                before_current = _curriculum_payload(current)
+                CourseCatalogCurriculumVersion.objects.filter(pk=current.pk).update(is_current=False)
+                record_event(
+                    action="COURSE_CATALOG_CURRICULUM_SUPERSEDED",
+                    entity_type="sites.course_catalog_curriculum_version",
+                    entity_id=str(current.pk),
+                    before=before_current,
+                    after={**before_current, "is_current": False},
+                    changed_fields=("is_current",),
+                )
             assignments.update(status=CatalogRecordStatus.PUBLISHED, published_at=now, updated_by=request.user)
             curriculum.status = CatalogRecordStatus.PUBLISHED
+            curriculum.is_current = True
             curriculum.published_at = now
             curriculum.revision += 1
             curriculum.updated_by = request.user
-            curriculum.save(update_fields=("status", "published_at", "revision", "updated_by", "updated_at"))
+            curriculum.save(update_fields=(
+                "status", "is_current", "published_at", "revision",
+                "updated_by", "updated_at",
+            ))
             record_event(
                 action="COURSE_CATALOG_CURRICULUM_PUBLISHED",
                 entity_type="sites.course_catalog_curriculum_version",
                 entity_id=str(curriculum.pk),
                 after=_curriculum_payload(curriculum),
-                changed_fields=("status", "published_at", "revision"),
+                changed_fields=("status", "is_current", "published_at", "revision"),
             )
         return Response(
             _curriculum_payload(curriculum),
@@ -1491,28 +2043,35 @@ class PublicCourseCatalogCourseSerializer(serializers.ModelSerializer):
     learning_outcomes = serializers.SerializerMethodField()
     relationships = serializers.SerializerMethodField()
     contact_hours = serializers.SerializerMethodField()
+    resources = serializers.SerializerMethodField()
 
     def get_contact_hours(self, obj):
         return _canonical_contact_hours(obj)
+
+    def get_resources(self, obj):
+        return serialize_public_resources(obj, site_id=obj.site_id)
 
     def get_learning_outcomes(self, obj):
         return [item for item in obj.learning_outcomes if isinstance(item, dict) and str(item.get("text") or "").strip()]
 
     def get_relationships(self, obj):
         rows = []
-        for relationship in obj.course_relationships.select_related("related_course").all():
-            if relationship.related_course.status == CatalogRecordStatus.ARCHIVED:
-                label = f"{relationship.related_course.code} — Archived"
-            else:
-                label = relationship.related_course.code
+        visible_course_ids = self.context.get("visible_course_ids")
+        queryset = obj.course_relationships.select_related("related_course").filter(
+            related_course__status=CatalogRecordStatus.PUBLISHED,
+            related_course__site=obj.site,
+            related_course__organization_unit__status="ACTIVE",
+        )
+        if visible_course_ids is not None:
+            queryset = queryset.filter(related_course_id__in=visible_course_ids)
+        for relationship in queryset:
             rows.append({
                 "kind": relationship.kind,
-                "course": relationship.related_course_id,
+                "course": str(relationship.related_course.stable_id),
                 "code": relationship.related_course.code,
                 "title": relationship.related_course.title,
                 "status": relationship.related_course.status,
-                "label": label,
-                "notes": relationship.notes,
+                "label": relationship.related_course.code,
             })
         return rows
 
@@ -1522,6 +2081,7 @@ class PublicCourseCatalogCourseSerializer(serializers.ModelSerializer):
             "stable_id", "code", "slug", "title", "description", "syllabus",
             "learning_outcomes", "contact_hours", "locale", "status",
             "canonical_url", "relationships",
+            "resources",
         )
 
     def to_representation(self, instance):
@@ -1532,6 +2092,8 @@ class PublicCourseCatalogCourseSerializer(serializers.ModelSerializer):
             data.pop("learning_outcomes", None)
         if not data.get("relationships"):
             data.pop("relationships", None)
+        if not data.get("resources"):
+            data.pop("resources", None)
         return data
 
 
@@ -1541,15 +2103,28 @@ class PublicCourseCatalogCourse(APIView):
 
     def get(self, request, site_pk, slug):
         site = get_object_or_404(Site, pk=site_pk)
-        if public_catalog_settings_payload(site) is None:
+        settings_payload = public_catalog_settings_payload(site)
+        if settings_payload is None:
             raise serializers.ValidationError({"course_catalog": ["Course Catalog is disabled or private."]})
-        course = get_object_or_404(
-            CourseCatalogCourse,
-            site=site,
-            slug=slug,
-            status=CatalogRecordStatus.PUBLISHED,
+        from apps.sites.api.public_course_catalog import _public_course_directory_data
+
+        resolved_site = getattr(request, "site", None) or site
+        resolved_settings = public_catalog_settings_payload(resolved_site)
+        if resolved_settings is None:
+            raise NotFound("Published Course was not found.")
+        from ..course_catalog import resolve_catalog_scope
+        allowed_site_ids = {resolved_site.pk, *resolve_catalog_scope(resolved_site)["aggregation_site_ids"]}
+        if site.pk not in allowed_site_ids:
+            raise NotFound("Published Course was not found.")
+        visible_courses, _programs, _associations, _owned, _organizations = _public_course_directory_data(
+            resolved_site, resolved_settings,
         )
-        return Response(PublicCourseCatalogCourseSerializer(course).data)
+        course = next((row for row in visible_courses if row.site_id == site.pk and row.slug == slug), None)
+        if course is None:
+            raise NotFound("Published Course was not found.")
+        return Response(PublicCourseCatalogCourseSerializer(
+            course, context={"visible_course_ids": [row.pk for row in visible_courses]},
+        ).data)
 
 
 class PublicCourseCatalogProgram(APIView):
@@ -1558,17 +2133,106 @@ class PublicCourseCatalogProgram(APIView):
 
     def get(self, request, site_pk, slug):
         site = get_object_or_404(Site, pk=site_pk)
-        if public_catalog_settings_payload(site) is None:
+        settings_payload = public_catalog_settings_payload(site)
+        if settings_payload is None:
             raise serializers.ValidationError({"course_catalog": ["Course Catalog is disabled or private."]})
         row = CourseCatalogProgram.objects.filter(
             site=site, slug=slug,
             status=CatalogRecordStatus.PUBLISHED,
+            academic_level__in=settings_payload["permitted_academic_levels"],
         ).first()
         if row:
+            if (
+                not settings_payload["allow_program_without_current_curriculum"]
+                and not row.curriculum_versions.filter(
+                    status=CatalogRecordStatus.PUBLISHED, is_current=True,
+                ).exists()
+            ):
+                raise NotFound("Published Program or current curriculum was not found.")
             return Response(PublicCourseCatalogProgramSerializer(row).data)
         redirect = CourseCatalogProgramRedirect.objects.filter(site=site, old_slug=slug).select_related("program").first()
-        if redirect and redirect.program.status == CatalogRecordStatus.PUBLISHED:
+        if (
+            redirect
+            and redirect.program.status == CatalogRecordStatus.PUBLISHED
+            and redirect.program.academic_level in settings_payload["permitted_academic_levels"]
+        ):
+            if (
+                not settings_payload["allow_program_without_current_curriculum"]
+                and not redirect.program.curriculum_versions.filter(
+                    status=CatalogRecordStatus.PUBLISHED, is_current=True,
+                ).exists()
+            ):
+                raise NotFound("Published Program or current curriculum was not found.")
             response = HttpResponseRedirect(f"/academics/programs/{redirect.new_slug}")
             response.status_code = 308
             return response
         raise NotFound("Published Program or canonical redirect was not found.")
+
+
+class PublicCourseCatalogCurricula(APIView):
+    authentication_classes = ()
+    permission_classes = ()
+
+    def get(self, request, site_pk, slug):
+        site = get_object_or_404(Site, pk=site_pk)
+        settings_payload = public_catalog_settings_payload(site)
+        if settings_payload is None:
+            raise NotFound("Course Catalog is disabled or private.")
+        program = get_object_or_404(
+            CourseCatalogProgram,
+            site=site,
+            slug=slug,
+            status=CatalogRecordStatus.PUBLISHED,
+            academic_level__in=settings_payload["permitted_academic_levels"],
+        )
+        versions = program.curriculum_versions.filter(
+            status=CatalogRecordStatus.PUBLISHED,
+        ).order_by("-number")
+        if not settings_payload["allow_program_without_current_curriculum"] and not versions.filter(is_current=True).exists():
+            raise NotFound("Published Program or current curriculum was not found.")
+        return Response({
+            "program": str(program.stable_id),
+            "current_version": str(
+                versions.filter(is_current=True).values_list("stable_id", flat=True).first() or "",
+            ),
+            "results": [
+                PublicCourseCatalogProgramSerializer(
+                    program, context={"curriculum_version": version},
+                ).data["curriculum"]
+                for version in versions
+            ],
+        })
+
+
+class PublicCourseCatalogCurriculum(APIView):
+    authentication_classes = ()
+    permission_classes = ()
+
+    def get(self, request, site_pk, stable_id, slug=None):
+        site = get_object_or_404(Site, pk=site_pk)
+        settings_payload = public_catalog_settings_payload(site)
+        if settings_payload is None:
+            raise NotFound("Course Catalog is disabled or private.")
+        version = get_object_or_404(
+            CourseCatalogCurriculumVersion.objects.select_related("program"),
+            stable_id=stable_id,
+            program__site=site,
+            status=CatalogRecordStatus.PUBLISHED,
+            program__status=CatalogRecordStatus.PUBLISHED,
+            program__academic_level__in=settings_payload["permitted_academic_levels"],
+        )
+        program = version.program
+        if slug is not None and program.slug != slug:
+            raise NotFound("Published curriculum version was not found.")
+        if (
+            not settings_payload["allow_program_without_current_curriculum"]
+            and not program.curriculum_versions.filter(
+                status=CatalogRecordStatus.PUBLISHED, is_current=True,
+            ).exists()
+        ):
+            raise NotFound("Published Program or current curriculum was not found.")
+        return Response(
+            PublicCourseCatalogProgramSerializer(
+                program, context={"curriculum_version": version},
+            ).data["curriculum"],
+        )

@@ -544,7 +544,7 @@ function ItemForm({
         </TextField>
       ) : null}
       {kind === "custom" ? (
-        <TextField size="small" label="Path" value={target} disabled={!enabled} onChange={(event) => setTarget(event.target.value)} required />
+        <TextField size="small" label="Same-site path" placeholder="/academics/programs, /academics/courses, or a Program URL" helperText="Use the Site's published catalog route, such as /academics/programs/{stable-id}." value={target} disabled={!enabled} onChange={(event) => setTarget(event.target.value)} required />
       ) : null}
       {kind === "external" ? (
         <TextField size="small" label="External URL" value={target} disabled={!enabled} onChange={(event) => setTarget(event.target.value)} required />

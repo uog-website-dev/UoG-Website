@@ -12,6 +12,11 @@ import Typography from "@mui/material/Typography";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Dialog from "@mui/material/Dialog";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
 import {useEffect, useMemo, useRef, useState} from "react";
 
 import {
@@ -31,9 +36,34 @@ import type {
 } from "@/app/sites/course-catalog-actions";
 import {useSiteAdmin} from "@/sites/site-admin-frame";
 
+function apiErrorMessage(error: {message: string; details: unknown}): string {
+  if (typeof error.details === "object" && error.details !== null && "validation_results" in error.details) {
+    const results = error.details.validation_results;
+    if (Array.isArray(results)) {
+      const messages = results.flatMap((result) => {
+        if (typeof result !== "object" || result === null) return [];
+        return [
+          "message" in result && typeof result.message === "string" ? result.message : "",
+          "fix" in result && typeof result.fix === "string" ? result.fix : "",
+        ].filter(Boolean);
+      });
+      if (messages.length) return messages.join(" ");
+    }
+  }
+  function collect(value: unknown): string[] {
+    if (typeof value === "string") return [value];
+    if (Array.isArray(value)) return value.flatMap(collect);
+    if (typeof value === "object" && value !== null) return Object.values(value).flatMap(collect);
+    return [];
+  }
+  const details = collect(error.details);
+  return details.length ? details.join(" ") : error.message;
+}
+
 export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {programId: number; programTitle: string}) {
   const {site} = useSiteAdmin();
   const [curriculum, setCurriculum] = useState<CourseCatalogCurriculum | null>(null);
+  const [versions, setVersions] = useState<CourseCatalogCurriculum[]>([]);
   const [etag, setEtag] = useState<string | null>(null);
   const [courses, setCourses] = useState<CourseCatalogCourse[]>([]);
   const [courseSearch, setCourseSearch] = useState("");
@@ -43,12 +73,18 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [warningAcknowledged, setWarningAcknowledged] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const nextLocalId = useRef(-1);
   const terms = useMemo(
     () => curriculum?.years.flatMap((year) => year.terms) ?? [],
     [curriculum],
   );
   const editable = curriculum?.status === "DRAFT";
+  const validationResults = curriculum?.validation_results ?? [];
+  const hasBlockingErrors = validationResults.some((result) => result.severity === "ERROR");
+  const hasWarnings = validationResults.some((result) => result.severity === "WARNING");
 
   async function load() {
     setLoading(true);
@@ -59,7 +95,10 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
       setError("Curriculum versions could not be loaded.");
       return;
     }
-    const current = listed.data[0];
+    setVersions(listed.data);
+    const current = listed.data.find((item) => item.status === "DRAFT")
+      ?? listed.data.find((item) => item.is_current)
+      ?? listed.data[0];
     if (!current) {
       setCurriculum(null);
       setEtag(null);
@@ -74,6 +113,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
     }
     setCurriculum(result.data.data);
     setEtag(result.data.etag);
+    setDirty(false);
     setTargetTerm(result.data.data.years[0]?.terms[0]?.id ?? "");
   }
 
@@ -82,14 +122,20 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
   async function createDraft() {
     setBusy(true);
     setError(null);
-    const result = await createCourseCatalogCurriculum(site.id, programId);
+    const result = await createCourseCatalogCurriculum(site.id, programId, {
+      cloneFrom: curriculum?.status === "PUBLISHED"
+        ? curriculum.id
+        : versions.find((item) => item.is_current)?.id,
+    });
     setBusy(false);
     if (!result.ok) {
       setError("A draft curriculum could not be created.");
       return;
     }
     setCurriculum(result.data.data);
+    setVersions((current) => [result.data.data, ...current]);
     setEtag(result.data.etag);
+    setDirty(false);
     setTargetTerm("");
     setNotice(`Draft curriculum version ${result.data.data.number} created.`);
   }
@@ -102,6 +148,12 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
         terms: year.terms.map((term, termIndex) => ({
           title: term.title,
           position: termIndex + 1,
+          elective_groups: term.elective_groups.map((group) => ({
+            name: group.name,
+            required_selection_count: group.required_selection_count,
+            required_ects: group.required_ects || null,
+            eligible_course_ids: group.eligible_course_ids,
+          })),
           assignments: term.assignments.map((assignment) => ({
             course_id: assignment.course_id,
             ects: assignment.ects ?? "",
@@ -111,6 +163,11 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
           })),
         })),
       })),
+      label: value.label,
+      effective_academic_year: value.effective_academic_year,
+      target_ects: value.target_ects || null,
+      ects_tolerance: value.ects_tolerance,
+      ects_mismatch_policy: value.ects_mismatch_policy,
     };
   }
 
@@ -129,11 +186,15 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
     if (!result.ok) {
       setError(result.error.status === 412
         ? "Another administrator changed this curriculum. Reload it to review their changes before saving."
-        : "Curriculum changes could not be saved. Check course placement and ECTS values.");
+        : apiErrorMessage(result.error));
       return;
     }
     setCurriculum(result.data.data);
+    setVersions((current) => current.map((item) =>
+      item.id === result.data.data.id ? result.data.data : item));
     setEtag(result.data.etag);
+    setDirty(false);
+    setWarningAcknowledged(false);
     setTargetTerm(result.data.data.years[0]?.terms[0]?.id ?? "");
     setMoveTargets({});
     setNotice("Curriculum draft saved. Semester and annual totals were recalculated by the server.");
@@ -146,16 +207,33 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
     }
     setBusy(true);
     setError(null);
-    const result = await publishCourseCatalogCurriculum(site.id, programId, curriculum.id, etag);
+    const result = await publishCourseCatalogCurriculum(
+      site.id, programId, curriculum.id, etag, warningAcknowledged,
+    );
     setBusy(false);
     if (!result.ok) {
       setError(result.error.status === 412
         ? "Another administrator changed this curriculum. Reload it before publishing."
-        : "The curriculum could not be published. Resolve validation messages and save first.");
+        : apiErrorMessage(result.error));
       return;
     }
     setNotice(`Curriculum version ${result.data.number} published and locked.`);
     await load();
+  }
+
+  async function selectVersion(versionId: number) {
+    setLoading(true);
+    setError(null);
+    const result = await getCourseCatalogCurriculum(site.id, programId, versionId);
+    setLoading(false);
+    if (!result.ok) {
+      setError("The selected curriculum could not be loaded.");
+      return;
+    }
+    setCurriculum(result.data.data);
+    setEtag(result.data.etag);
+    setDirty(false);
+    setTargetTerm(result.data.data.years[0]?.terms[0]?.id ?? "");
   }
 
   async function searchCourses() {
@@ -174,6 +252,58 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
 
   function updateCurriculum(change: (current: CourseCatalogCurriculum) => CourseCatalogCurriculum) {
     setCurriculum((current) => current ? change(current) : current);
+    setDirty(true);
+    setWarningAcknowledged(false);
+  }
+
+  function updateElectiveGroup(
+    termId: number,
+    groupId: number,
+    update: (group: CourseCatalogCurriculum["years"][number]["terms"][number]["elective_groups"][number]) =>
+      CourseCatalogCurriculum["years"][number]["terms"][number]["elective_groups"][number],
+  ) {
+    updateCurriculum((current) => ({
+      ...current,
+      years: current.years.map((year) => ({
+        ...year,
+        terms: year.terms.map((term) => term.id !== termId ? term : ({
+          ...term,
+          elective_groups: term.elective_groups.map((group) =>
+            group.id === groupId ? update(group) : group),
+        })),
+      })),
+    }));
+  }
+
+  function addElectiveGroup(termId: number) {
+    const localId = nextLocalId.current--;
+    updateCurriculum((current) => ({
+      ...current,
+      years: current.years.map((year) => ({
+        ...year,
+        terms: year.terms.map((term) => {
+          if (term.id !== termId) return term;
+          const name = `Group ${term.elective_groups.length + 1}`;
+          const eligible = term.assignments
+            .filter((assignment) => assignment.classification === "ELECTIVE" && !assignment.elective_group)
+            .map((assignment) => assignment.course_id);
+          return {
+            ...term,
+            elective_groups: [...term.elective_groups, {
+              id: localId,
+              name,
+              required_selection_count: 1,
+              required_ects: null,
+              eligible_course_ids: eligible,
+            }],
+            assignments: term.assignments.map((assignment) =>
+              eligible.includes(assignment.course_id) && !assignment.elective_group
+                ? {...assignment, elective_group: name}
+                : assignment),
+          };
+        }),
+      })),
+    }));
   }
 
   function reorderYear(index: number, direction: -1 | 1) {
@@ -209,6 +339,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
       ects: "6.00",
       classification: "CORE",
       elective_group: "",
+      elective_group_id: null,
       local_notes: "",
       position: 1,
     };
@@ -286,8 +417,13 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
         position: current.years.length + 1,
         terms: [],
         total_ects: "0.00",
+        required_total_ects: "0.00",
+        core_ects: "0.00",
+        required_elective_ects: "0.00",
+        available_elective_ects: "0.00",
         classification_ects: {CORE: "0.00", ELECTIVE: "0.00"},
         validation_messages: ["No Courses are assigned."],
+        validation_results: [],
       }],
     }));
   }
@@ -303,9 +439,15 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
           title: `Term ${year.terms.length + 1}`,
           position: year.terms.length + 1,
           assignments: [],
+          elective_groups: [],
           total_ects: "0.00",
+          required_total_ects: "0.00",
+          core_ects: "0.00",
+          required_elective_ects: "0.00",
+          available_elective_ects: "0.00",
           classification_ects: {CORE: "0.00", ELECTIVE: "0.00"},
           validation_messages: ["No Courses are assigned."],
+          validation_results: [],
         }],
       })),
     }));
@@ -326,7 +468,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
   function moveTotals(term: CourseCatalogCurriculumTerm) {
     return (
       <Typography variant="body2" role="status">
-        {term.total_ects} ECTS · Core {term.classification_ects.CORE} · Elective {term.classification_ects.ELECTIVE}
+        Required total {term.required_total_ects} ECTS · Core {term.core_ects} · Required electives {term.required_elective_ects} · Choices available {term.available_elective_ects}
       </Typography>
     );
   }
@@ -343,15 +485,77 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
       {curriculum ? (
         <>
           <Box sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1}}>
-            <Typography fontWeight={700}>Version {curriculum.number} · {curriculum.status}</Typography>
-            <Typography variant="body2" role="status">
-              Annual program total: {curriculum.total_ects} ECTS · Core {curriculum.classification_ects.CORE} · Elective {curriculum.classification_ects.ELECTIVE}
-            </Typography>
-            {!editable ? <Button variant="outlined" onClick={() => void createDraft()} disabled={busy}>New draft version</Button> : null}
+            <TextField select size="small" label="Curriculum version" value={curriculum.id}
+              onChange={(event) => void selectVersion(Number(event.target.value))}
+              disabled={busy || loading} sx={{minWidth: 250}}>
+              {versions.map((version) => (
+                <MenuItem key={version.id} value={version.id}>
+                  {version.label || `Version ${version.number}`} · {version.status}{version.is_current ? " · Current" : ""}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Typography fontWeight={700}>{curriculum.effective_academic_year || "Academic year not set"}</Typography>
+            {!editable ? <Button variant="outlined" onClick={() => void createDraft()} disabled={busy}>Clone as new draft</Button> : null}
+                  {editable ? (
+                    <>
+                      <TextField label="Version label" value={curriculum.label}
+                        onChange={(event) => updateCurriculum((current) => ({...current, label: event.target.value}))} />
+                      <TextField label="Effective academic year" placeholder="e.g. 2026/27"
+                        value={curriculum.effective_academic_year}
+                        onChange={(event) => updateCurriculum((current) => ({
+                          ...current, effective_academic_year: event.target.value,
+                        }))} />
+                      <TextField label="Program target ECTS" type="number" inputProps={{min: 0.01, step: 0.01}}
+                        value={curriculum.target_ects ?? ""}
+                        onChange={(event) => updateCurriculum((current) => ({...current, target_ects: event.target.value || null}))} />
+                      <TextField label="Target tolerance (ECTS)" type="number" inputProps={{min: 0, step: 0.01}}
+                        value={curriculum.ects_tolerance}
+                        onChange={(event) => updateCurriculum((current) => ({...current, ects_tolerance: event.target.value || "0"}))} />
+                      <TextField select label="Target mismatch policy" value={curriculum.ects_mismatch_policy}
+                        onChange={(event) => updateCurriculum((current) => ({
+                          ...current, ects_mismatch_policy: event.target.value as "BLOCK" | "WARN",
+                        }))}>
+                        <MenuItem value="BLOCK">Block publication</MenuItem>
+                        <MenuItem value="WARN">Warn; acknowledge to publish</MenuItem>
+                      </TextField>
+                    </>
+                  ) : null}
           </Box>
-          {curriculum.validation_messages.map((message, index) => (
-            <Alert key={`${index}-${message}`} severity="info">{message}</Alert>
-          ))}
+          {curriculum.based_on ? (
+            <Alert severity="info">
+              Compared with {curriculum.based_on.label || `Version ${curriculum.based_on.number}`}
+              {" · "}Required ECTS change {curriculum.based_on.required_total_ects_delta}
+              {" · "}Course assignment count change {curriculum.based_on.assignment_count_delta}
+            </Alert>
+          ) : null}
+          <Button variant="outlined" onClick={() => setPreviewOpen(true)} disabled={loading}>
+            Preview curriculum
+          </Button>
+                <Typography variant="body2" role="status">
+                  Required graduation total: {curriculum.required_total_ects} ECTS
+                  {" · "}Core: {curriculum.core_ects} ECTS
+                  {" · "}Required electives: {curriculum.required_elective_ects} ECTS
+                  {" · "}Elective choices available: {curriculum.available_elective_ects} ECTS
+                </Typography>
+                {validationResults.map((result, index) => (
+                  <Alert key={`${result.code}-${index}`} severity={result.severity === "ERROR" ? "error" : "warning"}>
+                    <Typography fontWeight={700}>
+                      {result.scope === "program" ? "Program policy · " : ""}
+                      {result.year ? `${result.year} · ` : ""}
+                      {result.term ? `${result.term} · ` : ""}
+                      {result.group ? `${result.group} · ` : ""}
+                      {result.course ? `${result.course}: ` : ""}
+                    </Typography>
+                    <Typography>{result.message}</Typography>
+                    <Typography variant="body2">{result.fix}</Typography>
+                  </Alert>
+                ))}
+                {hasWarnings && editable ? (
+                  <FormControlLabel
+                    control={<Checkbox checked={warningAcknowledged} onChange={(event) => setWarningAcknowledged(event.target.checked)} />}
+                    label="I reviewed these policy warnings and acknowledge the mismatch."
+                  />
+                ) : null}
           {editable ? (
             <Alert severity="info">Totals shown below are the last server-calculated values. Save draft to recalculate after edits.</Alert>
           ) : (
@@ -395,9 +599,8 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
                 </> : null}
               </Box>
               <Typography variant="body2" role="status" sx={{my: 1}}>
-                Annual total: {year.total_ects} ECTS · Core {year.classification_ects.CORE} · Elective {year.classification_ects.ELECTIVE}
+                Required total: {year.required_total_ects} ECTS · Core {year.core_ects} · Required electives {year.required_elective_ects} · Choices available {year.available_elective_ects}
               </Typography>
-              {year.validation_messages.map((message, index) => <Typography key={`${index}-${message}`} color="text.secondary" variant="caption" display="block">{message}</Typography>)}
               {year.terms.map((term, termIndex) => (
                 <Box key={term.id} component="section" aria-label={term.title} sx={{mt: 1, p: 1.5, bgcolor: "action.hover", borderRadius: 1}}>
                   <Box sx={{display: "grid", gap: 1, gridTemplateColumns: {xs: "1fr auto", sm: "minmax(160px, 1fr) auto auto auto"}, alignItems: "center"}}>
@@ -412,7 +615,90 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
                     </> : null}
                   </Box>
                   {moveTotals(term)}
-                  {term.validation_messages.map((message, index) => <Typography key={`${index}-${message}`} color="text.secondary" variant="caption" display="block">{message}</Typography>)}
+                  {editable ? (
+                    <Stack spacing={1} sx={{mt: 1}}>
+                      <Typography variant="subtitle2">Elective groups</Typography>
+                      {term.elective_groups.map((group) => (
+                        <Box key={group.id} sx={{display: "grid", gap: 1, gridTemplateColumns: {xs: "1fr", md: "1fr 1fr 1fr auto"}, alignItems: "center"}}>
+                          <TextField label="Group name" value={group.name}
+                            onChange={(event) => {
+                              const previousName = group.name;
+                              const nextName = event.target.value;
+                              updateCurriculum((current) => ({
+                                ...current,
+                                years: current.years.map((row) => ({
+                                  ...row,
+                                  terms: row.terms.map((item) => item.id !== term.id ? item : ({
+                                    ...item,
+                                    elective_groups: item.elective_groups.map((candidate) =>
+                                      candidate.id === group.id ? {...candidate, name: nextName} : candidate),
+                                    assignments: item.assignments.map((assignment) =>
+                                      assignment.elective_group === previousName
+                                        ? {...assignment, elective_group: nextName}
+                                        : assignment),
+                                  })),
+                                })),
+                              }));
+                            }} />
+                          <TextField label="Required selections" type="number" inputProps={{min: 1, step: 1}}
+                            value={group.required_selection_count ?? ""}
+                            onChange={(event) => updateElectiveGroup(term.id, group.id, (current) => ({
+                              ...current,
+                              required_selection_count: event.target.value ? Number(event.target.value) : null,
+                            }))} />
+                          <TextField label="Required group ECTS (optional)" type="number" inputProps={{min: 0.01, step: 0.01}}
+                            value={group.required_ects ?? ""}
+                            onChange={(event) => updateElectiveGroup(term.id, group.id, (current) => ({
+                              ...current, required_ects: event.target.value || null,
+                            }))} />
+                          <Button color="error" onClick={() => updateCurriculum((current) => ({
+                            ...current,
+                            years: current.years.map((row) => ({
+                              ...row,
+                              terms: row.terms.map((item) => item.id !== term.id ? item : ({
+                                ...item,
+                                elective_groups: item.elective_groups.filter((candidate) => candidate.id !== group.id),
+                                assignments: item.assignments.map((assignment) =>
+                                  assignment.elective_group === group.name
+                                    ? {...assignment, elective_group: ""}
+                                    : assignment),
+                              })),
+                            })),
+                          }))}>Remove group</Button>
+                          <TextField select label="Eligible Courses"
+                            value={group.eligible_course_ids}
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              const ids = (typeof value === "string" ? value.split(",") : value).map(Number);
+                              updateElectiveGroup(term.id, group.id, (current) => ({
+                                ...current, eligible_course_ids: ids,
+                              }));
+                            }}
+                            SelectProps={{multiple: true, renderValue: (selected) => {
+                              const ids = selected as number[];
+                              return term.assignments
+                                .filter((assignment) => ids.includes(assignment.course_id))
+                                .map((assignment) => assignment.code)
+                                .join(", ");
+                            }}}
+                            sx={{gridColumn: {md: "1 / -1"}}}>
+                            {term.assignments.filter((assignment) => assignment.classification === "ELECTIVE").map((assignment) => (
+                              <MenuItem key={assignment.course_id} value={assignment.course_id}>
+                                <Checkbox checked={group.eligible_course_ids.includes(assignment.course_id)} />
+                                {assignment.code} — {assignment.title}
+                              </MenuItem>
+                            ))}
+                          </TextField>
+                        </Box>
+                      ))}
+                      <Button variant="outlined" onClick={() => addElectiveGroup(term.id)}>Add elective group</Button>
+                    </Stack>
+                  ) : term.elective_groups.length ? (
+                    <Typography variant="body2">
+                      {term.elective_groups.map((group) =>
+                        `${group.name}: ${group.required_selection_count ?? "ECTS"} selection(s)${group.required_ects ? ` / ${group.required_ects} ECTS` : ""}`).join(" · ")}
+                    </Typography>
+                  ) : null}
                   {term.assignments.length ? <Divider sx={{my: 1}} /> : <Typography variant="body2" sx={{my: 1}}>No Courses assigned to this term.</Typography>}
                   <Stack spacing={1}>
                     {term.assignments.map((assignment) => (
@@ -424,12 +710,20 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
                         <TextField label="Program ECTS" type="number" inputProps={{min: 0, max: 120, step: 0.25}} value={assignment.ects ?? ""}
                           disabled={!editable} onChange={(event) => editAssignment(assignment.id, (row) => ({...row, ects: event.target.value}))} />
                         <TextField select label="Classification" value={assignment.classification} disabled={!editable}
-                          onChange={(event) => editAssignment(assignment.id, (row) => ({...row, classification: event.target.value as "CORE" | "ELECTIVE"}))}>
+                          onChange={(event) => editAssignment(assignment.id, (row) => ({
+                            ...row,
+                            classification: event.target.value as "CORE" | "ELECTIVE",
+                            elective_group: event.target.value === "CORE" ? "" : row.elective_group,
+                          }))}>
                           <MenuItem value="CORE">Core</MenuItem>
                           <MenuItem value="ELECTIVE">Elective</MenuItem>
                         </TextField>
-                        <TextField label="Elective group" value={assignment.elective_group} disabled={!editable}
-                          onChange={(event) => editAssignment(assignment.id, (row) => ({...row, elective_group: event.target.value}))} />
+                        <TextField select label={`Elective group for ${assignment.code}`}
+                          value={assignment.elective_group} disabled={!editable || assignment.classification !== "ELECTIVE"}
+                          onChange={(event) => editAssignment(assignment.id, (row) => ({...row, elective_group: event.target.value}))}>
+                          <MenuItem value="">No group</MenuItem>
+                          {term.elective_groups.map((group) => <MenuItem key={group.id} value={group.name}>{group.name}</MenuItem>)}
+                        </TextField>
                         {editable ? (
                           <>
                             <TextField select label={`Move ${assignment.code} to term`} value={moveTargets[assignment.id] ?? ""}
@@ -451,7 +745,9 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
           {editable ? (
             <Box sx={{display: "flex", flexWrap: "wrap", gap: 1}}>
               <Button variant="contained" onClick={() => void save()} disabled={busy || loading}>Save draft</Button>
-              <Button variant="outlined" onClick={() => void publish()} disabled={busy || loading || curriculum.revision === 1}>
+              <Button variant="outlined" onClick={() => setPreviewOpen(true)} disabled={loading}>Preview changes</Button>
+              <Button variant="outlined" onClick={() => void publish()}
+                disabled={busy || loading || curriculum.revision === 1 || dirty || !curriculum.effective_academic_year.trim() || hasBlockingErrors || (hasWarnings && !warningAcknowledged)}>
                 Publish curriculum
               </Button>
             </Box>
@@ -463,6 +759,38 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
           <Button sx={{mt: 1}} variant="contained" onClick={() => void createDraft()} disabled={busy}>Create curriculum draft</Button>
         </Box>
       ) : null}
+      <Dialog open={previewOpen} onClose={() => setPreviewOpen(false)} fullWidth maxWidth="md">
+        <DialogTitle>Curriculum preview: {curriculum?.label}</DialogTitle>
+        <DialogContent dividers>
+          {curriculum ? (
+            <Stack spacing={2}>
+              <Typography>{curriculum.effective_academic_year || "Effective academic year not set"} · Version {curriculum.number}</Typography>
+              <Typography>Required graduation total: {curriculum.required_total_ects} ECTS</Typography>
+              {curriculum.years.map((year) => (
+                <Box component="section" key={year.id}>
+                  <Typography component="h3" variant="h6">{year.title}</Typography>
+                  {year.terms.map((term) => (
+                    <Box component="section" key={term.id} sx={{pl: 2, py: 1}}>
+                      <Typography fontWeight={700}>{term.title}</Typography>
+                      {term.assignments.map((assignment) => (
+                        <Typography key={assignment.id} variant="body2">
+                          {assignment.code} — {assignment.title} · {assignment.ects ?? "ECTS not set"} ECTS · {assignment.classification}
+                        </Typography>
+                      ))}
+                    </Box>
+                  ))}
+                </Box>
+              ))}
+              {validationResults.map((result, index) => (
+                <Alert key={`${result.code}-${index}`} severity={result.severity === "ERROR" ? "error" : "warning"}>
+                  {result.message} {result.fix}
+                </Alert>
+              ))}
+              {dirty ? <Alert severity="warning">Changes are not saved; totals and validation reflect the last saved revision.</Alert> : null}
+            </Stack>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </Stack>
   );
 }
