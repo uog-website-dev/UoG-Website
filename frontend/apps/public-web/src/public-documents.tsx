@@ -5,16 +5,22 @@ import type { MouseEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
-import Skeleton from "@mui/material/Skeleton";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { publicFetchInit, usePublicSiteBranding } from "@uog/ui";
+import {
+  publicFetchInit,
+  usePublicSiteBranding,
+  PublicDirectoryPage,
+  PublicDirectorySearch,
+  PublicDirectoryLoading,
+  PublicDirectoryError,
+  PublicDirectoryEmpty,
+  PublicDirectoryList,
+  PublicDirectoryPagination,
+} from "@uog/ui";
 
 interface PublicCategory { id: string; name: string; slug: string }
 interface PublicDocument {
@@ -72,8 +78,7 @@ function responseFilename(disposition: string | null, fallback: string) {
   return disposition?.match(/filename=\"?([^\";]+)\"?/i)?.[1] || fallback;
 }
 
-function DocumentCard({ document }: { document: PublicDocument }) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
+function DocumentRow({ document }: { document: PublicDocument }) {
   const [error, setError] = useState("");
   const [signInHref, setSignInHref] = useState("");
   const isPdf = document.file_type === "application/pdf";
@@ -81,10 +86,20 @@ function DocumentCard({ document }: { document: PublicDocument }) {
   const extension = typeLabel.toLowerCase();
   const attachmentUrl = `/api/documents/${encodeURIComponent(document.id)}/file/`;
   const inlineUrl = `${attachmentUrl}?inline=1`;
+  const meta = [
+    typeLabel,
+    formatFileSize(document.file_size),
+    document.categories.map((item) => item.name).join(", ") || null,
+    document.version ? `v${document.version}` : null,
+    document.effective_date ? `Effective ${document.effective_date}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   async function accessFile(event: MouseEvent<HTMLAnchorElement>, inline: boolean) {
     event.preventDefault();
-    setError(""); setSignInHref("");
+    setError("");
+    setSignInHref("");
     const previewWindow = inline ? window.open("about:blank", "_blank") : null;
     if (previewWindow) previewWindow.opener = null;
     if (inline && !previewWindow) {
@@ -130,52 +145,64 @@ function DocumentCard({ document }: { document: PublicDocument }) {
     }
   }
 
-  return <Card
-    variant="outlined"
-    data-document-card="true"
-    data-details-open={detailsOpen ? "true" : "false"}
-    onMouseEnter={() => setDetailsOpen(true)}
-    onMouseLeave={event => { if (!event.currentTarget.contains(window.document.activeElement)) setDetailsOpen(false); }}
-    onFocusCapture={() => setDetailsOpen(true)}
-    onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDetailsOpen(false); }}
-    sx={{
-      height: "100%", overflow: "hidden", "&:focus-within": { outline: "3px solid", outlineColor: "primary.main", outlineOffset: 2 },
-      "& .document-details": { display: "grid", gridTemplateRows: "0fr", opacity: 0, visibility: "hidden", transition: "grid-template-rows 180ms ease, opacity 180ms ease" },
-      "& .document-details-inner": { overflow: "hidden", minHeight: 0 },
-      "&:focus-within .document-details": { gridTemplateRows: "1fr", opacity: 1, visibility: "visible", pb: 1 },
-      "&[data-details-open='true'] .document-details": { gridTemplateRows: "1fr", opacity: 1, visibility: "visible", pb: 1 },
-      "@media (hover: hover) and (pointer: fine)": { "&:hover .document-details": { gridTemplateRows: "1fr", opacity: 1, visibility: "visible", pb: 1 } },
-      "@media (prefers-reduced-motion: reduce)": { "& .document-details": { transition: "none" } },
-    }}
-  >
-    <CardContent sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 1, height: "100%", boxSizing: "border-box" }}>
-      <Box component="span" role="img" aria-label={`${typeLabel} file`} sx={{ width: 46, height: 56, border: 1, borderColor: "primary.main", borderRadius: 1, color: "primary.main", bgcolor: "action.hover", display: "inline-flex", alignItems: "flex-end", justifyContent: "center", pb: 0.6, boxSizing: "border-box", fontSize: "0.7rem", fontWeight: 800, position: "relative", "&::before": { content: "\"\"", position: "absolute", right: 0, top: 0, width: 11, height: 11, bgcolor: "background.paper", borderLeft: 1, borderBottom: 1, borderColor: "primary.main", borderBottomLeftRadius: 1 } }}>{typeLabel}</Box>
-      <Typography variant="h2" component="h2" sx={{ fontSize: "1.3rem", fontWeight: 650 }}>{document.title}</Typography>
-      <Button type="button" size="small" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(true)} sx={{ minHeight: 40 }}>Details</Button>
-      <Box className="document-details" aria-label={`${document.title} details`}>
-        <Box className="document-details-inner" sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
-          {document.description ? <Typography><strong>Description:</strong> {document.description}</Typography> : null}
-          {document.categories.length ? <Typography><strong>Category:</strong> {document.categories.map(item => item.name).join(", ")}</Typography> : null}
-          {document.version ? <Typography><strong>Version:</strong> {document.version}</Typography> : null}
-          {document.effective_date ? <Typography><strong>Effective date:</strong> {document.effective_date}</Typography> : null}
-          <Typography><strong>File type:</strong> {typeLabel}</Typography>
-          <Typography><strong>File size:</strong> {formatFileSize(document.file_size)}</Typography>
-        </Box>
+  return (
+    <Box
+      component="li"
+      data-document-card="true"
+      sx={{ py: 2, borderBottom: 1, borderColor: "divider", "&:hover": { bgcolor: "action.hover" } }}
+    >
+      <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: "0.08em", lineHeight: 1.4 }}>
+        {meta}
+      </Typography>
+      <Typography component="h2" variant="h6" sx={{ fontWeight: 650, fontSize: "1.1rem", mt: 0.25 }}>
+        {document.title}
+      </Typography>
+      {document.description ? (
+        <Typography color="text.secondary" sx={{ mt: 0.75, lineHeight: 1.6 }}>
+          {document.description}
+        </Typography>
+      ) : null}
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, mt: 1 }}>
+        <Link
+          href={isPdf ? inlineUrl : attachmentUrl}
+          target={isPdf ? "_blank" : undefined}
+          rel={isPdf ? "noopener noreferrer" : undefined}
+          download={!isPdf ? true : undefined}
+          onClick={(event) => void accessFile(event, isPdf)}
+          underline="hover"
+          color="inherit"
+          sx={{ fontWeight: 600 }}
+          aria-label={`${isPdf ? "View PDF" : `Download ${typeLabel}`}${document.require_login_to_download ? " (sign in required)" : ""}: ${document.title}`}
+        >
+          {isPdf ? "View PDF" : `Download ${typeLabel}`}
+          {document.require_login_to_download ? " (sign in required)" : ""}
+        </Link>
+        {isPdf ? (
+          <Link
+            href={attachmentUrl}
+            download
+            onClick={(event) => void accessFile(event, false)}
+            underline="hover"
+            color="inherit"
+            aria-label={`Download PDF: ${document.title}`}
+          >
+            Download PDF
+          </Link>
+        ) : null}
       </Box>
-      <Link
-        href={isPdf ? inlineUrl : attachmentUrl}
-        target={isPdf ? "_blank" : undefined}
-        rel={isPdf ? "noopener noreferrer" : undefined}
-        download={!isPdf ? true : undefined}
-        onClick={event => void accessFile(event, isPdf)}
-        underline="always"
-        sx={{ mt: "auto", minHeight: 44, display: "inline-flex", alignItems: "center", "&:focus-visible": { outline: "3px solid", outlineColor: "primary.main", outlineOffset: 2 } }}
-        aria-label={`${isPdf ? "View PDF" : `Download ${typeLabel}`}${document.require_login_to_download ? " (sign in required)" : ""}: ${document.title}`}
-      >{isPdf ? "View PDF" : `Download ${typeLabel}`}{document.require_login_to_download ? " (sign in required)" : ""}</Link>
-      {isPdf ? <Link href={attachmentUrl} download onClick={event => void accessFile(event, false)} sx={{ minHeight: 44, display: "inline-flex", alignItems: "center" }} aria-label={`Download PDF: ${document.title}`}>Download PDF</Link> : null}
-      {error ? <Alert severity="error" role="alert" sx={{ width: "100%" }}>{error}{signInHref ? <> <Link href={signInHref}>Sign in</Link> to continue.</> : null}</Alert> : null}
-    </CardContent>
-  </Card>;
+      {error ? (
+        <Alert severity="error" role="alert" variant="outlined" sx={{ mt: 1.5 }}>
+          {error}
+          {signInHref ? (
+            <>
+              {" "}
+              <Link href={signInHref}>Sign in</Link> to continue.
+            </>
+          ) : null}
+        </Alert>
+      ) : null}
+    </Box>
+  );
 }
 
 export function PublicDocumentsPage() {
@@ -241,36 +268,108 @@ export function PublicDocumentsPage() {
 
   const current = state.key === identity ? state : null;
   const result = current?.data;
-  return <Box sx={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }} aria-busy={!current || current.loading}>
-    <Typography ref={heading} tabIndex={-1} component="h1" variant="h1" sx={{ fontSize: { xs: "2rem", sm: "2.75rem" }, fontWeight: 700 }}>Documents &amp; Files</Typography>
-    {!site.modules.documents || site.id == null ? <Typography role="status">Documents are not available for this Site.</Typography> : <>
-      <Box component="form" aria-label="Document filters" onSubmit={event => { event.preventDefault(); navigate(1); }} sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, gap: 2, alignItems: { sm: "center" } }}>
-        <TextField label="Search documents" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} size="small" />
-        <TextField select label="Category" value={draftCategory} onChange={event => setDraftCategory(event.target.value)} size="small" sx={{ minWidth: 220 }}>
-          <MenuItem value="">All categories</MenuItem>{categories.map(row => <MenuItem value={row.slug} key={row.id}>{row.name}</MenuItem>)}
-        </TextField>
-        <TextField select label="File type" value={draftFileType} onChange={event => setDraftFileType(event.target.value)} size="small" sx={{ minWidth: 160 }}>
-          <MenuItem value="">All file types</MenuItem>{Object.entries(FILE_TYPES).map(([mime, label]) => <MenuItem value={label.toLowerCase()} key={mime}>{label}</MenuItem>)}
-        </TextField>
-        <Button type="submit" variant="contained">Apply</Button>
-        {category || query || fileType ? <Button onClick={() => navigate(1, true)}>Clear filters</Button> : null}
-      </Box>
-      {categories.length ? <Box component="nav" aria-label="Document categories" sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }}>
-        <Typography variant="subtitle2" sx={{ mr: 0.5 }}>Browse categories</Typography>
-        <Chip component="button" clickable label="All documents" color={!category ? "primary" : "default"} variant={!category ? "filled" : "outlined"} aria-pressed={!category} onClick={() => { setDraftCategory(""); const params = new URLSearchParams(search.toString()); params.delete("category"); params.delete("page"); router.push(params.size ? `/documents?${params}` : "/documents", { scroll: false }); requestAnimationFrame(() => heading.current?.focus()); }} />
-        {categories.map(row => <Chip key={row.id} component="button" clickable label={row.name} color={category === row.slug ? "primary" : "default"} variant={category === row.slug ? "filled" : "outlined"} aria-pressed={category === row.slug} onClick={() => { setDraftCategory(row.slug); setDraftQuery(query); setDraftFileType(fileType); const params = new URLSearchParams(search.toString()); params.set("category", row.slug); params.delete("page"); router.push(`/documents?${params}`, { scroll: false }); requestAnimationFrame(() => heading.current?.focus()); }} />)}
-      </Box> : null}
-      {!current || current.loading ? <><Typography role="status">Loading documents…</Typography>{[0, 1, 2].map(index => <Skeleton key={index} variant="rounded" height={130} />)}</> : null}
-      {current?.error ? <Alert severity="error">{current.error}<Button onClick={() => navigate(page)}>Try again</Button></Alert> : null}
-      {result && result.count === 0 ? <Typography role="status">{category || query || fileType ? "No published documents match these filters." : "No published documents are available for this Site yet."}</Typography> : null}
-      {result?.results.length ? <Box component="ul" aria-label="Published documents" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" }, gap: 2 }}>
-      {result.results.map(document => <Box component="li" key={document.id} sx={{ minWidth: 0 }}><DocumentCard document={document} /></Box>)}
-      </Box> : null}
-      {result && result.count > 0 ? <Box component="nav" aria-label="Document pagination" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
-        <Button disabled={!result.previous} onClick={() => navigate(page - 1)}>Previous page</Button>
-        <Typography role="status">Page {page} · {result.count} documents</Typography>
-        <Button disabled={!result.next} onClick={() => navigate(page + 1)}>Next page</Button>
-      </Box> : null}
-    </>}
-  </Box>;
+  const loading = !current || current.loading;
+  const hasFilters = Boolean(category || query || fileType);
+  return (
+    <PublicDirectoryPage
+      title="Documents & Files"
+      description="Published files and policies for this campus site."
+      headingRef={heading}
+      headingId="documents-heading"
+    >
+      {!site.modules.documents || site.id == null ? (
+        <Typography role="status">Documents are not available for this Site.</Typography>
+      ) : (
+        <>
+          <PublicDirectorySearch
+            label="Search documents"
+            value={draftQuery}
+            onChange={setDraftQuery}
+            placeholder="Title or description"
+            clearEnabled={hasFilters || Boolean(draftQuery.trim())}
+            onClear={() => navigate(1, true)}
+            onSubmit={() => navigate(1)}
+          >
+            <TextField select label="Category" value={draftCategory} onChange={(event) => setDraftCategory(event.target.value)} size="small" fullWidth>
+              <MenuItem value="">All categories</MenuItem>
+              {categories.map((row) => (
+                <MenuItem value={row.slug} key={row.id}>{row.name}</MenuItem>
+              ))}
+            </TextField>
+            <TextField select label="File type" value={draftFileType} onChange={(event) => setDraftFileType(event.target.value)} size="small" fullWidth>
+              <MenuItem value="">All file types</MenuItem>
+              {Object.entries(FILE_TYPES).map(([mime, label]) => (
+                <MenuItem value={label.toLowerCase()} key={mime}>{label}</MenuItem>
+              ))}
+            </TextField>
+          </PublicDirectorySearch>
+          {categories.length ? (
+            <Box component="nav" aria-label="Document categories" sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }}>
+              <Chip
+                component="button"
+                clickable
+                label="All"
+                variant={category ? "outlined" : "filled"}
+                color="default"
+                aria-pressed={!category}
+                onClick={() => {
+                  setDraftCategory("");
+                  const params = new URLSearchParams(search.toString());
+                  params.delete("category");
+                  params.delete("page");
+                  router.push(params.size ? `/documents?${params}` : "/documents", { scroll: false });
+                  requestAnimationFrame(() => heading.current?.focus());
+                }}
+              />
+              {categories.map((row) => (
+                <Chip
+                  key={row.id}
+                  component="button"
+                  clickable
+                  label={row.name}
+                  variant={category === row.slug ? "filled" : "outlined"}
+                  color="default"
+                  aria-pressed={category === row.slug}
+                  onClick={() => {
+                    setDraftCategory(row.slug);
+                    const params = new URLSearchParams(search.toString());
+                    params.set("category", row.slug);
+                    params.delete("page");
+                    router.push(`/documents?${params}`, { scroll: false });
+                    requestAnimationFrame(() => heading.current?.focus());
+                  }}
+                />
+              ))}
+            </Box>
+          ) : null}
+          {loading ? <PublicDirectoryLoading label="Loading documents…" rows={3} /> : null}
+          {current?.error ? <PublicDirectoryError message={current.error} onRetry={() => navigate(page)} /> : null}
+          {result && result.count === 0 ? (
+            <PublicDirectoryEmpty
+              title={hasFilters ? "No matching documents" : "No published documents yet"}
+              description={
+                hasFilters
+                  ? "Try a different search or clear filters."
+                  : "Published documents for this site will appear here."
+              }
+            />
+          ) : null}
+          {result?.results.length ? (
+            <PublicDirectoryList label="Published documents">
+              {result.results.map((document) => (
+                <DocumentRow key={document.id} document={document} />
+              ))}
+            </PublicDirectoryList>
+          ) : null}
+          <PublicDirectoryPagination
+            page={page}
+            count={result?.count ?? 0}
+            pageSize={20}
+            label="Document pagination"
+            onPageChange={(nextPage) => navigate(nextPage)}
+          />
+        </>
+      )}
+    </PublicDirectoryPage>
+  );
 }

@@ -1378,6 +1378,20 @@ class CourseCatalogCurriculumPublish(APIView):
         )
 
 
+class PublicCourseCatalogCourseListSerializer(serializers.ModelSerializer):
+    contact_hours = serializers.SerializerMethodField()
+
+    def get_contact_hours(self, obj):
+        return _canonical_contact_hours(obj)
+
+    class Meta:
+        model = CourseCatalogCourse
+        fields = (
+            "stable_id", "code", "slug", "title", "description",
+            "contact_hours", "locale", "canonical_url",
+        )
+
+
 class PublicCourseCatalog(APIView):
     authentication_classes = ()
     permission_classes = ()
@@ -1387,38 +1401,88 @@ class PublicCourseCatalog(APIView):
         settings_payload = public_catalog_settings_payload(site)
         if settings_payload is None:
             raise serializers.ValidationError({"course_catalog": ["Course Catalog is disabled or private."]})
-        levels = set(settings_payload["permitted_academic_levels"])
-        if not getattr(site, "is_main", False):
-            scope = resolve_catalog_scope(site)
-            site_ids = [site.pk]
-            organization_ids = scope["organization_ids"]
-            programs = CourseCatalogProgram.objects.filter(
-                site_id=site.pk,
-                organization_unit_id__in=organization_ids,
-                status=CatalogRecordStatus.PUBLISHED,
-                academic_level__in=levels,
-            ).order_by("code")
-        else:
-            scope = resolve_catalog_scope(site)
-            site_ids = [site.pk, *scope["aggregation_site_ids"]]
-            levels = set(settings_payload["permitted_academic_levels"])
-            programs = CourseCatalogProgram.objects.filter(
-                site_id__in=site_ids,
-                status=CatalogRecordStatus.PUBLISHED,
-                academic_level__in=levels,
-            ).order_by("code")
+        view = (request.query_params.get("view") or "").strip().lower()
+        if not view:
+            view = "courses" if settings_payload.get("directory_default") == CourseCatalogDirectory.COURSES else "programs"
+        if view not in {"programs", "courses"}:
+            raise serializers.ValidationError({"view": ["Choose programs or courses."]})
         size = settings_payload["page_size"]
+        page_size_raw = request.query_params.get("page_size")
+        if page_size_raw not in (None, ""):
+            try:
+                size = int(page_size_raw)
+            except (TypeError, ValueError):
+                raise serializers.ValidationError({"page_size": ["Page size must be a positive integer."]})
+            if size < 5 or size > 100:
+                raise serializers.ValidationError({"page_size": ["Page size must be between 5 and 100."]})
         try:
             number = int(request.query_params.get("page", "1"))
         except (TypeError, ValueError):
             raise serializers.ValidationError({"page": ["Page must be a positive integer."]})
         if number < 1:
             raise serializers.ValidationError({"page": ["Page must be a positive integer."]})
+        search = (request.query_params.get("search") or request.query_params.get("q") or "").strip()
         start = (number - 1) * size
+        scope = resolve_catalog_scope(site)
+        if view == "courses":
+            if not getattr(site, "is_main", False):
+                courses = CourseCatalogCourse.objects.filter(
+                    site_id=site.pk,
+                    organization_unit_id__in=scope["organization_ids"],
+                    status=CatalogRecordStatus.PUBLISHED,
+                )
+            else:
+                site_ids = [site.pk, *scope["aggregation_site_ids"]]
+                courses = CourseCatalogCourse.objects.filter(
+                    site_id__in=site_ids,
+                    status=CatalogRecordStatus.PUBLISHED,
+                )
+            if search:
+                courses = courses.filter(
+                    Q(code__icontains=search) | Q(title__icontains=search) | Q(slug__icontains=search) | Q(description__icontains=search)
+                )
+            courses = courses.order_by("code")
+            total = courses.count()
+            return Response({
+                "view": "courses",
+                "count": total,
+                "next": number + 1 if total > start + size else None,
+                "previous": number - 1 if number > 1 else None,
+                "page_size": size,
+                "results": PublicCourseCatalogCourseListSerializer(courses[start:start + size], many=True).data,
+            })
+        levels = set(settings_payload["permitted_academic_levels"])
+        if not getattr(site, "is_main", False):
+            programs = CourseCatalogProgram.objects.filter(
+                site_id=site.pk,
+                organization_unit_id__in=scope["organization_ids"],
+                status=CatalogRecordStatus.PUBLISHED,
+                academic_level__in=levels,
+            )
+        else:
+            site_ids = [site.pk, *scope["aggregation_site_ids"]]
+            programs = CourseCatalogProgram.objects.filter(
+                site_id__in=site_ids,
+                status=CatalogRecordStatus.PUBLISHED,
+                academic_level__in=levels,
+            )
+        if search:
+            programs = programs.filter(
+                Q(code__icontains=search) | Q(title__icontains=search) | Q(slug__icontains=search) | Q(summary__icontains=search)
+            )
+        level_filter = (request.query_params.get("level") or request.query_params.get("academic_level") or "").strip().upper()
+        if level_filter:
+            if level_filter not in levels:
+                raise serializers.ValidationError({"level": ["Choose a permitted academic level."]})
+            programs = programs.filter(academic_level=level_filter)
+        programs = programs.order_by("code")
+        total = programs.count()
         return Response({
-            "count": programs.count(),
-            "next": number + 1 if programs.count() > start + size else None,
+            "view": "programs",
+            "count": total,
+            "next": number + 1 if total > start + size else None,
             "previous": number - 1 if number > 1 else None,
+            "page_size": size,
             "results": PublicCourseCatalogProgramSerializer(programs[start:start + size], many=True).data,
         })
 
