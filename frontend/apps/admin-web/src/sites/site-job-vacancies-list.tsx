@@ -143,7 +143,6 @@ export function SiteJobVacanciesList() {
     <Stack spacing={3}>
       <SiteJobNoticesNav
         title="All Vacancies"
-        description={`Create, classify, preview, duplicate, and archive vacancy notices owned by ${site.name}.`}
       />
 
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}

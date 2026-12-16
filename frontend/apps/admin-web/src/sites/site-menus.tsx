@@ -65,10 +65,8 @@ function placeLabel(location: string): string {
 }
 
 function ownershipText(menu: MenuRecord): string {
-  if (menu.is_global) {
-    return "Central. The platform owns this menu. A Site administrator can see it here and cannot change it.";
-  }
-  return "Local. This Site owns this menu. Navigation assignments are optional; unassigned menus can be reused in sidebars.";
+  if (menu.is_global) return "Platform menu — view only.";
+  return "Site menu.";
 }
 
 /**
@@ -86,16 +84,12 @@ function inheritancePolicies(data: { inheritance?: unknown }): MenuInheritanceRe
 }
 
 function inheritanceText(policy: MenuInheritanceRecord): string {
-  const parent = policy.inherit_from == null
-    ? "It does not copy another Site's menu."
-    : `It copies Site ${policy.inherit_from}'s own local menu. That menu is edited on the owning Site, not here.`;
-  const central = policy.include_global
-    ? "Public delivery includes the central fragment."
-    : "Public delivery does not include the central fragment.";
-  const order = policy.local_precedence === "append"
-    ? "This Site's local links are appended."
-    : "This Site's local menu replaces the inherited links.";
-  return `${placeLabel(policy.location)}: ${central} ${parent} ${order}`;
+  const source = policy.inherit_from == null
+    ? "no shared menu"
+    : `from Site ${policy.inherit_from}`;
+  const platform = policy.include_global ? "includes platform links" : "site links only";
+  const order = policy.local_precedence === "append" ? "local links appended" : "local menu replaces shared links";
+  return `${placeLabel(policy.location)} — ${source}; ${platform}; ${order}.`;
 }
 
 function LocalMenuEditor({
@@ -129,7 +123,15 @@ function LocalMenuEditor({
   const [menuBusy, setBusy] = useState(false);
   const [itemBusy, setItemBusy] = useState(false);
   const [awaitingItemVersion, setAwaitingItemVersion] = useState<string | null>(null);
-  const busy = menuBusy || itemBusy || awaitingItemVersion === state.etag;
+  // Wait for the post-save ETag refresh before treating item mutations as settled,
+  // but never keep Publish locked on a stale awaiting marker.
+  useEffect(() => {
+    if (awaitingItemVersion != null && awaitingItemVersion !== state.etag) {
+      setAwaitingItemVersion(null);
+    }
+  }, [state.etag, awaitingItemVersion]);
+  const waitingForItemRefresh = awaitingItemVersion != null && awaitingItemVersion === state.etag;
+  const busy = menuBusy || itemBusy || waitingForItemRefresh;
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -159,9 +161,9 @@ function LocalMenuEditor({
         <Typography variant="caption">Identifier: {menu.code ?? menu.id}</Typography>
       </Box>
       <Typography variant="body2" color="text.secondary">{ownershipText(menu)}</Typography>
-      {canPublish && menu.is_active && menu.has_unpublished_changes ? <Button variant="contained" disabled={!moduleOn || busy} onClick={() => {
+      {canPublish && menu.is_active && menu.has_unpublished_changes ? <Button variant="contained" disabled={!moduleOn || menuBusy} onClick={() => {
         setBusy(true);
-        void setMenuActive(siteId, menu.id, state.etag, true).then(result => { unwrap(result); onChanged(); }).catch(cause => toast.error(menuError(cause))).finally(() => setBusy(false));
+        void setMenuActive(siteId, menu.id, state.etag, true).then(result => { unwrap(result); setAwaitingItemVersion(null); onChanged(); }).catch(cause => toast.error(menuError(cause))).finally(() => setBusy(false));
       }}>Publish changes to {menu.name}</Button> : null}
       {menu.has_unpublished_changes ? <Typography variant="caption">Unpublished item changes. Public navigation keeps the last published order until Publish.</Typography> : null}
       {canPublish ? (
@@ -277,16 +279,10 @@ export function SiteMenusPanel({
   return (
     <Paper data-perf-section="menus" data-perf-pending={navigation.loading || targetState.loading || selectedTree.loading?"true":"false"} variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
       <Box sx={{ px: { xs: 2, sm: 3 }, py: 2, display: "flex", flexDirection: "column", gap: 2 }}>
-        <Box>
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Navigation</Typography>
-          <Typography variant="body2" color="text.secondary">
-            Menus for Site {siteId}. Create multiple named menus, choose one to manage its items, and optionally assign a navigation location.
-            A central menu belongs to the platform. An inherited menu stays on its owning Site; this Site only records whether public delivery should include it.
-          </Typography>
-        </Box>
+        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Navigation</Typography>
         {navigation.refreshing || targetState.refreshing || selectedTree.refreshing ? <Typography role="status" variant="caption">Refreshing menus?</Typography> : null}
         {menusEnabled === null ? (
-          <Typography variant="body2" color="text.secondary">Checking the MENUS module…</Typography>
+          <Typography variant="body2" color="text.secondary">Checking menus…</Typography>
         ) : null}
         {menusEnabled === false ? (
           <Alert severity="warning">
@@ -313,13 +309,9 @@ export function SiteMenusPanel({
         {navigation.data ? <MenuLocationPanel key={siteId} site={siteId} menus={menus.map(row=>row.menu)} enabled={moduleOn} canWrite={canWrite} canPublish={canPublish}/> : null}
         {navigation.data ? (
           <>
-            <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Ownership</Typography>
-              {policies.length === 0 ? (
-                <Typography variant="body2" color="text.secondary">
-                  This Site has no inheritance policy. Public navigation uses its own active local menus and does not add a central fragment unless a delivery policy says so.
-                </Typography>
-              ) : (
+            {policies.length > 0 ? (
+              <Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Shared navigation</Typography>
                 <Box component="ul" aria-label="Inherited menu policy" sx={{ m: 0, pl: 2 }}>
                   {policies.map((policy) => (
                     <Typography component="li" variant="body2" color="text.secondary" key={policy.id}>
@@ -327,8 +319,8 @@ export function SiteMenusPanel({
                     </Typography>
                   ))}
                 </Box>
-              )}
-            </Box>
+              </Box>
+            ) : null}
             <TextField size="small" label="Search menu directory" value={search} onChange={event => setSearch(event.target.value)} />
             <Box role="group" aria-label="Select a menu" sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
               {matches.map(row => <Button key={row.menu.id} aria-pressed={selected === row.menu.id} onClick={() => setSelectedId(row.menu.id)} sx={{ maxWidth: "100%", overflowWrap: "anywhere", textAlign: "left" }}>{row.menu.name} / {row.menu.code ?? row.menu.id} / {row.menu.is_active ? "Published" : "Draft / retired"}</Button>)}
@@ -354,11 +346,28 @@ export function SiteMenusPanel({
                   <LocalMenuEditor
                     key={state.menu.id}
                     siteId={siteId}
-                    state={selectedTree.data?.menu.id === state.menu.id && selectedTree.data.menu.site === siteId ? selectedTree.data : state}
+                    state={(() => {
+                      const tree = selectedTree.data?.menu.id === state.menu.id && selectedTree.data.menu.site === siteId
+                        ? selectedTree.data
+                        : state;
+                      // Prefer the freshest publish flag/version from list or detail after item saves.
+                      const version = Math.max(tree.menu.version ?? 0, state.menu.version ?? 0);
+                      return {
+                        ...tree,
+                        menu: {
+                          ...tree.menu,
+                          version,
+                          has_unpublished_changes: Boolean(
+                            tree.menu.has_unpublished_changes || state.menu.has_unpublished_changes,
+                          ),
+                        },
+                        etag: `"menu-${tree.menu.id}-v${version}"`,
+                      };
+                    })()}
                     taken={taken}
                     canWrite={canWrite}
                     canPublish={canPublish}
-                    moduleOn={moduleOn && !navigation.loading && !navigation.refreshing && !selectedTree.refreshing && (state.itemsLoaded !== false || selectedTree.data?.menu.id === state.menu.id)}
+                    moduleOn={moduleOn && !navigation.loading && (state.itemsLoaded !== false || selectedTree.data?.menu.id === state.menu.id)}
                     targets={targets}
                     language={language}
                     onChanged={reloadMenus}

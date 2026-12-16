@@ -34,7 +34,7 @@ import { LazyMediaPickerDialog as MediaPickerDialog } from "./lazy-media-picker"
 import type { MediaPickerResult } from "./media-picker-model";
 import { articleHref, imageLayoutStyle, normalizeArticleDocument, type ImageAlign } from "@uog/ui";
 
-const TEXT_COLORS = ["#001a33", "#003366", "#b42318", "#b54708", "#067647", "#175cd3", "#6941c6", "#ffffff", "#111827"];
+const TEXT_COLORS = ["#173B1B", "#173B1B", "#b42318", "#b54708", "#067647", "#175cd3", "#6941c6", "#ffffff", "#111827"];
 const HIGHLIGHT_COLORS = ["#fef3c7", "#dcfce7", "#dbeafe", "#fce7f3", "#ffedd5", "#e0e7ff", "#f3f4f6", "transparent"];
 const SHADOW_PRESETS = [
   { label: "None", value: "none" },

@@ -98,8 +98,8 @@ export function SiteSidebars({ siteId, permissions, menusEnabled, postsEnabled =
     setComponents(previous => { const result = [...previous]; [result[index], result[index + step]] = [result[index + step], result[index]]; return result; });
   }
   return <Box sx={{ display: "grid", gap: 3 }}>
-    <Box><Typography component="h1" variant="h4">Reusable sidebars</Typography><Typography color="text.secondary">Arrange approved Menu, related Page and recent Post components, then reuse this sidebar on Pages.</Typography></Box>
-    {!menusEnabled ? <Alert severity="info">Enable MENUS to add eligible navigation components. Existing published Pages retain their content; navigation delivery follows the MENUS gate.</Alert> : null}
+    <Box><Typography component="h1" variant="h4">Reusable sidebars</Typography><Typography color="text.secondary">Build sidebars and reuse them on pages.</Typography></Box>
+    {!menusEnabled ? <Alert severity="info">Enable Menus to add navigation components to sidebars.</Alert> : null}
     {loading ? <Typography role="status">Loading sidebars…</Typography> : null}
     {error ? <Alert severity="error" role="alert" action={<Button onClick={() => setReload(value => value + 1)} disabled={busy}>Reload</Button>}>{error}</Alert> : null}
     {message ? <Alert severity="success" role="status">{message}</Alert> : null}

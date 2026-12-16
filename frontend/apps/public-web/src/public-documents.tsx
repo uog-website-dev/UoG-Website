@@ -15,12 +15,16 @@ import {
   usePublicSiteBranding,
   PublicDirectoryPage,
   PublicDirectorySearch,
+  PublicDirectoryViewToggle,
   PublicDirectoryLoading,
   PublicDirectoryError,
   PublicDirectoryEmpty,
-  PublicDirectoryList,
+  PublicDirectoryResults,
+  PublicDirectoryItem,
   PublicDirectoryPagination,
+  parsePublicDirectoryPresentation,
 } from "@uog/ui";
+import type { PublicDirectoryPresentation } from "@uog/ui";
 
 interface PublicCategory { id: string; name: string; slug: string }
 interface PublicDocument {
@@ -78,7 +82,55 @@ function responseFilename(disposition: string | null, fallback: string) {
   return disposition?.match(/filename=\"?([^\";]+)\"?/i)?.[1] || fallback;
 }
 
-function DocumentRow({ document }: { document: PublicDocument }) {
+function DocumentTypeBadge({ label }: { label: string }) {
+  return (
+    <Box
+      component="span"
+      role="img"
+      aria-label={`${label} file`}
+      sx={{
+        width: 48,
+        height: 56,
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+        color: "text.secondary",
+        bgcolor: "grey.50",
+        display: "inline-flex",
+        alignItems: "flex-end",
+        justifyContent: "center",
+        pb: 0.75,
+        fontSize: "0.7rem",
+        fontWeight: 800,
+        letterSpacing: "0.04em",
+        position: "relative",
+        "&::before": {
+          content: '""',
+          position: "absolute",
+          right: 0,
+          top: 0,
+          width: 12,
+          height: 12,
+          bgcolor: "background.paper",
+          borderLeft: 1,
+          borderBottom: 1,
+          borderColor: "divider",
+          borderBottomLeftRadius: 1,
+        },
+      }}
+    >
+      {label}
+    </Box>
+  );
+}
+
+function DocumentRow({
+  document,
+  presentation,
+}: {
+  document: PublicDocument;
+  presentation: PublicDirectoryPresentation;
+}) {
   const [error, setError] = useState("");
   const [signInHref, setSignInHref] = useState("");
   const isPdf = document.file_type === "application/pdf";
@@ -146,62 +198,54 @@ function DocumentRow({ document }: { document: PublicDocument }) {
   }
 
   return (
-    <Box
-      component="li"
-      data-document-card="true"
-      sx={{ py: 2, borderBottom: 1, borderColor: "divider", "&:hover": { bgcolor: "action.hover" } }}
-    >
-      <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: "0.08em", lineHeight: 1.4 }}>
-        {meta}
-      </Typography>
-      <Typography component="h2" variant="h6" sx={{ fontWeight: 650, fontSize: "1.1rem", mt: 0.25 }}>
-        {document.title}
-      </Typography>
-      {document.description ? (
-        <Typography color="text.secondary" sx={{ mt: 0.75, lineHeight: 1.6 }}>
-          {document.description}
-        </Typography>
-      ) : null}
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, mt: 1 }}>
-        <Link
-          href={isPdf ? inlineUrl : attachmentUrl}
-          target={isPdf ? "_blank" : undefined}
-          rel={isPdf ? "noopener noreferrer" : undefined}
-          download={!isPdf ? true : undefined}
-          onClick={(event) => void accessFile(event, isPdf)}
-          underline="hover"
-          color="inherit"
-          sx={{ fontWeight: 600 }}
-          aria-label={`${isPdf ? "View PDF" : `Download ${typeLabel}`}${document.require_login_to_download ? " (sign in required)" : ""}: ${document.title}`}
-        >
-          {isPdf ? "View PDF" : `Download ${typeLabel}`}
-          {document.require_login_to_download ? " (sign in required)" : ""}
-        </Link>
-        {isPdf ? (
+    <PublicDirectoryItem
+      presentation={presentation}
+      title={document.title}
+      description={document.description || undefined}
+      meta={meta}
+      media={<DocumentTypeBadge label={typeLabel} />}
+      actions={
+        <>
           <Link
-            href={attachmentUrl}
-            download
-            onClick={(event) => void accessFile(event, false)}
+            href={isPdf ? inlineUrl : attachmentUrl}
+            target={isPdf ? "_blank" : undefined}
+            rel={isPdf ? "noopener noreferrer" : undefined}
+            download={!isPdf ? true : undefined}
+            onClick={(event) => void accessFile(event, isPdf)}
             underline="hover"
             color="inherit"
-            aria-label={`Download PDF: ${document.title}`}
+            sx={{ fontWeight: 600 }}
+            aria-label={`${isPdf ? "View PDF" : `Download ${typeLabel}`}${document.require_login_to_download ? " (sign in required)" : ""}: ${document.title}`}
           >
-            Download PDF
+            {isPdf ? "View PDF" : `Download ${typeLabel}`}
+            {document.require_login_to_download ? " (sign in required)" : ""}
           </Link>
-        ) : null}
-      </Box>
-      {error ? (
-        <Alert severity="error" role="alert" variant="outlined" sx={{ mt: 1.5 }}>
-          {error}
-          {signInHref ? (
-            <>
-              {" "}
-              <Link href={signInHref}>Sign in</Link> to continue.
-            </>
+          {isPdf ? (
+            <Link
+              href={attachmentUrl}
+              download
+              onClick={(event) => void accessFile(event, false)}
+              underline="hover"
+              color="inherit"
+              aria-label={`Download PDF: ${document.title}`}
+            >
+              Download PDF
+            </Link>
           ) : null}
-        </Alert>
-      ) : null}
-    </Box>
+          {error ? (
+            <Alert severity="error" role="alert" variant="outlined" sx={{ width: "100%" }}>
+              {error}
+              {signInHref ? (
+                <>
+                  {" "}
+                  <Link href={signInHref}>Sign in</Link> to continue.
+                </>
+              ) : null}
+            </Alert>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
@@ -213,6 +257,7 @@ export function PublicDocumentsPage() {
   const query = search.get("search") ?? "";
   const fileType = search.get("file_type") ?? "";
   const page = Math.max(1, Number(search.get("page") ?? "1") || 1);
+  const presentation = parsePublicDirectoryPresentation(search.get("layout"), "cards");
   const [categories, setCategories] = useState<PublicCategory[]>([]);
   const [draftCategory, setDraftCategory] = useState(category);
   const [draftQuery, setDraftQuery] = useState(query);
@@ -253,7 +298,7 @@ export function PublicDocumentsPage() {
     return () => { cancelled = true; controller.abort(); };
   }, [identity, site, category, query, fileType, page, search]);
 
-  function navigate(nextPage = 1, clear = false) {
+  function navigate(nextPage = 1, clear = false, layout = presentation) {
     const params = new URLSearchParams();
     const selectedCategory = clear ? "" : draftCategory.trim();
     const selectedQuery = clear ? "" : draftQuery.trim();
@@ -261,6 +306,7 @@ export function PublicDocumentsPage() {
     if (selectedCategory) params.set("category", selectedCategory);
     if (selectedQuery) params.set("search", selectedQuery);
     if (selectedFileType) params.set("file_type", selectedFileType);
+    if (layout === "list") params.set("layout", "list");
     if (nextPage > 1) params.set("page", String(nextPage));
     router.push(params.size ? `/documents?${params}` : "/documents", { scroll: false });
     requestAnimationFrame(() => heading.current?.focus());
@@ -276,6 +322,7 @@ export function PublicDocumentsPage() {
       description="Published files and policies for this campus site."
       headingRef={heading}
       headingId="documents-heading"
+      wide
     >
       {!site.modules.documents || site.id == null ? (
         <Typography role="status">Documents are not available for this Site.</Typography>
@@ -342,7 +389,15 @@ export function PublicDocumentsPage() {
               ))}
             </Box>
           ) : null}
-          {loading ? <PublicDirectoryLoading label="Loading documents…" rows={3} /> : null}
+          {result?.results.length ? (
+            <PublicDirectoryViewToggle
+              value={presentation}
+              onChange={(next) => navigate(page, false, next)}
+            />
+          ) : null}
+          {loading ? (
+            <PublicDirectoryLoading label="Loading documents…" rows={3} presentation={presentation} />
+          ) : null}
           {current?.error ? <PublicDirectoryError message={current.error} onRetry={() => navigate(page)} /> : null}
           {result && result.count === 0 ? (
             <PublicDirectoryEmpty
@@ -355,11 +410,11 @@ export function PublicDocumentsPage() {
             />
           ) : null}
           {result?.results.length ? (
-            <PublicDirectoryList label="Published documents">
+            <PublicDirectoryResults label="Published documents" presentation={presentation}>
               {result.results.map((document) => (
-                <DocumentRow key={document.id} document={document} />
+                <DocumentRow key={document.id} document={document} presentation={presentation} />
               ))}
-            </PublicDirectoryList>
+            </PublicDirectoryResults>
           ) : null}
           <PublicDirectoryPagination
             page={page}

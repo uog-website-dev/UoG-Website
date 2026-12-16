@@ -31,9 +31,14 @@ export interface MenuRecord {
 
 export type MenuItemKind = "page" | "post" | "external" | "custom" | "news" | "category" | "docs" | "events" | "staff" | "jobs" | "jobcat";
 
+export type MenuItemPresentation = "" | "links" | "featured" | "cta";
+
 export interface MenuItemRecord {
   id: string;
   label: string;
+  description?: string;
+  presentation?: MenuItemPresentation | string;
+  image?: string | null;
   parent: string | null;
   sort_order: number;
   target: string;
@@ -47,6 +52,9 @@ export interface MenuItemRecord {
 
 export interface MenuItemInput {
   label: string;
+  description?: string;
+  presentation?: MenuItemPresentation;
+  image?: string | null;
   item_type?: MenuItemKind;
   target?: string;
   page?: string | null;
@@ -194,6 +202,9 @@ function itemBody(input: MenuItemInput): Record<string, unknown> {
   const kind = input.item_type ?? "custom";
   const body: Record<string, unknown> = {
     label: input.label,
+    description: (input.description ?? "").trim(),
+    presentation: input.presentation ?? "",
+    image: input.image ?? null,
     item_type: kind,
     page: kind === "page" ? input.page ?? null : null,
     post: kind === "post" ? input.post ?? null : null,

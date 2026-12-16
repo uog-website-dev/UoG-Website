@@ -106,7 +106,7 @@ describe("Configured widget runtime",()=>{
     render(<VisualLayoutView siteId={11} pageTitle="Home" layout={layout([{id:"news",type:"loop_grid",props:{source:"posts",limit:3}}])}/>);
     expect(await screen.findByText("No published posts match these filters.")).toBeTruthy();
   });
-  it("fails closed on foreign Site news and uses an editor placeholder for unavailable logo media",async()=>{
+  it("fails closed on foreign Site news and uses approved fallback artwork for unavailable logo media",async()=>{
     fetchMock.mockImplementation(async(url:string)=>url.includes("source=identity")
       ? response(11,[{name:"Informatics",logo_asset_id:asset,logo_url:"/api/v1/site-context/identity/logo/"}])
       : response(22,[{...post,site:22,title:"Foreign secret"}]));
@@ -117,7 +117,7 @@ describe("Configured widget runtime",()=>{
     expect(await screen.findByText("Content does not belong to the active Site.")).toBeTruthy();
     const logo=screen.getByRole("img",{name:"Informatics"});
     await act(async()=>{fireEvent.error(logo);});
-    expect(screen.getByRole("img",{name:"Logo unavailable for Informatics"})).toBeTruthy();
+    expect(screen.getByRole("img",{name:"Informatics logo fallback"})).toBeTruthy();
     expect(screen.queryByText("Foreign secret")).toBeNull();
   });
   it("switches Post fields and hides a foreign Post",()=>{
@@ -178,7 +178,7 @@ it("revalidates dynamic identity on the same Site after a branding update and re
   const {rerender}=render(view(first));
   await screen.findByText("Old title");
   fireEvent.error(screen.getByRole("img",{name:"Old title"}));
-  expect(screen.getByRole("img",{name:/Logo unavailable/})).toBeTruthy();
+  expect(screen.getByRole("img",{name:/logo fallback/})).toBeTruthy();
   const next={...first,displayName:"New title",brandingRevision:"b".repeat(64)};
   fetchMock.mockResolvedValue(response(11,[{name:"New title",logo_url:first.logoUrl,logo_asset_id:page}]));
   rerender(view(next));

@@ -19,7 +19,7 @@ import { sectionDecision, sectionByKey, visibleSiteSections } from "./site-admin
 describe("Events navigation", () => {
   it("exposes All Events, Add New Event and Event Settings links", () => {
     render(
-      <SiteEventsNav title="Event Settings" description="Configure Events for Informatics." />,
+      <SiteEventsNav title="Event Settings" />,
     );
     expect(screen.getByRole("navigation", { name: "Events" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "All Events" }).getAttribute("href")).toBe("/sites/11/admin/events");

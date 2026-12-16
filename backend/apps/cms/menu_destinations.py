@@ -10,8 +10,8 @@ from .menu_models import CUSTOM_PATH, validate_external_url
 from .models import ContentStatus, Page, PublishedContentSnapshot, Visibility
 
 SNAPSHOT_FIELDS = (
-    "id", "site_id", "label", "item_type", "page_id", "post_id", "category_id",
-    "target", "parent_id", "sort_order", "is_active",
+    "id", "site_id", "label", "description", "presentation", "image_id", "item_type",
+    "page_id", "post_id", "category_id", "target", "parent_id", "sort_order", "is_active",
 )
 
 

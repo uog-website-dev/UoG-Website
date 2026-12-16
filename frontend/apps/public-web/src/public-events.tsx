@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -14,10 +13,14 @@ import {
   PublicDirectoryPage,
   PublicDirectoryTabs,
   PublicDirectorySearch,
+  PublicDirectoryViewToggle,
   PublicDirectoryLoading,
   PublicDirectoryError,
   PublicDirectoryEmpty,
+  PublicDirectoryResults,
+  PublicDirectoryItem,
   PublicDirectoryPagination,
+  parsePublicDirectoryPresentation,
 } from "@uog/ui";
 import type { SiteEventRecord } from "@uog/types";
 
@@ -107,41 +110,31 @@ function monthMatrix(year: number, month: number) {
   return cells;
 }
 
-function EventCard({ event }: { event: SiteEventRecord }) {
+function EventCard({
+  event,
+  presentation,
+}: {
+  event: SiteEventRecord;
+  presentation: "cards" | "list";
+}) {
   const meta = [
+    event.venue || null,
     registrationLabel(event),
     event.lifecycle ? String(event.lifecycle).replaceAll("_", " ") : null,
     event.category_name,
     event.site_code,
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <Box
-      component="article"
-      sx={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 0.75,
-        py: 2,
-        borderBottom: "1px solid",
-        borderColor: "divider",
-      }}
-    >
-      <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: "0.06em" }}>
-        {formatWhen(event)}
-      </Typography>
-      <Typography variant="h3" component="h2" sx={{ fontSize: "1.15rem", fontWeight: 650 }}>
-        <Link href={`/events/${encodeURIComponent(event.slug)}`} underline="hover" color="inherit">
-          {event.title}
-        </Link>
-      </Typography>
-      {event.venue ? <Typography variant="body2" color="text.secondary">{event.venue}</Typography> : null}
-      {event.summary ? <Typography color="text.secondary" sx={{ lineHeight: 1.6 }}>{event.summary}</Typography> : null}
-      {meta.length ? (
-        <Typography variant="body2" color="text.secondary">
-          {meta.join(" · ")}
-        </Typography>
-      ) : null}
-    </Box>
+    <PublicDirectoryItem
+      presentation={presentation}
+      href={`/events/${encodeURIComponent(event.slug)}`}
+      eyebrow={formatWhen(event)}
+      title={event.title}
+      description={event.summary || undefined}
+      meta={meta || undefined}
+    />
   );
 }
 
@@ -154,6 +147,7 @@ export function PublicEventsPage() {
   const category = search.get("category")?.trim() ?? "";
   const onDate = search.get("on_date")?.trim() ?? "";
   const page = search.get("page") ?? "1";
+  const presentation = parsePublicDirectoryPresentation(search.get("layout"), "cards");
   const now = new Date();
   const year = Number(search.get("year") || now.getFullYear());
   const month = Number(search.get("month") || now.getMonth() + 1);
@@ -291,6 +285,7 @@ export function PublicEventsPage() {
       page: next.page ?? page,
       year: next.year ?? String(year),
       month: next.month ?? String(month),
+      layout: next.layout ?? presentation,
     };
     if (values.tab === "past") params.set("tab", "past");
     if (values.q) params.set("q", values.q);
@@ -299,6 +294,7 @@ export function PublicEventsPage() {
     if (values.page && values.page !== "1") params.set("page", values.page);
     if (Number(values.year) !== now.getFullYear()) params.set("year", values.year);
     if (Number(values.month) !== now.getMonth() + 1) params.set("month", values.month);
+    if (values.layout === "list") params.set("layout", "list");
     focusAfterLoad.current = true;
     router.push(params.size ? `/events?${params}` : "/events", { scroll: false });
   }
@@ -322,6 +318,7 @@ export function PublicEventsPage() {
       description="Discover upcoming and past activities by date, category, and campus site."
       headingRef={heading}
       headingId="events-heading"
+      wide
     >
       <PublicDirectoryTabs
         ariaLabel="Event directory tabs"
@@ -432,7 +429,15 @@ export function PublicEventsPage() {
             </TextField>
           </PublicDirectorySearch>
 
-          {loading ? <PublicDirectoryLoading label="Loading events…" rows={3} /> : null}
+          {current?.phase === "ready" && data && data.count > 0 ? (
+            <PublicDirectoryViewToggle
+              value={presentation}
+              onChange={(next) => navigate({ layout: next })}
+            />
+          ) : null}
+          {loading ? (
+            <PublicDirectoryLoading label="Loading events…" rows={3} presentation={presentation} />
+          ) : null}
           {current?.phase === "disabled" ? (
             <Typography role="status">Events are not available for this Site.</Typography>
           ) : null}
@@ -450,9 +455,15 @@ export function PublicEventsPage() {
                   description="Try another date, category, or clear filters."
                 />
               ) : (
-                <Box component="section" aria-label={`${tab} events`}>
-                  {data.results.map((event) => <EventCard key={event.id} event={event} />)}
-                </Box>
+                <PublicDirectoryResults
+                  label={`${tab} events`}
+                  presentation={presentation}
+                  columns={2}
+                >
+                  {data.results.map((event) => (
+                    <EventCard key={event.id} event={event} presentation={presentation} />
+                  ))}
+                </PublicDirectoryResults>
               )}
               <PublicDirectoryPagination
                 page={Math.max(1, Number(page) || 1)}

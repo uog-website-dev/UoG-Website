@@ -72,8 +72,8 @@ const PATTERN_LAYERS: Record<string, { image: string; size: string; layers: numb
 };
 
 const GRADIENT_PATTERNS: Record<string, string> = {
-  "gradient-navy": "linear-gradient(135deg, #003366 0%, #005599 48%, #001a33 100%)",
-  "gradient-gold": "linear-gradient(135deg, #003366 0%, #0a4a7a 40%, #c9a227 100%)",
+  "gradient-navy": "linear-gradient(135deg, #173B1B 0%, #0A74FB 48%, #173B1B 100%)",
+  "gradient-gold": "linear-gradient(135deg, #173B1B 0%, #3A96EA 40%, #FAC632 100%)",
 };
 
 /** Large corner chevrons matching institutional title banners. */

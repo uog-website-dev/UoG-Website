@@ -1,3 +1,4 @@
+import localFont from "next/font/local";
 import type { Metadata } from "next";
 import { Suspense, type CSSProperties } from "react";
 import Box from "@mui/material/Box";
@@ -22,13 +23,23 @@ import { SignInNotice } from "@/sign-in-notice";
 
 import "./globals.css";
 
+const brandFont = localFont({
+  src: [
+    { path: "../../../../packages/ui/src/fonts/RobotoCondensed-Variable.woff2", weight: "100 900", style: "normal" },
+    { path: "../../../../packages/ui/src/fonts/RobotoCondensed-Italic-Variable.woff2", weight: "100 900", style: "italic" },
+  ],
+  variable: "--font-uog-latin",
+  display: "swap",
+  fallback: ["Arial"],
+});
+
 export const metadata: Metadata = {
+  icons: { icon: `${APP_BASE_PATH}/brand/uog-primary.png` },
   title: {
     default: "UoG Admin Console",
     template: "%s · UoG Admin Console",
   },
-  description:
-    "Administration console of the University of Gondar Digital Platform (development).",
+  description: "University of Gondar Digital Platform administration console.",
 };
 
 /** Renders the header control exactly like the plain link it replaced. */
@@ -53,9 +64,9 @@ export default async function AdminLayout({
 
   if (!session) {
     return (
-      <html lang="en" suppressHydrationWarning>
+      <html className={brandFont.variable} lang="en" suppressHydrationWarning>
         <body>
-          <UogThemeProvider>
+          <UogThemeProvider theme="admin">
             <Box
               component="main"
               sx={{
@@ -66,7 +77,7 @@ export default async function AdminLayout({
                 overflow: "hidden",
                 px: 2,
                 py: { xs: 4, sm: 8 },
-                background: "radial-gradient(circle at 12% 18%, rgba(23, 74, 120, .12), transparent 28rem), radial-gradient(circle at 88% 84%, rgba(213, 163, 58, .16), transparent 24rem), #f3f6fa",
+                background: "radial-gradient(circle at 12% 18%, rgba(23, 59, 27, .10), transparent 28rem), radial-gradient(circle at 88% 84%, rgba(251, 214, 50, .14), transparent 24rem), #f4f7fb",
               }}
             >
               <Box sx={{ width: "min(100%, 29rem)" }}>
@@ -86,11 +97,11 @@ export default async function AdminLayout({
                 >
                   <Box
                     component="img"
-                    src={`${APP_BASE_PATH}/uog-main-logo.webp`}
+                    src={`${APP_BASE_PATH}/brand/uog-primary.png`}
                     alt="University of Gondar logo"
-                    sx={{ display: "block", width: 144, height: 96, objectFit: "contain", mx: "auto", mb: 2 }}
+                    sx={{ display: "block", width: 144, height: 96, objectFit: "contain", mx: "auto", my: 6 }}
                   />
-                  <Typography variant="overline" color="primary.main" sx={{ fontWeight: 800, letterSpacing: ".12em" }}>
+                  <Typography variant="overline" color="primary.dark" sx={{ fontWeight: 800, letterSpacing: ".12em" }}>
                     UoG Digital Platform
                   </Typography>
                   <Typography variant="h4" component="h1" sx={{ fontWeight: 800, letterSpacing: "-.03em", mt: 0.5 }}>
@@ -138,9 +149,9 @@ export default async function AdminLayout({
   );
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html className={brandFont.variable} lang="en" suppressHydrationWarning>
       <body>
-        <UogThemeProvider>
+        <UogThemeProvider theme="admin">
           {/* ToastProvider backs useToast() for success/failure notices on
               mutation screens (create/edit/lifecycle). */}
           <ToastProvider>

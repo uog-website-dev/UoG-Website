@@ -347,6 +347,10 @@ services:
     container_name: uog-frontend-public
     command: ["pnpm", "dev", "--filter", "@uog/public-web"]
     environment:
+      # Docker Desktop bind mounts skip inotify — poll so Fast Refresh works.
+      WATCHPACK_POLLING: "1"
+      CHOKIDAR_USEPOLLING: "1"
+      WATCHPACK_POLL_INTERVAL: "1000"
       NEXT_PUBLIC_API_BASE_URL: /api
       AUTH_SECRET: ${NEXTAUTH_SECRET:-dev-nextauth-secret-change-me}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-dev-nextauth-secret-change-me}
@@ -393,6 +397,10 @@ services:
     container_name: uog-frontend-admin
     command: ["pnpm", "dev", "--filter", "@uog/admin-web"]
     environment:
+      # Docker Desktop bind mounts skip inotify — poll so Fast Refresh works.
+      WATCHPACK_POLLING: "1"
+      CHOKIDAR_USEPOLLING: "1"
+      WATCHPACK_POLL_INTERVAL: "1000"
       # The admin console must use Django for organization reads and writes in
       # the compose stack; the mock adapter is only for isolated UI work.
       API_MODE: ${API_MODE:-live}

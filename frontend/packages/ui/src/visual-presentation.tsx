@@ -44,7 +44,7 @@ export function decorativeStyle(style:LayoutStyle={}) {
   return {
     ...(style.content_width?{width:"100%",maxWidth:{full:"100%",wide:1120,reading:880}[style.content_width],mx:"auto"}:{}),
     p:{none:0,sm:1.5,md:3,lg:5,xl:8}[style.padding??"none"],
-    color:(theme:Theme)=>customColour(style.text_color) ?? ({default:"inherit",brand:theme.palette.primary.main,inverse:theme.palette.primary.contrastText,muted:theme.palette.text.secondary})[style.text_color??"default"],
+    color:(theme:Theme)=>customColour(style.text_color) ?? ({default:"inherit",brand:theme.palette.primary.dark,inverse:"#ffffff",muted:theme.palette.text.secondary})[style.text_color??"default"],
     ...(style.background ? {background} : {}),
     borderRadius:{none:0,sm:1,md:2,lg:4,pill:12}[style.radius??"none"],
     border:style.border && style.border!=="none"?"1px solid":undefined,
@@ -62,7 +62,7 @@ export function PresentationLink({href,label,variant="text",inverse=false,showAr
   const safe=safeMenuHref(href);
   if(!safe)return <Typography component="span">{label}</Typography>;
   return <Button component="a" href={safe} variant={variant==="solid"?"contained":variant==="outline"?"outlined":"text"} endIcon={showArrow?<ArrowOutwardRounded sx={{fontSize:18}}/>:undefined}
-    sx={{...(inverse?{bgcolor:variant==="solid"?"white":"transparent",color:variant==="solid"?"primary.main":"white",borderColor:"white","&:hover":{bgcolor:variant==="solid"?"grey.100":"rgba(255,255,255,.12)",borderColor:"white"}}:{}),minHeight:44,maxWidth:"100%",overflowWrap:"anywhere",textAlign:"inherit","&:focus-visible":{outline:"3px solid currentColor",outlineOffset:3}}}>{label}</Button>;
+    sx={{...(inverse?{bgcolor:variant==="solid"?"white":"transparent",color:variant==="solid"?"primary.dark":"white",borderColor:"white","&:hover":{bgcolor:variant==="solid"?"grey.100":"rgba(255,255,255,.12)",borderColor:"white"}}:{}),minHeight:44,maxWidth:"100%",overflowWrap:"anywhere",textAlign:"inherit","&:focus-visible":{outline:"3px solid currentColor",outlineOffset:3}}}>{label}</Button>;
 }
 
 export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsMap["hero_image"];siteId:number|null;width:number;demoteH1?:boolean}) {
@@ -99,7 +99,7 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
   const tone=props.panel_tone??"inherit";
   const toneHex=customColour(props.panel_tone);
   const toneText=toneHex?readableText(toneHex):undefined;
-  const panelBackground={background:tone==="brand_gradient"?"linear-gradient(135deg,var(--mui-palette-primary-main,#075985),var(--mui-palette-primary-dark,#003459))":tone==="dark_gradient"?"linear-gradient(135deg,#082f49,#111827)":undefined,bgcolor:toneHex ?? (tone==="mist"?"#edf3f7":tone==="gold"?"#f8edce":tone==="brand"?"primary.main":tone==="dark"?"primary.dark":tone==="light"?"background.paper":undefined)};
+  const panelBackground={background:tone==="brand_gradient"?"linear-gradient(135deg,var(--mui-palette-primary-main,#0A74FB),var(--mui-palette-primary-dark,#173B1B))":tone==="dark_gradient"?"linear-gradient(135deg,#173B1B,#111827)":undefined,bgcolor:toneHex ?? (tone==="mist"?"#edf3f7":tone==="gold"?"#f8edce":tone==="brand"?"primary.dark":tone==="dark"?"primary.dark":tone==="light"?"background.paper":undefined)};
   const heritagePattern="url(\"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><path d="M8 0v24h32v16H24v32H0M56 0v16h24v32h16M96 72H64V56H48v32h40v8M8 40h8v16H8" fill="none" stroke="#76a6bd" stroke-width="9"/></svg>')+"\")";
   const inverse=overlay||["brand","dark","brand_gradient","dark_gradient"].includes(tone)||toneText==="#ffffff";
   const curved=props.mask==="curve"&&wide&&split;
@@ -110,7 +110,7 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
   const media=<Box sx={{minWidth:0,minHeight:0,height:"100%",position:"relative",
     order:mode==="split_reverse" && wide?2:0,
     clipPath:curved?curve:undefined,
-    bgcolor:customColour(edge) ?? (edge==="white"?"white":edge==="gold"?"#d8ad45":"primary.main"),
+    bgcolor:customColour(edge) ?? (edge==="white"?"white":edge==="gold"?"#FBD632":"primary.main"),
     ...(curved&&edge!=="none"?{"& > *":{clipPath:curve,transform:`translateX(${mode==="split_reverse"?edgeWidth:-edgeWidth}px)`}}:{}),
     borderRadius:props.mask==="rounded"?4:0,overflow:"hidden",
     "& > *":{...(curved&&edge!=="none"?{clipPath:curve,transform:`translateX(${mode==="split_reverse"?edgeWidth:-edgeWidth}px)`}:{}),position:"absolute",inset:0,width:"100%",height:"100%"},"& figure,& picture":{display:"block",m:0,height:"100%",width:"100%"},"& img":{display:"block",width:"100%",height:"100%",maxHeight:"none",objectFit:"cover",objectPosition:props.image_position??"center"},
@@ -132,7 +132,7 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
       <Box sx={hasCards?{display:"grid",gridTemplateColumns:wide?"minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr)":"minmax(0,1fr)",gap:3,alignItems:"center",width:"100%"}:undefined}>
       {hasCards&&wide?card(props.items![0]!):null}
       <Box sx={{display:"grid",gap:3,minWidth:0,textAlign:hasCards?"center":props.text_align}}>
-      <Typography component={headingComponent} sx={{fontSize:props.heading_size?sizes[props.heading_size]:"clamp(1.75rem,4cqi,3.5rem)",fontWeight:{regular:400,medium:500,bold:700,heavy:800}[props.heading_weight??"bold"],color:customColour(props.heading_color) ?? (props.heading_color==="white"?"white":props.heading_color==="gold"?"#d8ad45":props.heading_color==="brand"?"primary.main":props.heading_color==="dark"?"#172536":"inherit"),textTransform:props.heading_case==="uppercase"?"uppercase":"none",lineHeight:1.12,m:0,overflowWrap:"anywhere"}}>{props.title}</Typography>
+      <Typography component={headingComponent} sx={{fontSize:props.heading_size?sizes[props.heading_size]:"clamp(1.75rem,4cqi,3.5rem)",fontWeight:{regular:400,medium:500,bold:700,heavy:800}[props.heading_weight??"bold"],color:customColour(props.heading_color) ?? (props.heading_color==="white"?"white":props.heading_color==="gold"?"#FBD632":props.heading_color==="brand"?"primary.main":props.heading_color==="dark"?"#172536":"inherit"),textTransform:props.heading_case==="uppercase"?"uppercase":"none",lineHeight:1.12,m:0,overflowWrap:"anywhere"}}>{props.title}</Typography>
       {props.text?<Typography sx={{maxWidth:"60ch",fontSize:{sm:".95rem",md:"1.1rem",lg:"1.3rem"}[props.body_size??"md"],lineHeight:1.7}}>{props.text}</Typography>:null}
       {props.actions?.length?<Box sx={{display:"flex",gap:1.5,flexWrap:"wrap"}}>{props.actions.map((action,index)=><PresentationLink key={action.id} {...action} inverse={inverse} showArrow variant={index===0?"solid":"outline"}/>)}</Box>:null}
       </Box>

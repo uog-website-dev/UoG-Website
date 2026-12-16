@@ -17,6 +17,9 @@ export const PAGE_SAFE_GUTTER_PX = 24;
 /** Shared public column for pages, posts, and ContentBanner title/body. */
 export const PUBLIC_CONTENT_MAX_WIDTH = 1120;
 
+/** Header / footer / mega-menu chrome column — wider so primary nav is not cramped. */
+export const PUBLIC_CHROME_MAX_WIDTH = 1200;
+
 export const PAGE_CONTENT_WIDTHS = { full: "100%", reading: 880, wide: PUBLIC_CONTENT_MAX_WIDTH } as const;
 
 export type PageWidthToken = keyof typeof PAGE_CONTENT_WIDTHS;

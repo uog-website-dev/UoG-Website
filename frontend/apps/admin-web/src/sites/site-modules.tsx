@@ -384,10 +384,7 @@ export function SiteModules({ site, error }: SiteModulesProps) {
               Modules — {site.name}
             </Typography>
             <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 720 }}>
-              Enable or disable platform capabilities for this site and edit
-              their settings. Only implemented, platform-wide enabled modules
-              can be turned on; a registry record alone never means the
-              feature works.
+              Enable capabilities and edit their settings for this Site.
             </Typography>
           </Box>
           <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
@@ -430,11 +427,6 @@ export function SiteModules({ site, error }: SiteModulesProps) {
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
             Module registry
           </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Platform capabilities and their availability for this site. The
-            server is the authority on every change: it re-checks availability
-            and validates settings on each write.
-          </Typography>
         </Box>
         <Divider />
 
@@ -453,7 +445,7 @@ export function SiteModules({ site, error }: SiteModulesProps) {
         ) : modules.length === 0 ? (
           <EmptyState
             title="No modules registered"
-            description="The platform module registry is empty, so no capability can be enabled for this site. Registering a row is not the same as implementing a feature."
+            description="No modules are available to enable for this Site."
           />
         ) : (
           <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>

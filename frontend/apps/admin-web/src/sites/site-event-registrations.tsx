@@ -206,7 +206,7 @@ export function SiteEventRegistrations({
       </Typography>
       <Typography variant="body2" color="text.secondary">
         Invite or register attendees without creating CMS accounts. Display categories are independent of session speaker roles.
-        Soft-deleted records are retained for audit; hard purge is an operations task.
+        Removed participants stay in the audit history.
       </Typography>
 
       <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1fr" } }}>

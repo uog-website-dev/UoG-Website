@@ -70,7 +70,7 @@ export function SiteCourseCatalogSettingsPanel() {
 
   return (
     <Stack spacing={3}>
-      <SiteCourseCatalogNav title="Catalog Settings" description={`Directory defaults, visibility, routes and academic levels for ${site.name}.`} />
+      <SiteCourseCatalogNav title="Catalog Settings" />
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {error ? <Alert severity="error">{error instanceof Error ? error.message : "Course Catalog settings could not be loaded or saved."}</Alert> : null}
       {!loaded && !error ? <Typography role="status">Loading Course Catalog settings…</Typography> : null}
@@ -101,7 +101,6 @@ export function SiteCourseCatalogSettingsPanel() {
             <FormControlLabel control={<Switch checked={values.main_aggregate_enabled} onChange={(event) => set("main_aggregate_enabled", event.target.checked)} disabled={busy} />} label="Aggregate eligible child catalog records" />
           ) : null}
           <FormControlLabel control={<Switch checked={values.public_aggregation_eligible} onChange={(event) => set("public_aggregation_eligible", event.target.checked)} disabled={busy} />} label="Eligible for University Main aggregation" />
-          <Alert severity="info">Organization scope is resolved server-side. Organization #{loaded.scope.organization_unit_id}. Mode: {loaded.scope.mode}. Cross-Site write access: no.</Alert>
           <Button variant="contained" onClick={() => void save()} disabled={busy || !etag}>Save Catalog settings</Button>
         </Box>
       ) : null}

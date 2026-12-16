@@ -275,10 +275,6 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
           <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>
             Registered capabilities
           </Typography>
-          <Typography variant="body2" color="text.secondary">
-            The platform module registry as the API reports it, with how many
-            Sites run each module and how many could.
-          </Typography>
         </Box>
         <Box sx={{ overflowX: "auto" }}>
           <DataTable

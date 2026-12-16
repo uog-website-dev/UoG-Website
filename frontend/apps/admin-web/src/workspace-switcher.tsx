@@ -1,6 +1,7 @@
 "use client";
 import {useEffect, useState} from "react";
 import {useRouter} from "next/navigation";
+import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -8,7 +9,9 @@ import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
+import IconButton from "@mui/material/IconButton";
 import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
 import {APP_BASE_PATH} from "@/base-path";
 import {hasPlatformWorkspace} from "@/navigation";
 import {useQuery} from "@tanstack/react-query";
@@ -16,7 +19,15 @@ import {queryKey, useQueryEnvironment} from "@/data/query-cache";
 import {useWorkspaceNavigation, type WorkspaceSite, type WorkspaceState} from "@/workspace";
 import {confirmSiteSwitch} from "@/sites/site-draft-guard";
 
-export function WorkspaceSwitcher({state, onNavigate}: {state: WorkspaceState; onNavigate?: () => void}) {
+export function WorkspaceSwitcher({
+  state,
+  onNavigate,
+  compact = false,
+}: {
+  state: WorkspaceState;
+  onNavigate?: () => void;
+  compact?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const data = state.status === "ready" ? state.data : null;
   const navigation = useWorkspaceNavigation();
@@ -28,10 +39,28 @@ export function WorkspaceSwitcher({state, onNavigate}: {state: WorkspaceState; o
     setOpen(false); onNavigate?.(); router.push(href);
   };
   const workspaceLabel = navigation?.pending?.site.name ?? data?.site?.name ?? "Choose workspace";
+  const disabled = !data && !navigation?.pending && state.status !== "error";
   return <>
-    <Button aria-label={`Workspace: ${workspaceLabel}`} variant="outlined" fullWidth disabled={!data && !navigation?.pending && state.status !== "error"} onClick={() => setOpen(true)} aria-busy={!!navigation?.pending}>
-      {workspaceLabel}
-    </Button>
+    {compact ? (
+      <Tooltip title={`Workspace: ${workspaceLabel}`} placement="right">
+        <span>
+          <IconButton
+            aria-label={`Workspace: ${workspaceLabel}`}
+            disabled={disabled}
+            onClick={() => setOpen(true)}
+            aria-busy={!!navigation?.pending}
+            size="small"
+            sx={{ width: 40, height: 40 }}
+          >
+            <SwapHorizIcon fontSize="small" />
+          </IconButton>
+        </span>
+      </Tooltip>
+    ) : (
+      <Button aria-label={`Workspace: ${workspaceLabel}`} variant="outlined" fullWidth disabled={disabled} onClick={() => setOpen(true)} aria-busy={!!navigation?.pending}>
+        {workspaceLabel}
+      </Button>
+    )}
     {open ? <Dialog open onClose={() => setOpen(false)} fullWidth maxWidth="sm" aria-labelledby="workspace-title">
       <DialogTitle id="workspace-title">Choose workspace</DialogTitle>
       <DialogContent>

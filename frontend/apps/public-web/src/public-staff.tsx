@@ -5,23 +5,26 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
-import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import type { PublicStaffProfile, SiteStaffDirectorySettings } from "@uog/types";
+import type { PublicStaffProfile } from "@uog/types";
 import { defaultSiteStaffDirectorySettings, staffDirectorySettingsFrom } from "@uog/types";
 import {
   publicFetchInit,
   usePublicSiteBranding,
   PublicDirectoryPage,
   PublicDirectorySearch,
+  PublicDirectoryViewToggle,
   PublicDirectoryLoading,
   PublicDirectoryError,
   PublicDirectoryEmpty,
+  PublicDirectoryResults,
+  PublicDirectoryItem,
   PublicDirectoryPagination,
+  parsePublicDirectoryPresentation,
 } from "@uog/ui";
+import type { PublicDirectoryPresentation } from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
 
 type FilterOption = { id?: number; value?: string; label?: string; name?: string; code?: string };
@@ -185,12 +188,11 @@ export function PublicStaffDirectoryPage() {
     [current?.data?.settings],
   );
   const filters = current?.data?.filters;
-  const presentation = settings.presentation === "CARDS" ? "CARDS" : "LIST";
+  const presentation = parsePublicDirectoryPresentation(searchParams.get("layout"), "cards");
   const loading = !current || current.phase === "loading";
   const data = current?.data;
   const pageNumber = Math.max(1, Number(page) || 1);
   const effectivePageSize = Number(pageSize) || settings.page_size || 20;
-  const totalPages = data ? Math.max(1, Math.ceil(data.count / effectivePageSize)) : 1;
 
   function navigate(next: {
     search?: string;
@@ -202,6 +204,7 @@ export function PublicStaffDirectoryPage() {
     sort?: string;
     letter?: string;
     page?: number;
+    layout?: PublicDirectoryPresentation;
     clear?: boolean;
   }) {
     const params = new URLSearchParams();
@@ -215,6 +218,7 @@ export function PublicStaffDirectoryPage() {
       const nextSpecialization = next.specialization ?? specialization;
       const nextSort = next.sort ?? sort;
       const nextLetter = next.letter === undefined ? letter : next.letter;
+      const nextLayout = next.layout ?? presentation;
       if (nextSearch.trim()) params.set("search", nextSearch.trim());
       if (nextCategory) params.set("category", nextCategory);
       if (nextCollege) params.set("college", nextCollege);
@@ -224,6 +228,7 @@ export function PublicStaffDirectoryPage() {
       if (nextSort) params.set("sort", nextSort);
       if (nextLetter) params.set("letter", nextLetter);
       if (pageSize) params.set("page_size", pageSize);
+      if (nextLayout === "list") params.set("layout", "list");
       // Letter/filter changes always reset to page 1 unless page is explicitly provided.
       const nextPage = next.page ?? 1;
       if (nextPage > 1) params.set("page", String(nextPage));
@@ -240,6 +245,7 @@ export function PublicStaffDirectoryPage() {
       description="Find faculty and staff by name, role, college, or specialization."
       headingRef={heading}
       headingId="staff-directory-heading"
+      wide
     >
       <Box
         component="nav"
@@ -358,7 +364,7 @@ export function PublicStaffDirectoryPage() {
         </TextField>
       </PublicDirectorySearch>
 
-      {loading ? <PublicDirectoryLoading label="Loading staff…" rows={3} /> : null}
+      {loading ? <PublicDirectoryLoading label="Loading staff…" rows={3} presentation={presentation} /> : null}
       {current?.phase === "disabled" ? (
         <Typography role="status">Staff Directory is not available on this Site.</Typography>
       ) : null}
@@ -381,70 +387,48 @@ export function PublicStaffDirectoryPage() {
               }
             />
           ) : (
-            <Box
-              component="ul"
-              sx={{
-                m: 0,
-                p: 0,
-                listStyle: "none",
-                display: "grid",
-                gap: 2,
-                gridTemplateColumns: {
-                  xs: "1fr",
-                  sm: presentation === "CARDS" ? "repeat(2, minmax(0, 1fr))" : "1fr",
-                  md: presentation === "CARDS" ? "repeat(3, minmax(0, 1fr))" : "1fr",
-                },
-              }}
-            >
-              {data.results.map((row) => {
-                const name = row.display_name || row.full_name;
-                const affiliation = primaryAffiliation(row);
-                return (
-                  <Box
-                    component="li"
-                    key={row.id}
-                    sx={{
-                      display: "flex",
-                      gap: 2,
-                      alignItems: "flex-start",
-                      p: presentation === "CARDS" ? 2 : 0,
-                      border: presentation === "CARDS" ? 1 : 0,
-                      borderColor: "divider",
-                      borderRadius: presentation === "CARDS" ? 1 : 0,
-                      minWidth: 0,
-                    }}
-                  >
-                    {row.photo_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={row.photo_url}
-                        alt={row.photo_alt_text || name}
-                        width={64}
-                        height={64}
-                        style={{ objectFit: "cover", borderRadius: 8, flexShrink: 0 }}
-                      />
-                    ) : (
-                      <FallbackAvatar name={name} />
-                    )}
-                    <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-                      <Link href={`/staff/${encodeURIComponent(row.slug)}`} sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
-                        {name}
-                      </Link>
-                      {row.professional_title ? (
-                        <Typography color="text.secondary" variant="body2">{row.professional_title}</Typography>
-                      ) : null}
-                      {affiliation ? (
-                        <Typography color="text.secondary" variant="body2">
-                          {[affiliation.organization_name || affiliation.organization_code, affiliation.position, affiliation.rank]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </Typography>
-                      ) : null}
-                    </Stack>
-                  </Box>
-                );
-              })}
-            </Box>
+            <>
+              <PublicDirectoryViewToggle
+                value={presentation}
+                onChange={(next) => navigate({ layout: next, page: pageNumber })}
+              />
+              <PublicDirectoryResults label="Published staff" presentation={presentation}>
+                {data.results.map((row) => {
+                  const name = row.display_name || row.full_name;
+                  const affiliation = primaryAffiliation(row);
+                  return (
+                    <PublicDirectoryItem
+                      key={row.id}
+                      presentation={presentation}
+                      href={`/staff/${encodeURIComponent(row.slug)}`}
+                      title={name}
+                      description={row.professional_title || undefined}
+                      meta={
+                        affiliation
+                          ? [affiliation.organization_name || affiliation.organization_code, affiliation.position, affiliation.rank]
+                              .filter(Boolean)
+                              .join(" · ")
+                          : undefined
+                      }
+                      media={
+                        row.photo_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={row.photo_url}
+                            alt={row.photo_alt_text || name}
+                            width={64}
+                            height={64}
+                            style={{ objectFit: "cover", borderRadius: 8, flexShrink: 0 }}
+                          />
+                        ) : (
+                          <FallbackAvatar name={name} />
+                        )
+                      }
+                    />
+                  );
+                })}
+              </PublicDirectoryResults>
+            </>
           )}
 
           <PublicDirectoryPagination

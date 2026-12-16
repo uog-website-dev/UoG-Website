@@ -83,10 +83,7 @@ export default async function ModulesPage() {
               Modules
             </Typography>
             <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 720 }}>
-              See which capabilities exist and where they run, then enable or
-              disable them for one Site, selected Sites, an Organization or
-              every Site. Each change is previewed, confirmed, applied all at
-              once and recorded in the history.
+              Enable or disable capabilities for Sites and organizations.
             </Typography>
           </Box>
         </Paper>

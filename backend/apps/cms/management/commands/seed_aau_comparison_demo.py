@@ -744,47 +744,61 @@ class Command(BaseCommand):
                 is_active=True,
             )
 
-        desired = [
-            ("Home", "custom", "/"),
-            ("Academics", "custom", "/academics"),
-            ("Staff", "staff", ""),
-            ("Events", "events", ""),
-            ("Documents", "docs", ""),
-            ("Jobs", "jobs", ""),
-            ("News", "custom", "/posts"),
-        ]
         # Keep existing About page destination if present.
         about = menu.items.filter(label__iexact="About", item_type="page").first()
+        about_page_id = about.page_id if about is not None else None
 
-        menu.items.all().delete()
+        # Parent FKs are PROTECT — clear leaves before parents.
+        while menu.items.exists():
+            menu.items.filter(children__isnull=True).delete()
         labels: list[str] = []
         order = 0
-        for label, item_type, target in desired:
-            if item_type == "jobs" and not module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
-                continue
-            MenuItem.objects.create(
+
+        def add_item(*, label: str, item_type: str, target: str = "", parent=None, description: str = "", page_id=None):
+            nonlocal order
+            item = MenuItem.objects.create(
                 menu=menu,
                 site=site,
                 label=label,
+                description=description,
                 item_type=item_type,
                 target=target,
-                sort_order=order,
+                page_id=page_id,
+                parent=parent,
+                sort_order=order if parent is None else MenuItem.objects.filter(menu=menu, parent=parent).count(),
                 is_active=True,
             )
-            labels.append(label)
-            order += 1
-            if label == "Home" and about is not None:
-                MenuItem.objects.create(
-                    menu=menu,
-                    site=site,
-                    label="About",
-                    item_type="page",
-                    page_id=about.page_id,
-                    sort_order=order,
-                    is_active=True,
-                )
-                labels.append("About")
+            if parent is None:
+                labels.append(label)
                 order += 1
+            return item
+
+        add_item(label="Home", item_type="custom", target="/")
+        if about_page_id is not None:
+            # Nesting (not descriptions) drives the mega menu: column headings
+            # are the depth-1 items that themselves have children.
+            about_root = add_item(label="About", item_type="page", page_id=about_page_id)
+            about_identity = add_item(label="Identity", item_type="custom", target="/about", parent=about_root)
+            add_item(label="History", item_type="custom", target="/about", parent=about_identity)
+            add_item(label="Leadership", item_type="custom", target="/about", parent=about_identity)
+            about_campus = add_item(label="Campus", item_type="custom", target="/about", parent=about_root)
+            add_item(label="Media Gallery", item_type="custom", target="/about", parent=about_campus)
+            add_item(label="Contact", item_type="custom", target="/about", parent=about_campus)
+
+        academics = add_item(label="Academics", item_type="custom", target="/academics")
+        programmes = add_item(label="Programmes", item_type="custom", target="/academics", parent=academics)
+        add_item(label="Undergraduate", item_type="custom", target="/academics", parent=programmes)
+        add_item(label="Graduate", item_type="custom", target="/academics", parent=programmes)
+        courses = add_item(label="Courses", item_type="custom", target="/academics", parent=academics)
+        add_item(label="Course catalogue", item_type="custom", target="/academics", parent=courses)
+        add_item(label="Staff directory", item_type="staff", parent=academics)
+
+        add_item(label="Staff", item_type="staff")
+        add_item(label="Events", item_type="events")
+        add_item(label="Documents", item_type="docs")
+        if module_is_available(site.pk, JOB_NOTICE_BOARD_MODULE_CODE):
+            add_item(label="Jobs", item_type="jobs")
+        add_item(label="News", item_type="custom", target="/posts")
 
         menu.published_items = snapshot_items(menu)
         menu.is_active = True

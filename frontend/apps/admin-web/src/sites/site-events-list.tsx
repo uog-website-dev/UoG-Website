@@ -92,7 +92,7 @@ export function SiteEventsList() {
 
   return (
     <Stack spacing={3}>
-      <SiteEventsNav title="All Events" description={`Administer Events for ${site.name}.`} />
+      <SiteEventsNav title="All Events" />
       {error ? (
         Object.keys(fields).length > 0
           ? <FormErrorSummary errors={fields} />

@@ -950,7 +950,9 @@ function SitePostEditorContent({
             {form.featured_media ? <Button disabled={!settingsEnabled} onClick={() => setForm((current) => ({ ...current, featured_media: "", featured_alt: "" }))}>Remove featured image</Button> : null}
             {canUseMedia ? (
               <Button ref={featuredButton} disabled={!settingsEnabled} onClick={() => setFeaturedPicker(true)}>
-                {form.featured_media ? "Replace featured image" : "Choose featured image"}
+                {form.featured_media
+                  ? (canUploadMedia ? "Replace or upload featured image" : "Replace featured image")
+                  : (canUploadMedia ? "Choose or upload featured image" : "Choose featured image")}
               </Button>
             ) : (
               <Typography variant="body2">Media access and the MEDIA module are required to select images.</Typography>
@@ -960,7 +962,7 @@ function SitePostEditorContent({
               siteId={siteId}
               canUpload={canUploadMedia}
               returnFocusRef={featuredButton}
-              title="Choose a featured image"
+              title={canUploadMedia ? "Choose or upload a featured image" : "Choose a featured image"}
               onCancel={() => setFeaturedPicker(false)}
               onConfirm={(result) => {
                 setFeaturedPicker(false);

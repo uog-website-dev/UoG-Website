@@ -125,7 +125,7 @@ export function SiteCourseCatalogProgramsPanel() {
 
   return (
     <Stack spacing={3}>
-      <SiteCourseCatalogNav title="Programs" description="Create, search, preview and archive Site academic programs." />
+      <SiteCourseCatalogNav title="Programs" />
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {error ? <Alert severity="error">{error}</Alert> : null}
       <Box component="section" sx={{display: "grid", gap: 2, gridTemplateColumns: {xs: "1fr", md: "1fr 1fr"}, alignItems: "end"}}>
@@ -139,7 +139,7 @@ export function SiteCourseCatalogProgramsPanel() {
         <TextField label="Organization ID" type="number" value={draft.organization_unit} onChange={(event) => setDraft({...draft, organization_unit: Number(event.target.value)})} disabled={busy} />
         <TextField label="Academic level" value={draft.academic_level} onChange={(event) => setDraft({...draft, academic_level: event.target.value})} disabled={busy} />
         <Box sx={{display: "flex", alignItems: "center", gap: 1}}>
-          <Button variant="outlined" onClick={() => setMediaOpen(true)} disabled={busy}>Choose approved image</Button>
+          <Button variant="outlined" onClick={() => setMediaOpen(true)} disabled={busy}>Choose or upload image</Button>
           <Typography variant="body2">{selectedImage?.originalFilename ?? "Using fallback image"}</Typography>
         </Box>
         <Button variant="contained" onClick={() => void createProgram()} disabled={busy || !draft.code || !draft.slug || !draft.title || !draft.organization_unit}>Create Program</Button>
@@ -147,7 +147,8 @@ export function SiteCourseCatalogProgramsPanel() {
       <MediaPickerDialog
         open={mediaOpen}
         siteId={site.id}
-        title="Choose a Program image"
+        canUpload
+        title="Choose or upload a Program image"
         onCancel={() => setMediaOpen(false)}
         onConfirm={(result) => {
           setSelectedImage(result);

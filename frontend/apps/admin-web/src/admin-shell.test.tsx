@@ -138,12 +138,57 @@ describe("AdminShell", () => {
     );
 
     const banner = screen.getByRole("banner");
-    expect(await within(banner).findByText("UoG Administration Digital Platform")).toBeTruthy();
-    expect(await within(banner).findByText("AAU Builder Comparison")).toBeTruthy();
-    expect(screen.getByRole("complementary")).toBeTruthy();
+    const aside = screen.getByRole("complementary");
+    expect(within(banner).queryByText("UoG Digital Platform")).toBeNull();
+    expect(within(banner).queryByText("AAU Builder Comparison")).toBeNull();
+    expect(within(banner).queryByRole("button", { name: /sidebar/ })).toBeNull();
+    expect(await within(aside).findByText("UoG Digital Platform")).toBeTruthy();
+    expect(within(aside).getByText("AAU Builder Comparison")).toBeTruthy();
+    expect(within(aside).getByRole("button", { name: "Collapse sidebar" })).toBeTruthy();
     expect(await screen.findByRole("navigation", { name: "Site sections" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open navigation menu" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Workspace:/ })).toBeNull();
     expect(screen.getByText("Site portal content")).toBeTruthy();
+  });
+
+  it("moves site identity into the header when the sidebar collapses", async () => {
+    pathname.mockReturnValue("/sites/102/admin");
+    workspaceResponse = {
+      schemaVersion: 1,
+      version: "site-v1",
+      platformPermissions: [],
+      site: {
+        id: 102,
+        name: "AAU Builder Comparison",
+        code: "AAU-COMPARISON",
+        status: "ACTIVE",
+        organization: { id: 12, name: "Addis Ababa University" },
+        defaultLanguage: "en-us",
+        enabledLanguages: ["en-us"],
+        primaryDomain: null,
+        homepageId: null,
+        permissions: ["content.pages.view"],
+        enabledModuleCodes: ["PAGES"],
+      },
+    };
+
+    render(
+      <AdminShell identity="site-admin-shell">
+        <p>Site portal content</p>
+      </AdminShell>,
+    );
+
+    const aside = screen.getByRole("complementary");
+    await within(aside).findByText("AAU Builder Comparison");
+    fireEvent.click(within(aside).getByRole("button", { name: "Collapse sidebar" }));
+
+    const banner = screen.getByRole("banner");
+    expect(within(banner).getByText("UoG Digital Platform")).toBeTruthy();
+    expect(within(banner).getByText("AAU Builder Comparison")).toBeTruthy();
+    expect(within(aside).queryByText("AAU Builder Comparison")).toBeNull();
+
+    fireEvent.click(within(aside).getByRole("button", { name: "Expand sidebar" }));
+    expect(within(banner).queryByText("UoG Digital Platform")).toBeNull();
+    expect(within(aside).getByText("AAU Builder Comparison")).toBeTruthy();
   });
 });

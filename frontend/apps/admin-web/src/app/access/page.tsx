@@ -13,7 +13,7 @@ export default function AccessControlPage() {
         <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Access control" }]} />
         <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>Access control</Typography>
         <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-          Manage custom roles, registered capabilities, and scoped role assignments. Django validates every change against your current permissions and delegation scope.
+          Roles, capabilities, and assignments.
         </Typography>
       </Box>
       <AccessControlManager />

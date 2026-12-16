@@ -13,12 +13,14 @@ import {
   PublicDirectoryPage,
   PublicDirectoryTabs,
   PublicDirectorySearch,
+  PublicDirectoryViewToggle,
   PublicDirectoryLoading,
   PublicDirectoryError,
   PublicDirectoryEmpty,
-  PublicDirectoryList,
-  PublicDirectoryRow,
+  PublicDirectoryResults,
+  PublicDirectoryItem,
   PublicDirectoryPagination,
+  parsePublicDirectoryPresentation,
 } from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
 
@@ -100,6 +102,7 @@ export function PublicAcademicsPage() {
   const query = searchParams.get("search")?.trim() ?? "";
   const level = searchParams.get("level")?.trim() ?? "";
   const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
+  const presentation = parsePublicDirectoryPresentation(searchParams.get("layout"), "cards");
 
   const [draftSearch, setDraftSearch] = useState(query);
   const [draftLevel, setDraftLevel] = useState(level);
@@ -219,6 +222,7 @@ export function PublicAcademicsPage() {
     search?: string;
     level?: string;
     page?: number;
+    layout?: string;
     clear?: boolean;
   }) {
     const params = new URLSearchParams();
@@ -226,11 +230,16 @@ export function PublicAcademicsPage() {
       const nextView = next.view ?? view;
       const nextSearch = next.search ?? query;
       const nextLevel = next.level ?? level;
+      const nextLayout = next.layout ?? presentation;
       const nextPage = next.page ?? 1;
       if (nextView === "courses") params.set("view", "courses");
       if (nextSearch.trim()) params.set("search", nextSearch.trim());
       if (nextView === "programs" && nextLevel) params.set("level", nextLevel);
+      if (nextLayout === "list") params.set("layout", "list");
       if (nextPage > 1) params.set("page", String(nextPage));
+    } else if (presentation === "list") {
+      params.set("layout", "list");
+      if ((next.view ?? view) === "courses") params.set("view", "courses");
     }
     router.push(params.size ? `/academics?${params}` : "/academics", { scroll: false });
     requestAnimationFrame(() => heading.current?.focus());
@@ -248,6 +257,7 @@ export function PublicAcademicsPage() {
       description="Browse published programmes and courses for this campus site."
       headingRef={heading}
       headingId="academics-heading"
+      wide
     >
       <PublicDirectoryTabs
         ariaLabel="Academic catalog views"
@@ -295,7 +305,19 @@ export function PublicAcademicsPage() {
         ) : null}
       </PublicDirectorySearch>
 
-      {loading ? <PublicDirectoryLoading label={view === "courses" ? "Loading courses…" : "Loading programmes…"} /> : null}
+      {!loading && !current?.error && results.length > 0 ? (
+        <PublicDirectoryViewToggle
+          value={presentation}
+          onChange={(next) => navigate({ layout: next, page })}
+        />
+      ) : null}
+
+      {loading ? (
+        <PublicDirectoryLoading
+          label={view === "courses" ? "Loading courses…" : "Loading programmes…"}
+          presentation={presentation}
+        />
+      ) : null}
       {current?.error ? (
         <PublicDirectoryError message={current.error} onRetry={() => setAttempt((value) => value + 1)} />
       ) : null}
@@ -318,11 +340,15 @@ export function PublicAcademicsPage() {
       ) : null}
 
       {!loading && !current?.error && results.length > 0 ? (
-        <PublicDirectoryList label={view === "courses" ? "Published courses" : "Published programmes"}>
+        <PublicDirectoryResults
+          label={view === "courses" ? "Published courses" : "Published programmes"}
+          presentation={presentation}
+        >
           {view === "courses"
             ? (results as CatalogCourse[]).map((course) => (
-                <PublicDirectoryRow
+                <PublicDirectoryItem
                   key={course.slug}
+                  presentation={presentation}
                   href={`/academics/courses/${encodeURIComponent(course.slug)}`}
                   eyebrow={course.code}
                   title={course.title}
@@ -331,18 +357,19 @@ export function PublicAcademicsPage() {
                 />
               ))
             : (results as CatalogProgram[]).map((program) => (
-                  <PublicDirectoryRow
-                    key={program.slug}
-                    href={`/academics/programs/${encodeURIComponent(program.slug)}`}
-                    eyebrow={[program.code, program.academic_level, durationLabel(program)]
-                      .filter(Boolean)
-                      .join(" · ")}
-                    title={program.title}
-                    description={program.summary}
-                    meta={program.degree_award}
-                  />
-                ))}
-        </PublicDirectoryList>
+                <PublicDirectoryItem
+                  key={program.slug}
+                  presentation={presentation}
+                  href={`/academics/programs/${encodeURIComponent(program.slug)}`}
+                  eyebrow={[program.code, program.academic_level, durationLabel(program)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  title={program.title}
+                  description={program.summary}
+                  meta={program.degree_award}
+                />
+              ))}
+        </PublicDirectoryResults>
       ) : null}
 
       {!loading && !current?.error ? (

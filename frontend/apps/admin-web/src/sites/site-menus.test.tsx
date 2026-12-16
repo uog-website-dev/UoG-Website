@@ -110,7 +110,7 @@ describe("SiteMenusPanel", () => {
 
   it("reorders the header with the keyboard-reachable move control and only for this Site", async () => {
     renderPanel(11);
-    expect(await screen.findByText(/Menus for Site 11/)).toBeTruthy();
+    expect(await screen.findByText("Navigation")).toBeTruthy();
     const moveDown = await screen.findByRole("button", { name: "Move About down" });
     expect(moveDown.tagName).toBe("BUTTON");
     moveDown.focus();

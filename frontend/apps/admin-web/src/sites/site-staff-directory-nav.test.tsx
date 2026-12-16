@@ -19,7 +19,7 @@ import { sectionDecision, sectionByKey, visibleSiteSections } from "./site-admin
 describe("Staff Directory navigation", () => {
   it("exposes All Staff, Add New and Directory Settings links", () => {
     render(
-      <SiteStaffDirectoryNav title="Directory Settings" description="Configure Staff Directory for Informatics." />,
+      <SiteStaffDirectoryNav title="Directory Settings" />,
     );
     expect(screen.getByRole("navigation", { name: "Staff Directory" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "All Staff" }).getAttribute("href")).toBe(

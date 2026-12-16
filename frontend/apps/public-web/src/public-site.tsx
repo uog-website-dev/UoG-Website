@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
-import { PublicSiteBrandingProvider, UogThemeProvider, EMPTY_SITE, publicFetchInit, siteFromContext } from "@uog/ui";
+import { PublicSiteBrandingProvider, UogThemeProvider, EMPTY_SITE, publicFetchInit, siteFromContext, PUBLIC_CONTENT_MAX_WIDTH } from "@uog/ui";
 import type { PublicMenusPayload, PublicSiteContext } from "@uog/ui/public-site";
 
 import { PublicMenus } from "@/public-menus";
@@ -48,8 +48,14 @@ export function PublicSiteChrome({ children, initialSite = EMPTY_SITE, initialMe
   }, [refreshSite]);
 
   const body = (
-    <Container maxWidth="lg" sx={{
-      py: { xs: 3, md: 5 }, display: "flex", flexDirection: "column", minHeight: "65vh",
+    <Container maxWidth={false} sx={{
+      maxWidth: PUBLIC_CONTENT_MAX_WIDTH,
+      width: "100%",
+      px: { xs: 2, sm: 3, md: 4 },
+      py: { xs: 3, md: 4 },
+      display: "flex",
+      flexDirection: "column",
+      minHeight: "65vh",
       "& [data-layout-version] p": { lineHeight: 1.75 },
       // A visual Page owns its own safe gutter (see @uog/ui resolvePageWidth),
       // so the shell must not add a second inset.
@@ -62,7 +68,7 @@ export function PublicSiteChrome({ children, initialSite = EMPTY_SITE, initialMe
         px: 0,
         maxWidth: "none",
       },
-      // Wide/Reading caps must apply to the whole viewport, not a 1200 px shell.
+      // Wide/Reading caps must apply to the whole viewport, not the content shell.
       "&:has([data-page-layout='FULL_WIDTH'][data-page-width])": { maxWidth: "none" },
       // Only an explicit Page bleed releases the surrounding shell.
       "&:has([data-page-bleed='true'])": {maxWidth:"none",px:0,py:0},

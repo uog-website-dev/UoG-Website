@@ -119,7 +119,6 @@ function EventSettingsEditor({ siteId, siteName }: { siteId: number; siteName: s
     <Stack spacing={3}>
       <SiteEventsNav
         title="Event Settings"
-        description={`Default timezone, public list route, registration defaults and categories for ${siteName}.`}
       />
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {error ? (
@@ -203,10 +202,6 @@ function EventSettingsEditor({ siteId, siteName }: { siteId: number; siteName: s
             }
             label="Hide cancelled sessions from the public agenda"
           />
-          <Alert severity="info">
-            Aggregation eligibility only allows University Main to list this Site&apos;s published Events.
-            It never grants another Site write access. Current write access from aggregation: {loaded.aggregation_write_access ? "yes" : "no"}.
-          </Alert>
           <Box>
             <Button variant="contained" onClick={() => void saveSettings()} disabled={busy || !etag}>
               Save Event settings

@@ -132,7 +132,7 @@ function BackToTop() {
         minHeight: 48,
         p: 0,
         borderRadius: "50%",
-        bgcolor: "#003366",
+        bgcolor: "#173B1B",
         color: "#ffffff",
         border: "2px solid #ffffff",
         boxShadow: "0 6px 18px rgba(0, 51, 102, 0.35)",
@@ -141,8 +141,8 @@ function BackToTop() {
         visibility: visible ? "visible" : "hidden",
         pointerEvents: visible ? "auto" : "none",
         transition: "opacity 180ms ease, transform 180ms ease, background-color 150ms ease",
-        "&:hover": { bgcolor: "#002a52", boxShadow: "0 8px 22px rgba(0, 51, 102, 0.45)" },
-        "&:focus-visible": { outline: "3px solid #FFB81C", outlineOffset: 3 },
+        "&:hover": { bgcolor: "#173B1B", boxShadow: "0 8px 22px rgba(0, 51, 102, 0.45)" },
+        "&:focus-visible": { outline: "3px solid #FBD632", outlineOffset: 3 },
       }}
     >
       <Box
@@ -160,6 +160,7 @@ function BackToTop() {
 
 export function PublicMenus({ children, initialMenus = null }: { children: ReactNode; initialMenus?: PublicMenusPayload | null }) {
   const site = usePublicSiteBranding();
+  const pathname = usePathname() || "/";
   const [detailTitle, setDetailTitle] = useState<string | null>(null);
   const serverMenus = useMemo(() => {
     const payload = menuPayloadForSite(initialMenus, site.id);
@@ -204,7 +205,7 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
   return (
     <BreadcrumbTitleContext.Provider value={setDetailTitle}>
       <Link href="#main-content" sx={{ position: "absolute", left: 16, top: -100, zIndex: 1500, bgcolor: "background.paper", p: 2, "&:focus": { top: 12 } }}>Skip to content</Link>
-      <PublicSiteHeader site={site} headerItems={menus.header} utilityItems={menus.utility ?? []} />
+      <PublicSiteHeader site={site} headerItems={menus.header} utilityItems={menus.utility ?? []} currentPath={pathname} />
       <Box component="main" id="main-content" tabIndex={-1}>
         <Breadcrumbs detailTitle={detailTitle} />
         {children}

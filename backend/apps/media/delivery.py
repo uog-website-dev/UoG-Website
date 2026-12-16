@@ -100,7 +100,40 @@ def is_published(asset):
             approved_revision__media_references__asset=asset,
         ).exists():
             return True
-    return is_event_public_media(asset) or is_staff_public_media(asset)
+    return is_event_public_media(asset) or is_staff_public_media(asset) or is_menu_public_media(asset)
+
+
+def is_menu_public_media(asset):
+    """True when the asset is attached to an item in a published Site menu."""
+    from apps.cms.menu_models import Menu, MenuItem
+    from apps.sites.selectors.modules import module_is_available
+
+    if not module_is_available(asset.site_id, "MENUS"):
+        return False
+    if MenuItem.objects.filter(
+        site_id=asset.site_id,
+        image_id=asset.pk,
+        is_active=True,
+        menu__site_id=asset.site_id,
+        menu__is_active=True,
+    ).exists():
+        # Prefer the live published snapshot so draft-only placements stay private.
+        for menu in Menu.objects.filter(site_id=asset.site_id, is_active=True).only("published_items"):
+            rows = menu.published_items
+            if rows is None:
+                continue
+            for row in rows:
+                if str(row.get("image_id") or "") == str(asset.pk):
+                    return True
+        # Legacy menus without a snapshot publish live items until first activate.
+        return Menu.objects.filter(
+            site_id=asset.site_id,
+            is_active=True,
+            published_items__isnull=True,
+            items__image_id=asset.pk,
+            items__is_active=True,
+        ).exists()
+    return False
 
 
 def is_staff_public_media(asset):
@@ -199,7 +232,7 @@ class PublicMediaImage(ImageDeliveryMixin, APIView):
             if asset.site_id == site.pk:
                 if module_available_on_request(request, "MEDIA") and is_published(asset):
                     return True
-                return is_staff_public_media(asset)
+                return is_staff_public_media(asset) or is_menu_public_media(asset)
             return is_staff_public_media_for_viewer(asset, viewer_site=site)
 
         if not eligible():

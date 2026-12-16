@@ -174,7 +174,9 @@ function MediaPickerDialogInner({
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" sx={{ mb: 2 }}>
-          Only ready images owned by this Site can be selected.
+          {canUpload
+            ? "Upload a new image above, or select a ready image already in this Site’s Media Library."
+            : "Only ready images owned by this Site can be selected."}
           {multiple ? " Select one or more images, then insert them together." : " Alt text from the library is suggested for accessibility; adjust it on the field after choosing."}
         </Typography>
         {useCase === "ready_image" ? (

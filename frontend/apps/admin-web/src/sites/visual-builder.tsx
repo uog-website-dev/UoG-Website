@@ -714,7 +714,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
                       if(suppressPaletteClick.current){suppressPaletteClick.current=false;return;}
                       insertFromPalette(value.type);
                     }}
-                    sx={{p:1.25,minHeight:88,textTransform:"none",alignItems:"center",justifyContent:"center",flexDirection:"column",gap:1,borderRadius:1.5,textAlign:"center",borderColor:"#dfe5ec",bgcolor:"#fafbfd",color:"#263d55",cursor:saving?"default":"grab",transition:"background-color 150ms, border-color 150ms, transform 150ms","&:active":{cursor:saving?"default":"grabbing"},"&:hover":{bgcolor:"#edf5ff",borderColor:"#83b7ed",transform:"translateY(-1px)"},"&:focus-visible":{outline:"3px solid",outlineColor:"primary.main",outlineOffset:2}}}>
+                    sx={{p:1.25,minHeight:88,textTransform:"none",alignItems:"center",justifyContent:"center",flexDirection:"column",gap:1,borderRadius:1.5,textAlign:"center",borderColor:"#dfe5ec",bgcolor:"#fafbfd",color:"#263d55",cursor:saving?"default":"grab",transition:"background-color 150ms, border-color 150ms, transform 150ms","&:active":{cursor:saving?"default":"grabbing"},"&:hover":{bgcolor:"rgba(23,59,27,.06)",borderColor:"#4a7a50",transform:"translateY(-1px)"},"&:focus-visible":{outline:"3px solid",outlineColor:"primary.main",outlineOffset:2}}}>
                     <WidgetIcon type={value.type}/>
                     <Typography variant="caption" sx={{fontSize:11,lineHeight:1.3}}>{value.label}</Typography>
                     <Typography variant="caption" sx={{fontSize:9,lineHeight:1.2,letterSpacing:0.4,color:"#58718c"}}>{group.shortLabel}</Typography>
@@ -831,7 +831,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
                 insertFromPalette(type as WidgetType, null);
               }
             }}
-            sx={{py:8,px:3,textAlign:"center",borderStyle:"dashed",borderRadius:3,borderColor:dropHoverColumn==="__empty__"?"primary.main":undefined,bgcolor:dropHoverColumn==="__empty__"?"rgba(34,115,185,.06)":undefined}}
+            sx={{py:8,px:3,textAlign:"center",borderStyle:"dashed",borderRadius:3,borderColor:dropHoverColumn==="__empty__"?"primary.main":undefined,bgcolor:dropHoverColumn==="__empty__"?"rgba(23,59,27,.06)":undefined}}
           >
             <WidgetsOutlined sx={{fontSize:44,color:"primary.main",mb:2}}/>
             <Typography variant="h6">Start composing your Page</Typography>
@@ -839,7 +839,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
             <Button variant="contained" onClick={addRow}>Add your first row</Button>
             <Button onClick={()=>{const value=starterLayout();change(value,{selection:null});}}>Use sample starter</Button>
           </Paper>:<>
-            <Box component="details" open sx={{mb:2,"& > summary":{cursor:"pointer",fontSize:12,fontWeight:600,color:"#486078",py:1,"&:focus-visible":{outline:"2px solid #2273b9"}}}}>
+            <Box component="details" open sx={{mb:2,"& > summary":{cursor:"pointer",fontSize:12,fontWeight:600,color:"#486078",py:1,"&:focus-visible":{outline:"2px solid",outlineColor:"primary.main"}}}}>
             <Box component="summary">Row layout controls</Box>
             <Box aria-label="Dark row editor" sx={{display:"grid",gap:1,mt:1}}>{layout.rows.map((row,i)=><Paper
               key={row.id}
@@ -975,10 +975,11 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
                   borderRadius:1.5,
                   boxShadow:"0 8px 40px rgba(32,51,73,.12)",
                   overflowWrap:"anywhere",
-                  outline:dropHoverColumn && dropHoverColumn!=="__empty__"?"2px dashed #83b7ed":undefined,
+                  outline:dropHoverColumn && dropHoverColumn!=="__empty__"?"2px dashed":undefined,
+                  outlineColor:dropHoverColumn && dropHoverColumn!=="__empty__"?"primary.main":undefined,
                   outlineOffset:4,
-                  ...(dropHoverColumn && dropHoverColumn!=="__empty__"?{[`& [data-node-id="${dropHoverColumn}"]`]:{outline:"2px dashed #2273b9",outlineOffset:2,borderRadius:1,backgroundColor:"rgba(34,115,185,.06)"}}:{}),
-                  ...(selected?{[`& [data-node-id="${selected}"]`]:{outline:"2px solid #2273b9",outlineOffset:2,borderRadius:1}}:{})
+                  ...(dropHoverColumn && dropHoverColumn!=="__empty__"?{[`& [data-node-id="${dropHoverColumn}"]`]:{outline:"2px dashed",outlineColor:"primary.main",outlineOffset:2,borderRadius:1,backgroundColor:"rgba(23,59,27,.06)"}}:{}),
+                  ...(selected?{[`& [data-node-id="${selected}"]`]:{outline:"2px solid",outlineColor:"primary.main",outlineOffset:2,borderRadius:1}}:{})
                 }}
               >
                 {checked.ok && preview?<PublicPageView page={preview} privateMediaBase={`${APP_BASE_PATH}/sites/${siteId}/media`} viewportWidth={canvasWidth}/>:<Alert severity="warning">Complete the highlighted inspector fields to preview this layout.</Alert>}
@@ -991,7 +992,8 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
                     left:selectionBox.left-4,
                     width:selectionBox.width+8,
                     height:selectionBox.height+8,
-                    border:"2px solid #2273b9",
+                    border:"2px solid",
+                    borderColor:"primary.main",
                     borderRadius:1,
                     zIndex:2,
                   }}
@@ -1099,7 +1101,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
             </>:null}
             {entry.kind!=="column"?<Button ref={selectedControl} size="small" color="error" disabled={saving} sx={{mt:2}} onClick={removeSelected}>Remove {entry.label}</Button>:null}
           </>:<Box sx={{py:3,px:1}}>
-            <Box sx={{width:48,height:48,mx:"auto",mb:2,borderRadius:3,bgcolor:"#edf4fc",display:"grid",placeItems:"center",color:"#2273b9"}}><WidgetsOutlined/></Box>
+            <Box sx={{width:48,height:48,mx:"auto",mb:2,borderRadius:3,bgcolor:"rgba(23,59,27,.08)",display:"grid",placeItems:"center",color:"primary.main"}}><WidgetsOutlined/></Box>
             <Typography variant="subtitle2" sx={{mb:1}}>Select a component</Typography>
             <Typography variant="body2" color="text.secondary">Choose a widget on the canvas or in Structure to edit its content and appearance.</Typography>
             <Divider sx={{my:3}}/>

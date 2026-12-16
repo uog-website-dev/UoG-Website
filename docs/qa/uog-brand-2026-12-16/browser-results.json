@@ -1,0 +1,1066 @@
+[
+  {
+    "host": "localhost",
+    "route": "/",
+    "status": 200,
+    "developmentNavigationMs": 4356,
+    "errors": [],
+    "snapshots": [
+      {
+        "width": 390,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 80,
+            "height": 54,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 96,
+            "height": 96,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 11,
+        "transferBytes": 5576415
+      },
+      {
+        "width": 1440,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 100,
+            "height": 75,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 180,
+            "height": 180,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 11,
+        "transferBytes": 5576415
+      }
+    ],
+    "a11y": {
+      "violations": [],
+      "incomplete": []
+    }
+  },
+  {
+    "host": "localhost",
+    "route": "/staff",
+    "status": 200,
+    "developmentNavigationMs": 6652,
+    "errors": [],
+    "snapshots": [
+      {
+        "width": 390,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 80,
+            "height": 54,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 96,
+            "height": 96,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 4951029
+      },
+      {
+        "width": 1440,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 100,
+            "height": 75,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 180,
+            "height": 180,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 4951029
+      }
+    ],
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "host": "localhost",
+    "route": "/events",
+    "status": 200,
+    "developmentNavigationMs": 7642,
+    "errors": [],
+    "snapshots": [
+      {
+        "width": 390,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 80,
+            "height": 54,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 96,
+            "height": 96,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 5020944
+      },
+      {
+        "width": 1440,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 100,
+            "height": 75,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 180,
+            "height": 180,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 5020944
+      }
+    ],
+    "a11y": {
+      "violations": [
+        {
+          "id": "aria-allowed-attr",
+          "impact": "critical",
+          "targets": [
+            [
+              "button[aria-label=\"1 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"2 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"3 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"4 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"5 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"6 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"7 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"8 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"9 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"10 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"11 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"12 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"13 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"14 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"15 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"16 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"17 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"18 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"19 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"20 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"21 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"22 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"23 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"24 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"25 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"26 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"27 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"28 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"29 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"30 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"31 December 2026, no events\"]"
+            ]
+          ]
+        },
+        {
+          "id": "aria-required-children",
+          "impact": "critical",
+          "targets": [
+            [
+              ".mui-1nfiyiy"
+            ]
+          ]
+        },
+        {
+          "id": "aria-required-parent",
+          "impact": "critical",
+          "targets": [
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(1)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(2)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(3)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(4)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(5)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(6)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(7)"
+            ],
+            [
+              "button[aria-label=\"1 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"2 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"3 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"4 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"5 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"6 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"7 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"8 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"9 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"10 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"11 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"12 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"13 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"14 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"15 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"16 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"17 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"18 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"19 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"20 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"21 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"22 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"23 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"24 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"25 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"26 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"27 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"28 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"29 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"30 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"31 December 2026, no events\"]"
+            ]
+          ]
+        },
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "targets": [
+            [
+              ".MuiTab-root.MuiTab-textColorInherit.mui-1lylbmh-MuiButtonBase-root-MuiTab-root:nth-child(2)"
+            ]
+          ]
+        }
+      ],
+      "incomplete": [
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "host": "localhost",
+    "route": "/posts",
+    "status": 200,
+    "developmentNavigationMs": 6014,
+    "errors": [],
+    "snapshots": [
+      {
+        "width": 390,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 80,
+            "height": 54,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 96,
+            "height": 96,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 5442442
+      },
+      {
+        "width": 1440,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 100,
+            "height": 75,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 180,
+            "height": 180,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 5442442
+      }
+    ],
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "host": "localhost",
+    "route": "/documents",
+    "status": 200,
+    "developmentNavigationMs": 5802,
+    "errors": [],
+    "snapshots": [
+      {
+        "width": 390,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 80,
+            "height": 54,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 96,
+            "height": 96,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 4742816
+      },
+      {
+        "width": 1440,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 100,
+            "height": 75,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 180,
+            "height": 180,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 4742816
+      }
+    ],
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "host": "coi.uog.local",
+    "route": "/",
+    "status": 200,
+    "developmentNavigationMs": 2971,
+    "errors": [],
+    "snapshots": [
+      {
+        "width": 390,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 80,
+            "height": 54,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 96,
+            "height": 96,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 19,
+        "transferBytes": 6311900
+      },
+      {
+        "width": 1440,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 100,
+            "height": 75,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 180,
+            "height": 180,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 26,
+        "transferBytes": 6984889
+      }
+    ],
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "host": "coi.uog.local",
+    "route": "/staff",
+    "status": 200,
+    "developmentNavigationMs": 2897,
+    "errors": [],
+    "snapshots": [
+      {
+        "width": 390,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 80,
+            "height": 54,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 96,
+            "height": 96,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 4951025
+      },
+      {
+        "width": 1440,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 100,
+            "height": 75,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 180,
+            "height": 180,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 4951025
+      }
+    ],
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "host": "coi.uog.local",
+    "route": "/events",
+    "status": 200,
+    "developmentNavigationMs": 3470,
+    "errors": [],
+    "snapshots": [
+      {
+        "width": 390,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 80,
+            "height": 54,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 96,
+            "height": 96,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 5020942
+      },
+      {
+        "width": 1440,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 100,
+            "height": 75,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 180,
+            "height": 180,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 5020942
+      }
+    ],
+    "a11y": {
+      "violations": [
+        {
+          "id": "aria-allowed-attr",
+          "impact": "critical",
+          "targets": [
+            [
+              "button[aria-label=\"1 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"2 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"3 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"4 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"5 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"6 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"7 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"8 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"9 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"10 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"11 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"12 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"13 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"14 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"15 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"16 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"17 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"18 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"19 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"20 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"21 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"22 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"23 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"24 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"25 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"26 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"27 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"28 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"29 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"30 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"31 December 2026, no events\"]"
+            ]
+          ]
+        },
+        {
+          "id": "aria-required-children",
+          "impact": "critical",
+          "targets": [
+            [
+              ".mui-1nfiyiy"
+            ]
+          ]
+        },
+        {
+          "id": "aria-required-parent",
+          "impact": "critical",
+          "targets": [
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(1)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(2)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(3)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(4)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(5)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(6)"
+            ],
+            [
+              ".MuiTypography-caption.mui-o8xcff-MuiTypography-root[role=\"columnheader\"]:nth-child(7)"
+            ],
+            [
+              "button[aria-label=\"1 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"2 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"3 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"4 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"5 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"6 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"7 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"8 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"9 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"10 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"11 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"12 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"13 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"14 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"15 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"16 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"17 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"18 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"19 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"20 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"21 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"22 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"23 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"24 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"25 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"26 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"27 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"28 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"29 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"30 December 2026, no events\"]"
+            ],
+            [
+              "button[aria-label=\"31 December 2026, no events\"]"
+            ]
+          ]
+        },
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "targets": [
+            [
+              ".MuiTab-root.MuiTab-textColorInherit.mui-1lylbmh-MuiButtonBase-root-MuiTab-root:nth-child(2)"
+            ]
+          ]
+        }
+      ],
+      "incomplete": [
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "host": "coi.uog.local",
+    "route": "/posts",
+    "status": 200,
+    "developmentNavigationMs": 3176,
+    "errors": [],
+    "snapshots": [
+      {
+        "width": 390,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 80,
+            "height": 54,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 96,
+            "height": 96,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 11,
+        "transferBytes": 5442803
+      },
+      {
+        "width": 1440,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 100,
+            "height": 75,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 180,
+            "height": 180,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 11,
+        "transferBytes": 5442803
+      }
+    ],
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "host": "coi.uog.local",
+    "route": "/documents",
+    "status": 200,
+    "developmentNavigationMs": 1862,
+    "errors": [],
+    "snapshots": [
+      {
+        "width": 390,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 80,
+            "height": 54,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 96,
+            "height": 96,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 4742816
+      },
+      {
+        "width": 1440,
+        "font": "brandFont, \"brandFont Fallback\", Arial, \"Ethiopia Jiret\", Nyala, \"Noto Sans Ethiopic\", Arial, sans-serif",
+        "overflow": false,
+        "headerColor": "rgb(23, 59, 27)",
+        "logos": [
+          {
+            "width": 100,
+            "height": 75,
+            "margin": "32.8892px",
+            "loaded": true
+          },
+          {
+            "width": 180,
+            "height": 180,
+            "margin": "59.2006px",
+            "loaded": true
+          }
+        ],
+        "requests": 10,
+        "transferBytes": 4742816
+      }
+    ],
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    }
+  }
+]

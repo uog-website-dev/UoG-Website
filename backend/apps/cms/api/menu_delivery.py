@@ -32,6 +32,8 @@ class PublicMenuNodeSerializer(serializers.Serializer):
     menu = serializers.UUIDField(required=False)
     column = serializers.BooleanField(required=False)
     description = serializers.CharField(required=False, allow_blank=True)
+    presentation = serializers.CharField(required=False, allow_blank=True)
+    image = serializers.CharField(required=False, allow_blank=True)
 
 
 class PublicMenusSerializer(serializers.Serializer):

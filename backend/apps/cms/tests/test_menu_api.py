@@ -434,7 +434,7 @@ def test_public_menu_openapi_documents_footer_column_fields():
     if not properties and "allOf" in node:
         for part in node["allOf"]:
             properties.update(part.get("properties") or {})
-    assert {"label", "href", "source", "children", "menu", "column", "description"} <= set(properties)
+    assert {"label", "href", "source", "children", "menu", "column", "description", "presentation", "image"} <= set(properties)
     public = schema["paths"]["/api/v1/site-context/menus/"]["get"]
     assert public["operationId"] == "public_site_menus"
     assert "Public menus" in public["tags"]

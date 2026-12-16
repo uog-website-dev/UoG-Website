@@ -22,13 +22,13 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const PATTERNS: Array<{ value: TitleBannerPattern; label: string; preview: string; size?: string }> = [
   {
     value: "gradient-navy",
-    label: "Navy gradient",
-    preview: "linear-gradient(135deg, #003366 0%, #005599 48%, #001a33 100%)",
+    label: "Forest to blue",
+    preview: "linear-gradient(135deg, #173B1B 0%, #0A74FB 48%, #173B1B 100%)",
   },
   {
     value: "gradient-gold",
-    label: "Navy to gold",
-    preview: "linear-gradient(135deg, #003366 0%, #0a4a7a 40%, #c9a227 100%)",
+    label: "Blue to saffron",
+    preview: "linear-gradient(135deg, #173B1B 0%, #3A96EA 40%, #FAC632 100%)",
   },
   {
     value: "heritage",
@@ -38,55 +38,55 @@ const PATTERNS: Array<{ value: TitleBannerPattern; label: string; preview: strin
       encodeURIComponent(
         '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><path d="M8 0v24h32v16H24v32H0M56 0v16h24v32h16M96 72H64V56H48v32h40v8M8 40h8v16H8" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="9"/></svg>',
       ) +
-      '"), #003366',
+      '"), #173B1B',
     size: "48px 48px",
   },
   {
     value: "geometric-grid",
     label: "Grid",
     preview:
-      "linear-gradient(rgba(255,255,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.35) 1px, transparent 1px), #003366",
+      "linear-gradient(rgba(255,255,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.35) 1px, transparent 1px), #173B1B",
     size: "16px 16px",
   },
   {
     value: "geometric-dots",
     label: "Dots",
-    preview: "radial-gradient(rgba(255,255,255,.5) 1.3px, transparent 1.4px), #003366",
+    preview: "radial-gradient(rgba(255,255,255,.5) 1.3px, transparent 1.4px), #173B1B",
     size: "14px 14px",
   },
   {
     value: "diamonds",
     label: "Diamonds",
     preview:
-      "repeating-linear-gradient(45deg, rgba(255,255,255,.4) 0 1px, transparent 1px 14px), repeating-linear-gradient(-45deg, rgba(255,255,255,.4) 0 1px, transparent 1px 14px), #003366",
+      "repeating-linear-gradient(45deg, rgba(255,255,255,.4) 0 1px, transparent 1px 14px), repeating-linear-gradient(-45deg, rgba(255,255,255,.4) 0 1px, transparent 1px 14px), #173B1B",
     size: "28px 28px",
   },
   {
     value: "diagonal",
     label: "Diagonal",
-    preview: "repeating-linear-gradient(135deg, rgba(255,255,255,.4) 0 1px, transparent 1px 10px), #003366",
+    preview: "repeating-linear-gradient(135deg, rgba(255,255,255,.4) 0 1px, transparent 1px 10px), #173B1B",
   },
   {
     value: "chevron-field",
     label: "Chevrons",
-    preview: "repeating-linear-gradient(135deg, rgba(255,255,255,.28) 0 8px, transparent 8px 16px), #003366",
+    preview: "repeating-linear-gradient(135deg, rgba(255,255,255,.28) 0 8px, transparent 8px 16px), #173B1B",
   },
   {
     value: "abstract-waves",
     label: "Waves",
     preview:
-      "repeating-radial-gradient(ellipse at 0 0, transparent 0 8px, rgba(255,255,255,.4) 9px 10px, transparent 11px 18px), #003366",
+      "repeating-radial-gradient(ellipse at 0 0, transparent 0 8px, rgba(255,255,255,.4) 9px 10px, transparent 11px 18px), #173B1B",
     size: "36px 36px",
   },
   {
     value: "minimal-lines",
     label: "Lines",
-    preview: "repeating-linear-gradient(180deg, rgba(255,255,255,.35) 0 1px, transparent 1px 10px), #003366",
+    preview: "repeating-linear-gradient(180deg, rgba(255,255,255,.35) 0 1px, transparent 1px 10px), #173B1B",
   },
   {
     value: "minimal-solid",
     label: "Solid",
-    preview: "#003366",
+    preview: "#173B1B",
   },
 ];
 
@@ -126,7 +126,7 @@ function HexColorField({
   onChange: (next: string) => void;
   helperText?: string;
 }) {
-  const picker = safeHex(value, "#003366");
+  const picker = safeHex(value, "#173B1B");
   return (
     <Box>
       <Typography component="label" variant="body2" fontWeight={600} sx={{ display: "block", mb: 0.75 }}>
@@ -269,7 +269,7 @@ export function TitleBannerFields({
           disabled={previewLocked}
           value={{ assetId: value.image_ref, alt: "Banner background" }}
           onChange={(next) => onChange({ ...value, image_ref: next.assetId })}
-          helperText="Choose a ready wide image. An overlay keeps the title readable."
+          helperText="Choose from the Media Library or upload a wide image. An overlay keeps the title readable."
         />
       ) : null}
       {value.background_type === "pattern" ? (
@@ -316,7 +316,7 @@ export function TitleBannerFields({
                       borderColor: "divider",
                       backgroundImage: pattern.preview,
                       backgroundSize: pattern.size,
-                      backgroundColor: "#003366",
+                      backgroundColor: "#173B1B",
                     }}
                   />
                   {pattern.label}

@@ -185,6 +185,25 @@ class MenuItem(MenuRecord):
     menu = models.ForeignKey(Menu, on_delete=models.PROTECT, related_name="items")
     site = models.ForeignKey("sites.Site", on_delete=models.PROTECT, related_name="menu_items")
     label = models.CharField(max_length=255)
+    description = models.CharField(max_length=280, blank=True, default="")
+    class Presentation(models.TextChoices):
+        LINKS = "links", "Link column"
+        FEATURED = "featured", "Featured image card"
+        CTA = "cta", "Call to action card"
+
+    presentation = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        choices=[("", "Auto")] + list(Presentation.choices),
+    )
+    image = models.ForeignKey(
+        "media.MediaAsset",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="menu_items",
+    )
     item_type = models.CharField(max_length=8, choices=ItemType.choices)
     page = models.ForeignKey("cms.Page", null=True, blank=True, on_delete=models.PROTECT, related_name="menu_items")
     post = models.ForeignKey("api.Post", null=True, blank=True, on_delete=models.PROTECT, related_name="menu_items")
@@ -207,6 +226,10 @@ class MenuItem(MenuRecord):
             ),
             models.CheckConstraint(condition=Q(label__gt=""), name="menu_item_label_required"),
             models.CheckConstraint(condition=Q(item_type__in=["page", "post", "external", "custom", "news", "category", "docs", "events", "staff", "jobs", "jobcat"]), name="menu_item_type"),
+            models.CheckConstraint(
+                condition=Q(presentation__in=["", "links", "featured", "cta"]),
+                name="menu_item_presentation",
+            ),
             models.CheckConstraint(condition=Q(sort_order__gte=0), name="menu_item_sort_order"),
             models.CheckConstraint(
                 condition=~Q(target__contains="://") | Q(item_type="external"),
@@ -219,6 +242,15 @@ class MenuItem(MenuRecord):
         super().clean()
         if isinstance(self.label, str):
             self.label = self.label.strip()
+        if isinstance(self.description, str):
+            self.description = self.description.strip()
+        if self.image_id:
+            from apps.media.models import MediaAsset
+            asset = MediaAsset.objects.filter(pk=self.image_id, deleted_at__isnull=True).values("site_id", "status", "detected_mime").first()
+            if asset is None or asset["site_id"] != self.site_id:
+                raise ValidationError({"image": "Choose a ready image from this Site’s Media Library."})
+            if asset["status"] != "READY" or not str(asset["detected_mime"] or "").startswith("image/"):
+                raise ValidationError({"image": "Menu images must be ready image assets from this Site."})
         if not self.label:
             raise ValidationError({"label": "A menu item label is required."})
         if self.menu_id and self.site_id and Menu.objects.filter(pk=self.menu_id).values_list("site_id", flat=True).first() != self.site_id:

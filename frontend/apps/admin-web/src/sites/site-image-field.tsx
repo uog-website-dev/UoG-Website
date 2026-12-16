@@ -61,6 +61,10 @@ function SiteImageFieldInner({
   disabled = false,
   helperText = "Describe the image for screen readers. Prefer the library alt text when it fits.",
 }: SiteImageFieldProps) {
+  const chooseLabel = value.assetId
+    ? (canUpload ? "Change or upload image" : "Change image")
+    : (canUpload ? "Choose or upload image" : "Choose image");
+  const pickerTitle = canUpload ? "Choose or upload a ready image" : "Choose a ready image";
   const invokeRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(null);
@@ -134,7 +138,7 @@ function SiteImageFieldInner({
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
         >
-          {value.assetId ? "Change image" : "Choose image"}
+          {chooseLabel}
         </Button>
         {optional && value.assetId ? (
           <Button
@@ -161,6 +165,7 @@ function SiteImageFieldInner({
         siteId={siteId}
         returnFocusRef={invokeRef}
         canUpload={canUpload}
+        title={pickerTitle}
         onCancel={() => setOpen(false)}
         onConfirm={applyPick}
       />

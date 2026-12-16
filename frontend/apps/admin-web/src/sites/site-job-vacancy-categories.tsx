@@ -200,7 +200,6 @@ export function SiteJobVacancyCategories() {
     <Stack spacing={3}>
       <SiteJobNoticesNav
         title="Vacancy Categories"
-        description={`Manage Site-scoped vacancy taxonomy for ${site.name}. Slugs remain stable when renaming unless explicitly changed.`}
       />
 
       {errorMessage ? (

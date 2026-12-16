@@ -75,7 +75,7 @@ export function SiteStaffDirectoryList() {
 
   return (
     <Stack spacing={3}>
-      <SiteStaffDirectoryNav title="All Staff" description={`Administer Staff profiles for ${site.name}.`} />
+      <SiteStaffDirectoryNav title="All Staff" />
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
       <FormErrorSummary errors={fields} />
       <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>

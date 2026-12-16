@@ -92,7 +92,7 @@ export function SitePostPreview({ siteId, postId }: { siteId: number; postId: st
             bgcolor: "background.paper",
           }}
         >
-          <UogHeader title={site.name} />
+          <UogHeader title={site.name} logoSrc={`${APP_BASE_PATH}/brand/uog-primary.png`} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <WidgetRuntimeProvider siteId={siteId} preview mediaBase={mediaBase}>
               <PublicPostDetail post={document} mediaBase={mediaBase} showListingLink={false} />
