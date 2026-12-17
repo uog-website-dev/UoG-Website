@@ -5,6 +5,7 @@ vi.mock("next/navigation",()=>({useParams:()=>({pageId:"00000000-0000-4000-8000-
 vi.mock("next/link",()=>({default:({href,children}:React.ComponentProps<"a">)=><a href={href}>{children}</a>}));
 vi.mock("@/sites/site-admin-frame",()=>({useSiteAdmin:()=>context,SiteSection:({children}:{children:React.ReactNode})=><>{children}</>}));
 vi.mock("@/app/sites/page-actions",()=>({getSitePagePreview:load}));
+vi.mock("@/app/sites/actions",()=>({getSite:vi.fn(async()=>({ok:true,data:{data:{id:11,configuration:{presentation:{theme:"institutional"}}}}}))}));
 import PagePreview from "./page";
 beforeEach(()=>{
   context.permissions=["content.pages.view"];query.revision="8";load.mockReset();

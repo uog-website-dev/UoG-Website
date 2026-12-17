@@ -1,4 +1,4 @@
-export { adminTheme, highContrastTheme, uogTheme, uogColors } from "./theme";
+export { adminTheme, highContrastTheme, uogTheme, uogColors, blueTheme, navyBlueTheme, publicThemeFor, presetColors, paletteError, PUBLIC_THEME_OPTIONS } from "./theme";
 export { UogThemeProvider } from "./UogThemeProvider";
 export { UogHeader, UogFooter } from "./UogShell";
 export { PublicSiteBrandingProvider, SiteBrandingLockup, SiteBrandingMark, usePublicSiteBranding } from "./site-branding";
@@ -25,11 +25,13 @@ export type { PageHeadingResolution } from "./page-heading";
 export {
   DEFAULT_PAGE_WIDTH,
   PAGE_BLEED_ERROR_PATH,
+  PAGE_CONTENT_WIDTH_OPTIONS,
   PAGE_CONTENT_WIDTHS,
   PUBLIC_CONTENT_MAX_WIDTH,
   PUBLIC_CHROME_MAX_WIDTH,
   PAGE_SAFE_GUTTER_PX,
   PAGE_WIDTH_ERROR_PATH,
+  normalizePageWidthToken,
   resolvePageWidth,
 } from "./page-width";
 export type { PageWidthResolution, PageWidthToken } from "./page-width";

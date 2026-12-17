@@ -8,7 +8,7 @@ import {PublicPageView,pageFromResponse} from "./public-page";
 
 const image="00000000-0000-4000-8000-000000000001";
 function scene():VisualLayout {
-  return {schema_version:1,settings:{show_title:false,content_width:"wide"},rows:[{
+  return {schema_version:1,settings:{show_title:false,content_width:"standard"},rows:[{
     id:"row",type:"section",ratios:[100],style:{padding:"md",radius:"lg"},columns:[{
       id:"column",type:"column",children:[{id:"carousel",type:"layout_slider",props:{items:[
         {id:"slide-a",children:[{id:"hero-a",type:"hero_image",props:{asset_id:image,alt:"Research",title:"Discover research",layout:"split",mask:"curve",height:"compact",actions:[{id:"action-a",label:"Explore",href:"#research"}]}}]},
@@ -70,6 +70,14 @@ it("keeps untouched legacy rendering and applies explicitly chosen formatting",(
  view.rerender(<HeroView props={{...props,heading_level:3,heading_case:"uppercase",panel_tone:"dark"}} siteId={null} width={1280}/>);
  expect(view.getByRole("heading",{name:"Legacy hero",level:3})).toBeTruthy();
  expect(view.container.querySelector("[data-hero-frame]")).toBeTruthy();view.unmount();
+});
+
+it("exposes hero image animation choices on the media frame",()=>{
+ for(const animation of ["zoom_in","zoom_out","hover"] as const){
+  const view=render(<HeroView props={{asset_id:image,alt:"Campus",title:"Animated",layout:"overlay",image_animation:animation}} siteId={null} width={1280}/>);
+  expect(view.container.querySelector(`[data-hero-animation="${animation}"]`)).toBeTruthy();
+  view.unmount();
+ }
 });
 for(const layout of ["split","split_reverse"] as const)it(`paints tone behind the curved image in ${layout}`,()=>{
  const view=render(<HeroView props={{asset_id:image,alt:"Campus",title:"Curve",layout,mask:"curve",panel_tone:"dark_gradient",curve_border:"gold"}} siteId={null} width={1280}/>);

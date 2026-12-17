@@ -70,6 +70,10 @@ PROFILES["hero"]["properties"].update({
  "height":{"enum":["compact","medium","tall","screen"]},
  "mask":{"enum":["none","curve","rounded"]},
  "image_position":{"enum":["center","top","bottom","left","right"]},
+ "image_animation":{
+  "enum":["none","zoom_in","zoom_out","hover"],
+  "description":"Motion for the hero image. Zoom in/out loops slowly; Hover zooms when the pointer moves over the image.",
+ },
  "actions":items({"label":TEXT,"href":HREF}),
  "items":{"type":"array","maxItems":2,"items":obj({"id":ID,"asset_id":ASSET,"alt":{"type":"string","maxLength":255},"eyebrow":TEXT,"title":TEXT,"text":{"type":"string","maxLength":1200},"label":TEXT,"href":HREF},["id","asset_id","alt","title","text","label","href"])},
  "cards_label":TEXT,
@@ -117,7 +121,8 @@ CATALOG = {
 }
 def presentation_schema():
     return obj({"align": {"enum": ["start", "center", "end"]},
-                 "content_width": {"enum": ["full", "wide", "reading"]},
+                 # reading is retired but kept so existing drafts still validate.
+                 "content_width": {"enum": ["compact", "standard", "wide", "extra_wide", "full", "reading"]},
                  "tone": {"enum": ["default", "muted", "brand"]},
                  "gap": { "enum": ["none","sm","md","lg"] },
                  "padding":{"enum":["none","sm","md","lg","xl"]},
@@ -163,7 +168,7 @@ def build_schema():
               ["id", "type", "ratios", "columns"])
     return {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "UoG visual layout v1",
             **obj({"schema_version": {"const": 1}, "rows": {"type": "array", "maxItems": 50, "items": row},
-                   "settings":obj({"show_title":{"type":"boolean"},"content_width":{"enum":["full","wide","reading"]},"bleed":{"type":"boolean"},"chrome":{"enum":["global","none"]}},[])},["schema_version","rows"]),
+                   "settings":obj({"show_title":{"type":"boolean"},"content_width":{"enum":["compact","standard","wide","extra_wide","full","reading"]},"bleed":{"type":"boolean"},"chrome":{"enum":["global","none"]}},[])},["schema_version","rows"]),
             "x-limits": {"max_nodes": 200, "max_depth": 4, "max_bytes": 262144},
             "x-breakpoints": {
                 "tokens": ["desktop", "tablet", "mobile"],
@@ -260,7 +265,7 @@ def main():
     cases.append({"name": "responsive-spacing-stack", "valid": True, "layout": spaced})
     # A Page may deliberately opt out of the global header and footer.
     chrome_free = copy.deepcopy(valid)
-    chrome_free["settings"] = {"chrome": "none", "content_width": "wide"}
+    chrome_free["settings"] = {"chrome": "none", "content_width": "standard"}
     cases.append({"name": "page-chrome-none", "valid": True, "layout": chrome_free})
     unknown_chrome = copy.deepcopy(valid)
     unknown_chrome["settings"] = {"chrome": "page"}
@@ -279,7 +284,7 @@ def main():
                 path.write_text(content, encoding="utf-8")
 
     if args.check:
-        frozen = ROOT / "backend/apps/cms/migrations/0067_layout_schema.json"
+        frozen = ROOT / "backend/apps/cms/migrations/0084_layout_schema.json"
         if json.loads(frozen.read_text(encoding="utf-8")) != build_schema(): raise SystemExit("Frozen migration schema drift")
     types_path=ROOT / "frontend/packages/types/src/layout/generated.ts"
     content=types_source()

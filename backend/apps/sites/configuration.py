@@ -14,7 +14,8 @@ from .banner import default_banner, validate_banner
 
 CURRENT_SCHEMA_VERSION = 2
 DEFAULT_THEME = "institutional"
-THEMES = frozenset({DEFAULT_THEME, "high-contrast"})
+THEME_CHOICES = (DEFAULT_THEME, "blue", "navy-blue", "custom", "high-contrast")
+THEMES = frozenset(THEME_CHOICES)
 BEHAVIOR_FLAGS = ("show_search", "show_language_switcher")
 SECTIONS = ("identity", "language", "presentation", "navigation", "behavior")
 LANGUAGE_CODE = re.compile(r"\A[a-z]{2,3}(?:-[a-z0-9]{2,8})*\Z")
@@ -106,9 +107,13 @@ def merge_site_configuration(current, changes):
             }
             continue
         extra = set(value) - set(merged[section])
+        if section == "presentation":
+            extra.discard("colors")
         if extra:
             raise ValidationError({"configuration": "Unsupported configuration properties."})
         merged[section] = {**merged[section], **value}
+    if merged["presentation"].get("theme") != "custom" and "colors" not in changes.get("presentation", {}):
+        merged["presentation"].pop("colors", None)
     return merged
 
 
@@ -169,7 +174,10 @@ def _validate_current(document, *, default_language):
     ):
         raise ValidationError({"configuration": "Enabled languages must include the Site default language."})
     presentation = document["presentation"]
-    _exact_keys(presentation, ("theme", "banner"), "Configuration presentation does not match the approved schema.")
+    custom = isinstance(presentation, dict) and presentation.get("theme") == "custom"
+    if custom:
+        validate_custom_colors(presentation.get("colors"))
+    _exact_keys(presentation, ("theme", "banner", "colors") if custom else ("theme", "banner"), "Configuration presentation does not match the approved schema.")
     if not isinstance(presentation["theme"], str) or presentation["theme"] not in THEMES:
         raise ValidationError({"configuration": "Presentation theme is not approved."})
     presentation["banner"] = validate_banner(presentation["banner"])
@@ -204,3 +212,23 @@ def _validate_current(document, *, default_language):
 UPGRADES = {
     1: _upgrade_v1_to_v2,
 }
+
+
+def validate_custom_colors(colors):
+    keys = ("primary", "dark", "accent", "background", "text")
+    _exact_keys(colors, keys, "Choose all five custom theme colors.")
+    if any(not isinstance(c, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in colors.values()):
+        raise ValidationError({"configuration": "Custom colors require six-digit hex values."})
+
+    def luminance(color):
+        def linear(channel):
+            return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+        return sum(weight * linear(int(color[i:i+2], 16) / 255)
+                   for i, weight in zip((1, 3, 5), (0.2126, 0.7152, 0.0722)))
+
+    for key in ("primary", "dark", "text"):
+        for surface in ("#FFFFFF", colors["background"]):
+            if (luminance(surface) + .05) < 4.5 * (luminance(colors[key]) + .05):
+                raise ValidationError({"configuration": f"Darken {key} or lighten the background for readable contrast."})
+    if luminance(colors["accent"]) + .05 < 4.5 * (luminance("#102A43") + .05):
+        raise ValidationError({"configuration": "Choose a lighter accent for readable button text."})

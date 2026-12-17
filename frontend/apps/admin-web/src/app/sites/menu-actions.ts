@@ -11,6 +11,7 @@ import {serverApiFetch} from "@/performance/server-fetch";
  * The Keycloak token stays on the server.
  */
 import { createApiClient } from "@uog/api-client";
+import type { SiteTheme } from "@uog/types";
 
 import { getAccessToken } from "@/access-token";
 import { serializeApiError } from "@/organizations/contract";
@@ -344,7 +345,7 @@ export async function publishMenuLocation(site: number, location: string, versio
 }
 
 export interface NavigationPreview {
- site:number;name:string;public_origin:string|null;preview:boolean;menu_version?:number;theme?:"institutional"|"high-contrast";
+ site:number;name:string;public_origin:string|null;preview:boolean;menu_version?:number;theme?:SiteTheme; colors?:import("@uog/types").SiteColors;
  locations:Record<string,unknown[]>;
 }
 export async function loadNavigationPreview(site:number,menu?:string):Promise<ActionResult<NavigationPreview>> {

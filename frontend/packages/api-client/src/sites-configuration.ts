@@ -51,7 +51,7 @@ export function defaultTitleBannerSettings(): TitleBannerSettings {
 
 /** Approved themes (backend `THEMES`). */
 export const SITE_THEMES: readonly SiteTheme[] = [
-  "institutional",
+  "institutional", "blue", "navy-blue", "custom",
   "high-contrast",
 ];
 
@@ -209,7 +209,7 @@ export function mergeSiteConfiguration(
       return fail(`Configuration ${section} must be an object.`);
     }
     const extra = Object.keys(value).filter(
-      (key) => !(key in (current[section] as object)),
+      (key) => !(section === "presentation" && key === "colors") && !(key in (current[section] as object)),
     );
     if (extra.length > 0) {
       return fail("Unsupported configuration properties.");
@@ -245,6 +245,7 @@ export function mergeSiteConfiguration(
     );
   }
 
+  if (merged.presentation.theme !== "custom") delete merged.presentation.colors;
   if (!SITE_THEMES.includes(merged.presentation.theme)) {
     return fail("Presentation theme is not approved.");
   }

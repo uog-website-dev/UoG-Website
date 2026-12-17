@@ -60,7 +60,9 @@ import type {
   WidgetResponsive,
   WidgetType,
 } from "@uog/types";
-import { PublicPageView, pageFromResponse, resolvePageHeading, PAGE_HEADING_ERROR_PATH, resolvePageWidth } from "@uog/ui";
+import { PublicPageView, pageFromResponse, resolvePageHeading, PAGE_HEADING_ERROR_PATH, PAGE_CONTENT_WIDTH_OPTIONS, resolvePageWidth } from "@uog/ui";
+import type { PageWidthToken } from "@uog/ui";
+import { SitePublicTheme } from "./site-public-theme";
 import {
   getSiteVisualDraft, saveSiteVisualDraft,
   getSitePagePreview, transitionSitePage,
@@ -982,7 +984,11 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
                   ...(selected?{[`& [data-node-id="${selected}"]`]:{outline:"2px solid",outlineColor:"primary.main",outlineOffset:2,borderRadius:1}}:{})
                 }}
               >
-                {checked.ok && preview?<PublicPageView page={preview} privateMediaBase={`${APP_BASE_PATH}/sites/${siteId}/media`} viewportWidth={canvasWidth}/>:<Alert severity="warning">Complete the highlighted inspector fields to preview this layout.</Alert>}
+                <SitePublicTheme siteId={siteId}>
+                  <Box data-builder-public-theme sx={{bgcolor:"background.default",color:"text.primary"}}>
+                    {checked.ok && preview?<PublicPageView page={preview} privateMediaBase={`${APP_BASE_PATH}/sites/${siteId}/media`} viewportWidth={canvasWidth}/>:<Alert severity="warning">Complete the highlighted inspector fields to preview this layout.</Alert>}
+                  </Box>
+                </SitePublicTheme>
                 {selectionBox && entry && entry.kind!=="column"?<Box
                   data-testid="canvas-selection-chrome"
                   sx={{
@@ -1123,9 +1129,9 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
               <MenuItem value="visible">Show title</MenuItem><MenuItem value="hidden">Hide title visually</MenuItem>
             </TextField>
             <TextField select fullWidth size="small" sx={{mt:2}} label="Content width" value={widthPlan.width} disabled={saving}
-              helperText="Full width uses all available space. Every option keeps a 24 px safe gutter; use Edge-to-edge bleed to remove it."
-              onChange={event=>change({...layout,settings:{...layout.settings,content_width:event.target.value as "full"|"wide"|"reading"}})}>
-              <MenuItem value="wide">Wide · 1120px</MenuItem><MenuItem value="full">Full width · 100%</MenuItem><MenuItem value="reading">Reading · 880px</MenuItem>
+              helperText="Full Width uses all available space. Every option keeps a 24 px safe gutter; use Edge-to-edge bleed to remove it."
+              onChange={event=>change({...layout,settings:{...layout.settings,content_width:event.target.value as PageWidthToken}})}>
+              {PAGE_CONTENT_WIDTH_OPTIONS.map((option)=><MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
             </TextField>
             <FormControlLabel sx={{mt:2,alignItems:"flex-start",ml:0,gap:1}} control={<Switch size="small" checked={widthPlan.bleed} disabled={saving} inputProps={{"aria-describedby":"page-bleed-help"}} onChange={event=>change({...layout,settings:{...layout.settings,bleed:event.target.checked}})}/>}
               label={<Box><Typography variant="body2">Edge-to-edge bleed</Typography><Typography id="page-bleed-help" variant="caption" color="text.secondary" component="p">Off by default. Turning it on lets this Page reach the viewport edge instead of keeping its safe gutter.</Typography></Box>}/>

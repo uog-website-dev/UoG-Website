@@ -14,6 +14,7 @@ import type { SitePagePreview } from "@/app/sites/page-actions";
 import { APP_BASE_PATH } from "@/base-path";
 import { unwrap } from "@/organizations/contract";
 import { SiteSection, useSiteAdmin } from "@/sites/site-admin-frame";
+import { SitePublicTheme } from "@/sites/site-public-theme";
 
 /**
  * Full-page private preview for one Page (WordPress-style new-tab target).
@@ -79,16 +80,16 @@ export default function PagePreviewPage() {
         ) : error ? (
           <Alert severity="error">{error}</Alert>
         ) : preview ? (
-          <Box
+          <SitePublicTheme siteId={site.id}><Box
             component="section"
             aria-label="Full page preview"
-            sx={{ bgcolor: "background.paper", minHeight: "calc(100dvh - 50px)" }}
+            sx={{ bgcolor: "background.paper", color: "text.primary", minHeight: "calc(100dvh - 50px)" }}
           >
             <PublicPageView
               page={pageFromResponse(200, { ...preview.page, id: pageId })}
               privateMediaBase={`${APP_BASE_PATH}/sites/${site.id}/pages/${pageId}/preview-media/${preview.revision_number}`}
             />
-          </Box>
+          </Box></SitePublicTheme>
         ) : (
           <Alert severity="warning">No preview is available for this Page.</Alert>
         )}

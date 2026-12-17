@@ -78,7 +78,7 @@ export function PublicSiteChrome({ children, initialSite = EMPTY_SITE, initialMe
   );
 
   return (
-    <UogThemeProvider theme={site.theme}>
+    <UogThemeProvider theme={site.theme} colors={site.colors}>
       <PublicSiteBrandingProvider site={site}>
         <Box
           data-public-site="true"

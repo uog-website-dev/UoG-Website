@@ -1,5 +1,5 @@
 import {footerSettingsFrom,headerSettingsFrom} from "@uog/types";
-import type {SiteFooterSettings,SiteHeaderSettings} from "@uog/types";
+import type {SiteFooterSettings,SiteHeaderSettings,SiteTheme} from "@uog/types";
 import {
   DEFAULT_PUBLIC_BANNER,
   bannerStyleFromUnknown,
@@ -46,7 +46,8 @@ export interface PublicSiteContext {
   courseCatalog?: { publicListPath: string; publicDetailPath: string };
   /** Enabled public languages; locale-prefixed routes are not implemented yet. */
   languages?: string[];
-  theme: "institutional" | "high-contrast";
+  theme: SiteTheme;
+  colors?: import("@uog/types").SiteColors;
   banner: PublicTitleBannerConfig;
   modules: {
     pages: boolean;
@@ -102,6 +103,7 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
     configuration?: {
       display_name?: unknown;
       theme?: unknown;
+      colors?: import("@uog/types").SiteColors;
       logo_url?: unknown;
       branding_revision?: unknown;
       footer?:unknown;
@@ -123,7 +125,8 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
     ? row.modules.filter((code): code is string => typeof code === "string")
     : [];
   const display = row.configuration?.display_name;
-  const theme = row.configuration?.theme === "high-contrast" ? "high-contrast" : "institutional";
+  const selectedTheme = row.configuration?.theme;
+  const theme:SiteTheme = selectedTheme === "custom" || selectedTheme === "blue" || selectedTheme === "navy-blue" || selectedTheme === "high-contrast" ? selectedTheme : "institutional";
   return {
     id: site.id,
     code: typeof site.code === "string" ? site.code : null,
@@ -165,6 +168,7 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
       ? row.configuration.languages.filter((code):code is string=>typeof code==="string"&&/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(code))
       : undefined,
     theme,
+    ...(theme === "custom" ? {colors:row.configuration?.colors} : {}),
     banner: bannerConfigFromUnknown(row.configuration?.banner),
     modules: {
       pages: modules.includes("PAGES"),

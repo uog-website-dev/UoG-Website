@@ -1,4 +1,5 @@
 """Footer settings share Site RBAC and the existing published menu resolver."""
+from ..configuration import THEME_CHOICES
 from rest_framework import serializers
 
 from .serializers import StrictFields
@@ -56,7 +57,8 @@ class LintWarningSerializer(serializers.Serializer):
 
 class FooterBrandingSerializer(serializers.Serializer):
     name = serializers.CharField()
-    theme = serializers.ChoiceField(choices=("institutional", "high-contrast"))
+    colors = serializers.DictField(child=serializers.CharField(), required=False)
+    theme = serializers.ChoiceField(choices=THEME_CHOICES)
     logo_asset_id = serializers.UUIDField(allow_null=True)
 
 
@@ -90,6 +92,7 @@ def footer_envelope(site, row, *, lint_warnings=()):
     branding = {
         "name": site.configuration["identity"]["display_name"] or site.name,
         "theme": site.configuration["presentation"]["theme"],
+        **({"colors": site.configuration["presentation"]["colors"]} if "colors" in site.configuration["presentation"] else {}),
         "logo_asset_id": str(asset.pk) if asset else None,
     }
     published = compose_location(site.pk, "footer") if module_is_available(site.pk, "MENUS") else []

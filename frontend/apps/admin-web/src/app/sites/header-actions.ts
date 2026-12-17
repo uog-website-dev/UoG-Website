@@ -1,6 +1,6 @@
 "use server";
 import {createApiClient} from "@uog/api-client";
-import type {SiteHeaderSettings} from "@uog/types";
+import type {SiteHeaderSettings,SiteTheme} from "@uog/types";
 import type {PublicMenuNode} from "@uog/ui";
 import {getAccessToken} from "@/access-token";
 import {serverApiFetch} from "@/performance/server-fetch";
@@ -29,7 +29,7 @@ export interface SiteHeaderEnvelope {
   menu_state: { header: HeaderMenuSlotState; utility: HeaderMenuSlotState };
   site_origin: string | null;
   modules: string[];
-  branding: { name: string; theme: "institutional" | "high-contrast"; logo_asset_id: string | null };
+  branding: { name: string; theme: SiteTheme; colors?:import("@uog/types").SiteColors; logo_asset_id: string | null };
 }
 
 type Action = "settings" | "publish" | "restore";

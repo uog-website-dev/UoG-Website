@@ -411,7 +411,7 @@ describe('mega menu standards', () => {
     const panel = screen.getByRole('region', { name: 'Services links' });
     expect(panel.getAttribute('data-mega')).toBe('true');
     expect(panel.getAttribute('data-mega-columns')).toBe('2');
-    expect(panel).toHaveStyle({ overflowX: 'clip' });
+    expect(getComputedStyle(panel).overflowX).toBe('clip');
     expect(screen.getByRole('link', { name: 'Service 1' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Service 8' })).toBeTruthy();
   });
@@ -421,6 +421,7 @@ describe('mega menu standards', () => {
     render(<SiteNavigation label="Primary" dropdown items={mega} />);
     await user.click(screen.getByRole('button', { name: 'Show Academics menu' }));
     const panel = screen.getByRole('region', { name: 'Academics links' });
-    expect(panel).toHaveStyle({ overflowX: 'clip', overflowY: 'auto' });
+    expect(getComputedStyle(panel).overflowX).toBe('clip');
+    expect(getComputedStyle(panel).overflowY).toBe('auto');
   });
 });

@@ -1,0 +1,82 @@
+[
+  {
+    "host": "localhost",
+    "width": 390,
+    "keyboardSelection": "passed",
+    "violations": [],
+    "incomplete": [
+      {
+        "id": "color-contrast",
+        "targets": [
+          [
+            ".Mui-focusVisible"
+          ],
+          [
+            "#_R_66lainebnaellb_"
+          ]
+        ]
+      }
+    ],
+    "overflow": false
+  },
+  {
+    "host": "localhost",
+    "width": 1440,
+    "keyboardSelection": "passed",
+    "violations": [],
+    "incomplete": [
+      {
+        "id": "color-contrast",
+        "targets": [
+          [
+            ".Mui-focusVisible"
+          ],
+          [
+            "#_R_66lainebnaellb_"
+          ]
+        ]
+      }
+    ],
+    "overflow": false
+  },
+  {
+    "host": "coi.uog.local",
+    "width": 390,
+    "keyboardSelection": "passed",
+    "violations": [],
+    "incomplete": [
+      {
+        "id": "color-contrast",
+        "targets": [
+          [
+            ".Mui-focusVisible"
+          ],
+          [
+            "#_R_66lainebnaellb_"
+          ]
+        ]
+      }
+    ],
+    "overflow": false
+  },
+  {
+    "host": "coi.uog.local",
+    "width": 1440,
+    "keyboardSelection": "passed",
+    "violations": [],
+    "incomplete": [
+      {
+        "id": "color-contrast",
+        "targets": [
+          [
+            ".Mui-focusVisible"
+          ],
+          [
+            "#_R_66lainebnaellb_"
+          ]
+        ]
+      }
+    ],
+    "overflow": false
+  }
+]

@@ -116,7 +116,8 @@ export interface SiteNavigationItem {
 }
 
 /** Approved presentation themes (backend `THEMES` allowlist). */
-export type SiteTheme = "institutional" | "high-contrast";
+export type SiteColors = Record<"primary" | "dark" | "accent" | "background" | "text", string>;
+export type SiteTheme = "custom" | "institutional" | "blue" | "navy-blue" | "high-contrast";
 
 export type TitleBannerBackgroundType = "color" | "image" | "pattern";
 export type TitleBannerPattern =
@@ -177,7 +178,7 @@ export interface SiteConfiguration {
     /** One to ten unique normalized codes; must include `default_language`. */
     enabled: string[];
   };
-  presentation: { theme: SiteTheme; banner: TitleBannerSettings };
+  presentation: { theme: SiteTheme; colors?: SiteColors; banner: TitleBannerSettings };
   navigation: { items: SiteNavigationItem[] };
   behavior: {
     show_search: boolean;

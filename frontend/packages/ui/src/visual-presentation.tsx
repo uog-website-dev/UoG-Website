@@ -14,9 +14,11 @@ import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
 import ArrowOutwardRounded from "@mui/icons-material/ArrowOutwardRounded";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import type {Theme} from "@mui/material/styles";
+import { uogColors } from "./theme";
 import Typography from "@mui/material/Typography";
 import type { LayoutStyle, WidgetPropsMap } from "@uog/types";
 import { BlockView } from "./public-page";
+import { normalizePageWidthToken, PAGE_CONTENT_WIDTHS } from "./page-width";
 import { safeMenuHref } from "./site-navigation";
 
 const sizes = {
@@ -39,10 +41,10 @@ function readableText(hex: string): "#ffffff" | "#172536" {
 }
 
 export function decorativeStyle(style:LayoutStyle={}) {
-  const background=(theme:Theme)=>customColour(style.background) ?? ({none:'transparent',paper:theme.palette.background.paper,mist:theme.palette.action.hover,navy:theme.palette.primary.dark,blue:theme.palette.primary.main,gold:theme.palette.secondary.main,blue_gradient:`linear-gradient(120deg,${theme.palette.primary.main},${theme.palette.primary.light})`,navy_gradient:`linear-gradient(120deg,${theme.palette.primary.dark},${theme.palette.primary.main})`})[style.background??'none'];
+  const background=(theme:Theme)=>customColour(style.background) ?? ({none:'transparent',paper:theme.palette.background.paper,mist:theme.palette.action.hover,navy:theme.palette.primary.dark,blue:uogColors.blue,gold:theme.palette.secondary.main,blue_gradient:`linear-gradient(120deg,${uogColors.blue},${uogColors.sky})`,navy_gradient:`linear-gradient(120deg,${theme.palette.primary.dark},${theme.palette.primary.main})`})[style.background??'none'];
   const height={natural:"auto",compact:200,medium:360,tall:520}[style.image_height??"natural"];
   return {
-    ...(style.content_width?{width:"100%",maxWidth:{full:"100%",wide:1120,reading:880}[style.content_width],mx:"auto"}:{}),
+    ...(style.content_width?{width:"100%",maxWidth:PAGE_CONTENT_WIDTHS[normalizePageWidthToken(style.content_width)],mx:"auto"}:{}),
     p:{none:0,sm:1.5,md:3,lg:5,xl:8}[style.padding??"none"],
     color:(theme:Theme)=>customColour(style.text_color) ?? ({default:"inherit",brand:theme.palette.primary.dark,inverse:"#ffffff",muted:theme.palette.text.secondary})[style.text_color??"default"],
     ...(style.background ? {background} : {}),
@@ -58,11 +60,11 @@ export function decorativeStyle(style:LayoutStyle={}) {
   };
 }
 
-export function PresentationLink({href,label,variant="text",inverse=false,showArrow=false}:{href:string;label:string;variant?:"text"|"solid"|"outline";inverse?:boolean;showArrow?:boolean}) {
+export function PresentationLink({href,label,variant="text",inverse=false,showArrow=false,textColor}:{href:string;label:string;variant?:"text"|"solid"|"outline";inverse?:boolean;showArrow?:boolean;textColor?:LayoutStyle["text_color"]}) {
   const safe=safeMenuHref(href);
   if(!safe)return <Typography component="span">{label}</Typography>;
   return <Button component="a" href={safe} variant={variant==="solid"?"contained":variant==="outline"?"outlined":"text"} endIcon={showArrow?<ArrowOutwardRounded sx={{fontSize:18}}/>:undefined}
-    sx={{...(inverse?{bgcolor:variant==="solid"?"white":"transparent",color:variant==="solid"?"primary.dark":"white",borderColor:"white","&:hover":{bgcolor:variant==="solid"?"grey.100":"rgba(255,255,255,.12)",borderColor:"white"}}:{}),minHeight:44,maxWidth:"100%",overflowWrap:"anywhere",textAlign:"inherit","&:focus-visible":{outline:"3px solid currentColor",outlineOffset:3}}}>{label}</Button>;
+    sx={{...(inverse?{bgcolor:variant==="solid"?"white":"transparent",color:variant==="solid"?"primary.dark":"white",borderColor:"white","&:hover":{color:variant==="solid"?"primary.dark":"white",bgcolor:variant==="solid"?"grey.100":"rgba(255,255,255,.12)",borderColor:"white"}}:{}),...(textColor&&textColor!=="default"?{color:"inherit","&:hover":{color:"inherit"}}:{}),minHeight:44,maxWidth:"100%",overflowWrap:"anywhere",textAlign:"inherit","&:focus-visible":{outline:"3px solid currentColor",outlineOffset:3}}}>{label}</Button>;
 }
 
 export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsMap["hero_image"];siteId:number|null;width:number;demoteH1?:boolean}) {
@@ -84,7 +86,8 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
   const overlay=mode==="overlay";
   const wide=available>=(hasCards?1100:768);
   const height={compact:320,medium:480,tall:640,screen:"min(800px,85vh)"}[props.height??"medium"];
-  const explicitPresentation=[props.pattern,props.panel_tone,props.curve_border,props.heading_level,props.heading_size,props.heading_color,props.heading_weight,props.heading_case,props.text_align,props.body_size,props.actions,props.items].some(value=>value!==undefined);
+  const imageAnimation=props.image_animation??"none";
+  const explicitPresentation=[props.pattern,props.panel_tone,props.curve_border,props.heading_level,props.heading_size,props.heading_color,props.heading_weight,props.heading_case,props.text_align,props.body_size,props.actions,props.items,props.image_animation].some(value=>value!==undefined);
   if(props.layout===undefined&&!explicitPresentation)return <>
     <BlockView block={{type:"image",ref:`sites/${siteId}/assets/${props.asset_id}`,alt:props.alt}} siteId={siteId}/>
     <Typography variant="h2">{props.title}</Typography>
@@ -99,7 +102,7 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
   const tone=props.panel_tone??"inherit";
   const toneHex=customColour(props.panel_tone);
   const toneText=toneHex?readableText(toneHex):undefined;
-  const panelBackground={background:tone==="brand_gradient"?"linear-gradient(135deg,var(--mui-palette-primary-main,#0A74FB),var(--mui-palette-primary-dark,#173B1B))":tone==="dark_gradient"?"linear-gradient(135deg,#173B1B,#111827)":undefined,bgcolor:toneHex ?? (tone==="mist"?"#edf3f7":tone==="gold"?"#f8edce":tone==="brand"?"primary.dark":tone==="dark"?"primary.dark":tone==="light"?"background.paper":undefined)};
+  const panelBackground={background:(theme:Theme)=>tone==="brand_gradient"?`linear-gradient(135deg,${theme.palette.primary.main},${theme.palette.primary.dark})`:tone==="dark_gradient"?"linear-gradient(135deg,#173B1B,#111827)":undefined,bgcolor:toneHex ?? (tone==="mist"?"#edf3f7":tone==="gold"?"#f8edce":tone==="brand"?"primary.dark":tone==="dark"?"primary.dark":tone==="light"?"background.paper":undefined)};
   const heritagePattern="url(\"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><path d="M8 0v24h32v16H24v32H0M56 0v16h24v32h16M96 72H64V56H48v32h40v8M8 40h8v16H8" fill="none" stroke="#76a6bd" stroke-width="9"/></svg>')+"\")";
   const inverse=overlay||["brand","dark","brand_gradient","dark_gradient"].includes(tone)||toneText==="#ffffff";
   const curved=props.mask==="curve"&&wide&&split;
@@ -107,13 +110,23 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
   const edge=props.curve_border??"none",edgeWidth=props.curve_border_width??8;
   const patterns:Record<string,string>={dots:"radial-gradient(currentColor 1.5px,transparent 1.5px)",diagonal:"repeating-linear-gradient(135deg,currentColor 0 1px,transparent 1px 18px)",waves:"repeating-radial-gradient(ellipse at 0 0,transparent 0 15px,currentColor 16px 17px,transparent 18px 32px)",diamonds:"repeating-linear-gradient(45deg,currentColor 0 1px,transparent 1px 28px),repeating-linear-gradient(-45deg,currentColor 0 1px,transparent 1px 28px)"};
   const patternImage=patterns[pattern]??(pattern==="heritage"?heritagePattern:"linear-gradient(currentColor 1px,transparent 1px),linear-gradient(90deg,currentColor 1px,transparent 1px)");
-  const media=<Box sx={{minWidth:0,minHeight:0,height:"100%",position:"relative",
+  const kenBurns=imageAnimation==="zoom_in"||imageAnimation==="zoom_out";
+  const hoverZoom=imageAnimation==="hover";
+  const media=<Box data-hero-animation={imageAnimation} sx={{minWidth:0,minHeight:0,height:"100%",position:"relative",
     order:mode==="split_reverse" && wide?2:0,
     clipPath:curved?curve:undefined,
     bgcolor:customColour(edge) ?? (edge==="white"?"white":edge==="gold"?"#FBD632":"primary.main"),
     ...(curved&&edge!=="none"?{"& > *":{clipPath:curve,transform:`translateX(${mode==="split_reverse"?edgeWidth:-edgeWidth}px)`}}:{}),
     borderRadius:props.mask==="rounded"?4:0,overflow:"hidden",
-    "& > *":{...(curved&&edge!=="none"?{clipPath:curve,transform:`translateX(${mode==="split_reverse"?edgeWidth:-edgeWidth}px)`}:{}),position:"absolute",inset:0,width:"100%",height:"100%"},"& figure,& picture":{display:"block",m:0,height:"100%",width:"100%"},"& img":{display:"block",width:"100%",height:"100%",maxHeight:"none",objectFit:"cover",objectPosition:props.image_position??"center"},
+    "@keyframes heroZoomIn":{from:{transform:"scale(1)"},to:{transform:"scale(1.12)"}},
+    "@keyframes heroZoomOut":{from:{transform:"scale(1.12)"},to:{transform:"scale(1)"}},
+    "& > *":{...(curved&&edge!=="none"?{clipPath:curve,transform:`translateX(${mode==="split_reverse"?edgeWidth:-edgeWidth}px)`}:{}),position:"absolute",inset:0,width:"100%",height:"100%"},"& figure,& picture":{display:"block",m:0,height:"100%",width:"100%"},"& img":{
+      display:"block",width:"100%",height:"100%",maxHeight:"none",objectFit:"cover",objectPosition:props.image_position??"center",
+      transformOrigin:"center center",
+      ...(kenBurns?{transform:imageAnimation==="zoom_out"?"scale(1.12)":"scale(1)","@media (prefers-reduced-motion: no-preference)":{animation:`${imageAnimation==="zoom_in"?"heroZoomIn":"heroZoomOut"} 18s ease-in-out infinite alternate`},"@media (prefers-reduced-motion: reduce)":{animation:"none",transform:"none"}}:{}),
+      ...(hoverZoom?{transition:"transform 240ms ease",transform:"scale(1)","@media (prefers-reduced-motion: reduce)":{transition:"none"}}:{}),
+    },
+    ...(hoverZoom?{"@media (hover:hover) and (pointer:fine)":{"&:hover img":{transform:"scale(1.045)"}},"&:focus-within img":{transform:"scale(1.045)"},"@media (prefers-reduced-motion: reduce)":{"&:hover img,&:focus-within img":{transform:"none"}}}:{}),
   }}>{siteId===null?<Box role="img" aria-label="Site image preview placeholder" sx={{minHeight:280,height:'100%',display:'grid',alignContent:'center',justifyItems:'center',gap:2,p:3,bgcolor:'action.hover'}}><LandscapeOutlined sx={{fontSize:100,opacity:.5}}/><Typography>{props.alt}</Typography></Box>:<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${props.asset_id}`,alt:props.alt}} siteId={siteId}/>}</Box>;
   const card=(item:NonNullable<typeof props.items>[number])=><Box key={item.id} sx={{position:"relative",minWidth:0,alignSelf:"center"}}>
     <Button type="button" aria-label={`${closedCards.has(item.id)?"Show":"Hide"} ${item.title}`} aria-expanded={!closedCards.has(item.id)} aria-controls={closedCards.has(item.id)?undefined:`${cardScope}-${item.id}`} onClick={()=>setClosedCards(current=>{const next=new Set(current);if(next.has(item.id))next.delete(item.id);else next.add(item.id);return next;})} startIcon={closedCards.has(item.id)?<AddRounded/>:<CloseRounded/>}
@@ -123,7 +136,7 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
     <Box sx={{p:2.5,display:"grid",gap:1.5}}>{item.eyebrow?<Typography variant="body2" color="primary.main" fontWeight={600}>{item.eyebrow}</Typography>:null}<Typography component="h3" variant="h5" fontWeight={700}>{item.title}</Typography><Typography sx={{lineHeight:1.6,overflowWrap:"anywhere"}}>{item.text}</Typography><Box><PresentationLink href={item.href} label={item.label} showArrow/></Box></Box>
   </Box>:null}
   </Box>;
-  return <Box ref={root} data-hero-frame data-hero-height={props.height??"medium"} sx={{...(split?panelBackground:{}),position:"relative",display:"grid",height:overlay||split&&wide?height:280+contentHeight,gridTemplateRows:overlay||split&&wide?"minmax(0,1fr)":`280px minmax(0,${contentHeight}px)`,gridTemplateColumns:split&&wide?`minmax(0,${mode==="split_reverse"?100-ratio:ratio}fr) minmax(0,${mode==="split_reverse"?ratio:100-ratio}fr)`:"minmax(0,1fr)",isolation:"isolate",overflow:"hidden"}}>
+  return <Box ref={root} data-hero-frame data-hero-height={props.height??"medium"} data-hero-animation={imageAnimation} sx={{...(split?panelBackground:{}),position:"relative",display:"grid",height:overlay||split&&wide?height:280+contentHeight,gridTemplateRows:overlay||split&&wide?"minmax(0,1fr)":`280px minmax(0,${contentHeight}px)`,gridTemplateColumns:split&&wide?`minmax(0,${mode==="split_reverse"?100-ratio:ratio}fr) minmax(0,${mode==="split_reverse"?ratio:100-ratio}fr)`:"minmax(0,1fr)",isolation:"isolate",overflow:"hidden"}}>
     {overlay?<Box sx={{position:"absolute",inset:0}}>{media}</Box>:media}
     {overlay?<Box aria-hidden="true" sx={{position:"absolute",inset:0,background:"linear-gradient(90deg,rgba(0,25,50,.88),rgba(0,25,50,.3))"}}/>:null}
     <Box tabIndex={0} role="region" aria-label="Slide text and actions" sx={{"&:focus-visible":{outline:"3px solid",outlineColor:"secondary.main",outlineOffset:-4},position:"relative",zIndex:1,display:"flex",flexDirection:"column",justifyContent:"safe center",gap:3,p:{xs:3,md:5},pb:{xs:3,md:8},overflowY:"auto",textAlign:props.text_align??"left",alignItems:props.text_align==="center"?"center":props.text_align==="right"?"flex-end":undefined,color:toneText ?? (inverse?"white":["light","mist","gold"].includes(tone)?"#172536":"inherit"),...(split||hasCards?{}:panelBackground),minWidth:0,minHeight:0}}>

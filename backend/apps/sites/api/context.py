@@ -48,6 +48,7 @@ class PublicBannerSerializer(serializers.Serializer):
 
 class PublicConfigurationSerializer(serializers.Serializer):
     display_name = serializers.CharField(allow_null=True)
+    colors = serializers.DictField(child=serializers.CharField(), required=False)
     theme = serializers.CharField()
     logo_url = serializers.CharField(allow_null=True)
     branding_revision = serializers.CharField()
@@ -92,6 +93,7 @@ class SiteContextView(APIView):
             public_identity = {
                 "display_name": configuration["identity"]["display_name"],
                 "theme": configuration["presentation"]["theme"],
+                **({"colors": configuration["presentation"]["colors"]} if "colors" in configuration["presentation"] else {}),
                 "logo_url": "/api/v1/site-context/identity/logo/" if asset else None,
                 "banner": {
                     "scope": banner.get("scope", "shared"),

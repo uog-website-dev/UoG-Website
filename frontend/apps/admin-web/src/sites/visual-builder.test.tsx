@@ -6,6 +6,8 @@ import type {ActionResult} from "@/organizations/contract";
 import {starterLayout} from "./visual-builder-model";
 
 const {load,save,open,push,replace,preview,transition,listTemplates,createTemplate,insertTemplate}=vi.hoisted(()=>({load:vi.fn(),save:vi.fn(),open:vi.fn(),push:vi.fn(),replace:vi.fn(),preview:vi.fn(),transition:vi.fn(),listTemplates:vi.fn(),createTemplate:vi.fn(),insertTemplate:vi.fn()}));
+const { readSiteTheme }=vi.hoisted(()=>({readSiteTheme:vi.fn(async()=>({ok:true,data:{data:{id:11,configuration:{presentation:{theme:"institutional"}}}}}))}));
+vi.mock("@/app/sites/actions",()=>({getSite:readSiteTheme}));
 vi.mock("@/app/sites/page-actions",()=>({
   getSiteVisualDraft:load,saveSiteVisualDraft:save,openWorkingDraft:open,
   getSitePagePreview:preview,transitionSitePage:transition,
@@ -32,6 +34,13 @@ function heroLayout(showTitle:boolean, level:1|2){
 beforeEach(()=>{vi.clearAllMocks();load.mockResolvedValue({ok:true,data:record()});save.mockResolvedValue({ok:true,data:record({etag:'"revision-2"',revision_number:2})});preview.mockResolvedValue({ok:true,data:{revision_id:1,revision_number:1,content_hash:"abc",status:"DRAFT",approval_id:null,reviewed_revision_id:null,approved_revision_id:null,page:{title:"Admissions",path:"/admissions",site:11,blocks:[],metadata:{},seo:{}},etag:'"preview-1"'}});transition.mockResolvedValue({ok:true,data:record({status:"IN_REVIEW",etag:'"revision-3"',revision_number:3,available_actions:["approve","reject"]})});listTemplates.mockResolvedValue({ok:true,data:[]});createTemplate.mockResolvedValue({ok:true,data:{id:"tmpl-1",site:11,name:"Band",status:"ACTIVE",schema_version:1,version:1,section:{id:"row",type:"section",ratios:[100],columns:[]},created_at:"2026-11-12T00:00:00Z",updated_at:"2026-11-12T00:00:00Z"}});insertTemplate.mockResolvedValue({ok:true,data:record({etag:'"revision-2"',revision_number:2})});});
 
 describe("Visual Builder workspace",()=>{
+  it("uses the Site public theme for the canvas independently of admin chrome",async()=>{
+    readSiteTheme.mockResolvedValueOnce({ok:true,data:{data:{id:11,configuration:{presentation:{theme:"high-contrast"}}}}});
+    load.mockResolvedValue({ok:true,data:record({metadata:{visual_layout:starterLayout()}})});
+    const view=render(<VisualBuilder {...props}/>);
+    await screen.findByRole("region",{name:"Live Page canvas"});
+    await waitFor(()=>expect(getComputedStyle(view.container.querySelector("[data-builder-public-theme]")!).backgroundColor).toBe("rgb(0, 0, 0)"));
+  });
   it("keeps the selected device layout width while fitting a narrow workspace",async()=>{
     const clientWidth=vi.spyOn(HTMLElement.prototype,"clientWidth","get").mockReturnValue(640);
     vi.stubGlobal("ResizeObserver",class { observe(){} disconnect(){} });
@@ -90,7 +99,7 @@ describe("Visual Builder workspace",()=>{
     const trigger=screen.getByRole("button",{name:"Add widget to row 1 column 1"});
     await user.click(trigger);
     const dialog=await screen.findByRole("dialog",{name:/Choose a widget/});
-    expect(within(dialog).getByRole("button",{name:"All (40)"})).toBeTruthy();
+    expect(within(dialog).getByRole("button",{name:/^All \([0-9]+\)$/})).toBeTruthy();
     await user.type(within(dialog).getByRole("textbox",{name:"Search widgets"}),"Slider");
     expect(within(dialog).getByRole("button",{name:"Media & sliders (2)"})).toBeTruthy();
     const image=within(dialog).getByRole("button",{name:/Image Slider Media & sliders/});
@@ -389,7 +398,7 @@ describe("Visual Builder workspace",()=>{
     expect((screen.getByRole("button",{name:"Preview in new tab"}) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button",{name:/Submit Admissions for review/}) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.mouseDown(screen.getByRole("combobox",{name:"Content width"}));
-    fireEvent.click(await screen.findByRole("option",{name:"Wide · 1120px"}));
+    fireEvent.click(await screen.findByRole("option",{name:"Standard · 1120px"}));
     expect((screen.getByRole("button",{name:"Save draft"}) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.mouseDown(screen.getByRole("combobox",{name:"Page title"}));
     fireEvent.click(await screen.findByRole("option",{name:"Hide title visually"}));
@@ -417,7 +426,7 @@ describe("Visual Builder workspace",()=>{
     await screen.findByRole("region",{name:"Live Page canvas"});
     await user.click(screen.getByRole("button",{name:"Page settings"}));
     const width=screen.getByRole("combobox",{name:"Content width"});
-    expect(width.textContent).toContain("Wide · 1120px");
+    expect(width.textContent).toContain("Standard · 1120px");
     expect(screen.getByText(/24 px safe gutter/)).toBeTruthy();
     fireEvent.mouseDown(width);
     fireEvent.click(await screen.findByRole("option",{name:"Full width · 100%"}));

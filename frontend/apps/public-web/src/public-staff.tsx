@@ -8,7 +8,7 @@ import Button from "@mui/material/Button";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import type { PublicStaffProfile } from "@uog/types";
+import type { PublicStaffProfile, SiteStaffDirectorySettings } from "@uog/types";
 import { defaultSiteStaffDirectorySettings, staffDirectorySettingsFrom } from "@uog/types";
 import {
   publicFetchInit,

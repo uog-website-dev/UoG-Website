@@ -1,6 +1,6 @@
 "use server";
 import {createApiClient} from "@uog/api-client";
-import type {SiteFooterSettings} from "@uog/types";
+import type {SiteFooterSettings,SiteTheme} from "@uog/types";
 import type {PublicMenuNode} from "@uog/ui";
 import {getAccessToken} from "@/access-token";
 import {serverApiFetch} from "@/performance/server-fetch";
@@ -13,7 +13,7 @@ export interface SiteFooterEnvelope {
  site:number;version:number;settings:SiteFooterSettings;published_settings:SiteFooterSettings;
  has_unpublished_changes:boolean;published_at:string|null;previous_available:boolean;
  columns:FooterEditorColumn[];menu_items:PublicMenuNode[];site_origin:string|null;
- branding:{name:string;theme:"institutional"|"high-contrast";logo_asset_id:string|null};
+ branding:{name:string;theme:SiteTheme; colors?:import("@uog/types").SiteColors;logo_asset_id:string|null};
  lint_warnings?:LintWarning[];
 }
 type Action = "settings" | "publish" | "restore";

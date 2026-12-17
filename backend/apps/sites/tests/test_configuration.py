@@ -57,6 +57,49 @@ def test_new_site_persists_independent_schema_defaults(owners):
     assert first.configuration is not second.configuration
 
 
+@pytest.mark.parametrize("theme", ["institutional", "blue", "navy-blue", "high-contrast"])
+def test_public_theme_presets_persist_without_changing_another_site(owners, theme):
+    target = create_site(owners[1], "THEME_TARGET")
+    other = create_site(owners[1], "THEME_OTHER")
+    original = other.configuration
+    apply_site_configuration(target.pk, {"presentation": {"theme": theme}})
+    target.refresh_from_db()
+    other.refresh_from_db()
+    assert target.configuration["presentation"]["theme"] == theme
+    assert other.configuration == original
+
+
+def test_database_rejects_unapproved_theme_without_side_effects(owners):
+    target = create_site(owners[1], "THEME_GUARD")
+    original = target.configuration
+    invalid = {**original, "presentation": {**original["presentation"], "theme": "javascript:alert(1)"}}
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Site.objects.filter(pk=target.pk).update(configuration=invalid)
+    target.refresh_from_db()
+    assert target.configuration == original
+
+
+def test_theme_migration_rollback_requires_compatible_assignments(owners):
+    from importlib import import_module
+    from django.apps import apps
+    from django.db import connection
+    migration = import_module("apps.sites.migrations.0037_public_theme_presets")
+    target = create_site(owners[1], "THEME_ROLLBACK")
+    apply_site_configuration(target.pk, {"presentation": {"theme": "blue"}})
+    with connection.schema_editor() as editor:
+        with pytest.raises(RuntimeError, match="Select Institutional"):
+            migration.reverse(apps, editor)
+        apply_site_configuration(target.pk, {"presentation": {"theme": "institutional"}})
+        try:
+            migration.reverse(apps, editor)
+            migration.forward(apps, editor)
+        finally:
+            migration.forward(apps, editor)
+    apply_site_configuration(target.pk, {"presentation": {"theme": "navy-blue"}})
+    target.refresh_from_db()
+    assert target.configuration["presentation"]["theme"] == "navy-blue"
+
+
 def test_partial_update_changes_only_the_selected_site(owners):
     college = owners[1]
     target = create_site(college, "TARGET")
@@ -159,3 +202,20 @@ def test_current_schema_round_trips_and_exposes_an_upgrade_path():
     assert CURRENT_SCHEMA_VERSION == 2
     assert document["presentation"]["banner"]["scope"] == "shared"
     assert upgrade_configuration({"schema_version": 1, "identity": {"display_name": None, "logo_ref": None, "favicon_ref": None}, "language": {"enabled": ["en-us"]}, "presentation": {"theme": "institutional"}, "navigation": {"items": []}, "behavior": {"show_search": False, "show_language_switcher": False}}, default_language="en-us")["presentation"]["banner"]["shared"]["pattern"] == "gradient-navy"
+
+
+def test_custom_theme_is_scoped_and_validated(owners):
+    site = create_site(owners[1], "CUSTOM")
+    other = create_site(owners[1], "DEFAULT")
+    colors = dict(primary="#1456A0", dark="#103B70", accent="#D5A63C", background="#EAF2FB", text="#102A43")
+    apply_site_configuration(site.pk, {"presentation": {"theme": "custom", "colors": colors}})
+    site.refresh_from_db()
+    assert site.configuration["presentation"]["colors"] == colors
+    other.refresh_from_db()
+    assert "colors" not in other.configuration["presentation"]
+    for bad in ({"primary": "#FFFFFF"}, {"dark": "url(x)"}, {"css": "red"}, {"accent": "#000000"}):
+        with pytest.raises(ValidationError):
+            apply_site_configuration(site.pk, {"presentation": {"colors": {**colors, **bad}}})
+    apply_site_configuration(site.pk, {"presentation": {"theme": "blue"}})
+    site.refresh_from_db()
+    assert "colors" not in site.configuration["presentation"]

@@ -356,18 +356,18 @@ export function PublicEventsPage() {
             </Button>
           </Box>
           <Box
-            role="grid"
+            role="group"
             aria-label={`${monthLabel} event calendar`}
             sx={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 0.5 }}
           >
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label) => (
-              <Typography key={label} role="columnheader" variant="caption" sx={{ textAlign: "center", fontWeight: 600 }}>
+              <Typography key={label} aria-hidden="true" variant="caption" sx={{ textAlign: "center", fontWeight: 600 }}>
                 {label}
               </Typography>
             ))}
             {cells.map((cell, index) => {
               if (!cell.date || cell.day == null) {
-                return <Box key={`pad-${index}`} role="gridcell" aria-hidden sx={{ minHeight: 40 }} />;
+                return <Box key={`pad-${index}`} aria-hidden sx={{ minHeight: 40 }} />;
               }
               const hasEvents = marked.has(cell.date);
               const selected = onDate === cell.date;
@@ -378,7 +378,6 @@ export function PublicEventsPage() {
               return (
                 <Button
                   key={cell.date}
-                  role="gridcell"
                   aria-label={label}
                   aria-pressed={selected}
                   onClick={() => navigate({ on_date: selected ? "" : cell.date, page: "1" })}

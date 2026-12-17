@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./shell": "./src/UogShell.tsx",
+    "./theme": "./src/theme.ts",
     "./theme-provider": "./src/UogThemeProvider.tsx",
     "./toast": "./src/toast.tsx",
     "./public-site": "./src/public-site.ts"

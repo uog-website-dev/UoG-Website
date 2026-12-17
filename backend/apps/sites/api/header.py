@@ -1,4 +1,5 @@
 """Header settings share Site RBAC and the existing published menu resolver."""
+from ..configuration import THEME_CHOICES
 from rest_framework import serializers
 
 from ..header import header_has_unpublished_changes, header_values, published_header_values
@@ -20,7 +21,8 @@ class HeaderSettingsSerializer(StrictFields, serializers.Serializer):
 
 class HeaderBrandingSerializer(serializers.Serializer):
     name = serializers.CharField()
-    theme = serializers.ChoiceField(choices=("institutional", "high-contrast"))
+    colors = serializers.DictField(child=serializers.CharField(), required=False)
+    theme = serializers.ChoiceField(choices=THEME_CHOICES)
     logo_asset_id = serializers.UUIDField(allow_null=True)
 
 
@@ -96,6 +98,7 @@ def header_envelope(site, row, *, lint_warnings=()):
     branding = {
         "name": site.configuration["identity"]["display_name"] or site.name,
         "theme": site.configuration["presentation"]["theme"],
+        **({"colors": site.configuration["presentation"]["colors"]} if "colors" in site.configuration["presentation"] else {}),
         "logo_asset_id": str(asset.pk) if asset else None,
     }
     from ..selectors.modules import available_module_codes

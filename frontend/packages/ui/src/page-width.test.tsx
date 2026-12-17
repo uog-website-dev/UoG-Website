@@ -49,9 +49,9 @@ const article = () => document.querySelector("article") as HTMLElement;
 const contentRow = () => article().parentElement as HTMLElement;
 
 describe("PublicPageView page width", () => {
-  it("defaults to Wide with a visible safe gutter", () => {
+  it("defaults to Standard with a visible safe gutter", () => {
     render(<PublicPageView page={visualPage()} />);
-    expect(pageShell().getAttribute("data-page-width")).toBe("wide");
+    expect(pageShell().getAttribute("data-page-width")).toBe("standard");
     expect(pageShell().getAttribute("data-page-bleed")).toBeNull();
     expect(pageShell().getAttribute("data-page-gutter")).toBe("24px");
     expect(getComputedStyle(contentRow()).paddingLeft).toBe("24px");
@@ -59,14 +59,20 @@ describe("PublicPageView page width", () => {
     expect(getComputedStyle(article()).maxWidth).toBe("1120px");
   });
 
-  it("keeps the Reading cap and the same gutter", () => {
-    render(<PublicPageView page={visualPage({ content_width: "reading" })} />);
-    expect(pageShell().getAttribute("data-page-width")).toBe("reading");
-    expect(getComputedStyle(contentRow()).paddingLeft).toBe("24px");
-    expect(getComputedStyle(article()).maxWidth).toBe("880px");
+  it("keeps Compact and maps retired Reading to Compact", () => {
+    render(<PublicPageView page={visualPage({ content_width: "compact" })} />);
+    expect(pageShell().getAttribute("data-page-width")).toBe("compact");
+    expect(getComputedStyle(article()).maxWidth).toBe("960px");
   });
 
-  it("does not bleed for the legacy full width token", () => {
+  it("maps retired Reading onto Compact without failing the Page", () => {
+    render(<PublicPageView page={visualPage({ content_width: "reading" })} />);
+    expect(pageShell().getAttribute("data-page-width")).toBe("compact");
+    expect(getComputedStyle(contentRow()).paddingLeft).toBe("24px");
+    expect(getComputedStyle(article()).maxWidth).toBe("960px");
+  });
+
+  it("does not bleed for the Full Width token", () => {
     render(<PublicPageView page={visualPage({ content_width: "full" })} />);
     expect(pageShell().getAttribute("data-page-bleed")).toBeNull();
     expect(pageShell().getAttribute("data-page-gutter")).toBe("24px");
@@ -74,15 +80,15 @@ describe("PublicPageView page width", () => {
     expect(getComputedStyle(article()).maxWidth).toBe("100%");
   });
 
-  it("falls back to Wide for an unknown stored width instead of failing the Page", () => {
+  it("falls back to Standard for an unknown stored width instead of failing the Page", () => {
     render(<PublicPageView page={visualPage({ content_width: "huge" })} />);
-    expect(pageShell().getAttribute("data-page-width")).toBe("wide");
+    expect(pageShell().getAttribute("data-page-width")).toBe("standard");
     expect(pageShell().getAttribute("data-page-gutter")).toBe("24px");
     expect(getComputedStyle(article()).maxWidth).toBe("1120px");
   });
 
   it("ignores a non-boolean bleed value", () => {
-    render(<PublicPageView page={visualPage({ content_width: "wide", bleed: "true" })} />);
+    render(<PublicPageView page={visualPage({ content_width: "standard", bleed: "true" })} />);
     expect(pageShell().getAttribute("data-page-bleed")).toBeNull();
     expect(pageShell().getAttribute("data-page-gutter")).toBe("24px");
   });

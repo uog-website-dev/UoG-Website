@@ -1,0 +1,218 @@
+[
+  {
+    "theme": "institutional",
+    "width": 1440,
+    "fixture": "Public theme response override; no database write",
+    "normal": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(22, 75, 53)"
+    },
+    "hover": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 41)"
+    },
+    "normalContrast": 10.03846297272172,
+    "hoverContrast": 12.502703284257077,
+    "header": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 41)"
+    },
+    "footer": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 41)"
+    },
+    "topHover": {
+      "text": "rgb(16, 42, 67)",
+      "background": "rgb(212, 168, 67)"
+    },
+    "topContrast": 6.610701726760245,
+    "overflow": false,
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "aria-prohibited-attr",
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "theme": "institutional",
+    "width": 390,
+    "fixture": "Public theme response override; no database write",
+    "normal": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(22, 75, 53)"
+    },
+    "hover": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 41)"
+    },
+    "normalContrast": 10.03846297272172,
+    "hoverContrast": 12.502703284257077,
+    "header": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 41)"
+    },
+    "footer": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 41)"
+    },
+    "topHover": {
+      "text": "rgb(16, 42, 67)",
+      "background": "rgb(212, 168, 67)"
+    },
+    "topContrast": 6.610701726760245,
+    "overflow": false,
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "aria-prohibited-attr",
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "theme": "blue",
+    "width": 1440,
+    "fixture": "Public theme response override; no database write",
+    "normal": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(20, 86, 160)"
+    },
+    "hover": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 112)"
+    },
+    "normalContrast": 7.32096843010406,
+    "hoverContrast": 11.160784954474959,
+    "header": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 112)"
+    },
+    "footer": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 112)"
+    },
+    "topHover": {
+      "text": "rgb(16, 42, 67)",
+      "background": "rgb(213, 166, 60)"
+    },
+    "topContrast": 6.5182858541393065,
+    "overflow": false,
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "aria-prohibited-attr",
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "theme": "blue",
+    "width": 390,
+    "fixture": "Public theme response override; no database write",
+    "normal": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(20, 86, 160)"
+    },
+    "hover": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 112)"
+    },
+    "normalContrast": 7.32096843010406,
+    "hoverContrast": 11.160784954474959,
+    "header": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 112)"
+    },
+    "footer": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 59, 112)"
+    },
+    "topHover": {
+      "text": "rgb(16, 42, 67)",
+      "background": "rgb(213, 166, 60)"
+    },
+    "topContrast": 6.5182858541393065,
+    "overflow": false,
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "aria-prohibited-attr",
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "theme": "navy-blue",
+    "width": 1440,
+    "fixture": "Public theme response override; no database write",
+    "normal": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 42, 67)"
+    },
+    "hover": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(10, 32, 53)"
+    },
+    "normalContrast": 14.641624298935564,
+    "hoverContrast": 16.523476256457787,
+    "header": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(10, 32, 53)"
+    },
+    "footer": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(10, 32, 53)"
+    },
+    "topHover": {
+      "text": "rgb(16, 42, 67)",
+      "background": "rgb(212, 175, 55)"
+    },
+    "topContrast": 6.962835381173037,
+    "overflow": false,
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "aria-prohibited-attr",
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "theme": "navy-blue",
+    "width": 390,
+    "fixture": "Public theme response override; no database write",
+    "normal": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(16, 42, 67)"
+    },
+    "hover": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(10, 32, 53)"
+    },
+    "normalContrast": 14.641624298935564,
+    "hoverContrast": 16.523476256457787,
+    "header": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(10, 32, 53)"
+    },
+    "footer": {
+      "text": "rgb(255, 255, 255)",
+      "background": "rgb(10, 32, 53)"
+    },
+    "topHover": {
+      "text": "rgb(16, 42, 67)",
+      "background": "rgb(212, 175, 55)"
+    },
+    "topContrast": 6.962835381173037,
+    "overflow": false,
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "aria-prohibited-attr",
+        "color-contrast"
+      ]
+    }
+  }
+]

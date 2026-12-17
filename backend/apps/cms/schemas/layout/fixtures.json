@@ -1339,7 +1339,7 @@
       ],
       "settings": {
         "chrome": "none",
-        "content_width": "wide"
+        "content_width": "standard"
       }
     }
   },
