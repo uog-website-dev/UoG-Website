@@ -42,6 +42,7 @@ class SiteCourseCatalogSettings(models.Model):
     permitted_academic_levels = models.JSONField(default=default_academic_levels, blank=True)
     main_aggregate_enabled = models.BooleanField(default=False)
     public_aggregation_eligible = models.BooleanField(default=False)
+    allow_program_without_current_curriculum = models.BooleanField(default=False)
     version = models.PositiveIntegerField(default=1, editable=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+", editable=False)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+", editable=False)
@@ -64,5 +65,5 @@ class SiteCourseCatalogSettings(models.Model):
 COURSE_CATALOG_SETTINGS_FIELDS = (
     "page_size", "directory_default", "public_visibility", "public_list_path",
     "public_detail_path", "permitted_academic_levels", "main_aggregate_enabled",
-    "public_aggregation_eligible",
+    "public_aggregation_eligible", "allow_program_without_current_curriculum",
 )

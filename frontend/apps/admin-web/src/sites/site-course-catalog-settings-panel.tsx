@@ -32,6 +32,7 @@ export function SiteCourseCatalogSettingsPanel() {
     permitted_academic_levels: ["UNDERGRADUATE", "POSTGRADUATE"],
     main_aggregate_enabled: false,
     public_aggregation_eligible: false,
+    allow_program_without_current_curriculum: false,
   });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);

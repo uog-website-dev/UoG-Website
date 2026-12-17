@@ -302,13 +302,141 @@ class CourseCatalogCourseRelationship(models.Model):
             stack.extend(graph.get(current, set()))
 
 
+class CourseCatalogResourceType(models.TextChoices):
+    BROCHURE = "BROCHURE", "Brochure"
+    CURRICULUM = "CURRICULUM", "Curriculum"
+    SYLLABUS = "SYLLABUS", "Syllabus"
+    COURSE_OUTLINE = "COURSE_OUTLINE", "Course outline"
+    ACADEMIC_RESOURCE = "ACADEMIC_RESOURCE", "Academic resource"
+
+
+class CourseCatalogResourceVisibility(models.TextChoices):
+    PUBLIC = "PUBLIC", "Public"
+    RESTRICTED = "RESTRICTED", "Restricted"
+
+
+class CourseCatalogResource(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    site = models.ForeignKey("sites.Site", on_delete=models.PROTECT, related_name="+")
+    document = models.ForeignKey(
+        "cms.Document",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    document_id_snapshot = models.UUIDField(null=True, blank=True, editable=False)
+    title = models.CharField(max_length=255, blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    resource_type = models.CharField(
+        max_length=32,
+        choices=CourseCatalogResourceType.choices,
+        default=CourseCatalogResourceType.ACADEMIC_RESOURCE,
+    )
+    visibility = models.CharField(
+        max_length=16,
+        choices=CourseCatalogResourceVisibility.choices,
+        default=CourseCatalogResourceVisibility.RESTRICTED,
+    )
+    position = models.PositiveIntegerField(default=0)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+",
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if self.document_id:
+            self.document_id_snapshot = self.document_id
+        self.full_clean(exclude=("created_by", "updated_by"))
+        return super().save(*args, **kwargs)
+
+
+class CourseCatalogProgramResource(CourseCatalogResource):
+    program = models.ForeignKey(
+        CourseCatalogProgram, on_delete=models.CASCADE, related_name="academic_resources",
+    )
+
+    class Meta:
+        ordering = ("position", "created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("program", "document"),
+                condition=models.Q(document__isnull=False),
+                name="course_catalog_program_resource_doc_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(position__gte=0),
+                name="course_catalog_program_resource_position",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("site", "program", "position"), name="course_catalog_program_res_idx"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.program_id and self.program.site_id != self.site_id:
+            raise ValidationError({"program": "Resource and Program must belong to the same Site."})
+
+
+class CourseCatalogCourseResource(CourseCatalogResource):
+    course = models.ForeignKey(
+        CourseCatalogCourse, on_delete=models.CASCADE, related_name="academic_resources",
+    )
+
+    class Meta:
+        ordering = ("position", "created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("course", "document"),
+                condition=models.Q(document__isnull=False),
+                name="course_catalog_course_resource_doc_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(position__gte=0),
+                name="course_catalog_course_resource_position",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("site", "course", "position"), name="course_catalog_course_res_idx"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.course_id and self.course.site_id != self.site_id:
+            raise ValidationError({"course": "Resource and Course must belong to the same Site."})
+
+
 class CourseCatalogCurriculumVersion(models.Model):
+    class EctsMismatchPolicy(models.TextChoices):
+        BLOCK = "BLOCK", "Block publication"
+        WARN = "WARN", "Warn and allow publication"
+
     program = models.ForeignKey(
         CourseCatalogProgram, on_delete=models.PROTECT, related_name="curriculum_versions",
     )
+    stable_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     number = models.PositiveIntegerField()
+    label = models.CharField(max_length=128, blank=True, default="")
+    effective_academic_year = models.CharField(max_length=32, blank=True, default="")
+    based_on = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="cloned_versions",
+    )
     status = models.CharField(max_length=16, choices=CatalogRecordStatus.choices, default=CatalogRecordStatus.DRAFT)
+    is_current = models.BooleanField(default=False)
     revision = models.PositiveIntegerField(default=1)
+    target_ects = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    ects_tolerance = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal("0.00"))
+    ects_mismatch_policy = models.CharField(
+        max_length=8, choices=EctsMismatchPolicy.choices, default=EctsMismatchPolicy.BLOCK,
+    )
     published_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
@@ -319,9 +447,30 @@ class CourseCatalogCurriculumVersion(models.Model):
         ordering = ("-number",)
         constraints = [
             models.UniqueConstraint(fields=("program", "number"), name="course_catalog_curriculum_version_uniq"),
+            models.UniqueConstraint(
+                fields=("program",), condition=models.Q(is_current=True),
+                name="course_catalog_curriculum_one_current",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_current=False) | models.Q(status=CatalogRecordStatus.PUBLISHED),
+                name="course_catalog_current_must_be_published",
+            ),
             models.CheckConstraint(condition=models.Q(number__gte=1), name="course_catalog_curriculum_version_number"),
             models.CheckConstraint(condition=models.Q(revision__gte=1), name="course_catalog_curriculum_revision"),
+            models.CheckConstraint(condition=models.Q(target_ects__isnull=True) | models.Q(target_ects__gt=0), name="course_catalog_curriculum_target_ects_positive"),
+            models.CheckConstraint(condition=models.Q(ects_tolerance__gte=0), name="course_catalog_curriculum_ects_tolerance_nonnegative"),
         ]
+
+    def clean(self):
+        super().clean()
+        if self.is_current and self.status != CatalogRecordStatus.PUBLISHED:
+            raise ValidationError({"is_current": "Only a published curriculum version can be current."})
+        if self.status == CatalogRecordStatus.PUBLISHED and not self.effective_academic_year.strip():
+            raise ValidationError({"effective_academic_year": "Published curricula need an effective academic year."})
+        if self.target_ects is not None and self.target_ects <= 0:
+            raise ValidationError({"target_ects": "Program target ECTS must be greater than zero."})
+        if self.ects_tolerance < 0:
+            raise ValidationError({"ects_tolerance": "ECTS tolerance cannot be negative."})
 
     def save(self, *args, **kwargs):
         if self.pk:
@@ -374,6 +523,61 @@ class CourseCatalogCurriculumTerm(models.Model):
         return super().save(*args, **kwargs)
 
 
+class CourseCatalogElectiveGroup(models.Model):
+    curriculum = models.ForeignKey(
+        CourseCatalogCurriculumVersion, on_delete=models.CASCADE, related_name="elective_groups",
+    )
+    term = models.ForeignKey(
+        CourseCatalogCurriculumTerm, on_delete=models.CASCADE, related_name="elective_groups",
+    )
+    name = models.CharField(max_length=64)
+    eligible_courses = models.ManyToManyField(
+        "sites.CourseCatalogCourse", related_name="curriculum_elective_groups",
+    )
+    required_selection_count = models.PositiveSmallIntegerField(null=True, blank=True)
+    required_ects = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+
+    class Meta:
+        ordering = ("name", "pk")
+        constraints = [
+            models.UniqueConstraint(fields=("term", "name"), name="course_catalog_elective_group_term_name_uniq"),
+            models.CheckConstraint(
+                condition=models.Q(required_selection_count__isnull=True) | models.Q(required_selection_count__gte=1),
+                name="course_catalog_elective_group_selection_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(required_ects__isnull=True) | models.Q(required_ects__gt=0),
+                name="course_catalog_elective_group_ects_positive",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.curriculum_id and self.term_id and self.term.year.curriculum_id != self.curriculum_id:
+            raise ValidationError({"term": "Elective group term must belong to its curriculum version."})
+        if self.required_selection_count is None and self.required_ects is None:
+            raise ValidationError({
+                "required_selection_count": "Configure a required selection count, required ECTS, or both.",
+            })
+        if self.required_selection_count is not None and self.required_selection_count < 1:
+            raise ValidationError({"required_selection_count": "Required selections must be at least one."})
+        if self.required_ects is not None and self.required_ects <= 0:
+            raise ValidationError({"required_ects": "Required ECTS must be greater than zero."})
+        if self.curriculum_id and self.curriculum.status == CatalogRecordStatus.PUBLISHED:
+            raise ValidationError("Published curriculum elective groups cannot be changed in place.")
+
+    def save(self, *args, **kwargs):
+        if self.curriculum_id and self.curriculum.status == CatalogRecordStatus.PUBLISHED:
+            raise ValidationError("Published curriculum elective groups cannot be changed in place.")
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.curriculum.status == CatalogRecordStatus.PUBLISHED:
+            raise ValidationError("Published curriculum elective groups cannot be deleted.")
+        return super().delete(*args, **kwargs)
+
+
 class CourseCatalogCurriculumAssignment(models.Model):
     class Classification(models.TextChoices):
         CORE = "CORE", "Core"
@@ -390,6 +594,10 @@ class CourseCatalogCurriculumAssignment(models.Model):
     classification = models.CharField(max_length=16, choices=Classification.choices, default=Classification.CORE)
     semester = models.PositiveSmallIntegerField(null=True, blank=True)
     elective_group = models.CharField(max_length=64, blank=True, default="")
+    elective_group_definition = models.ForeignKey(
+        CourseCatalogElectiveGroup, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="assignments",
+    )
     curriculum_version = models.PositiveIntegerField(default=1)
     ects = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     repeat_allowed = models.BooleanField(default=False)
@@ -430,6 +638,13 @@ class CourseCatalogCurriculumAssignment(models.Model):
                 raise ValidationError({"term": "Choose a term from this Program's curriculum."})
             if self.curriculum_version != self.term.year.curriculum.number:
                 raise ValidationError({"curriculum_version": "Assignment version must match the selected curriculum."})
+        if self.elective_group_definition_id and self.term_id:
+            if self.elective_group_definition.term_id != self.term_id:
+                raise ValidationError({"elective_group": "Elective group must belong to the assignment term."})
+            if self.elective_group_definition.curriculum.program_id != self.program_id:
+                raise ValidationError({"elective_group": "Elective group must belong to the assignment Program."})
+            if self.elective_group_definition.curriculum.number != self.curriculum_version:
+                raise ValidationError({"elective_group": "Elective group must belong to the assignment curriculum version."})
         curriculum = CourseCatalogCurriculumVersion.objects.filter(
             program_id=self.program_id, number=self.curriculum_version,
         ).first()

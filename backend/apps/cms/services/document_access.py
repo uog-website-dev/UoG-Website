@@ -9,8 +9,39 @@ import ipaddress
 import time
 
 from apps.cms.models import ContentStatus, Document, Visibility
+from apps.authorization.access import effective_scope_for_site
+from apps.authorization.services import permission_granted
+from apps.cms.authorization import cms_administrator_allows
 from apps.media.models import MediaAsset
 from apps.sites.selectors.modules import module_is_available
+
+
+def document_is_public_eligible(document, *, now=None):
+    current_now = now or timezone.now()
+    return bool(
+        document.status == ContentStatus.PUBLISHED
+        and document.published_at is not None
+        and document.published_at <= current_now
+        and document.visibility == Visibility.PUBLIC
+        and document.visible_to_public
+    )
+
+
+def actor_can_attach_cross_site_document(actor, document, *, now=None):
+    current_now = now or timezone.now()
+    if not document_is_public_eligible(document, now=current_now) or document.require_login_to_download:
+        return False
+    organization_id = effective_scope_for_site(document.site_id)
+    return bool(
+        permission_granted(
+            actor,
+            "sites.update",
+            site_id=document.site_id,
+            organization_id=organization_id,
+            audit=False,
+        )
+        or cms_administrator_allows(actor, document.site_id)
+    )
 
 
 class DocumentFileThrottle(SimpleRateThrottle):

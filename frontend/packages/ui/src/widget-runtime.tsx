@@ -278,7 +278,7 @@ function asJobCard(row:Record<string,unknown>,siteId:number|null){
   };
 }
 
-export function LoopGridWidget({source,limit,category,presentation="grid",carousel=false,display="grid",columns,image_hover="zoom",organization,role,sort,profile_ids,featured,status}:{source:"posts"|"pages"|"events"|"staff"|"leadership"|"jobs";limit:number;category?:string;presentation?:"grid"|"list"|"featured";carousel?:boolean;display?:"grid"|"slider";columns?:number;image_hover?:"none"|"zoom";organization?:number;role?:string;sort?:string;profile_ids?:string[];featured?:boolean;status?:string}) {
+export function LoopGridWidget({source,limit,category,presentation="grid",carousel=false,display="grid",columns,image_hover="zoom",organization,degree_level,program,role,sort,profile_ids,featured,status}:{source:"posts"|"pages"|"events"|"staff"|"leadership"|"jobs"|"programs"|"courses";limit:number;category?:string;presentation?:"grid"|"list"|"featured";carousel?:boolean;display?:"grid"|"slider";columns?:number;image_hover?:"none"|"zoom";organization?:number;degree_level?:string;program?:string;role?:string;sort?:string;profile_ids?:string[];featured?:boolean;status?:string}) {
   const scope=useContext(ScopeContext);
   const query:Record<string,string>={source,limit:String(limit)};
   if(category || scope?.filters.category)query.category=category || scope!.filters.category;
@@ -287,6 +287,8 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
   if(source==="jobs" && status)query.status=status;
   if(source==="jobs" && featured)query.featured="true";
   if(organization!=null)query.organization=String(organization);
+  if(degree_level)query.degree_level=degree_level;
+  if(program)query.program=program;
   if(role)query.role=role;
   if(sort)query.sort=sort;
   if(profile_ids?.length)query.profile_ids=profile_ids.join(",");
@@ -297,11 +299,30 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
       :source==="staff"?"Staff Directory preview: published Staff will appear here."
       :source==="leadership"?"Leadership preview: current role holders will appear here."
       :source==="jobs"?"Job Notice Board preview: published vacancies will appear here."
+      :source==="programs"?"Course Catalog preview: published Programs will appear here."
+      :source==="courses"?"Course Catalog preview: published Courses will appear here."
       :"Site pages preview: published Pages will appear here.";
     return <Typography role="status" color="text.secondary">{preview}</Typography>;
   }
   if(!state.data)return <DataState {...state}/>;
   if(!state.data.results.length)return <Typography role="status">No published {source} match these filters.</Typography>;
+  if(source==="programs"||source==="courses"){
+    const label=source==="programs"?"Programs":"Courses";
+    const cards=state.data.results.flatMap((row,index)=>{
+      if(typeof row.id!=="string"||typeof row.title!=="string"||typeof row.href!=="string"||!row.href.startsWith("/"))return [];
+      const compact=presentation==="list"||(presentation==="featured"&&index>0);
+      return [{id:row.id,content:<Box component="article" sx={{...newsCardHover,display:"grid",alignContent:"start",gap:1,p:2.5,border:1,borderColor:"divider",borderRadius:2,height:"100%",minWidth:0}}>
+        <Typography component="h3" variant={compact?"h6":"h5"} sx={{fontWeight:750}}><Link href={row.href} color="inherit" underline="hover">{row.title}</Link></Typography>
+        {typeof row.code==="string"?<Typography variant="body2" color="text.secondary">{row.code}</Typography>:null}
+        {typeof row.organization==="string"?<Typography variant="body2" color="text.secondary">{row.organization}</Typography>:null}
+        {typeof row.owner==="string"?<Typography variant="body2" color="text.secondary">Owned by {row.owner}</Typography>:null}
+        {!compact&&typeof row.summary==="string"&&row.summary?<Typography variant="body2">{row.summary}</Typography>:null}
+      </Box>}];
+    });
+    if(display==="slider")return <HorizontalCards items={cards} columns={columns??3} label={`${label} slider`}/>;
+    if(carousel)return <ContentCarousel items={cards} label={`${label} carousel`}/>;
+    return <Box aria-label={`${label} content grid`} sx={{display:"grid",gridTemplateColumns:presentation==="list"?"minmax(0,1fr)":{xs:"minmax(0,1fr)",md:`repeat(${presentation==="featured"?2:columns??2},minmax(0,1fr))`},gap:3}}>{cards.map(card=><Box key={card.id} sx={{minWidth:0}}>{card.content}</Box>)}</Box>;
+  }
   const cards=state.data.results.flatMap((row,index)=>{
     if(source==="pages"){
       if(row.site!==scope?.siteId || typeof row.path!=="string" || !/^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/?)*$/.test(row.path))return [];

@@ -43,6 +43,7 @@ export interface PublicSiteContext {
   header?:SiteHeaderSettings;
   staffDirectory?: { publicListPath: string };
   jobNoticeBoard?: { publicListPath: string };
+  courseCatalog?: { publicListPath: string; publicDetailPath: string };
   /** Enabled public languages; locale-prefixed routes are not implemented yet. */
   languages?: string[];
   theme: "institutional" | "high-contrast";
@@ -55,6 +56,7 @@ export interface PublicSiteContext {
     events: boolean;
     staffDirectory: boolean;
     jobNoticeBoard?: boolean;
+    courseCatalog?: boolean;
   };
 }
 
@@ -70,6 +72,7 @@ export const EMPTY_SITE: PublicSiteContext = {
   banner: DEFAULT_PUBLIC_BANNER,
   staffDirectory: { publicListPath: "/staff" },
   jobNoticeBoard: { publicListPath: "/jobs" },
+  courseCatalog: { publicListPath: "/academics", publicDetailPath: "/academics" },
   modules: {
     pages: false,
     posts: false,
@@ -107,6 +110,7 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
       banner?: unknown;
       staff_directory?: { public_list_path?: unknown } | null;
       job_notice_board?: { public_list_path?: unknown } | null;
+      course_catalog?: { public_list_path?: unknown; public_detail_path?: unknown } | null;
     } | null;
     modules?: unknown;
   };
@@ -145,6 +149,18 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
           ? row.configuration.job_notice_board.public_list_path
           : "/jobs",
     },
+    courseCatalog: {
+      publicListPath:
+        typeof row.configuration?.course_catalog?.public_list_path === "string"
+        && row.configuration.course_catalog.public_list_path.startsWith("/")
+          ? row.configuration.course_catalog.public_list_path
+          : "/academics",
+      publicDetailPath:
+        typeof row.configuration?.course_catalog?.public_detail_path === "string"
+        && row.configuration.course_catalog.public_detail_path.startsWith("/")
+          ? row.configuration.course_catalog.public_detail_path
+          : "/academics",
+    },
     languages:Array.isArray(row.configuration?.languages)
       ? row.configuration.languages.filter((code):code is string=>typeof code==="string"&&/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(code))
       : undefined,
@@ -158,6 +174,7 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
       events: modules.includes("EVENTS"),
       staffDirectory: modules.includes("STAFF_DIRECTORY"),
       jobNoticeBoard: modules.includes("JOB_NOTICE_BOARD"),
+      courseCatalog: modules.includes("COURSE_CATALOG"),
     },
   };
 }

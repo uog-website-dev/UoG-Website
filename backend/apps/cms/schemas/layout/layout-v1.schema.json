@@ -11319,7 +11319,9 @@
                                   "events",
                                   "staff",
                                   "leadership",
-                                  "jobs"
+                                  "jobs",
+                                  "programs",
+                                  "courses"
                                 ]
                               },
                               "limit": {
@@ -11400,6 +11402,14 @@
                                   "type": "string",
                                   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
                                 }
+                              },
+                              "degree_level": {
+                                "type": "string",
+                                "maxLength": 32
+                              },
+                              "program": {
+                                "type": "string",
+                                "maxLength": 64
                               }
                             },
                             "required": [
