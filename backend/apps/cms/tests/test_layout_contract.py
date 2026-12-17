@@ -79,14 +79,19 @@ def test_responsive_overrides_accept_approved_tokens_and_reject_unknown():
 
 
 def test_page_width_and_explicit_bleed_settings():
-    for settings in ({}, {"show_title": False, "content_width": "wide"},
-                     {"content_width": "full"}, {"content_width": "reading", "bleed": False}):
+    for settings in ({}, {"show_title": False, "content_width": "standard"},
+                     {"content_width": "full"}, {"content_width": "compact", "bleed": False},
+                     {"content_width": "wide"}, {"content_width": "extra_wide"}):
         layout = copy.deepcopy(FIXTURES[0]["layout"])
         layout["settings"] = settings
         assert validate_layout(layout) == layout
     bleeding = copy.deepcopy(FIXTURES[0]["layout"])
-    bleeding["settings"] = {"content_width": "wide", "bleed": True}
+    bleeding["settings"] = {"content_width": "standard", "bleed": True}
     assert validate_layout(bleeding) == bleeding
+    # Retired Reading remains valid so existing drafts keep validating.
+    reading = copy.deepcopy(FIXTURES[0]["layout"])
+    reading["settings"] = {"content_width": "reading", "bleed": False}
+    assert validate_layout(reading) == reading
     for settings in ({"bleed": "yes"}, {"bleed": 1}, {"content_width": "huge"}, {"full_bleed": True}):
         bad = copy.deepcopy(FIXTURES[0]["layout"])
         bad["settings"] = settings
@@ -98,7 +103,7 @@ def test_page_width_and_explicit_bleed_settings():
 @pytest.mark.django_db
 def test_database_guard_accepts_explicit_bleed(sites):
     layout = {"schema_version": 1, "rows": [],
-              "settings": {"content_width": "wide", "bleed": True}}
+              "settings": {"content_width": "standard", "bleed": True}}
     page = Page.objects.create(site=sites[0], title="Bleed", slug="bleed-contract",
                                metadata={"visual_layout": layout})
     page.refresh_from_db()

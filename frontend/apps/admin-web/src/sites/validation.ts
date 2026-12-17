@@ -12,7 +12,7 @@
  *
  * Nothing here authorizes a write — it only shapes messages.
  */
-import type { Site, SiteStatus } from "@uog/types";
+import type { Site, SiteStatus, SiteTheme } from "@uog/types";
 import type { SiteConfigurationChanges, SiteCreateInput, SiteUpdateInput } from "@uog/api-client";
 import {
   SITE_LANGUAGE_OPTIONS,
@@ -57,7 +57,9 @@ export function siteStatusChip(status: SiteStatus): {
 
 /** Theme choices for the presentation select. */
 export const SITE_THEME_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "institutional", label: "Institutional" },
+  { value: "institutional", label: "Theme 1 · Forest Green" },
+  { value: "blue", label: "Theme 2 · Blue" },
+  { value: "navy-blue", label: "Theme 3 · Navy Blue" },
   { value: "high-contrast", label: "High contrast" },
 ];
 
@@ -86,6 +88,7 @@ export interface SiteFormValues {
   /** Enabled language codes; must include `default_language`. */
   enabled_languages: string[];
   theme: string;
+  colors?: import("@uog/types").SiteColors;
   show_search: boolean;
   show_language_switcher: boolean;
 }
@@ -128,6 +131,7 @@ export function formValuesFromSite(site: Site): SiteFormValues {
     logo_asset_id: logoAssetId(site.configuration.identity.logo_ref),
     enabled_languages: [...site.configuration.language.enabled],
     theme: site.configuration.presentation.theme,
+    colors: site.configuration.presentation.colors,
     show_search: site.configuration.behavior.show_search,
     show_language_switcher: site.configuration.behavior.show_language_switcher,
   };
@@ -265,7 +269,7 @@ export function buildConfigurationChanges(
     },
     language: { enabled: values.enabled_languages },
     presentation: {
-      theme: values.theme as "institutional" | "high-contrast",
+      theme: values.theme as SiteTheme,
     },
     behavior: {
       show_search: values.show_search,

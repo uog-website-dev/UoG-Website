@@ -16,6 +16,13 @@ import {
   siteFromContext,
   websitePathFromRedirect,
 } from "./public-site";
+
+for(const theme of ["institutional","blue","navy-blue","high-contrast"] as const){
+  it(`preserves ${theme} from the authorized hostname context`,()=>{
+    const context=siteFromContext(200,{site:{id:11,code:"MAIN",name:"Main"},configuration:{theme}});
+    expect(context.theme).toBe(theme);
+  });
+}
 import { PublicSiteFrame } from "./public-site-frame";
 import { PublicSiteBrandingProvider } from "./site-branding";
 import { SiteBrandingLockup, SiteBrandingMark } from "./site-branding";

@@ -20,7 +20,7 @@ export function MenuPreviewScreen({menuId}:{menuId?:string}){
  const parsed=menusFromResponse(200,{locations:data?.locations});
  const sidebar=available(menusFromResponse(200,{locations:{header:data?.locations?.sidebar}}).header);
  const current=path.startsWith('/')&&!path.startsWith('//')&&safeMenuHref(path)?path:'';
- return <UogThemeProvider theme={data?.theme}><Box sx={{minHeight:'100dvh',bgcolor:'background.default'}}>
+ return <UogThemeProvider theme={data?.theme} colors={data?.colors}><Box sx={{minHeight:'100dvh',bgcolor:'background.default'}}>
   <Box component="header" sx={{p:2,borderBottom:1,borderColor:'divider',display:'flex',gap:2,flexWrap:'wrap',alignItems:'center'}}>
    <Box sx={{flex:1,minWidth:0}}><Typography component="h1" variant="h5">Draft navigation preview</Typography><Typography sx={{overflowWrap:'anywhere'}}>{data?.name??site.name}</Typography></Box>
    <Button component="a" href={`${APP_BASE_PATH}/sites/${site.id}/admin/menus`}>Back to menus</Button>

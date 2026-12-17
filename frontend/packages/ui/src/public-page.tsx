@@ -493,7 +493,7 @@ export function PublicPageView({ page, privateMediaBase, viewportWidth }: { page
   // One resolver drives the builder canvas and the public Page alike.
   const pageWidth = page.visual_layout ? resolvePageWidth(page.visual_layout.settings) : null;
   // Block-built Pages share the same standard column as posts and the title banner.
-  const contentMaxWidth = pageWidth?.maxWidth ?? PAGE_CONTENT_WIDTHS.wide;
+  const contentMaxWidth = pageWidth?.maxWidth ?? PAGE_CONTENT_WIDTHS.standard;
   // Explicit opt-out only: a stored "global" or absent value keeps the shell.
   const chromeFree = page.visual_layout?.settings?.chrome === "none";
   // Homepages lead with layout heroes — the title banner stays off.
@@ -540,7 +540,7 @@ export function PublicPageView({ page, privateMediaBase, viewportWidth }: { page
             display: "grid", width: "100%", minWidth: 0, gap: { xs: 3, md: 4 },
             gridTemplateColumns: columns, gridTemplateAreas: areas,
             // Shell drops its gutters for edge-to-edge title banners; restore the standard column inset.
-            ...(pageWidth ? { px: `${pageWidth.gutter}px` } : { px: { xs: 2, sm: 3, md: 4 }, maxWidth: PAGE_CONTENT_WIDTHS.wide, mx: "auto" }),
+            ...(pageWidth ? { px: `${pageWidth.gutter}px` } : { px: { xs: 2, sm: 3, md: 4 }, maxWidth: PAGE_CONTENT_WIDTHS.standard, mx: "auto" }),
             pt: page.is_homepage ? 0 : { xs: 3, md: 4 },
           }}
         >

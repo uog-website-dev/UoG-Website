@@ -10,6 +10,8 @@ import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
+import { useTheme, type Theme } from "@mui/material/styles";
+import { DEFAULT_PUBLIC_BANNER_STYLE } from "./content-banner-model";
 import type { PublicTitleBannerStyle } from "./content-banner-model";
 import { PUBLIC_CONTENT_MAX_WIDTH } from "./page-width";
 
@@ -204,19 +206,27 @@ export function crumbsForPostDetail(): ContentBannerCrumb[] {
  * Overlay uses `100% 100%` so it covers the banner once; texture tiles keep
  * their own size — a shared size was tiling the overlay and washing out patterns.
  */
-function patternFill(style: PublicTitleBannerStyle): {
+function patternFill(style: PublicTitleBannerStyle, theme: Theme): {
   backgroundImage?: string;
   backgroundSize?: string;
   backgroundColor: string;
 } {
-  const backgroundColor = style.background_color;
-  const overlay = `linear-gradient(${hexToRgba(style.overlay_color, style.overlay_opacity)}, ${hexToRgba(style.overlay_color, style.overlay_opacity)})`;
+  const useThemeColours = style.background_color === DEFAULT_PUBLIC_BANNER_STYLE.background_color && style.overlay_color === DEFAULT_PUBLIC_BANNER_STYLE.overlay_color;
+  const backgroundColor = useThemeColours ? theme.palette.primary.main : style.background_color;
+  const overlayColour = useThemeColours ? theme.palette.primary.dark : style.overlay_color;
+  const overlay = `linear-gradient(${hexToRgba(overlayColour, style.overlay_opacity)}, ${hexToRgba(overlayColour, style.overlay_opacity)})`;
 
   if (style.pattern === "minimal-solid") {
     return { backgroundColor, backgroundImage: overlay, backgroundSize: "100% 100%" };
   }
 
-  const gradient = GRADIENT_PATTERNS[style.pattern];
+  const gradient = useThemeColours && theme.palette.background.paper === "#000000" && style.pattern in GRADIENT_PATTERNS
+    ? "linear-gradient(#000000, #000000)"
+    : useThemeColours && style.pattern === "gradient-navy"
+    ? `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 48%, ${theme.palette.primary.dark} 100%)`
+    : useThemeColours && style.pattern === "gradient-gold"
+      ? `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 40%, ${theme.palette.secondary.main} 100%)`
+      : GRADIENT_PATTERNS[style.pattern];
   if (gradient) {
     return {
       backgroundColor,
@@ -258,6 +268,7 @@ export function ContentBanner({
   titleHidden?: boolean;
   children?: ReactNode;
 }): ReactNode {
+  const theme = useTheme();
   const crumbItems = breadcrumbsWithoutTitleEcho(breadcrumbs ?? [], title);
 
   if (!style.enabled) {
@@ -306,7 +317,7 @@ export function ContentBanner({
             backgroundImage: `linear-gradient(${hexToRgba(style.overlay_color, Math.min(style.overlay_opacity, 0.45))}, ${hexToRgba(style.overlay_color, Math.min(style.overlay_opacity, 0.45))})`,
             backgroundSize: "100% 100%",
           }
-        : patternFill(style);
+        : patternFill(style, theme);
 
   return (
     <Box

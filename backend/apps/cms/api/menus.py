@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError as DomainValidationError
 from django.db import DatabaseError
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import inline_serializer, OpenApiExample, OpenApiParameter, extend_schema
+from apps.sites.configuration import THEME_CHOICES
 from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException
@@ -89,7 +90,8 @@ def menu_errors():
 
 
 class NavigationPreviewOutput(serializers.Serializer):
-    theme = serializers.ChoiceField(choices=("institutional","high-contrast"))
+    colors = serializers.DictField(child=serializers.CharField(), required=False)
+    theme = serializers.ChoiceField(choices=THEME_CHOICES)
     site = serializers.IntegerField()
     name = serializers.CharField()
     public_origin = serializers.URLField(allow_null=True)

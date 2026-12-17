@@ -1,0 +1,204 @@
+[
+  {
+    "width": 1440,
+    "status": 200,
+    "errors": [],
+    "overflow": false,
+    "controls": [
+      {
+        "label": "Explore opportunities",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      },
+      {
+        "label": "Latest news",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      },
+      {
+        "label": "Campus life",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      },
+      {
+        "label": "Research",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      },
+      {
+        "label": "Contact",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      },
+      {
+        "label": "Explore opportunities",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      }
+    ],
+    "backToTop": {
+      "hover": {
+        "color": "rgb(23, 59, 27)",
+        "background": "rgb(251, 214, 50)"
+      },
+      "contrast": 8.800896600995024,
+      "keyboard": "passed"
+    },
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "aria-prohibited-attr",
+        "color-contrast"
+      ]
+    }
+  },
+  {
+    "width": 390,
+    "status": 200,
+    "errors": [],
+    "overflow": false,
+    "controls": [
+      {
+        "label": "Explore opportunities",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      },
+      {
+        "label": "Latest news",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      },
+      {
+        "label": "Campus life",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      },
+      {
+        "label": "Research",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      },
+      {
+        "label": "Contact",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      },
+      {
+        "label": "Explore opportunities",
+        "normal": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(23, 59, 27)"
+        },
+        "hover": {
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(15, 36, 18)"
+        },
+        "normalContrast": 12.516062993324665,
+        "hoverContrast": 16.38836826617156
+      }
+    ],
+    "backToTop": {
+      "hover": {
+        "color": "rgb(23, 59, 27)",
+        "background": "rgb(251, 214, 50)"
+      },
+      "contrast": 8.800896600995024,
+      "keyboard": "passed"
+    },
+    "a11y": {
+      "violations": [],
+      "incomplete": [
+        "aria-prohibited-attr",
+        "color-contrast"
+      ]
+    }
+  }
+]

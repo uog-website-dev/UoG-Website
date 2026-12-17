@@ -10,19 +10,18 @@ import { CssBaseline, ThemeProvider } from "@mui/material";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v15-appRouter";
 import type { ReactNode } from "react";
 
-import { adminTheme, highContrastTheme, uogTheme } from "./theme";
+import { adminTheme, publicThemeFor } from "./theme";
+import type { SiteTheme } from "@uog/types";
 
 export function UogThemeProvider({
   children,
-  theme = "institutional",
+  colors, theme = "institutional",
 }: {
   children: ReactNode;
-  theme?: "institutional" | "admin" | "high-contrast";
+  colors?: import("@uog/types").SiteColors;
+  theme?: SiteTheme | "admin";
 }) {
-  const resolved =
-    theme === "high-contrast" ? highContrastTheme
-    : theme === "admin" ? adminTheme
-    : uogTheme;
+  const resolved = theme === "admin" ? adminTheme : publicThemeFor(theme, colors);
   return (
     <AppRouterCacheProvider>
       <ThemeProvider theme={resolved}>

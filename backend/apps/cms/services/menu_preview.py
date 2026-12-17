@@ -52,6 +52,7 @@ def preview_navigation(site, *, actor, menu=None):
         "name": site.name,
         "public_origin": origin,
         "preview": True,
+        **({"colors": site.configuration["presentation"]["colors"]} if "colors" in site.configuration.get("presentation", {}) else {}),
         "theme": site.configuration.get("presentation", {}).get("theme", "institutional"),
         "locations": locations,
         **({"menu_version": menu.version} if menu else {}),

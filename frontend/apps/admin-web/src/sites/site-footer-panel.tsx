@@ -8,7 +8,7 @@ import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import Link from "next/link";
 import {defaultSiteFooter,FOOTER_SOCIAL_PLATFORMS,footerSettingsFrom} from "@uog/types";
 import type {SiteFooterSettings,FooterSocialPlatform} from "@uog/types";
-import {EMPTY_SITE,PublicSiteFooter,FormErrorSummary,fieldErrorsFrom,uogTheme,highContrastTheme} from "@uog/ui";
+import {EMPTY_SITE,PublicSiteFooter,FormErrorSummary,fieldErrorsFrom,publicThemeFor} from "@uog/ui";
 import {getSiteFooter,publishSiteFooter,restorePreviousSiteFooter,updateSiteFooter} from "@/app/sites/footer-actions";
 import type {LintWarning,SiteFooterEnvelope} from "@/app/sites/footer-actions";
 import {deserializeApiError,unwrap} from "@/organizations/contract";
@@ -140,7 +140,7 @@ function FooterEditor({siteId}:{siteId:number}) {
    {dirty?<Typography variant="caption" color="text.secondary">Save the draft before publishing. Publish is disabled while unsaved edits exist.</Typography>:null}
   </Paper>
   <Box component="section" aria-label="Footer preview" sx={{minWidth:0}}><Typography component="h2" variant="h6" sx={{mb:1}}>Draft preview</Typography><Typography variant="body2" color="text.secondary">Your draft values with this Site’s currently published footer links. Visitors see the published footer, not this preview. Preview links open in a new tab.</Typography>
-   <ThemeProvider theme={site.theme==="high-contrast"?highContrastTheme:uogTheme}><PublicSiteFooter site={site} items={loaded.menu_items} settings={values} preview siteOrigin={loaded.site_origin??undefined} previewLogo={asset?{assetId:asset,mediaBase:`${APP_BASE_PATH}/sites/${siteId}/media`}:undefined}/></ThemeProvider>
+   <ThemeProvider theme={publicThemeFor(loaded.branding.theme,loaded.branding.colors)}><PublicSiteFooter site={site} items={loaded.menu_items} settings={values} preview siteOrigin={loaded.site_origin??undefined} previewLogo={asset?{assetId:asset,mediaBase:`${APP_BASE_PATH}/sites/${siteId}/media`}:undefined}/></ThemeProvider>
   </Box>
  </Box>;
 }

@@ -14,6 +14,7 @@ import type { LayoutSection, VisualLayout, WidgetNode } from "@uog/types";
 import {ApprovedAnimation} from "./approved-animation";
 import {ApprovedIcon,Countdown,VideoPlayer,LocationMap,TableOfContents} from "./utility-widgets";
 import { BlockView } from "./public-page";
+import { normalizePageWidthToken, PAGE_CONTENT_WIDTHS } from "./page-width";
 import { ContentCarousel, decorativeStyle, HeroView, PresentationLink } from "./visual-presentation";
 import {WidgetRuntimeProvider, SiteTitleWidget, SiteLogoWidget, LoopGridWidget, TaxonomyFilterWidget,
   BreadcrumbsWidget, TaxonomyWidget, PostTitleWidget, PostExcerptWidget, FeaturedImageWidget, ContactFormWidget, PostPreviewSelector, MenuWidget, DocumentListWidget} from "./widget-runtime";
@@ -61,7 +62,7 @@ function SectionRow({row,siteId,pageTitle,width,demoteH1}:{row:LayoutSection;sit
     data-resolved-breakpoint={resolved.breakpoint}
     data-resolved-gap={resolved.gap}
     data-resolved-stack={resolved.stack ? "true" : "false"}
-    sx={{width:"100%",mx:"auto",maxWidth:row.style?.content_width==="wide"?1120:row.style?.content_width==="reading"?880:undefined,display:"grid",gridTemplateColumns:columns,...presentationStyle(resolved),...decorativeStyle(row.style),...(resolved.tone==="muted" && !row.style?.padding ? {p:{xs:2.5,md:4}} : {}),...(resolved.tone==="muted" && !row.style?.radius ? {borderRadius:2} : {})}}
+    sx={{width:"100%",mx:"auto",maxWidth:row.style?.content_width && PAGE_CONTENT_WIDTHS[normalizePageWidthToken(row.style.content_width)]!=="100%"?PAGE_CONTENT_WIDTHS[normalizePageWidthToken(row.style.content_width)]:undefined,display:"grid",gridTemplateColumns:columns,...presentationStyle(resolved),...decorativeStyle(row.style),...(resolved.tone==="muted" && !row.style?.padding ? {p:{xs:2.5,md:4}} : {}),...(resolved.tone==="muted" && !row.style?.radius ? {borderRadius:2} : {})}}
   >
     {row.columns.map((column) => (
       <Box key={column.id} data-node-id={column.id} sx={{minWidth:0,display:"flex",flexDirection:"column",gap:2}}>
@@ -198,8 +199,8 @@ function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:W
     case "image":body=<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${widget.props.asset_id}`,alt:widget.props.alt}} siteId={siteId}/>;break;
     case "image_slider":body=<ContentCarousel label="Image slider" items={widget.props.items.map(item=>({id:item.id,content:<Box component="figure" sx={{m:0,"& img":{width:"100%",maxHeight:560,objectFit:"cover",borderRadius:2}}}><BlockView block={{type:"image",ref:`sites/${siteId}/assets/${item.asset_id}`,alt:item.alt}} siteId={siteId}/>{item.caption?<Typography component="figcaption" sx={{mt:1,color:"text.secondary"}}>{item.caption}</Typography>:null}</Box>}))}/>;break;
     case "image_grid":body=<BlockView block={{type:"gallery",images:widget.props.items}} siteId={siteId}/>;break;
-    case "button":body=<PresentationLink {...widget.props}/>;break;
-    case "button_grid":case "social_media_buttons":body=<Box sx={{display:"flex",gap:2,flexWrap:"wrap"}}>{widget.props.items.map(item=><PresentationLink key={item.id} label={item.label} href={item.href} variant={widget.type==="button_grid"?"solid":"text"}/>)}</Box>;break;
+    case "button":body=<PresentationLink {...widget.props} textColor={widget.style?.text_color}/>;break;
+    case "button_grid":case "social_media_buttons":body=<Box sx={{display:"flex",gap:2,flexWrap:"wrap"}}>{widget.props.items.map(item=><PresentationLink key={item.id} label={item.label} href={item.href} variant={widget.type==="button_grid"?"solid":"text"} textColor={widget.style?.text_color}/>)}</Box>;break;
     case "layout_slider":case "anything_carousel":body=<ContentCarousel frameHeight={widget.type==="layout_slider"?widget.props.height??widget.props.items.flatMap(slide=>slide.children).find(node=>node.type==="hero_image")?.props.height??"medium":undefined} frameStacked={widget.type==="layout_slider"} navigation={widget.props.navigation} autoplaySeconds={widget.props.autoplay_seconds} items={widget.props.items.map(item=>({id:item.id,thumbnail:(()=>{const image=item.children.find(child=>child.type==="image"||child.type==="hero_image");return image&&(image.type==="image"||image.type==="hero_image")?<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${image.props.asset_id}`,alt:""}} siteId={siteId}/>:undefined;})(),content:<Box sx={{display:"grid",gap:2,alignContent:"center"}}>{item.children.map(child=><VisualWidget key={child.id} widget={child.type==="hero_image"?{...child,props:{...child.props,height:widget.props.height??widget.props.items.flatMap(slide=>slide.children).find(node=>node.type==="hero_image")?.props.height??"medium"}}:child} siteId={siteId} pageTitle={pageTitle} viewportWidth={viewportWidth} demoteH1={demoteH1}/>)}</Box>}))}/>;break;
     case "simple_masonry":body=<Box data-widget="simple_masonry" sx={{columns:viewportWidth>=900?3:viewportWidth>=600?2:1,columnGap:2}}>{widget.props.items.map(item=><Box key={item.id} sx={{breakInside:"avoid",mb:2,display:"grid",gap:2}}>{item.children.map(child=><VisualWidget key={child.id} widget={child} siteId={siteId} pageTitle={pageTitle} viewportWidth={viewportWidth} demoteH1={demoteH1}/>)}</Box>)}</Box>;break;
     case "tabs":body=<TabsWidget items={widget.props.items}/>;break;

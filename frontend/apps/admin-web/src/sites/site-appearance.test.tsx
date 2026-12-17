@@ -6,6 +6,21 @@ vi.mock("@/app/sites/actions",()=>({getSite:mocks.get,updateSiteConfiguration:mo
 vi.mock("./site-admin-frame",()=>({useSiteAdmin:()=>({site:mocks.site})}));
 vi.mock("./site-image-field",()=>({SiteImageField:({onChange}:{onChange:(value:{assetId:string;alt:string})=>void})=><button type="button" onClick={()=>onChange({assetId:"00000000-0000-4000-8000-000000000001",alt:"Logo"})}>Choose Site logo</button>}));
 import {defaultTitleBannerSettings} from "./title-banner-defaults";
+for(const [theme,label] of [["institutional","Theme 1"],["blue","Theme 2"],["navy-blue","Theme 3"]]){
+ it(`selects, saves and reopens ${theme} without changing administration appearance`,async()=>{
+  const response=loaded();response.data.data.configuration.presentation.theme=theme;
+  mocks.save.mockResolvedValue(response);
+  const view=render(<SiteAppearancePanel/>);
+  fireEvent.click(await screen.findByRole("radio",{name:new RegExp(label)}));
+  // The default Forest selection needs a changed field to enable Save.
+  fireEvent.change(screen.getByRole("textbox",{name:"Public Site title"}),{target:{value:"Public title"}});
+  fireEvent.click(screen.getByRole("button",{name:"Save appearance"}));
+  await screen.findByText(/Appearance saved for this Site/);
+  expect(mocks.save).toHaveBeenCalledWith(16,expect.any(String),expect.objectContaining({presentation:expect.objectContaining({theme})}));
+  view.unmount();mocks.get.mockResolvedValue(response);render(<SiteAppearancePanel/>);
+  expect((await screen.findByRole("radio",{name:new RegExp(label)}) as HTMLInputElement).checked).toBe(true);
+ });
+}
 const config={identity:{display_name:"College name",logo_ref:null},presentation:{theme:"institutional",banner:defaultTitleBannerSettings()}};
 const loaded=(id=16,title="College name",etag='"original"')=>({ok:true,data:{data:{id,configuration:{...config,identity:{...config.identity,display_name:title},presentation:{...config.presentation,banner:defaultTitleBannerSettings()}}},etag}});
 beforeEach(()=>{mocks.site={id:16,name:"Informatics"};mocks.get.mockReset().mockResolvedValue(loaded());mocks.save.mockReset();});
@@ -56,4 +71,20 @@ it("clears Site A edits and ignores its delayed response after a Site switch",as
  const {rerender}=render(<SiteAppearancePanel/>);mocks.site={id:19,name:"Other college"};mocks.get.mockResolvedValue(loaded(19,"Other title"));rerender(<SiteAppearancePanel/>);
  await screen.findByDisplayValue("Other title");finish(loaded(16,"Late foreign title"));
  await waitFor(()=>expect(screen.queryByDisplayValue("Late foreign title")).toBeNull());
+});
+
+it("customizes a preset and blocks low contrast saves",async()=>{
+  mocks.save.mockResolvedValue(loaded());
+  render(<SiteAppearancePanel/>);
+  fireEvent.click(await screen.findByRole("radio",{name:/Custom/}));
+  fireEvent.click(screen.getByRole("button",{name:"Blue"}));
+  const primary=screen.getByLabelText("Primary buttons and links");
+  const save=screen.getByRole("button",{name:"Save appearance"});
+  fireEvent.change(primary,{target:{value:"#ffffff"}});
+  expect((save as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(primary,{target:{value:"#453377"}});
+  fireEvent.click(save);
+  await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith(16,expect.any(String),expect.objectContaining({
+    presentation:expect.objectContaining({theme:"custom",colors:expect.objectContaining({primary:"#453377",dark:"#103B70"})})
+  })));
 });

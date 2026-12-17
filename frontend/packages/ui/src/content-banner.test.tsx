@@ -1,5 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { ThemeProvider } from "@mui/material/styles";
+import { publicThemeFor } from "./theme";
 import {
   ContentBanner,
   crumbsForPostDetail,
@@ -9,6 +11,17 @@ import {
   DEFAULT_PUBLIC_BANNER_STYLE,
   resolveContentBannerStyle,
 } from "./content-banner-model";
+
+for(const name of ["institutional","blue","navy-blue"]){
+  it(`uses ${name} colours for an unmodified default banner`,()=>{
+    const theme=publicThemeFor(name);
+    render(<ThemeProvider theme={theme}><ContentBanner titleId="theme-banner" title="Theme banner" style={DEFAULT_PUBLIC_BANNER_STYLE}/></ThemeProvider>);
+    const background=getComputedStyle(screen.getByLabelText("Content banner")).backgroundImage;
+    // Browser/JSDOM may serialize hex stops as RGB; test the effective themed shade.
+    const rgb=theme.palette.primary.main.match(/[a-f\d]{2}/gi)!.map(part=>parseInt(part,16)).join(", ");
+    expect(background.includes(theme.palette.primary.main)||background.includes(rgb)).toBe(true);
+  });
+}
 
 it("resolves shared global banner styles for pages and posts", () => {
   const style = resolveContentBannerStyle(

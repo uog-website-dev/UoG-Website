@@ -146,6 +146,15 @@
                                   "right"
                                 ]
                               },
+                              "image_animation": {
+                                "enum": [
+                                  "none",
+                                  "zoom_in",
+                                  "zoom_out",
+                                  "hover"
+                                ],
+                                "description": "Motion for the hero image. Zoom in/out loops slowly; Hover zooms when the pointer moves over the image."
+                              },
                               "actions": {
                                 "type": "array",
                                 "maxItems": 50,
@@ -378,8 +387,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -613,8 +625,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -848,8 +863,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -1113,6 +1131,15 @@
                                                       "right"
                                                     ]
                                                   },
+                                                  "image_animation": {
+                                                    "enum": [
+                                                      "none",
+                                                      "zoom_in",
+                                                      "zoom_out",
+                                                      "hover"
+                                                    ],
+                                                    "description": "Motion for the hero image. Zoom in/out loops slowly; Hover zooms when the pointer moves over the image."
+                                                  },
                                                   "actions": {
                                                     "type": "array",
                                                     "maxItems": 50,
@@ -1345,8 +1372,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -1523,8 +1553,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -1693,8 +1726,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -1872,8 +1908,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -2055,8 +2094,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -2238,8 +2280,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -2503,6 +2548,15 @@
                                                       "right"
                                                     ]
                                                   },
+                                                  "image_animation": {
+                                                    "enum": [
+                                                      "none",
+                                                      "zoom_in",
+                                                      "zoom_out",
+                                                      "hover"
+                                                    ],
+                                                    "description": "Motion for the hero image. Zoom in/out loops slowly; Hover zooms when the pointer moves over the image."
+                                                  },
                                                   "actions": {
                                                     "type": "array",
                                                     "maxItems": 50,
@@ -2735,8 +2789,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -2913,8 +2970,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -3083,8 +3143,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -3262,8 +3325,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -3445,8 +3511,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -3628,8 +3697,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -3893,6 +3965,15 @@
                                                       "right"
                                                     ]
                                                   },
+                                                  "image_animation": {
+                                                    "enum": [
+                                                      "none",
+                                                      "zoom_in",
+                                                      "zoom_out",
+                                                      "hover"
+                                                    ],
+                                                    "description": "Motion for the hero image. Zoom in/out loops slowly; Hover zooms when the pointer moves over the image."
+                                                  },
                                                   "actions": {
                                                     "type": "array",
                                                     "maxItems": 50,
@@ -4125,8 +4206,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -4303,8 +4387,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -4473,8 +4560,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -4652,8 +4742,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -4835,8 +4928,11 @@
                                                   },
                                                   "content_width": {
                                                     "enum": [
-                                                      "full",
+                                                      "compact",
+                                                      "standard",
                                                       "wide",
+                                                      "extra_wide",
+                                                      "full",
                                                       "reading"
                                                     ]
                                                   },
@@ -5018,8 +5114,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -5228,8 +5327,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -5447,8 +5549,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -5663,8 +5768,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -5883,8 +5991,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -6114,8 +6225,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -6326,8 +6440,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -6557,8 +6674,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -6788,8 +6908,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -7011,8 +7134,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -7226,8 +7352,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -7433,8 +7562,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -7636,6 +7768,24 @@
                                 "type": "string",
                                 "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                               },
+                              "featured": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "enum": [
+                                  "OPEN",
+                                  "UPCOMING",
+                                  "ALL"
+                                ]
+                              },
+                              "sort": {
+                                "enum": [
+                                  "NAME_ASC",
+                                  "NAME_DESC",
+                                  "TITLE_ASC",
+                                  "DEPARTMENT_ASC"
+                                ]
+                              },
                               "display": {
                                 "enum": [
                                   "grid",
@@ -7678,26 +7828,6 @@
                                   "OTHER"
                                 ]
                               },
-                              "sort": {
-                                "enum": [
-                                  "NAME_ASC",
-                                  "NAME_DESC",
-                                  "TITLE_ASC",
-                                  "DEPARTMENT_ASC",
-                                  "CLOSING_SOONEST",
-                                  "PUBLISHED_DESC"
-                                ]
-                              },
-                              "featured": {
-                                "type": "boolean"
-                              },
-                              "status": {
-                                "enum": [
-                                  "OPEN",
-                                  "UPCOMING",
-                                  "ALL"
-                                ]
-                              },
                               "profile_ids": {
                                 "type": "array",
                                 "maxItems": 20,
@@ -7725,8 +7855,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -7928,6 +8061,24 @@
                                 "type": "string",
                                 "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                               },
+                              "featured": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "enum": [
+                                  "OPEN",
+                                  "UPCOMING",
+                                  "ALL"
+                                ]
+                              },
+                              "sort": {
+                                "enum": [
+                                  "NAME_ASC",
+                                  "NAME_DESC",
+                                  "TITLE_ASC",
+                                  "DEPARTMENT_ASC"
+                                ]
+                              },
                               "display": {
                                 "enum": [
                                   "grid",
@@ -7970,26 +8121,6 @@
                                   "OTHER"
                                 ]
                               },
-                              "sort": {
-                                "enum": [
-                                  "NAME_ASC",
-                                  "NAME_DESC",
-                                  "TITLE_ASC",
-                                  "DEPARTMENT_ASC",
-                                  "CLOSING_SOONEST",
-                                  "PUBLISHED_DESC"
-                                ]
-                              },
-                              "featured": {
-                                "type": "boolean"
-                              },
-                              "status": {
-                                "enum": [
-                                  "OPEN",
-                                  "UPCOMING",
-                                  "ALL"
-                                ]
-                              },
                               "profile_ids": {
                                 "type": "array",
                                 "maxItems": 20,
@@ -8017,8 +8148,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -8220,6 +8354,24 @@
                                 "type": "string",
                                 "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                               },
+                              "featured": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "enum": [
+                                  "OPEN",
+                                  "UPCOMING",
+                                  "ALL"
+                                ]
+                              },
+                              "sort": {
+                                "enum": [
+                                  "NAME_ASC",
+                                  "NAME_DESC",
+                                  "TITLE_ASC",
+                                  "DEPARTMENT_ASC"
+                                ]
+                              },
                               "display": {
                                 "enum": [
                                   "grid",
@@ -8262,26 +8414,6 @@
                                   "OTHER"
                                 ]
                               },
-                              "sort": {
-                                "enum": [
-                                  "NAME_ASC",
-                                  "NAME_DESC",
-                                  "TITLE_ASC",
-                                  "DEPARTMENT_ASC",
-                                  "CLOSING_SOONEST",
-                                  "PUBLISHED_DESC"
-                                ]
-                              },
-                              "featured": {
-                                "type": "boolean"
-                              },
-                              "status": {
-                                "enum": [
-                                  "OPEN",
-                                  "UPCOMING",
-                                  "ALL"
-                                ]
-                              },
                               "profile_ids": {
                                 "type": "array",
                                 "maxItems": 20,
@@ -8309,8 +8441,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -8522,8 +8657,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -8745,8 +8883,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -8990,8 +9131,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -9202,8 +9346,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -9422,8 +9569,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -9670,8 +9820,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -9895,8 +10048,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -10126,8 +10282,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -10325,8 +10484,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -10524,8 +10686,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -10723,8 +10888,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -10929,8 +11097,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -11128,8 +11299,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -11331,6 +11505,24 @@
                                 "type": "string",
                                 "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                               },
+                              "featured": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "enum": [
+                                  "OPEN",
+                                  "UPCOMING",
+                                  "ALL"
+                                ]
+                              },
+                              "sort": {
+                                "enum": [
+                                  "NAME_ASC",
+                                  "NAME_DESC",
+                                  "TITLE_ASC",
+                                  "DEPARTMENT_ASC"
+                                ]
+                              },
                               "display": {
                                 "enum": [
                                   "grid",
@@ -11373,26 +11565,6 @@
                                   "OTHER"
                                 ]
                               },
-                              "sort": {
-                                "enum": [
-                                  "NAME_ASC",
-                                  "NAME_DESC",
-                                  "TITLE_ASC",
-                                  "DEPARTMENT_ASC",
-                                  "CLOSING_SOONEST",
-                                  "PUBLISHED_DESC"
-                                ]
-                              },
-                              "featured": {
-                                "type": "boolean"
-                              },
-                              "status": {
-                                "enum": [
-                                  "OPEN",
-                                  "UPCOMING",
-                                  "ALL"
-                                ]
-                              },
                               "profile_ids": {
                                 "type": "array",
                                 "maxItems": 20,
@@ -11420,8 +11592,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -11623,6 +11798,24 @@
                                 "type": "string",
                                 "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                               },
+                              "featured": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "enum": [
+                                  "OPEN",
+                                  "UPCOMING",
+                                  "ALL"
+                                ]
+                              },
+                              "sort": {
+                                "enum": [
+                                  "NAME_ASC",
+                                  "NAME_DESC",
+                                  "TITLE_ASC",
+                                  "DEPARTMENT_ASC"
+                                ]
+                              },
                               "display": {
                                 "enum": [
                                   "grid",
@@ -11665,26 +11858,6 @@
                                   "OTHER"
                                 ]
                               },
-                              "sort": {
-                                "enum": [
-                                  "NAME_ASC",
-                                  "NAME_DESC",
-                                  "TITLE_ASC",
-                                  "DEPARTMENT_ASC",
-                                  "CLOSING_SOONEST",
-                                  "PUBLISHED_DESC"
-                                ]
-                              },
-                              "featured": {
-                                "type": "boolean"
-                              },
-                              "status": {
-                                "enum": [
-                                  "OPEN",
-                                  "UPCOMING",
-                                  "ALL"
-                                ]
-                              },
                               "profile_ids": {
                                 "type": "array",
                                 "maxItems": 20,
@@ -11712,8 +11885,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -11924,8 +12100,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -12123,8 +12302,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -12322,8 +12504,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -12521,8 +12706,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -12737,8 +12925,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -12952,8 +13143,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -13158,8 +13352,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -13370,8 +13567,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -13605,8 +13805,11 @@
                               },
                               "content_width": {
                                 "enum": [
-                                  "full",
+                                  "compact",
+                                  "standard",
                                   "wide",
+                                  "extra_wide",
+                                  "full",
                                   "reading"
                                 ]
                               },
@@ -13798,8 +14001,11 @@
               },
               "content_width": {
                 "enum": [
-                  "full",
+                  "compact",
+                  "standard",
                   "wide",
+                  "extra_wide",
+                  "full",
                   "reading"
                 ]
               },
@@ -13984,8 +14190,11 @@
         },
         "content_width": {
           "enum": [
-            "full",
+            "compact",
+            "standard",
             "wide",
+            "extra_wide",
+            "full",
             "reading"
           ]
         },

@@ -22,7 +22,7 @@ import { PUBLIC_CHROME_MAX_WIDTH } from "./page-width";
 
 const focus = { "&:focus-visible": { outline: "3px solid", outlineColor: "secondary.main", outlineOffset: 3 } };
 
-/** Primary nav chrome — 1200 so menu items are not cramped. */
+/** Primary nav chrome — 1280 so menu items align with Wide page content. */
 const headerColumnSx = {
   maxWidth: PUBLIC_CHROME_MAX_WIDTH,
   width: "100%",

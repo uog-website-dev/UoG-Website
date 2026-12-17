@@ -49422,6 +49422,10 @@ components:
       properties:
         name:
           type: string
+        colors:
+          type: object
+          additionalProperties:
+            type: string
         theme:
           $ref: '#/components/schemas/ThemeEnum'
         logo_asset_id:
@@ -49604,6 +49608,10 @@ components:
       properties:
         name:
           type: string
+        colors:
+          type: object
+          additionalProperties:
+            type: string
         theme:
           $ref: '#/components/schemas/ThemeEnum'
         logo_asset_id:
@@ -60297,6 +60305,10 @@ components:
     NavigationPreviewOutput:
       type: object
       properties:
+        colors:
+          type: object
+          additionalProperties:
+            type: string
         theme:
           $ref: '#/components/schemas/ThemeEnum'
         site:
@@ -73114,6 +73126,10 @@ components:
         display_name:
           type: string
           nullable: true
+        colors:
+          type: object
+          additionalProperties:
+            type: string
         theme:
           type: string
         logo_url:
@@ -75514,10 +75530,16 @@ components:
     ThemeEnum:
       enum:
       - institutional
+      - blue
+      - navy-blue
+      - custom
       - high-contrast
       type: string
       description: |-
         * `institutional` - institutional
+        * `blue` - blue
+        * `navy-blue` - navy-blue
+        * `custom` - custom
         * `high-contrast` - high-contrast
     ThumbnailStatusEnum:
       type: string

@@ -5,7 +5,7 @@ import {Alert,Box,Button,CircularProgress,FormControlLabel,MenuItem,Paper,Switch
 import {ThemeProvider} from "@mui/material/styles";
 import {defaultSiteHeader,headerSettingsFrom} from "@uog/types";
 import type {SiteHeaderSettings} from "@uog/types";
-import {EMPTY_SITE,PublicSiteHeader,FormErrorSummary,fieldErrorsFrom,uogTheme,highContrastTheme} from "@uog/ui";
+import {EMPTY_SITE,PublicSiteHeader,FormErrorSummary,fieldErrorsFrom,publicThemeFor} from "@uog/ui";
 import {getSiteHeader,publishSiteHeader,restorePreviousSiteHeader,updateSiteHeader} from "@/app/sites/header-actions";
 import type {LintWarning,SiteHeaderEnvelope} from "@/app/sites/header-actions";
 import {deserializeApiError,unwrap} from "@/organizations/contract";
@@ -139,7 +139,7 @@ function HeaderEditor({siteId}:{siteId:number}) {
     </Box>
    </Box>
    <Typography variant="body2" color="text.secondary">Your draft values with this Site’s published menus. Visitors see the published header, not this preview. Preview links open in a new tab.</Typography>
-   <ThemeProvider theme={loaded.branding.theme==="high-contrast"?highContrastTheme:uogTheme}>
+   <ThemeProvider theme={publicThemeFor(loaded.branding.theme,loaded.branding.colors)}>
     <Box sx={{mt:2,border:1,borderColor:"divider",borderRadius:2,overflow:"hidden",width:VIEWPORT_WIDTH[viewport],maxWidth:"100%",mx:viewport==="mobile"?"auto":0,bgcolor:"background.default"}}>
      <PublicSiteHeader site={previewSite} headerItems={loaded.menus.header} utilityItems={loaded.menus.utility} settings={values} preview siteOrigin={loaded.site_origin??undefined} previewLogo={asset?{assetId:asset,mediaBase:`${APP_BASE_PATH}/sites/${siteId}/media`}:null}/>
      <Box sx={{p:2}}><Typography variant="body2" color="text.secondary">Page content appears below the header.</Typography></Box>

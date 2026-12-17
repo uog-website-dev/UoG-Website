@@ -44,6 +44,7 @@ import {
   SelectFilter,
   fieldErrorsFrom,
   useToast,
+  publicThemeFor,
 } from "@uog/ui";
 import type { Organization, Site, SiteConfiguration, SiteTemplate } from "@uog/types";
 import { SiteImageField } from "@/sites/site-image-field";
@@ -658,7 +659,7 @@ export function SiteForm({ site }: SiteFormProps) {
               id="site-theme"
               label="Theme"
               value={values.theme}
-              options={[...SITE_THEME_OPTIONS]}
+              options={values.colors ? [...SITE_THEME_OPTIONS,{value:"custom",label:"Custom (edit in Appearance)"}] : [...SITE_THEME_OPTIONS]}
               onChange={setField("theme")}
               includeAll={false}
             />
@@ -679,15 +680,15 @@ export function SiteForm({ site }: SiteFormProps) {
             sx={{ gridColumn: { sm: "1 / -1" }, border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden" }}
           >
             <Typography variant="overline" sx={{ display: "block", px: 2, pt: 1, color: "text.secondary" }}>Preview</Typography>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", minHeight: 88, px: 2, py: 1.5, bgcolor: values.theme === "high-contrast" ? "#000000" : "#173B1B", color: "#ffffff" }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", minHeight: 88, px: 2, py: 1.5, bgcolor: publicThemeFor(values.theme,values.colors).palette.primary.dark, color: "#ffffff" }}>
               <Box component="img" alt="Site logo preview" src={values.logo_asset_id && site ? `${APP_BASE_PATH}/sites/${site.id}/media/${values.logo_asset_id}/image?variant=thumbnail` : `${APP_BASE_PATH}/brand/uog-primary.png`} sx={{ width: 80, height: 54, objectFit: "contain", m: "27px", flexShrink: 0 }} />
               <Box sx={{ minWidth: 0 }}>
                 <Typography fontWeight={700} sx={{ overflowWrap: "anywhere" }}>{values.display_name.trim() || values.name || "Site title"}</Typography>
-                <Typography variant="caption" sx={{ opacity: 0.85 }}>{values.theme === "high-contrast" ? "High contrast · approved black and white palette" : "Institutional · UoG blue, yellow and forest-green palette"}</Typography>
+                <Typography variant="caption" sx={{ opacity: 0.85 }}>{values.theme === "custom" ? "Custom - edit in Appearance" : values.theme === "high-contrast" ? "High contrast · approved black and white palette" : `${SITE_THEME_OPTIONS.find(option=>option.value===values.theme)?.label ?? "Forest Green"} · White and Gold`}</Typography>
               </Box>
-              <Divider orientation="vertical" flexItem sx={{ ml: "auto", borderColor: values.theme === "high-contrast" ? "#ffff00" : "#FBD632", borderRightWidth: 4 }} />
+              <Divider orientation="vertical" flexItem sx={{ ml: "auto", borderColor: publicThemeFor(values.theme,values.colors).palette.secondary.main, borderRightWidth: 4 }} />
             </Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, py: 1 }}>Colors come from the selected approved theme. Custom CSS and arbitrary colors are not supported.</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, py: 1 }}>Open Appearance in Site Administration and choose Custom to personalize this palette.</Typography>
           </Box>
 
           <Box sx={{ display: "flex", flexDirection: "column" }}>
