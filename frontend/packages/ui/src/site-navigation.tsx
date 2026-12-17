@@ -325,7 +325,7 @@ function DropdownNavigation({items,label,context}:{items:PublicMenuNode[];label:
         // Using overflowY:auto alone promotes overflow-x to auto (scrollbar catch).
         overflowX:"clip",overflowY:"auto",overscrollBehavior:"contain",zIndex:mega?1300:30,
         bgcolor:"background.paper",color:"text.primary",border:1,borderColor:"divider",borderTop:"3px solid",borderTopColor:"secondary.main",borderRadius:"0 0 12px 12px",
-        boxShadow:"0 20px 48px rgba(0,25,50,.18),0 2px 8px rgba(0,25,50,.08)",p:{xs:2,md:2.5},boxSizing:"border-box",minWidth:0,
+        boxShadow:"0 20px 48px rgba(0,25,50,.18),0 2px 8px rgba(0,25,50,.08)",p:{xs:2,md:2.5},boxSizing:"border-box",
         "& ul a":{display:"flex",minHeight:44,width:"100%",maxWidth:"100%",boxSizing:"border-box",fontWeight:400,px:1,py:.75,borderBottom:0,borderRadius:1,"&:hover":{bgcolor:"action.hover",color:"text.primary"}},
         "& .MuiButton-root":{width:"auto"},"& ul":{pl:0,minWidth:0},
        }}>

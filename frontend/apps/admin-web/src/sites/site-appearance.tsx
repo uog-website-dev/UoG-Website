@@ -110,7 +110,7 @@ function AppearanceForm({siteId,siteName}:{siteId:number;siteName:string}) {
     <TextField id="site-appearance-title" label="Public Site title" value={values.title} disabled={saving} onChange={e=>setValues(v=>({...v,title:e.target.value}))} error={Boolean(fields["identity.display_name"])} helperText={fields["identity.display_name"]??"Leave blank to use the Site name."}/>
     <SiteImageField siteId={siteId} label="Site logo" optional canUpload editAltText={false} disabled={saving} value={{assetId:values.logo,alt:values.title||siteName}} onChange={next=>setValues(v=>({...v,logo:next.assetId}))} helperText={fields["identity.logo_ref"]??"Choose a ready image from this Site’s Media Library. Without a logo, the approved University of Gondar logo is used."}/>
     <TextField id="site-appearance-theme" select label="Theme" value={values.theme} disabled={saving} onChange={e=>setValues(v=>({...v,theme:e.target.value as SiteTheme}))} error={Boolean(fields["presentation.theme"])} helperText={fields["presentation.theme"]??"Approved color palettes only. Custom CSS and JavaScript are not accepted."}>
-      <MenuItem value="institutional">Institutional — navy and gold</MenuItem><MenuItem value="high-contrast">High contrast — black, white and yellow</MenuItem>
+      <MenuItem value="institutional">Institutional — UoG brand colours</MenuItem><MenuItem value="high-contrast">High contrast — black, white and yellow</MenuItem>
     </TextField>
     <Divider/>
     <Box>
