@@ -18,10 +18,12 @@ export function UogHeader({
   actions,
   leading,
   brand,
+  logoSrc = "/brand/uog-primary.png",
 }: {
   title: string;
   actions?: ReactNode;
   brand?: ReactNode;
+  logoSrc?: string;
   /**
    * Optional slot rendered before the brand mark — e.g. the admin console
    * passes a mobile navigation toggle that only appears on small screens.
@@ -31,8 +33,9 @@ export function UogHeader({
   return (
     <AppBar position="static" color="primary">
       <Toolbar disableGutters>
-        <Container maxWidth="lg" sx={{ display: "flex", alignItems: "center", gap: 2, py: 0.75 }}>
+        <Container maxWidth="lg" sx={{ display: "flex", alignItems: "center", gap: 2, py: 0.75, flexWrap: "wrap" }}>
           {leading}
+          {!brand ? <Box component="img" src={logoSrc} alt="University of Gondar" sx={{width:80,height:54,objectFit:"contain",m:"27px",flexShrink:0}}/> : null}
           {brand}
           <Typography
             variant="h6"
@@ -60,7 +63,6 @@ export function UogFooter({ apiBaseUrl, brand }: { apiBaseUrl: string | undefine
       {brand ? <Box sx={{ display: "flex", justifyContent: "center", mb: 1.5 }}>{brand}</Box> : null}
       <Typography variant="body2" color="text.secondary">
         © {new Date().getFullYear()} University of Gondar — Digital Platform
-        (development environment)
       </Typography>
       <Typography variant="caption" color="text.secondary">
         {apiBaseUrl != null && (

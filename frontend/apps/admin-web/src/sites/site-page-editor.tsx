@@ -680,7 +680,7 @@ function SitePageEditorContent({
               onClick={() => setMediaPickerOpen(true)}
               aria-haspopup="dialog"
             >
-              Choose uploaded image
+              {permissions.includes("content.media.upload") ? "Choose or upload image" : "Choose image"}
             </Button>
             <Button onClick={() => setForm((current) => ({ ...current, blocks: [...current.blocks, JSON.stringify(createEmptySliderBlock(), null, 2)] }))}>Add slider</Button>
             <Button onClick={() => setForm((current) => ({ ...current, blocks: [...current.blocks, JSON.stringify(createEmptyGalleryBlock(), null, 2)] }))}>Add gallery</Button>

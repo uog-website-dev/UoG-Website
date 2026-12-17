@@ -18,7 +18,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid #ffb81c;
+  outline: 2px solid #FBD632;
   outline-offset: 2px;
   border-radius: 4px;
   box-shadow: 0 0 0 4px rgba(26, 35, 50, 0.35);
@@ -31,7 +31,7 @@ a {
 }
 
 ::selection {
-  background: #ffe19a;
+  background: #FAC632;
   color: #1a2332;
 }
 

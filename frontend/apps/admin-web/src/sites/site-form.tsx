@@ -404,10 +404,7 @@ export function SiteForm({ site }: SiteFormProps) {
 
       {mode === "create" ? (
         <Alert severity="info" variant="outlined">
-          New sites start as <strong>Draft</strong>. A site becomes servable
-          only through the explicit Activate action, which the platform
-          checks against the owning unit&apos;s state. DNS and TLS provisioning
-          are not part of this platform and are never implied here.
+          New sites start as <strong>Draft</strong>. Activate the site when it is ready to publish.
         </Alert>
       ) : null}
 
@@ -588,12 +585,11 @@ export function SiteForm({ site }: SiteFormProps) {
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
             Site appearance and settings
           </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Typed, allowlisted configuration fields only (schema v1) — there is
-            no free-form JSON here, and the platform rejects secret-like keys
-            server-side.
-            {originByKey ? " Captions show inherited values versus overrides." : ""}
-          </Typography>
+          {originByKey ? (
+            <Typography variant="body2" color="text.secondary">
+              Captions show inherited values versus overrides.
+            </Typography>
+          ) : null}
         </Box>
 
         <FormField
@@ -683,13 +679,13 @@ export function SiteForm({ site }: SiteFormProps) {
             sx={{ gridColumn: { sm: "1 / -1" }, border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden" }}
           >
             <Typography variant="overline" sx={{ display: "block", px: 2, pt: 1, color: "text.secondary" }}>Preview</Typography>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2, minHeight: 88, px: 2, py: 1.5, bgcolor: values.theme === "high-contrast" ? "#000000" : "#003366", color: "#ffffff" }}>
-              {values.logo_asset_id && site ? <Box component="img" alt="" src={`${APP_BASE_PATH}/sites/${site.id}/media/${values.logo_asset_id}/image?variant=thumbnail`} sx={{ width: 56, height: 56, objectFit: "contain", bgcolor: "#ffffff", borderRadius: 1 }} /> : <Box aria-hidden sx={{ width: 56, height: 56, display: "grid", placeItems: "center", border: "1px solid currentColor", borderRadius: 1, fontWeight: 700 }}>UoG</Box>}
+            <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", minHeight: 88, px: 2, py: 1.5, bgcolor: values.theme === "high-contrast" ? "#000000" : "#173B1B", color: "#ffffff" }}>
+              <Box component="img" alt="Site logo preview" src={values.logo_asset_id && site ? `${APP_BASE_PATH}/sites/${site.id}/media/${values.logo_asset_id}/image?variant=thumbnail` : `${APP_BASE_PATH}/brand/uog-primary.png`} sx={{ width: 80, height: 54, objectFit: "contain", m: "27px", flexShrink: 0 }} />
               <Box sx={{ minWidth: 0 }}>
                 <Typography fontWeight={700} sx={{ overflowWrap: "anywhere" }}>{values.display_name.trim() || values.name || "Site title"}</Typography>
-                <Typography variant="caption" sx={{ opacity: 0.85 }}>{values.theme === "high-contrast" ? "High contrast · approved black and white palette" : "Institutional · approved navy and gold palette"}</Typography>
+                <Typography variant="caption" sx={{ opacity: 0.85 }}>{values.theme === "high-contrast" ? "High contrast · approved black and white palette" : "Institutional · UoG blue, yellow and forest-green palette"}</Typography>
               </Box>
-              <Divider orientation="vertical" flexItem sx={{ ml: "auto", borderColor: values.theme === "high-contrast" ? "#ffff00" : "#FFB81C", borderRightWidth: 4 }} />
+              <Divider orientation="vertical" flexItem sx={{ ml: "auto", borderColor: values.theme === "high-contrast" ? "#ffff00" : "#FBD632", borderRightWidth: 4 }} />
             </Box>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, py: 1 }}>Colors come from the selected approved theme. Custom CSS and arbitrary colors are not supported.</Typography>
           </Box>

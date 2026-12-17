@@ -3,33 +3,30 @@
 /**
  * Admin console application shell.
  *
- * Client component: it owns the mobile navigation drawer state so the header
- * toggle and the drawer stay in sync. Everything else (session actions,
- * page content) is passed in from the server layout as serialisable slots.
+ * Layout: full-height sidebar beside a content column. The header only spans
+ * the content column. Brand + workspace name live in the expanded sidebar;
+ * when the sidebar is collapsed, site identity moves into this header.
  *
- * Scroll architecture: the shell is a *viewport-locked* column. The header
- * and the desktop sidebar are anchored (they never travel with page
- * scrolling) and only the main content column scrolls, under its own
- * scrollbar, with the footer at its end. This keeps the navigation in a
- * consistent position on every screen regardless of page length — a plain
- * sticky sidebar cannot promise that (ancestor `overflow-x: hidden` on the
- * page disables sticky positioning), which is why the scroll container
- * itself is explicit here instead of relying on page-level scrolling.
+ * Scroll architecture: the shell is viewport-locked. The sidebar and content
+ * header stay put; only the main column scrolls, with the footer at its end.
  */
-import { useState } from "react";
+import { APP_BASE_PATH } from "@/base-path";
+import { useState, type ReactNode } from "react";
 import MenuIcon from "@mui/icons-material/Menu";
+import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import IconButton from "@mui/material/IconButton";
+import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
-import { UogFooter, UogHeader } from "@uog/ui/shell";
-import type { ReactNode } from "react";
+import { UogFooter } from "@uog/ui/shell";
 
 import { useSessionWatch } from "@/session-watch";
-import { DesktopSidebar, MobileNavDrawer } from "@/sidebar";
+import { DesktopSidebar, MobileNavDrawer, useWorkspaceLabel } from "@/sidebar";
+import { SidebarCollapseProvider, useSidebarCollapse } from "@/sidebar-collapse";
 import { usePathname } from "next/navigation";
-import { hasPlatformWorkspace, normalizeAdminPathname, siteWorkspaceId } from "@/navigation";
-import { useWorkspace, WorkspaceProvider } from "@/workspace";
+import { normalizeAdminPathname } from "@/navigation";
+import { WorkspaceProvider } from "@/workspace";
 import {AdminQueryProvider} from "@/data/admin-query-provider";
 
 /** Visually hidden until focused — first tab stop on every page. */
@@ -57,7 +54,139 @@ export function AdminShell({
   children,
   identity,
 }: {actions?: ReactNode; children: ReactNode; identity: string}) {
-  return <AdminQueryProvider identity={identity}><WorkspaceProvider><ShellContent actions={actions}>{children}</ShellContent></WorkspaceProvider></AdminQueryProvider>;
+  return (
+    <AdminQueryProvider identity={identity}>
+      <WorkspaceProvider>
+        <SidebarCollapseProvider>
+          <ShellContent actions={actions}>{children}</ShellContent>
+        </SidebarCollapseProvider>
+      </WorkspaceProvider>
+    </AdminQueryProvider>
+  );
+}
+
+/** Content-column toolbar — shows site identity only while the sidebar is collapsed. */
+function AdminHeader({
+  actions,
+  navOpen,
+  onOpenNav,
+}: {
+  actions?: ReactNode;
+  navOpen: boolean;
+  onOpenNav: () => void;
+}) {
+  const { collapsed } = useSidebarCollapse();
+  const workspaceName = useWorkspaceLabel();
+
+  return (
+    <AppBar
+      position="static"
+      elevation={0}
+      color="inherit"
+      sx={{
+        flexShrink: 0,
+        bgcolor: "background.paper",
+        color: "text.primary",
+        borderBottom: 1,
+        borderColor: "divider",
+      }}
+    >
+      <Toolbar
+        disableGutters
+        sx={{
+          minHeight: { xs: 56, md: 60 },
+          px: { xs: 1.5, md: 2.5 },
+          gap: 1.5,
+          justifyContent: "space-between",
+        }}
+      >
+        <IconButton
+          edge="start"
+          aria-label="Open navigation menu"
+          aria-expanded={navOpen}
+          onClick={onOpenNav}
+          sx={{
+            display: { xs: "inline-flex", md: "none" },
+            color: "text.primary",
+          }}
+        >
+          <MenuIcon />
+        </IconButton>
+
+        {collapsed ? (
+          <Box
+            sx={{
+              display: { xs: "none", md: "flex" },
+              alignItems: "center",
+              gap: 1.25,
+              minWidth: 0,
+              flex: 1,
+            }}
+          >
+            <Box
+              component="img"
+              src={`${APP_BASE_PATH}/brand/uog-primary.png`}
+              alt=""
+              aria-hidden
+              sx={{ width: 32, height: 24, objectFit: "contain", flexShrink: 0 }}
+            />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography
+                component="span"
+                variant="subtitle2"
+                sx={{
+                  display: "block",
+                  fontWeight: 700,
+                  color: "primary.dark",
+                  lineHeight: 1.2,
+                  letterSpacing: "-0.01em",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                UoG Digital Platform
+              </Typography>
+              <Typography
+                component="span"
+                variant="caption"
+                color="text.secondary"
+                sx={{
+                  display: "block",
+                  lineHeight: 1.2,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {workspaceName}
+              </Typography>
+            </Box>
+          </Box>
+        ) : (
+          <Box sx={{ flex: 1, minWidth: 0, display: { xs: "none", md: "block" } }} />
+        )}
+
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+            flexShrink: 0,
+            ml: "auto",
+            color: "text.secondary",
+            fontSize: 13.5,
+            "& a, & button": {
+              color: "primary.main",
+              fontWeight: 600,
+            },
+          }}
+        >
+          {actions}
+        </Box>
+      </Toolbar>
+    </AppBar>
+  );
 }
 
 function ShellContent({
@@ -70,12 +199,6 @@ function ShellContent({
   const [navOpen, setNavOpen] = useState(false);
   useSessionWatch();
   const currentPath=normalizeAdminPathname(usePathname());
-  const siteId = siteWorkspaceId(currentPath);
-  const workspace = useWorkspace(siteId);
-  const sitePortal = siteId !== null && (workspace.status !== "ready" || !hasPlatformWorkspace(workspace.data.platformPermissions));
-  const siteName = workspace.status === "ready" && workspace.data.site?.id === siteId
-    ? workspace.data.site.name
-    : "Loading Site workspace…";
   if(/^\/sites\/[1-9][0-9]*\/admin\/pages\/[^/]+\/(builder|preview)\/?$/.test(currentPath) || /^\/sites\/[1-9][0-9]*\/admin\/menus\/preview\/?$/.test(currentPath)){
     return <Box component="main" id="main-content" sx={{minHeight:"100dvh",bgcolor:"background.paper"}}>{children}</Box>;
   }
@@ -84,7 +207,7 @@ function ShellContent({
     <Box
       sx={{
         display: "flex",
-        flexDirection: "column",
+        flexDirection: "row",
         height: "100vh",
         overflow: "hidden",
       }}
@@ -97,43 +220,25 @@ function ShellContent({
         Skip to main content
       </Box>
 
-      <UogHeader
-        title={sitePortal ? "" : "Digital Platform — Admin Console"}
-        brand={sitePortal ? (
-          <Box sx={{ display: "flex", flexDirection: "column", minWidth: 0, lineHeight: 1.25 }}>
-            <Typography component="span" variant="subtitle1" sx={{ fontWeight: 800, whiteSpace: "nowrap" }}>
-              UoG Administration Digital Platform
-            </Typography>
-            <Typography component="span" variant="body2" sx={{ opacity: 0.85, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {siteName}
-            </Typography>
-          </Box>
-        ) : undefined}
-        actions={actions}
-        leading={
-          <IconButton
-            edge="start"
-            aria-label="Open navigation menu"
-            aria-expanded={navOpen}
-            onClick={() => setNavOpen(true)}
-            sx={{
-              display: { xs: "inline-flex", md: "none" },
-              color: "inherit",
-              mr: -1,
-            }}
-          >
-            <MenuIcon />
-          </IconButton>
-        }
-      />
-
       <MobileNavDrawer open={navOpen} onClose={() => setNavOpen(false)} />
+      <DesktopSidebar />
 
-      <Box sx={{ display: "flex", flex: 1, minHeight: 0 }}>
-        <DesktopSidebar />
+      <Box
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        <AdminHeader
+          actions={actions}
+          navOpen={navOpen}
+          onOpenNav={() => setNavOpen(true)}
+        />
         {/* The only scrolling region: page content and the footer travel
-            together; the navigation frame stays put. `minHeight: 0` lets the
-            flex row shrink below its content so the column can scroll. */}
+            together; the navigation frame stays put. */}
         <Box
           component="main"
           id="main-content"

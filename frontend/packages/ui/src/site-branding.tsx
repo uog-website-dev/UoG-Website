@@ -19,50 +19,27 @@ export function usePublicSiteBranding(): PublicSiteContext {
   return useContext(PublicSiteBrandingContext);
 }
 
-/** Responsive, Site-bound logo with a branded text fallback and no broken-image state. */
+/** Responsive, Site-bound logo with a approved institutional artwork fallback and no broken-image state. */
 export function SiteBrandingMark({ site, size = 56, width = size }: { site: PublicSiteContext; size?: number; width?: number }) {
   const source = getPublicLogoSource(site);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [site]);
   const dimensions = size;
 
-  if (!source || failed) {
-    return (
-      <Box
-        role="img"
-        data-site-branding-mark=""
-        aria-label={`${site.displayName || "University of Gondar"} logo fallback`}
-        sx={{
-          width,
-          height: dimensions,
-          flex: "0 0 auto",
-          display: "grid",
-          placeItems: "center",
-          border: 0,
-          borderRadius: 1,
-          bgcolor: "secondary.main",
-          color: "secondary.contrastText",
-          fontWeight: 800,
-          fontSize: size>=80?`${Math.round(size*.22)}px`:{ xs: "0.7rem", sm: "0.8rem" },
-          lineHeight: 1,
-        }}
-      >
-        UoG
-      </Box>
-    );
-  }
 
   return (
     <Box
       component="img"
       data-site-branding-mark=""
-      src={source}
-      alt={`${site.displayName} logo`}
+      src={source && !failed ? source : "/brand/uog-primary.png"}
+      alt={`${site.displayName || "University of Gondar"} logo${!source || failed ? " fallback" : ""}`}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       sx={{
-        width,
+        width: Math.max(80, width),
+        minWidth: 80,
         height: dimensions,
+        m: `${Math.min(dimensions, Math.max(80, width) * 469 / 713) / 2}px`,
         flex: "0 0 auto",
         objectFit: "contain",
         bgcolor: "transparent",
@@ -91,16 +68,17 @@ export function SiteBrandingLockup({
       role="group"
       aria-label={`${site.displayName} Site branding`}
       data-site-branding={site.code ?? "university"}
-      sx={{ display: "inline-flex", alignItems: "center", gap: compact ? 1 : 1.5, flex: "0 0 auto", maxWidth: "100%" }}
+      sx={{ display: "inline-flex", alignItems: "center", gap: 0, flex: "1 1 auto", minWidth: 0, maxWidth: "100%" }}
     >
-      <SiteBrandingMark site={site} size={compact ? 44 : 75} width={compact ? 44 : 100} />
-      <Box component="span" sx={{ display: "flex", flexDirection: "column", flex: "0 0 auto" }}>
+      <SiteBrandingMark site={site} size={compact ? 54 : 75} width={compact ? 80 : 100} />
+      <Box component="span" sx={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
         <Typography
           component="span"
           data-site-branding-name=""
           variant={compact ? "subtitle2" : "subtitle1"}
           sx={{
-            whiteSpace: "nowrap",
+            whiteSpace: "normal",
+            overflowWrap: "anywhere",
             fontWeight: 700,
             color: inverse ? "primary.contrastText" : "text.primary",
           }}

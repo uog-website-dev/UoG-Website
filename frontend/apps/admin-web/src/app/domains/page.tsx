@@ -67,9 +67,7 @@ export default function DomainsPage() {
               Domains
             </Typography>
             <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 680 }}>
-              Search every configured hostname across the platform, see which
-              Site and organization owns it, and jump straight to a
-              Site&apos;s details. Records are read from the platform API.
+              Search hostnames and open the Site that owns each one.
             </Typography>
           </Box>
         </Paper>

@@ -138,7 +138,6 @@ export function SiteJobVacancyOverview() {
     <Stack spacing={3}>
       <SiteJobNoticesNav
         title="Vacancy Overview"
-        description={`Monitor publication activity for ${site.name} without accessing applicant data. Counts use the Site timezone (${payload?.timezone ?? "configured"}).`}
       />
 
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}

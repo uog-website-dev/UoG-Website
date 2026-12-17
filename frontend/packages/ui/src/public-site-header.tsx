@@ -18,8 +18,16 @@ import { SiteBrandingLockup } from "./site-branding";
 import { PublicSiteSearch } from "./public-site-search";
 import { SiteNavigation, safeMenuHref } from "./site-navigation";
 import type { PublicMenuNode } from "./site-navigation";
+import { PUBLIC_CHROME_MAX_WIDTH } from "./page-width";
 
 const focus = { "&:focus-visible": { outline: "3px solid", outlineColor: "secondary.main", outlineOffset: 3 } };
+
+/** Primary nav chrome — 1200 so menu items are not cramped. */
+const headerColumnSx = {
+  maxWidth: PUBLIC_CHROME_MAX_WIDTH,
+  width: "100%",
+  px: { xs: 2, sm: 3, md: 4 },
+} as const;
 
 /** Preview links must resolve on the public origin; published links stay relative. */
 function destination(value: string, origin?: string, preview = false): string | null {
@@ -43,6 +51,8 @@ export interface PublicSiteHeaderProps {
   utilityItems?: PublicMenuNode[];
   settings?: SiteHeaderSettings;
   siteOrigin?: string;
+  /** Stable path from the router so SSR and client agree on aria-current. */
+  currentPath?: string;
   preview?: boolean;
   /** Private-media logo used only by the builder preview. */
   previewLogo?: { assetId: string; mediaBase: string } | null;
@@ -54,6 +64,7 @@ export function PublicSiteHeader({
   utilityItems = [],
   settings = site.header,
   siteOrigin,
+  currentPath,
   preview = false,
   previewLogo = null,
 }: PublicSiteHeaderProps) {
@@ -85,52 +96,69 @@ export function PublicSiteHeader({
       data-site-header-variant={variant}
       data-site-header-sticky={config.sticky ? "true" : undefined}
       sx={{
-        bgcolor: "primary.main",
-        color: "primary.contrastText",
+        bgcolor: "primary.dark",
+        color: "#ffffff",
         ...(config.sticky ? { position: "sticky", top: 0, zIndex: 1200 } : {}),
         "& [data-nav-trigger]:hover, & [data-nav-trigger][aria-expanded=true]": { bgcolor: "rgba(255,255,255,.12)" },
-        borderBottom: "3px solid",
+        borderBottom: "2px solid",
         borderColor: "secondary.main",
         overflowWrap: "anywhere",
         pt: "env(safe-area-inset-top)",
       }}
     >
       {utilityItems.length ? (
-        <Container maxWidth="lg" sx={{ display: { xs: "none", lg: "flex" }, justifyContent: "flex-end", borderBottom: "1px solid", borderColor: "rgba(255,255,255,.18)", "& nav": { px: 0 }, "& ul": { columnGap: 2 }, "& a": { fontSize: ".875rem", minHeight: 44 } }}>
-          <SiteNavigation items={utilityItems} label="Site utility" />
+        <Container
+          maxWidth={false}
+          sx={{
+            ...headerColumnSx,
+            display: { xs: "none", lg: "flex" },
+            justifyContent: "flex-end",
+            borderBottom: "1px solid",
+            borderColor: "rgba(255,255,255,.18)",
+            minHeight: 36,
+            "& nav": { px: 0, py: 0 },
+            "& ul": { columnGap: 1.5 },
+            "& a": { fontSize: ".8125rem", minHeight: 36, py: 0.5 },
+          }}
+        >
+          <SiteNavigation items={utilityItems} label="Site utility" currentPath={currentPath} />
         </Container>
       ) : null}
-      <Container maxWidth="lg" data-mobile-header-row sx={{
+      <Container maxWidth={false} data-mobile-header-row sx={{
+        ...headerColumnSx,
         display: "flex",
         alignItems: "center",
         justifyContent: centered ? "center" : "space-between",
         flexDirection: centered ? "column" : "row",
-        gap: { xs: 1, md: 2 },
+        gap: { xs: 0.75, md: 1.5 },
+        flexWrap: "nowrap",
         // Brand stays one line and keeps its natural width — no ellipsis, no wrap
         // (P4-F-CHROME-03: “University of G…” / stacked “University of Gondar”).
         "& [data-site-branding-name]": {
-          fontSize: { xs: ".875rem", md: "1.2rem" },
+          fontSize: { xs: ".8125rem", md: "1.05rem" },
           letterSpacing: "-.015em",
           lineHeight: 1.2,
-          whiteSpace: "nowrap",
+          whiteSpace: { xs: "normal", md: "nowrap" },
+          color: "inherit",
           overflow: "visible",
           textOverflow: "clip",
           maxWidth: "none",
         },
         "& [data-site-branding-quote]": {
-          fontSize: { xs: ".625rem", md: ".75rem" },
+          color: "inherit",
+          fontSize: { xs: ".5625rem", md: ".6875rem" },
           lineHeight: 1.2,
           overflowWrap: "anywhere",
           whiteSpace: "normal",
         },
         "& [data-site-branding-mark]": {
-          width: { xs: compact ? 32 : 40, md: compact ? 64 : 100 },
-          height: { xs: compact ? 32 : 40, md: compact ? 48 : 75 },
-          fontSize: { xs: ".7rem", md: "1rem" },
+          width: { xs: 64, md: 76 },
+          height: { xs: 44, md: 56 },
+          fontSize: { xs: ".65rem", md: ".85rem" },
           flexShrink: 0,
         },
-        minHeight: { xs: compact ? 56 : 64, md: compact ? 72 : 104 },
-        py: { xs: compact ? 0.25 : 0.5, md: compact ? 0.75 : 1.5 },
+        minHeight: { xs: compact ? 52 : 56, md: compact ? 60 : 72 },
+        py: { xs: 0.25, md: compact ? 0.5 : 0.75 },
         boxSizing: "border-box",
       }}>
         <Link
@@ -140,18 +168,28 @@ export function PublicSiteHeader({
           target={preview ? "_blank" : undefined}
           rel={preview ? "noopener noreferrer" : undefined}
           sx={{
-            minHeight: 44,
+            minHeight: { xs: 40, md: 44 },
             // Natural one-line width; do not flex-shrink beside menus.
-            flex: "0 0 auto",
-            minWidth: "max-content",
-            maxWidth: { xs: "calc(100% - 7rem)", md: "none" },
+            flex: { xs: "1 1 240px", md: "0 1 auto" },
+            minWidth: 0,
+            maxWidth: "100%",
             display: "inline-flex",
             alignItems: "center",
-            gap: 1.25,
+            gap: 1,
             ...focus,
           }}
         >
-          {privateLogo ? <Box component="img" data-site-branding-mark="" src={privateLogo} alt={`${site.displayName} logo`} sx={{ width: { xs: 40, md: 100 }, height: { xs: 40, md: 75 }, objectFit: "contain", flex: "0 0 auto" }} /> : <SiteBrandingLockup site={site} inverse quote={config.brand_quote} />}
+          {privateLogo ? (
+            <Box
+              component="img"
+              data-site-branding-mark=""
+              src={privateLogo}
+              alt={`${site.displayName} logo`}
+              sx={{ width: { xs: 64, md: 76 }, height: { xs: 44, md: 56 }, m: 0, objectFit: "contain", flex: "0 0 auto" }}
+            />
+          ) : (
+            <SiteBrandingLockup site={site} inverse quote={config.brand_quote} compact />
+          )}
           {privateLogo ? (
             <Box component="span" sx={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
               <Box component="span" data-site-branding-name="" sx={{ fontWeight: 700 }}>{site.displayName}</Box>
@@ -159,8 +197,8 @@ export function PublicSiteHeader({
             </Box>
           ) : null}
         </Link>
-        <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0, gap: { xs: 0.5, md: 1 } }}>
-          <SiteNavigation items={headerItems} label="Site header" mobile drawerSections={[
+        <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0, ml: "auto", gap: { xs: 0.5, md: 1 } }}>
+          <SiteNavigation items={headerItems} label="Site header" mobile currentPath={currentPath} drawerSections={[
             ...(utilityItems.length ? [{ label: "Site utility", items: utilityItems }] : []),
             ...(cta ? [{ label: "Quick links", items: [], action: { label: config.cta_label, href: cta } }] : []),
           ]} />

@@ -103,19 +103,19 @@ function AppearanceForm({siteId,siteName}:{siteId:number;siteName:string}) {
   if(!saved)return <Alert severity="error" action={<Button onClick={()=>setAttempt(v=>v+1)}>Retry</Button>}>{error}</Alert>;
   const editingStyle=values.banner.scope==="shared"?"shared":"page";
   return <Paper component="form" variant="outlined" onSubmit={save} sx={{p:{xs:2,md:4},maxWidth:960,display:"grid",gap:3}}>
-    <Box><Typography component="h1" variant="h4">Appearance</Typography><Typography color="text.secondary">Public branding for {siteName}. These settings apply across this Site; other Sites and platform defaults are unchanged.</Typography></Box>
+    <Box><Typography component="h1" variant="h4">Appearance</Typography><Typography color="text.secondary">Public branding for {siteName}.</Typography></Box>
     {error?<Alert severity="error">{error}</Alert>:null}
     <FormErrorSummary errors={fields}/>
     {message?<Alert severity="success" role="status">{message}</Alert>:null}
     <TextField id="site-appearance-title" label="Public Site title" value={values.title} disabled={saving} onChange={e=>setValues(v=>({...v,title:e.target.value}))} error={Boolean(fields["identity.display_name"])} helperText={fields["identity.display_name"]??"Leave blank to use the Site name."}/>
-    <SiteImageField siteId={siteId} label="Site logo" optional canUpload editAltText={false} disabled={saving} value={{assetId:values.logo,alt:values.title||siteName}} onChange={next=>setValues(v=>({...v,logo:next.assetId}))} helperText={fields["identity.logo_ref"]??"Choose a ready image from this Site’s Media Library. Without a logo, the approved UoG text mark is used."}/>
+    <SiteImageField siteId={siteId} label="Site logo" optional canUpload editAltText={false} disabled={saving} value={{assetId:values.logo,alt:values.title||siteName}} onChange={next=>setValues(v=>({...v,logo:next.assetId}))} helperText={fields["identity.logo_ref"]??"Choose a ready image from this Site’s Media Library. Without a logo, the approved University of Gondar logo is used."}/>
     <TextField id="site-appearance-theme" select label="Theme" value={values.theme} disabled={saving} onChange={e=>setValues(v=>({...v,theme:e.target.value as SiteTheme}))} error={Boolean(fields["presentation.theme"])} helperText={fields["presentation.theme"]??"Approved color palettes only. Custom CSS and JavaScript are not accepted."}>
       <MenuItem value="institutional">Institutional — navy and gold</MenuItem><MenuItem value="high-contrast">High contrast — black, white and yellow</MenuItem>
     </TextField>
     <Divider/>
     <Box>
       <Typography component="h2" variant="h5">Content title banners</Typography>
-      <Typography color="text.secondary" sx={{mt:0.5}}>Configure the default banner shown at the top of published pages and posts. Individual pages or posts can override these settings without changing the global default.</Typography>
+      <Typography color="text.secondary" sx={{mt:0.5}}>Default banner for published pages and posts. Individual items can override this.</Typography>
     </Box>
     <TextField
       select

@@ -15,7 +15,8 @@ import VerticalAlignBottomOutlinedIcon from "@mui/icons-material/VerticalAlignBo
 import VerticalAlignTopOutlinedIcon from "@mui/icons-material/VerticalAlignTopOutlined";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import CloseIcon from "@mui/icons-material/Close";
-import AccountBalanceRoundedIcon from "@mui/icons-material/AccountBalanceRounded";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import ArticleIcon from "@mui/icons-material/Article";
 import GroupIcon from "@mui/icons-material/Group";
@@ -29,12 +30,12 @@ import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
 import type { SvgIconComponent } from "@mui/icons-material";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import Chip from "@mui/material/Chip";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
@@ -48,7 +49,6 @@ import {
 } from "@/navigation";
 import { siteAdminHref, visibleSiteSections, isSiteSectionActive } from "@/sites/site-admin";
 import type { SiteSection } from "@/sites/site-admin";
-import { siteStatusChip } from "@/sites/validation";
 import {
   useWorkspace,
 } from "@/workspace";
@@ -56,8 +56,11 @@ import type { WorkspaceState } from "@/workspace";
 import {WorkspaceSwitcher} from "@/workspace-switcher";
 import {useSectionPrefetch} from "@/data/section-prefetch";
 import {APP_BASE_PATH} from "@/base-path";
-
-const DRAWER_WIDTH = 296;
+import {
+  SIDEBAR_COLLAPSED_WIDTH,
+  SIDEBAR_EXPANDED_WIDTH,
+  useSidebarCollapse,
+} from "@/sidebar-collapse";
 
 const SITE_SECTION_ICONS: Record<SiteSection["key"], SvgIconComponent> = {
   dashboard: DashboardIcon,
@@ -99,18 +102,37 @@ const SITE_SECTION_DESCRIPTIONS: Record<SiteSection["key"], string> = {
   users: "Site members and roles",
 };
 
-function SidebarBrand() {
+function SidebarBrand({ workspaceName }: { workspaceName?: string | null }) {
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-      <Box component="img" src={`${APP_BASE_PATH}/uog-main-logo.webp`} alt="University of Gondar logo"
-        sx={{ width: 52, height: 42, flexShrink: 0, objectFit: "contain", borderRadius: 1, bgcolor: "common.white" }} />
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
+      <Box
+        component="img"
+        src={`${APP_BASE_PATH}/uog-main-logo.webp`}
+        alt="University of Gondar logo"
+        sx={{ width: 40, height: 34, flexShrink: 0, objectFit: "contain" }}
+      />
       <Box sx={{ minWidth: 0 }}>
-        <Typography variant="subtitle2" fontWeight={800} color="text.primary">
-          UoG Administration
+        <Typography
+          variant="subtitle2"
+          sx={{ fontWeight: 700, color: "primary.dark", lineHeight: 1.25, letterSpacing: "-0.01em" }}
+        >
+          UoG Digital Platform
         </Typography>
-        <Typography variant="caption" color="text.secondary">
-          Digital platform
-        </Typography>
+        {workspaceName ? (
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{
+              display: "block",
+              lineHeight: 1.25,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {workspaceName}
+          </Typography>
+        ) : null}
       </Box>
     </Box>
   );
@@ -122,6 +144,7 @@ function NavItem({
   description,
   icon: Icon,
   active,
+  collapsed,
   onNavigate,
   onIntent,
   onEndIntent,
@@ -131,11 +154,12 @@ function NavItem({
   description: string;
   icon: SvgIconComponent;
   active: boolean;
+  collapsed?: boolean;
   onNavigate?: () => void;
   onIntent?: () => void;
   onEndIntent?: () => void;
 }) {
-  return (
+  const button = (
     <ListItemButton
       component={Link}
       href={href}
@@ -147,63 +171,84 @@ function NavItem({
       onPointerLeave={onEndIntent}
       onBlur={onEndIntent}
       aria-current={active ? "page" : undefined}
+      aria-label={collapsed ? label : undefined}
       sx={{
         position: "relative",
-        minHeight: 58,
-        borderRadius: 2.5,
-        px: 1.25,
-        py: 0.75,
-        color: active ? "common.white" : "text.primary",
-        transition: "background-color 150ms ease, transform 150ms ease",
+        minHeight: collapsed ? 44 : 48,
+        borderRadius: 1.5,
+        px: collapsed ? 1 : 1.25,
+        py: collapsed ? 1 : 0.75,
+        justifyContent: collapsed ? "center" : "flex-start",
+        color: active ? "primary.dark" : "text.primary",
+        transition: "background-color 120ms ease, color 120ms ease",
         "&:hover": {
-          backgroundColor: active ? "primary.dark" : "action.hover",
-          transform: "translateX(2px)",
+          backgroundColor: active ? "rgba(0, 51, 102, 0.1)" : "action.hover",
         },
         "&.Mui-selected": {
-          backgroundColor: "primary.main",
-          boxShadow: "0 5px 14px rgba(0, 51, 102, 0.16)",
+          backgroundColor: "rgba(0, 51, 102, 0.08)",
+          "&::before": {
+            content: '""',
+            position: "absolute",
+            left: 0,
+            top: 10,
+            bottom: 10,
+            width: 3,
+            borderRadius: "0 2px 2px 0",
+            bgcolor: "primary.main",
+          },
         },
         "&.Mui-selected:hover": {
-          backgroundColor: "primary.dark",
+          backgroundColor: "rgba(0, 51, 102, 0.12)",
         },
       }}
     >
       <ListItemIcon
         sx={{
-          minWidth: 42,
+          minWidth: collapsed ? 0 : 36,
+          mr: collapsed ? 0 : 0.5,
+          justifyContent: "center",
           color: active ? "primary.main" : "text.secondary",
-          "& > .MuiSvgIcon-root": {
-            display: "grid",
-            placeItems: "center",
-            boxSizing: "content-box",
-            width: 20,
-            height: 20,
-            p: 0.75,
-            borderRadius: 1.75,
-            backgroundColor: active ? "common.white" : "action.hover",
-          },
         }}
       >
-        <Icon fontSize="small" />
+        <Icon sx={{ fontSize: 20 }} />
       </ListItemIcon>
-      <ListItemText
-        primary={label}
-        secondary={description}
-        primaryTypographyProps={{
-          fontWeight: active ? 700 : 600,
-          fontSize: 14,
-          color: active ? "common.white" : "text.primary",
-        }}
-        secondaryTypographyProps={{
-          fontSize: 11.5,
-          color: active ? "rgba(255,255,255,0.76)" : "text.secondary",
-        }}
-      />
+      {!collapsed ? (
+        <ListItemText
+          primary={label}
+          secondary={description}
+          primaryTypographyProps={{
+            fontWeight: active ? 700 : 600,
+            fontSize: 13.5,
+            color: active ? "primary.dark" : "text.primary",
+            noWrap: true,
+          }}
+          secondaryTypographyProps={{
+            fontSize: 11.5,
+            color: "text.secondary",
+            noWrap: true,
+          }}
+        />
+      ) : null}
     </ListItemButton>
+  );
+
+  if (!collapsed) return button;
+  return (
+    <Tooltip title={label} placement="right" enterDelay={300}>
+      <Box component="span" sx={{ display: "block" }}>
+        {button}
+      </Box>
+    </Tooltip>
   );
 }
 
-function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarNav({
+  onNavigate,
+  collapsed = false,
+}: {
+  onNavigate?: () => void;
+  collapsed?: boolean;
+}) {
   const pathname = usePathname();
   const currentPath = normalizeAdminPathname(pathname);
   const siteId = siteWorkspaceId(currentPath);
@@ -212,14 +257,19 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     && (state.status !== "ready" || !hasPlatformWorkspace(state.data.platformPermissions));
 
   return (
-    <Box data-perf-navigation-ready={state.status === "ready" ? "true" : "false"} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-      {!siteOnlyWorkspace ? <Box sx={{ px: 2.75 }}>
-        <WorkspaceSwitcher state={state} onNavigate={onNavigate} />
-      </Box> : null}
+    <Box
+      data-perf-navigation-ready={state.status === "ready" ? "true" : "false"}
+      sx={{ display: "flex", flexDirection: "column", gap: collapsed ? 1 : 1.5 }}
+    >
+      {!siteOnlyWorkspace ? (
+        <Box sx={{ px: collapsed ? 1 : 1.5, display: "flex", justifyContent: collapsed ? "center" : "stretch" }}>
+          <WorkspaceSwitcher state={state} onNavigate={onNavigate} compact={collapsed} />
+        </Box>
+      ) : null}
       {siteId == null ? (
-        <PlatformNav state={state} currentPath={currentPath} onNavigate={onNavigate} />
+        <PlatformNav state={state} currentPath={currentPath} onNavigate={onNavigate} collapsed={collapsed} />
       ) : (
-        <SiteNav state={state} siteId={siteId} currentPath={currentPath} onNavigate={onNavigate} />
+        <SiteNav state={state} siteId={siteId} currentPath={currentPath} onNavigate={onNavigate} collapsed={collapsed} />
       )}
     </Box>
   );
@@ -246,24 +296,28 @@ function PlatformNav({
   state,
   currentPath,
   onNavigate,
+  collapsed,
 }: {
   state: WorkspaceState;
   currentPath: string;
   onNavigate?: () => void;
+  collapsed?: boolean;
 }) {
   const items = state.status === "ready" ? visiblePlatformNavItems(state.data.platformPermissions) : [];
   return (
     <Box
       component="nav"
       aria-label="Admin sections"
-      sx={{ display: "flex", flexDirection: "column", gap: 0.75, px: 1.5 }}
+      sx={{ display: "flex", flexDirection: "column", gap: 0.35, px: collapsed ? 1 : 1.25 }}
     >
-      <Typography
-        variant="overline"
-        sx={{ px: 1.25, pb: 0.5, color: "text.secondary", fontWeight: 700, letterSpacing: 1.1 }}
-      >
-        Platform administration
-      </Typography>
+      {!collapsed ? (
+        <Typography
+          variant="overline"
+          sx={{ px: 1.25, pb: 0.75, color: "text.secondary", fontWeight: 700, letterSpacing: 1.05 }}
+        >
+          Platform
+        </Typography>
+      ) : null}
       {state.status !== "ready" ? <NavStatus state={state} /> : null}
       {state.status === "ready" && items.length === 0 ? (
         <Typography variant="body2" color="text.secondary" sx={{px: 1.25}}>
@@ -278,6 +332,7 @@ function PlatformNav({
           description={item.description}
           icon={item.icon}
           active={isNavItemActive(item, currentPath)}
+          collapsed={collapsed}
           onNavigate={onNavigate}
         />
       ))}
@@ -290,49 +345,31 @@ function SiteNav({
   siteId,
   currentPath,
   onNavigate,
+  collapsed,
 }: {
   state: WorkspaceState;
   siteId: number;
   currentPath: string;
   onNavigate?: () => void;
+  collapsed?: boolean;
 }) {
   const prefetch = useSectionPrefetch(siteId);
   const data = state.status === "ready" ? state.data : null;
   const site = data?.site?.id === siteId ? data.site : null;
   const access = data?.site;
   const sections = access ? visibleSiteSections(access) : [];
-  const chip = site ? siteStatusChip(site.status) : null;
 
   return (
     <Box
       component="nav"
       aria-label="Site sections"
-      sx={{ display: "flex", flexDirection: "column", gap: 0.75, px: 1.5 }}
+      sx={{ display: "flex", flexDirection: "column", gap: 0.35, px: collapsed ? 1 : 1.25 }}
     >
-      <Typography
-        variant="overline"
-        sx={{ px: 1.25, pb: 0.5, color: "text.secondary", fontWeight: 700, letterSpacing: 1.1 }}
-      >
-        Site administration
-      </Typography>
       {state.status !== "ready" ? <NavStatus state={state} /> : null}
       {data && (!site || !access) ? (
         <Typography variant="body2" color="text.secondary" sx={{ px: 1.25 }}>
           This Site is not available to your account.
         </Typography>
-      ) : null}
-      {site && chip ? (
-        <Box sx={{ px: 1.25, pb: 0.5, display: "flex", flexDirection: "column", gap: 0.25 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-            <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{site.name}</Typography>
-            <Chip size="small" variant="outlined" color={chip.color} label={chip.label} />
-          </Box>
-          {site.primaryDomain?.hostname ? (
-            <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace", overflowWrap: "anywhere" }}>
-              {site.primaryDomain.hostname}
-            </Typography>
-          ) : null}
-        </Box>
       ) : null}
       {site && access ? sections.map((section) => {
         const href = siteAdminHref(siteId, section.segment);
@@ -345,6 +382,7 @@ function SiteNav({
             description={SITE_SECTION_DESCRIPTIONS[section.key]}
             icon={SITE_SECTION_ICONS[section.key]}
             active={active}
+            collapsed={collapsed}
             onNavigate={onNavigate}
             onIntent={["pages", "posts", "documents", "menus", "media"].includes(section.key) && !active ? () => prefetch.schedule(section.key) : undefined}
             onEndIntent={prefetch.cancel}
@@ -355,75 +393,105 @@ function SiteNav({
   );
 }
 
+/** Active Site name, or platform label when not in a Site workspace. */
+export function useWorkspaceLabel(): string {
+  const pathname = usePathname();
+  const currentPath = normalizeAdminPathname(pathname);
+  const siteId = siteWorkspaceId(currentPath);
+  const state = useWorkspace(siteId);
+  if (siteId != null) {
+    if (state.status === "ready" && state.data.site?.id === siteId) return state.data.site.name;
+    return "Loading Site workspace…";
+  }
+  return "Platform administration";
+}
+
 /**
- * Persistent left rail — visible on desktop (md and up).
- *
- * The rail is a plain flex column that fills the shell's middle row exactly
- * (`height: "100%"` of a row the viewport lock already constrains). It never
- * scrolls with the page: the brand stays pinned at the top, the link list
- * gets its own scrollbar (`overflowY: "auto"`) when the navigation outgrows
- * the viewport, and the workspace card stays pinned at the bottom.
+ * Persistent left rail — full viewport height beside the content column.
+ * Brand + site/workspace name + collapse live here when expanded.
+ * When collapsed, site identity moves to the content header.
  */
 export function DesktopSidebar() {
+  const { collapsed, toggle } = useSidebarCollapse();
+  const width = collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH;
+  const workspaceName = useWorkspaceLabel();
+
   return (
     <Box
       component="aside"
       sx={{
         display: { xs: "none", md: "flex" },
         flexDirection: "column",
-        width: DRAWER_WIDTH,
+        width,
         flexShrink: 0,
         borderRight: 1,
         borderColor: "divider",
-        bgcolor: "#f8fafc",
+        bgcolor: "background.paper",
         height: "100%",
         minHeight: 0,
         overflow: "hidden",
+        transition: "width 180ms ease",
       }}
     >
-      <Box sx={{ px: 2.5, py: 2.25, borderBottom: 1, borderColor: "divider" }}>
-        <SidebarBrand />
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: collapsed ? "center" : "space-between",
+          gap: 1,
+          px: collapsed ? 1 : 1.5,
+          py: 1.25,
+          minHeight: 60,
+          borderBottom: 1,
+          borderColor: "divider",
+        }}
+      >
+        {collapsed ? (
+          <Tooltip title="Expand sidebar" placement="right">
+            <IconButton
+              size="small"
+              onClick={toggle}
+              aria-label="Expand sidebar"
+              aria-expanded={false}
+              sx={{
+                color: "text.secondary",
+                border: 1,
+                borderColor: "divider",
+                borderRadius: 1.5,
+                width: 36,
+                height: 36,
+              }}
+            >
+              <ChevronRightIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        ) : (
+          <>
+            <SidebarBrand workspaceName={workspaceName} />
+            <Tooltip title="Collapse sidebar" placement="right">
+              <IconButton
+                size="small"
+                onClick={toggle}
+                aria-label="Collapse sidebar"
+                aria-expanded
+                sx={{
+                  color: "text.secondary",
+                  border: 1,
+                  borderColor: "divider",
+                  borderRadius: 1.5,
+                  width: 32,
+                  height: 32,
+                  flexShrink: 0,
+                }}
+              >
+                <ChevronLeftIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
       </Box>
-      <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", py: 2 }}>
-        <SidebarNav />
-      </Box>
-      <Box sx={{ p: 2, borderTop: 1, borderColor: "divider" }}>
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1.25,
-            p: 1.5,
-            borderRadius: 2.5,
-            bgcolor: "background.paper",
-            border: 1,
-            borderColor: "divider",
-          }}
-        >
-          <Box
-            aria-hidden="true"
-            sx={{
-              display: "grid",
-              placeItems: "center",
-              width: 30,
-              height: 30,
-              flexShrink: 0,
-              borderRadius: 1.75,
-              color: "primary.main",
-              bgcolor: "action.hover",
-            }}
-          >
-            <AccountBalanceRoundedIcon sx={{ fontSize: 17 }} />
-          </Box>
-          <Box>
-            <Typography variant="caption" fontWeight={700} display="block">
-              Admin workspace
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              University of Gondar
-            </Typography>
-          </Box>
-        </Box>
+      <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", py: 1.5 }}>
+        <SidebarNav collapsed={collapsed} />
       </Box>
     </Box>
   );
@@ -437,6 +505,7 @@ export function MobileNavDrawer({
   open: boolean;
   onClose: () => void;
 }) {
+  const workspaceName = useWorkspaceLabel();
   return (
     <Drawer
       anchor="left"
@@ -444,9 +513,9 @@ export function MobileNavDrawer({
       onClose={onClose}
       PaperProps={{
         sx: {
-          width: DRAWER_WIDTH,
+          width: SIDEBAR_EXPANDED_WIDTH,
           maxWidth: "100vw",
-          bgcolor: "#f8fafc",
+          bgcolor: "background.paper",
         },
       }}
     >
@@ -455,13 +524,14 @@ export function MobileNavDrawer({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          px: 2.5,
-          py: 2,
+          px: 2,
+          py: 1.5,
+          minHeight: 64,
           borderBottom: 1,
           borderColor: "divider",
         }}
       >
-        <SidebarBrand />
+        <SidebarBrand workspaceName={workspaceName} />
         <IconButton
           edge="end"
           aria-label="Close navigation menu"
@@ -471,13 +541,8 @@ export function MobileNavDrawer({
           <CloseIcon fontSize="small" />
         </IconButton>
       </Box>
-      <Box sx={{ flex: 1, overflowY: "auto", py: 2 }}>
+      <Box sx={{ flex: 1, overflowY: "auto", py: 1.5 }}>
         <SidebarNav onNavigate={onClose} />
-      </Box>
-      <Box sx={{ p: 2, borderTop: 1, borderColor: "divider" }}>
-        <Typography variant="caption" color="text.secondary">
-          University of Gondar · Admin workspace
-        </Typography>
       </Box>
     </Drawer>
   );

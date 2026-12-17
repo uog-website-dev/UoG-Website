@@ -189,13 +189,12 @@ export function SiteEventEditorPage({
     <Stack spacing={3}>
       <SiteEventsNav
         title={mode === "create" ? "Add New Event" : mode === "preview" ? "Event Preview" : "Edit Event"}
-        description={`${mode === "preview" ? "Authenticated preview for" : "Edit identity, timing, location and banner for"} ${site.name}.`}
       />
       {record?.status === "CANCELLED" ? (
         <Alert severity="warning">{record.cancellation_notice || "This Event has been cancelled."}</Alert>
       ) : null}
       {mode === "preview" ? (
-        <Alert severity="info">This preview is authenticated and never available on public anonymous routes.</Alert>
+        <Alert severity="info">Signed-in preview only — not shown on the public site.</Alert>
       ) : null}
       {error ? (
         Object.keys(fields).length > 0

@@ -316,9 +316,6 @@ export function SiteModuleManagement({
           <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>
             Sites
           </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Module activation per Site, read from the backend.
-          </Typography>
         </Box>
 
         {allPageSelected && total > rows.length && scopeMode !== "FILTER" ? (

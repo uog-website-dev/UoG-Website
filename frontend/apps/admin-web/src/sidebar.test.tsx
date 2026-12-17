@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@/test/render";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {WorkspaceProvider, type WorkspacePayload} from "@/workspace";
+import {SidebarCollapseProvider} from "@/sidebar-collapse";
 
 const pathname = vi.fn(() => "/");
 const push = vi.fn();
@@ -27,7 +28,15 @@ const signInAgainIfExpired = vi.fn(async () => true);
 vi.mock("@/session-watch", () => ({ signInAgainIfExpired: () => signInAgainIfExpired() }));
 
 import { DesktopSidebar as Sidebar } from "@/sidebar";
-function DesktopSidebar(){return <WorkspaceProvider><Sidebar/></WorkspaceProvider>;}
+function DesktopSidebar(){
+  return (
+    <WorkspaceProvider>
+      <SidebarCollapseProvider>
+        <Sidebar />
+      </SidebarCollapseProvider>
+    </WorkspaceProvider>
+  );
+}
 
 const SITES = [
   { id: 2, name: "Informatics", code: "INFORMATICS", status: "ACTIVE" as const },
@@ -72,9 +81,10 @@ describe("DesktopSidebar — platform workspace", () => {
 
     const nav = await screen.findByRole("navigation", { name: "Admin sections" });
     await within(nav).findByText("Organizations");
-    expect(screen.getByText("UoG Administration")).toBeTruthy();
+    expect(screen.getByText("UoG Digital Platform")).toBeTruthy();
+    expect(screen.getByText("Platform administration")).toBeTruthy();
     expect(screen.getByRole("img", { name: "University of Gondar logo" }).getAttribute("src")).toBe("/admin/uog-main-logo.webp");
-    expect(screen.getByText("Admin workspace")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeTruthy();
     expect(linkNamed("Dashboard")?.getAttribute("href")).toBe("/");
     expect(linkNamed("Organizations")?.getAttribute("href")).toBe("/organizations");
     expect(linkNamed("Sites")?.getAttribute("href")).toBe("/sites");
@@ -161,9 +171,12 @@ describe("DesktopSidebar — Site workspace", () => {
     render(<DesktopSidebar />);
 
     const nav = await screen.findByRole("navigation", { name: "Site sections" });
-    expect(await within(nav).findByText("Informatics")).toBeTruthy();
-    expect(within(nav).getByText("Active")).toBeTruthy();
-    expect(within(nav).getByText("informatics.uog.local")).toBeTruthy();
+    expect(within(nav).queryByText("UoG Digital Platform")).toBeNull();
+    expect(within(nav).queryByText("Informatics")).toBeNull();
+    expect(within(nav).queryByText("informatics.uog.local")).toBeNull();
+    expect(within(nav).queryByText("Active")).toBeNull();
+    expect(screen.getByText("UoG Digital Platform")).toBeTruthy();
+    expect(screen.getByText("Informatics")).toBeTruthy();
     const pages = within(nav).getAllByRole("link").find((link) => link.textContent?.includes("Pages"));
     expect(pages?.getAttribute("href")).toBe("/sites/2/admin/pages");
     expect(pages?.getAttribute("aria-current")).toBe("page");
@@ -182,5 +195,16 @@ describe("DesktopSidebar — Site workspace", () => {
     render(<DesktopSidebar/>);
     expect(await screen.findByText(/Navigation could not be loaded/)).toBeTruthy();
     expect(linkNamed("Pages")).toBeUndefined();
+  });
+
+  it("collapses to an icon rail and expands again from the toggler", async () => {
+    render(<DesktopSidebar />);
+    await screen.findByRole("navigation", { name: "Admin sections" });
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+    expect(screen.queryByText("Platform")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeTruthy();
+    expect(within(screen.getByRole("navigation", { name: "Admin sections" })).getByText("Platform")).toBeTruthy();
   });
 });

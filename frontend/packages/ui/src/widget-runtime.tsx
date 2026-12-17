@@ -8,7 +8,7 @@ import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import Alert from "@mui/material/Alert";
 import Link from "@mui/material/Link";
-import {usePublicSiteBranding, publicLogoSource} from "./site-branding";
+import {usePublicSiteBranding, publicLogoSource, SiteBrandingMark} from "./site-branding";
 import { documentsCopy } from "@uog/types";
 import { fetchSiteWidgetData, SiteWidgetRequestError } from "@uog/api-client";
 import type { SiteWidgetEnvelope } from "@uog/api-client";
@@ -164,8 +164,8 @@ export function SiteLogoWidget() {
     const base=libraryBase(scope);
     src=base?`${base.endsWith("/media")?base:`${base}/media`}/${asset}/image?variant=display`:null;
   }
-  if(!src || failed)return <Box role="img" aria-label={`Logo unavailable for ${name}`} sx={{minHeight:56,minWidth:96,p:1,border:"1px dashed",borderColor:"divider",display:"grid",placeItems:"center",color:"text.secondary",textAlign:"center",fontSize:"0.8rem"}}>Logo placeholder · {name}</Box>;
-  return <Box component="img" src={src} alt={name} onError={()=>setFailed(true)} sx={{maxWidth:"100%",maxHeight:140,objectFit:"contain"}}/>;
+  if(!src || failed)return <SiteBrandingMark site={{...branding,displayName:name,logoUrl:null}} width={100} size={75}/>;
+  return <Box component="img" src={src} alt={name} onError={()=>setFailed(true)} sx={{width:100,minWidth:80,height:75,m:"33px",objectFit:"contain"}}/>;
 }
 
 export function VisualPostProvider({post,siteId,children}:{post:WidgetPost|null;siteId:number|null;children:ReactNode}) {

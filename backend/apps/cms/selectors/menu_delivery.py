@@ -202,9 +202,16 @@ def _project(menu, source, *, draft=False):
                 destination = origin + destination if origin else None
             if not row.is_active or (destination is None and not draft):
                 continue
+            description = (getattr(row, "description", "") or "").strip()
+            presentation = (getattr(row, "presentation", "") or "").strip()
+            image_id = getattr(row, "image_id", None)
+            image = f"/api/v1/site-context/media/{image_id}/?variant=display" if image_id else ""
             rendered.append({
                 "label": row.label,
                 "href": destination or "",
+                **({"description": description} if description else {}),
+                **({"presentation": presentation} if presentation else {}),
+                **({"image": image} if image else {}),
                 **({"destination_status": "ready" if destination else "unavailable"} if draft else {}),
                 "source": source,
                 "children": branch(row.pk),

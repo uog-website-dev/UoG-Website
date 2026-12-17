@@ -47,11 +47,16 @@ import {
   PublicDirectoryPage,
   PublicDirectoryTabs,
   PublicDirectorySearch,
+  PublicDirectoryViewToggle,
   PublicDirectoryLoading,
   PublicDirectoryError,
   PublicDirectoryEmpty,
+  PublicDirectoryResults,
+  PublicDirectoryItem,
   PublicDirectoryPagination,
+  parsePublicDirectoryPresentation,
 } from "@uog/ui";
+import type { PublicDirectoryPresentation } from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
 
 const VALID_STATUS_FILTERS = new Set<PublicVacancyStatusFilter>(["", "OPEN", "UPCOMING", "CLOSED"]);
@@ -77,6 +82,7 @@ interface BoardQueryState {
   letter: PublicVacancyLetterFilter;
   sort: JobNoticeSort | "";
   page: number;
+  layout: PublicDirectoryPresentation;
 }
 
 function readBoardQueryFromLocation(): BoardQueryState {
@@ -92,6 +98,7 @@ function readBoardQueryFromLocation(): BoardQueryState {
       letter: "",
       sort: "",
       page: 1,
+      layout: "cards",
     };
   }
   const params = new URLSearchParams(window.location.search);
@@ -110,10 +117,11 @@ function readBoardQueryFromLocation(): BoardQueryState {
     letter: parseLetterFilter(params.get("letter")),
     sort: VALID_SORTS.has(rawSort) ? (rawSort as JobNoticeSort) : "",
     page: Number.isFinite(rawPage) && rawPage > 1 ? rawPage : 1,
+    layout: parsePublicDirectoryPresentation(params.get("layout"), "cards"),
   };
 }
 
-function buildBoardQueryParams(state: BoardQueryState): URLSearchParams {
+function buildBoardApiParams(state: BoardQueryState): URLSearchParams {
   const params = new URLSearchParams();
   if (state.view === "archive") params.set("view", "archive");
   if (state.status) params.set("status", state.status);
@@ -125,6 +133,12 @@ function buildBoardQueryParams(state: BoardQueryState): URLSearchParams {
   if (state.letter) params.set("letter", state.letter);
   if (state.sort) params.set("sort", state.sort);
   if (state.page > 1) params.set("page", String(state.page));
+  return params;
+}
+
+function buildBoardQueryParams(state: BoardQueryState): URLSearchParams {
+  const params = buildBoardApiParams(state);
+  if (state.layout === "list") params.set("layout", "list");
   return params;
 }
 
@@ -286,13 +300,14 @@ export function PublicJobNoticeBoardPage() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
+  const boardFetchKey = buildBoardApiParams(queryState).toString();
+
   useEffect(() => {
     let active = true;
     setLoading(true);
     setDisabled(false);
     setError(null);
-    const params = buildBoardQueryParams(queryState);
-    const suffix = params.toString() ? `?${params.toString()}` : "";
+    const suffix = boardFetchKey ? `?${boardFetchKey}` : "";
 
     void fetch(`/api/v1/site-context/jobs/${suffix}`, publicFetchInit())
       .then(async (response) => {
@@ -331,7 +346,7 @@ export function PublicJobNoticeBoardPage() {
     return () => {
       active = false;
     };
-  }, [queryState, retryToken]);
+  }, [boardFetchKey, queryState.page, retryToken]);
 
   const settings = jobNoticeSettingsFrom(data?.settings ?? defaultSiteJobNoticeSettings());
   const applicableCategories = data?.categories ?? [];
@@ -429,6 +444,7 @@ export function PublicJobNoticeBoardPage() {
           : "Official vacancy announcements published for this Site."
       }
       headingId="job-notice-board-heading"
+      wide
     >
       <Box component="section" aria-labelledby="job-notice-board-heading" aria-busy={loading} sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
         {error ? (
@@ -654,22 +670,44 @@ export function PublicJobNoticeBoardPage() {
         </PublicDirectorySearch>
 
         <Box
-          ref={resultsHeadingRef}
-          tabIndex={-1}
-          role="status"
-          aria-live="polite"
-          sx={{ outline: "none" }}
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 1.5,
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
         >
-          <Typography variant="body2" color="text.secondary">
-            {loading
-              ? "Updating vacancies…"
-              : totalCount > 0
-                ? `Showing ${startIndex}–${endIndex} of ${totalCount} published ${totalCount === 1 ? "vacancy" : "vacancies"} · Sorted by ${formatSortLabel(activeSort)}`
-                : "0 vacancies shown"}
-          </Typography>
+          <Box
+            ref={resultsHeadingRef}
+            tabIndex={-1}
+            role="status"
+            aria-live="polite"
+            sx={{ outline: "none" }}
+          >
+            <Typography variant="body2" color="text.secondary">
+              {loading
+                ? "Updating vacancies…"
+                : totalCount > 0
+                  ? `Showing ${startIndex}–${endIndex} of ${totalCount} published ${totalCount === 1 ? "vacancy" : "vacancies"} · Sorted by ${formatSortLabel(activeSort)}`
+                  : "0 vacancies shown"}
+            </Typography>
+          </Box>
+          {!loading && data && data.results.length > 0 ? (
+            <PublicDirectoryViewToggle
+              value={queryState.layout}
+              onChange={(next) => updateQuery({ layout: next })}
+            />
+          ) : null}
         </Box>
 
-        {loading && data ? <PublicDirectoryLoading label="Refreshing vacancies…" rows={2} /> : null}
+        {loading && data ? (
+          <PublicDirectoryLoading
+            label="Refreshing vacancies…"
+            rows={2}
+            presentation={queryState.layout}
+          />
+        ) : null}
 
         {!loading && data && data.results.length === 0 ? (
           hasActiveFilters ? (
@@ -703,10 +741,9 @@ export function PublicJobNoticeBoardPage() {
         ) : null}
 
         {!loading && data && data.results.length > 0 ? (
-          <Box
-            component="ul"
-            aria-label="Published vacancies"
-            sx={{ listStyle: "none", p: 0, m: 0, borderTop: 1, borderColor: "divider" }}
+          <PublicDirectoryResults
+            label="Published vacancies"
+            presentation={queryState.layout}
           >
             {data.results.map((vacancy) => {
               const salaryLabel = formatPublicSalary(vacancy);
@@ -732,56 +769,26 @@ export function PublicJobNoticeBoardPage() {
                 .filter(Boolean)
                 .join(" · ");
               return (
-                <Box
+                <PublicDirectoryItem
                   key={vacancy.id}
-                  component="li"
                   data-testid={`public-vacancy-card-${vacancy.id}`}
-                  sx={{
-                    py: 2,
-                    borderBottom: 1,
-                    borderColor: "divider",
-                    "&:hover": { bgcolor: "action.hover" },
-                  }}
-                >
-                  <Typography
-                    variant="overline"
-                    color="text.secondary"
-                    sx={{ letterSpacing: "0.08em", lineHeight: 1.4 }}
-                  >
-                    {eyebrow}
-                  </Typography>
-                  <Typography component="h2" variant="h6" sx={{ fontWeight: 650, fontSize: "1.1rem", mt: 0.25, wordBreak: "break-word" }}>
-                    <Box
-                      component={Link}
-                      href={detailHref}
-                      sx={{
-                        color: "inherit",
-                        textDecoration: "none",
-                        "&:hover": { textDecoration: "underline" },
-                      }}
-                    >
-                      {vacancy.title}
-                    </Box>
-                  </Typography>
-                  {vacancy.summary ? (
-                    <Typography color="text.secondary" sx={{ mt: 0.75, lineHeight: 1.6 }}>
-                      {vacancy.summary}
-                    </Typography>
-                  ) : null}
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-                    {[
-                      deadlineDisplay ? `Deadline ${deadlineDisplay}` : null,
-                      `Positions ${vacancy.positions_count}`,
-                      salaryLabel,
-                      (vacancy.categories ?? []).map((cat) => cat.name).join(", ") || null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Typography>
-                </Box>
+                  presentation={queryState.layout}
+                  href={detailHref}
+                  eyebrow={eyebrow}
+                  title={vacancy.title}
+                  description={vacancy.summary || undefined}
+                  meta={[
+                    deadlineDisplay ? `Deadline ${deadlineDisplay}` : null,
+                    `Positions ${vacancy.positions_count}`,
+                    salaryLabel,
+                    (vacancy.categories ?? []).map((cat) => cat.name).join(", ") || null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
               );
             })}
-          </Box>
+          </PublicDirectoryResults>
         ) : null}
 
         {!loading && data && data.count > 0 ? (

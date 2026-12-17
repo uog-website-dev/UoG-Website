@@ -131,7 +131,17 @@ class MenuOutput(serializers.ModelSerializer):
         # is staged until the first freeze or activate writes published_items.
         if menu.published_items is None:
             return False
-        return menu.published_items != snapshot_items(menu)
+        # Older published snapshots omit newer optional fields; treat missing as blank/null.
+        published = [
+            {
+                **row,
+                "description": row["description"] if "description" in row else "",
+                "presentation": row["presentation"] if "presentation" in row else "",
+                "image_id": row["image_id"] if "image_id" in row else None,
+            }
+            for row in menu.published_items
+        ]
+        return published != snapshot_items(menu)
 
     class Meta:
         model = Menu
@@ -164,13 +174,19 @@ class ItemOutput(serializers.ModelSerializer):
 
     class Meta:
         model = MenuItem
-        fields = ("id", "menu", "site", "label", "item_type", "page", "post", "target", "parent",
-                  "sort_order", "is_active", "category", "destination_status", "created_at", "updated_at")
+        fields = ("id", "menu", "site", "label", "description", "presentation", "image", "item_type", "page", "post",
+                  "target", "parent", "sort_order", "is_active", "category", "destination_status", "created_at",
+                  "updated_at")
         read_only_fields = fields
 
 
 class ItemInput(StrictFields, serializers.Serializer):
     label = serializers.CharField(max_length=255)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=280)
+    presentation = serializers.ChoiceField(
+        required=False, allow_blank=True, choices=[("", "Auto"), ("links", "links"), ("featured", "featured"), ("cta", "cta")],
+    )
+    image = serializers.UUIDField(required=False, allow_null=True)
     item_type = serializers.ChoiceField(choices=MenuItem.ItemType.choices)
     page = serializers.UUIDField(required=False, allow_null=True)
     post = serializers.UUIDField(required=False, allow_null=True)
@@ -503,7 +519,7 @@ class MenuItemViewSet(MenuAPIBase):
 
     @staticmethod
     def _fields(body):
-        return {key + "_id" if key in {"page", "post", "category", "parent"} else key: value for key, value in body.items()}
+        return {key + "_id" if key in {"page", "post", "category", "parent", "image"} else key: value for key, value in body.items()}
 
     @extend_schema(parameters=[ListQuery], responses=ItemOutput(many=True), description="menu.read. Paginated flat item inventory in sort_order/UUID order. The owning Menu ETag versions every item.")
     def list(self, request, *args, **kwargs):

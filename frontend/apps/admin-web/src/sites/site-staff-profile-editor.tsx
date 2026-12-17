@@ -111,7 +111,8 @@ export function SiteStaffProfileEditorPage({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { site } = useSiteAdmin();
+  const { site, permissions } = useSiteAdmin();
+  const canUploadMedia = permissions.includes("content.media.upload");
   const [values, setValues] = useState<SiteStaffProfileInput>(emptyStaffProfileInput);
   const [record, setRecord] = useState<SiteStaffProfile | null>(null);
   const [etag, setEtag] = useState<string | null>(null);
@@ -238,7 +239,6 @@ export function SiteStaffProfileEditorPage({
     <Stack spacing={3}>
       <SiteStaffDirectoryNav
         title={mode === "create" ? "Add New" : mode === "preview" ? "Preview" : "Edit Staff"}
-        description={`Canonical professional profile for ${site.name}. This does not create a CMS login.`}
       />
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
       <FormErrorSummary errors={fields} />
@@ -292,13 +292,14 @@ export function SiteStaffProfileEditorPage({
             siteId={mediaSiteId}
             label="Staff photograph"
             optional
+            canUpload={canUploadMedia}
             value={{ assetId: values.photo_asset ?? null, alt: values.photo_alt_text ?? "" }}
             onChange={(next) => {
               set("photo_asset", next.assetId);
               set("photo_alt_text", next.alt);
             }}
             disabled={busy}
-            helperText="Choose a READY image from this Site's Media Library. Removing the photo keeps the library asset."
+            helperText="Pick a ready image from this Site’s Media Library or upload a new one. Removing the photo keeps the library asset."
           />
         ) : null}
         <FormControlLabel

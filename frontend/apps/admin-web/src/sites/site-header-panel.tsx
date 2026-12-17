@@ -111,7 +111,6 @@ function HeaderEditor({siteId}:{siteId:number}) {
     <FormControlLabel control={<Switch checked={values.search_enabled} disabled={saving} onChange={event=>set("search_enabled",event.target.checked)}/>} label="Show Site search (also requires PAGES or POSTS)"/>
     <FormControlLabel control={<Switch checked={values.sticky} disabled={saving} onChange={event=>set("sticky",event.target.checked)}/>} label="Keep the header visible while scrolling"/>
     <FormControlLabel control={<Switch checked={values.language_switcher} disabled={saving} onChange={event=>set("language_switcher",event.target.checked)}/>} label="Show a language switcher when the public Site publishes more than one language"/>
-    <Typography variant="caption" color="text.secondary">Language routing is not available on the public Site yet, so no switcher is rendered today; the setting is stored for that release.</Typography>
    </Box>
    <Box sx={{display:"grid",gap:1}}>
     <Typography component="h2" variant="h6">Navigation</Typography>

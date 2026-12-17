@@ -434,7 +434,6 @@ export function SiteJobVacancyEditor({
             ? "Add Vacancy"
             : `Edit Vacancy${vacancy ? ` — ${vacancy.reference_number}` : ""}`
         }
-        description={`Publish structured vacancy notices, instructions, deadlines, and optional external apply links for ${site.name}. This platform never collects CVs or applicant records.`}
       />
 
       {errorMessage ? (

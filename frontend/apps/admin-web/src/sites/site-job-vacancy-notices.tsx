@@ -266,9 +266,7 @@ export function SiteJobVacancyNoticesPanel({
             Follow-up Notices &amp; Official Results
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Publish HR-approved shortlist, exam, interview, or final result notices independently of
-            the parent vacancy — including after the application deadline. No candidate scoring or HR
-            evaluation is performed in the CMS.
+            Publish shortlist, exam, interview, or final result notices for this vacancy.
           </Typography>
         </Box>
 

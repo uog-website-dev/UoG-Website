@@ -1,12 +1,6 @@
 "use client";
 /**
  * Client dashboard rendered when no single-Site workspace redirect applies.
- *
- * The Organizations, Sites and Modules sections are live-wired: their
- * screens read and write through the Django API using server actions, so
- * the Keycloak access token stays server-side and the backend remains the
- * authority on permissions, concurrency and lifecycle rules. The single
- * diagnostic on this page is the clearly-labelled backend readiness probe.
  */
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import BusinessIcon from "@mui/icons-material/Business";
@@ -16,8 +10,6 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardActionArea from "@mui/material/CardActionArea";
-import Chip from "@mui/material/Chip";
-import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
 import NextLink from "next/link";
 
@@ -25,30 +17,26 @@ import {useWorkspace, refreshWorkspace} from "@/workspace";
 import Button from "@mui/material/Button";
 import { Breadcrumb } from "@/breadcrumb";
 import { hasPlatformWorkspace } from "@/navigation";
-import HealthCheck from "./health-check";
 
 const sections = [
   {
     title: "Organizations",
     href: "/organizations",
-    description:
-      "University colleges, institutes and departments — the institutional tree every site belongs to.",
+    description: "Colleges, institutes, and departments.",
     icon: BusinessIcon,
     requiresAny: ["platform.organizations.view"],
   },
   {
     title: "Sites",
     href: "/sites",
-    description:
-      "Public websites and microsites managed by the platform, including domains and publishing state.",
+    description: "Public websites, domains, and publishing state.",
     icon: WebIcon,
     requiresAny: ["sites.view"],
   },
   {
     title: "Modules",
     href: "/modules",
-    description:
-      "Platform capability registry — what each site may enable, and on what terms.",
+    description: "Enable and configure site capabilities.",
     icon: ExtensionIcon,
     requiresAny: ["platform.sites.manage_registry"],
   },
@@ -80,18 +68,7 @@ export default function AdminDashboard() {
         <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
           Dashboard
         </Typography>
-        <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-          University of Gondar Digital Platform — administration console.
-        </Typography>
       </Box>
-
-      <Alert severity="info" variant="outlined">
-        <strong>Connected to the platform API.</strong> The sections below
-        read and write through the Django API using your Keycloak session.
-        The server decides every request: it enforces the platform-admin
-        role, rejects stale writes, and applies the organization and site
-        lifecycle rules — any refusal is shown on the screen that caused it.
-      </Alert>
 
       <Box
         component="section"
@@ -136,7 +113,6 @@ export default function AdminDashboard() {
                     <Typography variant="h6" sx={{ fontWeight: 700 }}>
                       {section.title}
                     </Typography>
-                    <Chip label="Live API" size="small" color="success" variant="outlined" />
                   </Box>
                   <Typography variant="body2" color="text.secondary">
                     {section.description}
@@ -162,26 +138,6 @@ export default function AdminDashboard() {
         </Box>
       </Box>
 
-      <Box
-        component="section"
-        aria-labelledby="admin-diagnostics-heading"
-        sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}
-      >
-        <Typography id="admin-diagnostics-heading" variant="h6" sx={{ fontWeight: 700 }}>
-          Backend connectivity
-        </Typography>
-        <Card variant="outlined">
-          <Box sx={{ p: 2.5, display: "flex", flexDirection: "column", gap: 1.5 }}>
-            <Typography variant="body2" color="text.secondary">
-              Development diagnostic only — pings the public{" "}
-              <Link href="/api/health/ready">health endpoint</Link> to confirm
-              the reverse proxy can reach the Django API. It does not exercise
-              any administration feature.
-            </Typography>
-            <HealthCheck />
-          </Box>
-        </Card>
-      </Box>
     </Box>
   );
 }

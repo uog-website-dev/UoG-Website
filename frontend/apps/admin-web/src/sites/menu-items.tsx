@@ -27,6 +27,7 @@ import {
 import type {
   MenuItemInput,
   MenuItemKind,
+  MenuItemPresentation,
   MenuItemRecord,
   MenuLocationState,
   MenuTargets,
@@ -35,6 +36,7 @@ import type { ActionResult } from "@/organizations/contract";
 
 import { MAX_MENU_DEPTH } from "@uog/types";
 import { documentsCopy } from "@uog/types";
+import { SiteImageField } from "./site-image-field";
 
 const PATH = /^\/(?:[a-z0-9][a-z0-9-]{0,63}(?:\/[a-z0-9][a-z0-9-]{0,63})*)?$/;
 
@@ -196,10 +198,14 @@ export function MenuItemTree({
       toast.error(result.error.message);
       return;
     }
+    // Fire cache invalidation from the mutation receipt before reloading.
+    if (result.ok && result.invalidation && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("uog:data:changed", { detail: result.invalidation }));
+    }
     setConflict(null);
     after?.();
-    await onChanged();
     onSaved?.();
+    await onChanged();
   }
 
   async function run<T>(action: () => Promise<ActionResult<T>>, after?: () => void) {
@@ -324,8 +330,30 @@ export function MenuItemTree({
                 }}
               >
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="caption" color="text.secondary">{depth===0?"Top-level item":`Submenu level ${depth} of 5`}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {depth === 0
+                      ? items.some((row) => row.parent === item.id && items.some((inner) => inner.parent === row.id))
+                        ? "Top-level · mega menu"
+                        : child
+                          ? "Top-level · dropdown"
+                          : "Top-level item"
+                      : depth === 1 && child
+                        ? "Column heading · submenu level 1 of 5"
+                        : `Submenu level ${depth} of 5`}
+                  </Typography>
                   <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{item.label}</Typography>
+                  {item.description?.trim() ? (
+                    <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+                      {item.description.trim()}
+                    </Typography>
+                  ) : null}
+                  {item.presentation && item.presentation !== "links" ? (
+                    <Typography variant="caption" color="text.secondary">
+                      {item.presentation === "featured" ? "Featured card" : item.presentation === "cta" ? "CTA card" : item.presentation}
+                    </Typography>
+                  ) : item.image ? (
+                    <Typography variant="caption" color="text.secondary">Image attached · featured (auto)</Typography>
+                  ) : null}
                   <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
                     {targetText(item, targets, language)}
                   </Typography>
@@ -368,6 +396,7 @@ export function MenuItemTree({
                 <ItemForm
                   legend={`Edit ${item.label}`}
                   submitLabel="Save item"
+                  siteId={siteId}
                   initial={item}
                   items={items}
                   targets={targets}
@@ -389,6 +418,14 @@ export function MenuItemTree({
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+      {showAvailability ? (
+        <Alert severity="info">
+          Mega menu: nest groups under a top-level item to create columns. Presentation controls column chrome —
+          Link column (heading + links), Featured image card, or CTA card. Auto only promotes leaf items
+          (image → featured, description + link → CTA); groups with children stay link columns unless you
+          set Featured/CTA explicitly. Publish after edits.
+        </Alert>
+      ) : null}
       {conflict ? <Alert severity="warning">{conflict}</Alert> : null}
       {notice ? <Alert severity="warning">{notice}</Alert> : null}
       {showAvailability && !targets.pagesAvailable ? (
@@ -413,6 +450,7 @@ export function MenuItemTree({
       <ItemForm
         legend={`Add to ${state.menu.name}`}
         submitLabel="Add link"
+        siteId={siteId}
         items={items}
         targets={targets}
         language={language}
@@ -426,6 +464,7 @@ export function MenuItemTree({
 function ItemForm({
   legend,
   submitLabel,
+  siteId,
   initial,
   items,
   targets,
@@ -435,6 +474,7 @@ function ItemForm({
 }: {
   legend: string;
   submitLabel: string;
+  siteId: number;
   initial?: MenuItemRecord;
   items: MenuItemRecord[];
   targets: MenuTargets;
@@ -446,6 +486,12 @@ function ItemForm({
     ? initial.item_type
     : "custom";
   const [label, setLabel] = useState(initial?.label ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const initialPresentation = initial?.presentation === "links" || initial?.presentation === "featured" || initial?.presentation === "cta"
+    ? initial.presentation
+    : "";
+  const [presentation, setPresentation] = useState<MenuItemPresentation>(initialPresentation);
+  const [imageId, setImageId] = useState<string | null>(initial?.image ?? null);
   const [kind, setKind] = useState<MenuItemKind>(initialKind);
   const [target, setTarget] = useState(initial?.target || (initialKind === "custom" ? "/about" : ""));
   const [page, setPage] = useState(initial?.page ?? "");
@@ -472,6 +518,9 @@ function ItemForm({
     setWarning(null);
     onSubmit({
       label: label.trim(),
+      description: description.trim(),
+      presentation,
+      image: imageId,
       item_type: kind,
       target: kind === "custom" || kind === "external" ? target.trim() : "",
       page: kind === "page" ? page : null,
@@ -479,7 +528,12 @@ function ItemForm({
       category: kind === "category" || kind === "jobcat" ? category : null,
       parent: initial ? undefined : parent || null,
     });
-    if (!initial) setLabel("");
+    if (!initial) {
+      setLabel("");
+      setDescription("");
+      setPresentation("");
+      setImageId(null);
+    }
   }
 
   const fieldNotice = problem === "Pages are not available for this Site." || problem === "Posts are not available for this Site."
@@ -555,6 +609,45 @@ function ItemForm({
           {parents.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
         </TextField>
       ) : null}
+      <TextField
+        select
+        size="small"
+        label="Mega presentation"
+        value={presentation}
+        disabled={!enabled}
+        onChange={(event) => setPresentation(event.target.value as MenuItemPresentation)}
+        helperText="Best on column items (children of a top-level mega item). Auto only upgrades leaves without nested links."
+        slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+        sx={{ gridColumn: "1 / -1" }}
+      >
+        <option value="">Auto</option>
+        <option value="links">Link column</option>
+        <option value="featured">Featured image card</option>
+        <option value="cta">Call to action card</option>
+      </TextField>
+      <TextField
+        size="small"
+        label="Description (optional)"
+        value={description}
+        disabled={!enabled}
+        onChange={(event) => setDescription(event.target.value)}
+        helperText="Supporting copy for link columns, featured cards, or CTA cards."
+        inputProps={{ maxLength: 280 }}
+        sx={{ gridColumn: "1 / -1" }}
+      />
+      <Box sx={{ gridColumn: "1 / -1" }}>
+        <SiteImageField
+          siteId={siteId}
+          label="Image (optional)"
+          optional
+          canUpload
+          editAltText={false}
+          disabled={!enabled}
+          value={{ assetId: imageId, alt: label.trim() || "Menu image" }}
+          onChange={(next) => setImageId(next.assetId)}
+          helperText="Choose from the Media Library or upload a new image. Used by featured cards (and Auto when an image is attached)."
+        />
+      </Box>
       <Button type="submit" variant="contained" disabled={!enabled || !label.trim() || Boolean(problem)} sx={{ justifySelf: "start" }}>
         {submitLabel}
       </Button>

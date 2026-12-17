@@ -117,7 +117,7 @@ export function SiteCourseCatalogCoursesPanel() {
 
   return (
     <Stack spacing={3}>
-      <SiteCourseCatalogNav title="Courses" description="Create and steward canonical Courses independently of Program curriculum assignments." />
+      <SiteCourseCatalogNav title="Courses" />
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {error ? <Alert severity="error">{error}</Alert> : null}
       {warnings.map((warning) => <Alert key={warning} severity="warning">{warning}</Alert>)}

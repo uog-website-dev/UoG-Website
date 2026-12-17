@@ -95,13 +95,10 @@ function JobNoticeSettingsEditor({ siteId, siteName }: { siteId: number; siteNam
     setValues((previous) => ({ ...previous, [key]: value }));
   const fields = staffFieldErrors(error);
   const errorMessage = staffErrorMessage(error);
-  const scope = loaded?.scope;
-
   return (
     <Stack spacing={3}>
       <SiteJobNoticesNav
         title="Job Notice Board Settings"
-        description={`Board defaults, archive visibility, timezone, public route, and aggregation eligibility for ${siteName}.`}
       />
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
@@ -184,16 +181,6 @@ function JobNoticeSettingsEditor({ siteId, siteName }: { siteId: number; siteNam
             }
             label="Eligible for University Main read-only aggregation"
           />
-          <Alert severity="info">
-            Board scope is resolved server-side from this Site&apos;s mapped Organization
-            {scope?.organization_unit_id != null ? ` (#${scope.organization_unit_id})` : ""}.
-            Mode: {scope?.mode ?? "mapped_organization"}. Allowed organization units:{" "}
-            {scope?.organization_ids?.length ?? 0}. Aggregation write access:{" "}
-            {loaded.aggregation_write_access ? "yes" : "no"}.
-            {scope?.aggregation_site_ids?.length
-              ? ` Eligible child Sites: ${scope.aggregation_site_ids.join(", ")}.`
-              : " No aggregated child Sites."}
-          </Alert>
           <Box>
             <Button variant="contained" onClick={() => void saveSettings()} disabled={busy || !etag}>
               Save Job Notice settings

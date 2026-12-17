@@ -47,7 +47,8 @@ function tokenChoice(child: PropertySchema): TokenChoice | null {
   };
 }
 
-const SWATCH_COLOURS: Record<string, string> = {none:"transparent",auto:"transparent",inherit:"transparent",default:"transparent",light:"#ffffff",paper:"#ffffff",white:"#ffffff",brand:"primary.main",blue:"primary.main",dark:"#172536",navy:"primary.dark",inverse:"#ffffff",muted:"#64748b",mist:"#edf3f7",gold:"#f8edce",brand_gradient:"linear-gradient(135deg,#075985,#003459)",blue_gradient:"linear-gradient(135deg,#075985,#38bdf8)",dark_gradient:"linear-gradient(135deg,#082f49,#111827)",navy_gradient:"linear-gradient(135deg,#003459,#075985)"};
+/** Public Site brand colours (literal) — not admin theme primary. */
+const SWATCH_COLOURS: Record<string, string> = {none:"transparent",auto:"transparent",inherit:"transparent",default:"transparent",light:"#ffffff",paper:"#ffffff",white:"#ffffff",brand:"#0A74FB",blue:"#0A74FB",dark:"#172536",navy:"#173B1B",inverse:"#ffffff",muted:"#64748b",mist:"#edf3f7",gold:"#f8edce",brand_gradient:"linear-gradient(135deg,#0A74FB,#173B1B)",blue_gradient:"linear-gradient(135deg,#0A74FB,#38bdf8)",dark_gradient:"linear-gradient(135deg,#173B1B,#111827)",navy_gradient:"linear-gradient(135deg,#173B1B,#0A74FB)"};
 
 /** Token swatches plus, for token-or-hex unions, a native colour picker. */
 function TokenColourField({label, fieldKey, value, choice, optional, disabled, messages, description, onChange, onClear}: {
@@ -65,17 +66,17 @@ function TokenColourField({label, fieldKey, value, choice, optional, disabled, m
   const current = typeof value === "string" ? value : "";
   const custom = choice.customHex && HEX_COLOUR.test(current);
   const tokenColour = SWATCH_COLOURS[current];
-  const pickerValue = custom ? current : tokenColour && HEX_COLOUR.test(tokenColour) ? tokenColour : "#075985";
+  const pickerValue = custom ? current : tokenColour && HEX_COLOUR.test(tokenColour) ? tokenColour : "#0A74FB";
   const helper = messages.join(" ")
     || description
     || (choice.customHex ? "Choose an approved token or pick any colour. Default removes the custom colour." : "");
   return <Box component="fieldset" sx={{border:0,p:0,m:0,minWidth:0}}>
     <Typography component="legend" variant="body2" sx={{mb:1,fontWeight:600}}>{label}</Typography>
     <Box role="group" aria-label={label} sx={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:1}}>
-      {[...(optional?[""]:[]),...choice.tokens].map(option=>{const token=String(option);const active=current===token;const name=token?(choice.enumLabels?.[token]??human(token)):"Default";const colour=token==="gold"&&fieldKey!=="panel_tone"?"#d8ad45":SWATCH_COLOURS[token]??"transparent";
+      {[...(optional?[""]:[]),...choice.tokens].map(option=>{const token=String(option);const active=current===token;const name=token?(choice.enumLabels?.[token]??human(token)):"Default";const colour=token==="gold"&&fieldKey!=="panel_tone"?"#FBD632":SWATCH_COLOURS[token]??"transparent";
         return <Button key={token} type="button" disabled={disabled} aria-label={`${label}: ${name}`} aria-pressed={active} onClick={()=>{if(token)onChange(option);else onClear();}}
           sx={{minWidth:0,minHeight:64,p:.75,gap:.5,flexDirection:"column",border:active?"2px solid":"1px solid",borderColor:active?"primary.main":"divider",bgcolor:active?"action.selected":"transparent",fontSize:11,textTransform:"none","&:focus-visible":{outline:"3px solid",outlineColor:"primary.main",outlineOffset:2}}}>
-          <Box aria-hidden sx={{width:26,height:26,borderRadius:"50%",border:1,borderColor:"divider",...(colour.startsWith("linear")?{background:colour}:{bgcolor:colour}),...(colour==="transparent"?{backgroundImage:"linear-gradient(135deg,transparent 45%,#94a3b8 46%,#94a3b8 54%,transparent 55%)"}:{}),boxShadow:active?"0 0 0 2px white,0 0 0 3px #075985":undefined}}/>{name}
+          <Box aria-hidden sx={{width:26,height:26,borderRadius:"50%",border:1,borderColor:"divider",...(colour.startsWith("linear")?{background:colour}:{bgcolor:colour}),...(colour==="transparent"?{backgroundImage:"linear-gradient(135deg,transparent 45%,#94a3b8 46%,#94a3b8 54%,transparent 55%)"}:{}),boxShadow:active?"0 0 0 2px white,0 0 0 3px #173B1B":undefined}}/>{name}
         </Button>;
       })}
     </Box>

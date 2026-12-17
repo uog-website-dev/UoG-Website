@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { highContrastTheme, uogColors, uogTheme } from "./theme";
+import { adminTheme, highContrastTheme, uogColors, uogTheme } from "./theme";
 
 function contrastRatio(foreground: string, background: string) {
   const luminance = (color: string) => {
@@ -15,7 +15,7 @@ function contrastRatio(foreground: string, background: string) {
 }
 
 describe("uogTheme", () => {
-  it("uses the UoG navy as the primary brand colour", () => {
+  it("uses the guide bright blue as the primary brand colour", () => {
     expect(uogTheme.palette.primary.main).toBe(uogColors.navy);
   });
 
@@ -23,6 +23,13 @@ describe("uogTheme", () => {
     expect(uogTheme.palette.secondary.main).toBe(uogColors.gold);
   });
 
+  it("matches the five digital colours and typeface specified in the brand PDF",()=>{
+    expect([uogColors.blue,uogColors.sky,uogColors.gold,uogColors.saffron,uogColors.forest]).toEqual(["#0A74FB","#3A96EA","#FBD632","#FAC632","#173B1B"]);
+    expect(uogTheme.typography.fontFamily).toContain("Roboto Condensed");
+    expect(uogTheme.typography.fontFamily).toContain("Ethiopia Jiret");
+    expect(contrastRatio("#ffffff",uogColors.forest)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(uogColors.forest,"#ffffff")).toBeGreaterThanOrEqual(4.5);
+  });
   it("renders on a light background", () => {
     expect(uogTheme.palette.mode).toBe("light");
   });
@@ -39,5 +46,18 @@ describe("uogTheme", () => {
     for (const [foreground, background] of pairs) {
       expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("adminTheme", () => {
+  it("uses institutional forest as the console primary (not bright blue)", () => {
+    expect(adminTheme.palette.primary.main).toBe(uogColors.forest);
+    expect(adminTheme.palette.primary.contrastText).toBe("#ffffff");
+  });
+
+  it("keeps admin primary text pairs above WCAG AA", () => {
+    expect(
+      contrastRatio(adminTheme.palette.primary.contrastText, adminTheme.palette.primary.main),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });

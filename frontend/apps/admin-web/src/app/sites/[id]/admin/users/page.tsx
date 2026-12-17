@@ -104,7 +104,7 @@ function UsersDirectory() {
 
   return <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
     <Box sx={{ display: "flex", alignItems: { xs: "stretch", sm: "center" }, justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
-      <Box><Typography variant="h4" component="h2" fontWeight={800}>Users</Typography><Typography color="text.secondary">Assign Site Admin, Editor, Publisher, Reviewer, or Viewer for {site.name}. Platform and organization roles are managed outside this Site.</Typography></Box>
+      <Box><Typography variant="h4" component="h2" fontWeight={800}>Users</Typography><Typography color="text.secondary">Site roles for {site.name}.</Typography></Box>
       {roles.some(role=>role.assignable) ? <Stack direction="row" gap={1} flexWrap="wrap"><Button variant="outlined" startIcon={<AddIcon />} onClick={() => { setError(""); setDialog(true); }}>Add existing user</Button><Button variant="contained" onClick={()=>setCreating(true)}>Create user</Button></Stack> : null}
     </Box>
     {notice ? <Alert severity="success" onClose={() => setNotice("")}>{notice}</Alert> : null}

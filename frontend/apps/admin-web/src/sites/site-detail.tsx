@@ -792,11 +792,6 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
             Modules
           </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Per-site enablement from the platform module registry. A registry
-            row is a capability announcement, not a working feature: a planned
-            module cannot run on any site.
-          </Typography>
         </Box>
         <Divider />
         <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
@@ -884,8 +879,7 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
               Settings
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Versioned allowlisted configuration (schema v1). Provenance is
-              derived by comparing this document with {baselineLabel}.
+              Compared with {baselineLabel}.
             </Typography>
           </Box>
           {showOrigins ? (

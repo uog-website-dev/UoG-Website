@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { applyDevWatchOptions } from "@uog/config/next-dev-watch.cjs";
 
 import { APP_BASE_PATH } from "./src/base-path";
 
@@ -22,6 +23,8 @@ const nextConfig: NextConfig = {
   // to /admin/ — an endless loop.
   skipTrailingSlashRedirect: true,
   transpilePackages: ["@uog/ui", "@uog/types", "@uog/api-client"],
+  // Poll for file changes when WATCHPACK_POLLING is set (Docker Desktop).
+  webpack: (config, { dev }) => applyDevWatchOptions(config, { dev }),
 };
 
 export default nextConfig;

@@ -23,8 +23,8 @@ from ..menu_models import Menu, MenuItem, require_menus_module, MAX_MENU_DEPTH
 
 MENU_FIELDS = frozenset({"code", "location", "name", "is_active", "is_global"})
 ITEM_FIELDS = frozenset({
-    "label", "item_type", "page", "post", "target", "parent", "sort_order",
-    "is_active", "page_id", "post_id", "parent_id", "category", "category_id",
+    "label", "description", "presentation", "image", "image_id", "item_type", "page", "post", "target",
+    "parent", "sort_order", "is_active", "page_id", "post_id", "parent_id", "category", "category_id",
 })
 
 

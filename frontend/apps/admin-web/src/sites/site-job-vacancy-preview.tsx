@@ -88,7 +88,6 @@ export function SiteJobVacancyPreview({ vacancyId }: { vacancyId: string }) {
     <Stack spacing={3}>
       <SiteJobNoticesNav
         title="Vacancy Preview"
-        description="Safe sanitized admin preview matching public vacancy rendering."
       />
 
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
