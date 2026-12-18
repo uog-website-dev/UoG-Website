@@ -277,11 +277,11 @@ function pushText(parts: Array<TextPart | LinkPart>, raw: string) {
 
 function BlockList({ blocks, siteId }: { blocks: PublicBlock[]; siteId?: number | null }) {
   return (
-    <>
+    <Box sx={{ "&::after": { content: '""', display: "table", clear: "both" } }}>
       {blocks.map((block, index) => (
         <BlockView key={`${siteId}-${block.id ?? `${block.type}-${index}`}`} block={block} siteId={siteId} />
       ))}
-    </>
+    </Box>
   );
 }
 
@@ -382,7 +382,7 @@ function PublishedImage({ block, siteId }: { block: PublicBlock; siteId?: number
         }).filter(([key, value]) => key && value),
       )
     : undefined;
-  return <Box sx={layout ? { "&::after": { content: '""', display: "table", clear: "both" } } : undefined}>
+  return (
     <picture>
       <source media="(max-width: 600px)" srcSet={`${url}?variant=thumbnail`} />
       <Box
@@ -392,10 +392,22 @@ function PublishedImage({ block, siteId }: { block: PublicBlock; siteId?: number
         loading="lazy"
         onError={() => setFailed(true)}
         style={layout}
-        sx={layout ? { height: "auto", borderRadius: 1.5 } : { display:"block", width:"100%", maxWidth: "100%", maxHeight:560, height: "auto", objectFit:"cover" }}
+        sx={
+          layout
+            ? { height: "auto", borderRadius: 1.5, maxWidth: "100%" }
+            : {
+                display: "block",
+                width: "100%",
+                maxWidth: "100%",
+                maxHeight: 560,
+                height: "auto",
+                objectFit: "cover",
+                borderRadius: 1.5,
+              }
+        }
       />
     </picture>
-  </Box>;
+  );
 }
 
 function PageSidebar({ page, preview }: { page: PublicPageDocument; preview: boolean }) {
@@ -547,12 +559,25 @@ export function PublicPageView({ page, privateMediaBase, viewportWidth }: { page
           <Box
             component="article"
             aria-labelledby="public-page-title"
-            sx={{ gridArea: "content", display: "flex", flexDirection: "column", gap: 2, minWidth: 0, width: "100%", maxWidth: contentMaxWidth, mx: "auto", overflowWrap: "anywhere" }}
+            sx={{
+              gridArea: "content",
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+              minWidth: 0,
+              width: "100%",
+              // Visual layouts own width per row/widget Presentation so Statistics
+              // wide/full can exceed the Page default. Block pages keep the column.
+              ...(page.visual_layout && !page.layout_unavailable
+                ? {}
+                : { maxWidth: contentMaxWidth, mx: "auto" }),
+              overflowWrap: "anywhere",
+            }}
           >
             {!showTitleBanner ? (
               <>
                 {chromeFree ? (
-                  <Box component="nav" aria-label="Page navigation" sx={{ borderBottom: 1, borderColor: "divider", pb: 1 }}>
+                  <Box component="nav" aria-label="Page navigation" sx={{ borderBottom: 1, borderColor: "divider", pb: 1, maxWidth: contentMaxWidth, width: "100%", mx: "auto" }}>
                     <Link href="/" sx={{ fontWeight: 700, minHeight: 44, display: "inline-flex", alignItems: "center", ...focusRing }}>← Site home</Link>
                   </Box>
                 ) : null}
@@ -562,13 +587,13 @@ export function PublicPageView({ page, privateMediaBase, viewportWidth }: { page
                   component={titleHidden ? "span" : "h1"}
                   data-page-title-hidden={hidePageTitle ? "true" : undefined}
                   style={hidePageTitle ? SR_ONLY_TITLE_STYLE : undefined}
-                  sx={hidePageTitle ? undefined : { overflowWrap: "anywhere" }}
+                  sx={hidePageTitle ? undefined : { overflowWrap: "anywhere", maxWidth: contentMaxWidth, width: "100%", mx: "auto" }}
                 >
                   {page.title}
                 </Typography>
               </>
             ) : null}
-            {page.layout_unavailable ? <Typography role="status">This page content is currently unavailable.</Typography> : page.visual_layout ? <VisualLayoutView layout={page.visual_layout} siteId={page.site} pageTitle={page.title} pageId={page.id} preview={Boolean(privateMediaBase)} mediaBase={privateMediaBase} viewportWidth={viewportWidth} demoteH1={heading?.demoteLayoutH1 ?? false} /> : <BlockList blocks={page.blocks} siteId={page.site} />}
+            {page.layout_unavailable ? <Typography role="status">This page content is currently unavailable.</Typography> : page.visual_layout ? <VisualLayoutView layout={page.visual_layout} siteId={page.site} pageTitle={page.title} pageId={page.id} preview={Boolean(privateMediaBase)} mediaBase={privateMediaBase} viewportWidth={viewportWidth} demoteH1={heading?.demoteLayoutH1 ?? false} contentMaxWidth={contentMaxWidth} /> : <BlockList blocks={page.blocks} siteId={page.site} />}
           </Box>
           {shell !== "FULL_WIDTH" ? <PageSidebar key={`${page.site}:${page.path}`} page={page} preview={Boolean(privateMediaBase)} /> : null}
         </Box>

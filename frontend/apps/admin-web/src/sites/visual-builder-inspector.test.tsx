@@ -187,3 +187,15 @@ it("offers swatches plus a native colour picker for token-or-hex style unions",(
  expect(onChange).toHaveBeenLastCalledWith({text_color:"#112233"});
  view.unmount();
 });
+
+it("does not call onChange while mounting Profile / People controls", () => {
+  const widget = newWidget("people");
+  const onChange = vi.fn();
+  const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(() =>
+    render(<InspectorFields schema={schemaFor("people")} value={widget.props} onChange={onChange} />),
+  ).not.toThrow();
+  expect(onChange).not.toHaveBeenCalled();
+  expect(spy.mock.calls.some((call) => String(call[0]).includes("Maximum update depth"))).toBe(false);
+  spy.mockRestore();
+});

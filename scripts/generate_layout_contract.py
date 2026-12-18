@@ -30,6 +30,13 @@ PROFILES = {
     "link": obj({"label": TEXT, "href": HREF}),
     "spacer": obj({"size": {"enum": ["xs", "sm", "md", "lg", "xl"]}}),
     "divider": obj({"label": TEXT}, []),
+    # Decorative underline / bar / rule / mark — resizable, theme or custom colour.
+    "shape": obj({
+        "kind": {"enum": ["line", "bar", "rule", "circle", "square"]},
+        "width": {"enum": ["xs", "sm", "md", "lg", "full"]},
+        "thickness": {"enum": ["thin", "regular", "thick", "heavy"]},
+        "color": {"oneOf": [{"enum": ["gold", "brand", "dark", "muted", "white"]}, HEX_COLOUR]},
+    }),
     "icon": obj({"icon": {"enum": ["school", "book", "calendar", "location", "mail", "phone", "check", "info"]}, "label": TEXT}),
     "card": obj({"title": TEXT, "text": LONG, "label": TEXT, "href": HREF}, ["title", "text"]),
     "media": obj({"title": TEXT, "href": HREF}),
@@ -46,7 +53,7 @@ PROFILES = {
     "contact": obj({"title": TEXT, "text": LONG, "href": HREF}),
     "feed": obj({"title": TEXT, "limit": {"type": "integer", "minimum": 1, "maximum": 20}}),
 }
-# Product-provided 44-widget palette (document_list added).
+# Product-provided 46-widget palette (people / profiles).
 PROFILES.update({
  "rich_text": obj({"html":LONG}),
  "hero": obj({"asset_id":ASSET,"alt":{"type":"string","maxLength":255},"title":TEXT,"text":LONG},["asset_id","alt","title"]),
@@ -75,7 +82,12 @@ PROFILES["hero"]["properties"].update({
   "description":"Motion for the hero image. Zoom in/out loops slowly; Hover zooms when the pointer moves over the image.",
  },
  "actions":items({"label":TEXT,"href":HREF}),
- "items":{"type":"array","maxItems":2,"items":obj({"id":ID,"asset_id":ASSET,"alt":{"type":"string","maxLength":255},"eyebrow":TEXT,"title":TEXT,"text":{"type":"string","maxLength":1200},"label":TEXT,"href":HREF},["id","asset_id","alt","title","text","label","href"])},
+ "items":{"type":"array","maxItems":2,"items":obj({
+  "id":ID,"asset_id":ASSET,"alt":{"type":"string","maxLength":255},"eyebrow":TEXT,"title":TEXT,
+  "text":{"type":"string","maxLength":1200},"label":TEXT,"href":HREF,
+  "chip_icon":{"enum":["plus","school","book","calendar","location","people","music","sports","arts","research","building","globe","info"]},
+  "chip_style":{"enum":["icon","icon_title"]},
+ },["id","asset_id","alt","title","text","label","href"])},
  "cards_label":TEXT,
  "pattern":{"enum":["none","heritage","grid","dots","diagonal","waves","diamonds"]},
  "panel_tone":{"enum":["inherit","light","brand","dark","mist","gold","brand_gradient","dark_gradient"]},
@@ -118,6 +130,8 @@ CATALOG = {
  "featured_image":"identity", "alert":"alert", "table_of_contents":"toc",
  "menu_anchor":"anchor", "countdown":"countdown",
  "document_list":"document_list",
+ "shape":"shape",
+ "people":"people",
 }
 def presentation_schema():
     return obj({"align": {"enum": ["start", "center", "end"]},
@@ -138,13 +152,166 @@ def presentation_schema():
 
 
 # Content slides contain a bounded leaf-only sublayout, never another Section.
-PROFILES["layout_items"] = obj({"items":items({"children":{"type":"array","maxItems":20,"items":{"oneOf":[obj({"id":ID,"type":{"const":name},"props":PROFILES[CATALOG[name]],"style":presentation_schema()},["id","type","props"]) for name in ["hero_image","headline","editor","image","button"]]}}})})
+PROFILES["layout_items"] = obj({"items":items({"children":{"type":"array","maxItems":20,"items":{"oneOf":[obj({"id":ID,"type":{"const":name},"props":PROFILES[CATALOG[name]],"style":presentation_schema()},["id","type","props"]) for name in ["hero_image","headline","editor","image","button","shape"]]}}})})
 PROFILES["layout_items"]["properties"].update({
     "navigation":{"enum":["standard","overlay","thumbnails"]},
     "height":{"enum":["compact","medium","tall","screen"]},
     "autoplay_seconds":{"enum":[0,5,8,10]},
 })
-PROFILES["cards"]["properties"].update({"columns":{"enum":[1,2,3,4]},"presentation":{"enum":["plain","statistics"]}})
+# Feature / Content Showcase (type features) — also Statistics / Numbers presentation.
+# Preserve legacy feature cards and statistics whose title holds a formatted number.
+stat_item = PROFILES["cards"]["properties"]["items"]["items"]
+stat_item["properties"].update({
+    "text": {"type":"string","maxLength":20000},
+    "value": {"type":"string","maxLength":24,"pattern":r"^-?(?:[0-9]{1,15}|[0-9]{1,3}(?:,[0-9]{3}){1,4})(?:[.][0-9]{1,4})?$"},
+    "prefix": {"type":"string","maxLength":24}, "suffix": {"type":"string","maxLength":24},
+    "icon": {"enum":["school","book","calendar","location","mail","phone","check","info","people","research","building","globe","music","sports","arts"]},
+    "href": HREF,
+    "label": TEXT,
+    "asset_id": ASSET,
+    "alt": {"type":"string","maxLength":255},
+    "category": TEXT,
+    "enabled": {"type":"boolean"},
+    "new_tab": {"type":"boolean"},
+})
+stat_item["required"] = ["id","title"]
+PROFILES["cards"]["properties"].update({
+    "presentation":{"enum":["plain","statistics","showcase"]},
+    "design":{"enum":["icon","image","horizontal","vertical","minimal"]},
+    "display":{"enum":["grid","list","carousel"]},
+    "heading": TEXT,
+    "subtitle": {"type":"string","maxLength":1200},
+    "intro": TEXT,
+    "heading_align":{"enum":["left","center","right"]},
+    "heading_size":{"enum":["sm","md","lg","xl"]},
+    "heading_weight":{"enum":[400,500,600,700,800]},
+    "heading_color":HEX_COLOUR,
+    "subtitle_size":{"enum":["sm","md","lg"]},
+    "subtitle_weight":{"enum":[400,500,600,700]},
+    "subtitle_color":HEX_COLOUR,
+    "underline":{"type":"boolean"},
+    "underline_color":{"oneOf":[{"enum":["gold","brand","dark","white"]},HEX_COLOUR]},
+    "underline_width":{"enum":["xs","sm","md","lg"]},
+    "underline_thickness":{"enum":["thin","regular","thick"]},
+    "header_gap":{"enum":[8,12,16,24,32]},
+    "section_label": TEXT,
+    "section_href": HREF,
+    "preset":{"enum":["light","mist","forest","navy","gold","dark"]},
+    "columns":{"enum":[1,2,3,4,5,6]}, "tablet_columns":{"enum":[1,2,3,4]}, "mobile_columns":{"enum":[1,2]},
+    "carousel_desktop":{"enum":[2,3,4,5,6]}, "carousel_tablet":{"enum":[1,2,3]}, "carousel_mobile":{"enum":[1,2]},
+    "autoplay_seconds":{"enum":[0,3,5,8,10]}, "loop":{"type":"boolean"},
+    "show_arrows":{"type":"boolean"}, "show_dots":{"type":"boolean"},
+    "alignment":{"enum":["vertical","horizontal"]}, "dividers":{"type":"boolean"},
+    "spacing":{"enum":[0,8,16,24,32,48]}, "padding":{"enum":[0,8,16,24,32,48,64]},
+    "radius":{"enum":[0,4,8,16,24,32]},
+    "background_color":HEX_COLOUR, "gradient_end":HEX_COLOUR, "asset_id":ASSET,
+    "pattern":{"enum":["none","dots","diagonal","grid"]},
+    "overlay_color":HEX_COLOUR, "overlay_opacity":{"type":"integer","minimum":0,"maximum":100},
+    "label_color":HEX_COLOUR, "number_color":HEX_COLOUR,
+    "number_size":{"enum":[28,36,44,52,64,72,88]}, "number_weight":{"enum":[400,500,600,700,800,900]},
+    "animate":{"type":"boolean"}, "duration_ms":{"type":"integer","minimum":200,"maximum":5000},
+    "easing":{"enum":["ease-out","linear","ease-in-out"]}, "replay":{"type":"boolean"},
+    "icon_size":{"enum":["sm","md","lg","xl"]},
+    "icon_color":HEX_COLOUR,
+    "icon_background":HEX_COLOUR,
+    "icon_shape":{"enum":["none","circle","rounded"]},
+    "icon_background_size":{"enum":["sm","md","lg","xl"]},
+    "icon_border":{"type":"boolean"},
+    "image_ratio":{"enum":["1:1","4:3","3:4","16:9","original"]},
+    "image_shape":{"enum":["rectangle","rounded","circle"]},
+    "image_fit":{"enum":["cover","contain"]},
+    "image_size":{"enum":["sm","md","lg","xl"]},
+    "image_hover":{"enum":["none","zoom"]},
+    "reverse":{"type":"boolean"},
+    "card_background":HEX_COLOUR,
+    "card_radius":{"enum":[0,4,8,12,16,24]},
+    "card_shadow":{"enum":["none","sm","md"]},
+    "card_padding":{"enum":[0,8,12,16,24,32]},
+    "cta_style":{"enum":["text","outline","solid"]},
+    "show_cta":{"type":"boolean"},
+    "title_size":{"enum":["sm","md","lg"]},
+    "title_weight":{"enum":[500,600,700,800]},
+    "body_size":{"enum":["sm","md","lg"]},
+    "search":{"type":"boolean"},
+    "category_filter":{"type":"boolean"},
+    "initial_count":{"type":"integer","minimum":0,"maximum":48},
+})
+# Authored Profile / People cards — static layout content (not Staff Directory sources).
+_people_link = obj({
+    "id": ID,
+    "platform": {"enum": ["linkedin", "facebook", "x", "youtube", "instagram", "telegram", "whatsapp", "researchgate", "scholar", "orcid", "website", "custom"]},
+    "url": HREF,
+    "label": TEXT,
+}, ["id", "platform", "url"])
+_people_action = obj({
+    "id": ID,
+    "label": TEXT,
+    "href": HREF,
+    "style": {"enum": ["primary", "secondary", "outline", "text"]},
+    "new_tab": {"type": "boolean"},
+    "visible": {"type": "boolean"},
+}, ["id", "label", "href"])
+_people_item = obj({
+    "id": ID,
+    "enabled": {"type": "boolean"},
+    "asset_id": ASSET,
+    "alt": {"type": "string", "maxLength": 255},
+    "name": TEXT,
+    "title": TEXT,
+    "rank": TEXT,
+    "department": TEXT,
+    "bio": {"type": "string", "maxLength": 1200},
+    "bio_detail": {"type": "string", "maxLength": 8000},
+    "qualification": TEXT,
+    "email": HREF,
+    "email_alt": HREF,
+    "phone": {"type": "string", "maxLength": 64},
+    "mobile": {"type": "string", "maxLength": 64},
+    "office": {"type": "string", "maxLength": 120},
+    "building": {"type": "string", "maxLength": 200},
+    "address": {"type": "string", "maxLength": 400},
+    "website": HREF,
+    "links": {"type": "array", "maxItems": 12, "items": _people_link},
+    "actions": {"type": "array", "maxItems": 4, "items": _people_action},
+    "detail_href": HREF,
+}, ["id", "name"])
+PROFILES["people"] = obj({
+    "heading": TEXT,
+    "subtitle": {"type": "string", "maxLength": 1200},
+    "layout": {"enum": ["horizontal", "vertical", "circular", "compact", "featured"]},
+    "display": {"enum": ["grid", "list", "carousel"]},
+    "columns": {"enum": [1, 2, 3, 4, 5]},
+    "tablet_columns": {"enum": [1, 2, 3]},
+    "mobile_columns": {"enum": [1, 2]},
+    "carousel_desktop": {"enum": [2, 3, 4, 5, 6]},
+    "carousel_tablet": {"enum": [1, 2, 3]},
+    "carousel_mobile": {"enum": [1, 2]},
+    "autoplay_seconds": {"enum": [0, 3, 5, 8, 10]},
+    "loop": {"type": "boolean"},
+    "show_dots": {"type": "boolean"},
+    "show_arrows": {"type": "boolean"},
+    "gap": {"enum": [8, 12, 16, 24, 32]},
+    "image_shape": {"enum": ["square", "rounded", "circle"]},
+    "image_ratio": {"enum": ["1:1", "3:4", "4:3", "16:9", "original"]},
+    "image_fit": {"enum": ["cover", "contain"]},
+    "image_size": {"enum": ["sm", "md", "lg", "xl"]},
+    "reverse": {"type": "boolean"},
+    "preset": {"enum": ["light", "mist", "navy", "forest", "gold", "dark"]},
+    "background_color": HEX_COLOUR,
+    "gradient_end": HEX_COLOUR,
+    "card_radius": {"enum": [0, 4, 8, 12, 16, 24]},
+    "card_shadow": {"enum": ["none", "sm", "md"]},
+    "show_images": {"type": "boolean"},
+    "show_bio": {"type": "boolean"},
+    "show_contact": {"type": "boolean"},
+    "show_social": {"type": "boolean"},
+    "show_actions": {"type": "boolean"},
+    "social_labels": {"type": "boolean"},
+    "detail_mode": {"enum": ["none", "link", "modal"]},
+    "search": {"type": "boolean"},
+    "initial_count": {"type": "integer", "minimum": 0, "maximum": 48},
+    "items": {"type": "array", "maxItems": 24, "items": _people_item},
+}, ["items"])
 RATIOS = [[100], [50, 50], [60, 40], [40, 60], [70, 30], [30, 70], [75, 25], [25, 75], [1, 1, 1]]
 
 
@@ -179,7 +346,11 @@ def build_schema():
                 "section_properties": ["stack", "gap"],
                 "widget_properties": ["gap"],
             },
-            "x-registry": [{"type": name, "label": name.replace("_", " ").title(), "profile": profile} for name, profile in CATALOG.items()]}
+            "x-registry": [{"type": name, "label": (
+                "Feature / Content Showcase" if name == "features"
+                else "Profile / People" if name == "people"
+                else name.replace("_", " ").title()
+            ), "profile": profile} for name, profile in CATALOG.items()]}
 
 
 def fixture():
@@ -273,6 +444,19 @@ def main():
     for widget_type, profile in CATALOG.items():
         doc={"schema_version":1,"rows":[{"id":"row-1","type":"section","ratios":[100],"columns":[{"id":"column-1","type":"column","children":[{"id":"widget-1","type":widget_type,"props":example(PROFILES[profile])}]}]}]}
         cases.append({"name":"catalog-"+widget_type,"valid":True,"layout":doc})
+    stats = copy.deepcopy(next(case["layout"] for case in cases if case["name"] == "catalog-features"))
+    props = stats["rows"][0]["columns"][0]["children"][0]["props"]
+    props.update(presentation="statistics", columns=6, animate=True, preset="navy", items=[
+        {"id":"ratio","title":"Retention","value":"97.50","suffix":"%","icon":"school","href":"/about"},
+        {"id":"legacy","title":"45,000","text":"Students"},
+    ])
+    cases.append({"name":"statistics", "valid":True,"layout":copy.deepcopy(stats)})
+    for key, bad in [("columns",7),("duration_ms",10000),("number_color","url(x)"),("asset_id","foreign")]:
+        cases.append({"name":"statistics-invalid-"+key,"valid":False,"layout":copy.deepcopy(stats)})
+        cases[-1]["layout"]["rows"][0]["columns"][0]["children"][0]["props"][key] = bad
+    for key, bad in [("value","1e30"),("href","javascript:alert(1)")]:
+        cases.append({"name":"statistics-invalid-"+key,"valid":False,"layout":copy.deepcopy(stats)})
+        cases[-1]["layout"]["rows"][0]["columns"][0]["children"][0]["props"]["items"][0][key] = bad
     for filename, value in [("layout-v1.schema.json", build_schema()), ("fixtures.json", cases)]:
         content = json.dumps(value, ensure_ascii=False, indent=2) + "\n"
         for folder in ["backend/apps/cms/schemas/layout", "frontend/packages/types/src/layout"]:
@@ -284,7 +468,7 @@ def main():
                 path.write_text(content, encoding="utf-8")
 
     if args.check:
-        frozen = ROOT / "backend/apps/cms/migrations/0084_layout_schema.json"
+        frozen = ROOT / "backend/apps/cms/migrations/0091_layout_schema.json"
         if json.loads(frozen.read_text(encoding="utf-8")) != build_schema(): raise SystemExit("Frozen migration schema drift")
     types_path=ROOT / "frontend/packages/types/src/layout/generated.ts"
     content=types_source()

@@ -2211,8 +2211,7 @@
                     "items": [
                       {
                         "id": "item-example",
-                        "title": "example",
-                        "text": "example"
+                        "title": "example"
                       }
                     ]
                   }
@@ -2883,6 +2882,422 @@
                     "limit": 1,
                     "display": "grid",
                     "sort": "newest"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "catalog-shape",
+    "valid": true,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "shape",
+                  "props": {
+                    "kind": "line",
+                    "width": "xs",
+                    "thickness": "thin",
+                    "color": "gold"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "catalog-people",
+    "valid": true,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "people",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "item-example",
+                        "name": "example"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "statistics",
+    "valid": true,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "features",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "ratio",
+                        "title": "Retention",
+                        "value": "97.50",
+                        "suffix": "%",
+                        "icon": "school",
+                        "href": "/about"
+                      },
+                      {
+                        "id": "legacy",
+                        "title": "45,000",
+                        "text": "Students"
+                      }
+                    ],
+                    "presentation": "statistics",
+                    "columns": 6,
+                    "animate": true,
+                    "preset": "navy"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "statistics-invalid-columns",
+    "valid": false,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "features",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "ratio",
+                        "title": "Retention",
+                        "value": "97.50",
+                        "suffix": "%",
+                        "icon": "school",
+                        "href": "/about"
+                      },
+                      {
+                        "id": "legacy",
+                        "title": "45,000",
+                        "text": "Students"
+                      }
+                    ],
+                    "presentation": "statistics",
+                    "columns": 7,
+                    "animate": true,
+                    "preset": "navy"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "statistics-invalid-duration_ms",
+    "valid": false,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "features",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "ratio",
+                        "title": "Retention",
+                        "value": "97.50",
+                        "suffix": "%",
+                        "icon": "school",
+                        "href": "/about"
+                      },
+                      {
+                        "id": "legacy",
+                        "title": "45,000",
+                        "text": "Students"
+                      }
+                    ],
+                    "presentation": "statistics",
+                    "columns": 6,
+                    "animate": true,
+                    "preset": "navy",
+                    "duration_ms": 10000
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "statistics-invalid-number_color",
+    "valid": false,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "features",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "ratio",
+                        "title": "Retention",
+                        "value": "97.50",
+                        "suffix": "%",
+                        "icon": "school",
+                        "href": "/about"
+                      },
+                      {
+                        "id": "legacy",
+                        "title": "45,000",
+                        "text": "Students"
+                      }
+                    ],
+                    "presentation": "statistics",
+                    "columns": 6,
+                    "animate": true,
+                    "preset": "navy",
+                    "number_color": "url(x)"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "statistics-invalid-asset_id",
+    "valid": false,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "features",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "ratio",
+                        "title": "Retention",
+                        "value": "97.50",
+                        "suffix": "%",
+                        "icon": "school",
+                        "href": "/about"
+                      },
+                      {
+                        "id": "legacy",
+                        "title": "45,000",
+                        "text": "Students"
+                      }
+                    ],
+                    "presentation": "statistics",
+                    "columns": 6,
+                    "animate": true,
+                    "preset": "navy",
+                    "asset_id": "foreign"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "statistics-invalid-value",
+    "valid": false,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "features",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "ratio",
+                        "title": "Retention",
+                        "value": "1e30",
+                        "suffix": "%",
+                        "icon": "school",
+                        "href": "/about"
+                      },
+                      {
+                        "id": "legacy",
+                        "title": "45,000",
+                        "text": "Students"
+                      }
+                    ],
+                    "presentation": "statistics",
+                    "columns": 6,
+                    "animate": true,
+                    "preset": "navy"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "statistics-invalid-href",
+    "valid": false,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "features",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "ratio",
+                        "title": "Retention",
+                        "value": "97.50",
+                        "suffix": "%",
+                        "icon": "school",
+                        "href": "javascript:alert(1)"
+                      },
+                      {
+                        "id": "legacy",
+                        "title": "45,000",
+                        "text": "Students"
+                      }
+                    ],
+                    "presentation": "statistics",
+                    "columns": 6,
+                    "animate": true,
+                    "preset": "navy"
                   }
                 }
               ]

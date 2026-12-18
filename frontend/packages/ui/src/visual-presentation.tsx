@@ -8,6 +8,18 @@ import CloseRounded from "@mui/icons-material/CloseRounded";
 import AddRounded from "@mui/icons-material/AddRounded";
 import PauseRounded from "@mui/icons-material/PauseRounded";
 import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
+import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
+import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
+import CalendarMonthOutlined from "@mui/icons-material/CalendarMonthOutlined";
+import LocationOnOutlined from "@mui/icons-material/LocationOnOutlined";
+import PeopleOutline from "@mui/icons-material/PeopleOutline";
+import MusicNoteOutlined from "@mui/icons-material/MusicNoteOutlined";
+import SportsSoccerOutlined from "@mui/icons-material/SportsSoccerOutlined";
+import PaletteOutlined from "@mui/icons-material/PaletteOutlined";
+import ScienceOutlined from "@mui/icons-material/ScienceOutlined";
+import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
+import PublicOutlined from "@mui/icons-material/PublicOutlined";
+import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import Button from "@mui/material/Button";
 import LandscapeOutlined from "@mui/icons-material/LandscapeOutlined";
 import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
@@ -18,8 +30,27 @@ import { uogColors } from "./theme";
 import Typography from "@mui/material/Typography";
 import type { LayoutStyle, WidgetPropsMap } from "@uog/types";
 import { BlockView } from "./public-page";
-import { normalizePageWidthToken, PAGE_CONTENT_WIDTHS } from "./page-width";
+import { contentWidthStyle } from "./page-width";
 import { safeMenuHref } from "./site-navigation";
+
+type HeroCard = NonNullable<WidgetPropsMap["hero_image"]["items"]>[number];
+type HeroChipIcon = NonNullable<HeroCard["chip_icon"]>;
+
+const heroChipIcons: Record<HeroChipIcon, typeof AddRounded> = {
+  plus: AddRounded,
+  school: SchoolOutlined,
+  book: MenuBookOutlined,
+  calendar: CalendarMonthOutlined,
+  location: LocationOnOutlined,
+  people: PeopleOutline,
+  music: MusicNoteOutlined,
+  sports: SportsSoccerOutlined,
+  arts: PaletteOutlined,
+  research: ScienceOutlined,
+  building: AccountBalanceOutlined,
+  globe: PublicOutlined,
+  info: InfoOutlined,
+};
 
 const sizes = {
   sm:"clamp(1rem,2cqi,1.5rem)", md:"clamp(1.25rem,3cqi,2rem)",
@@ -44,7 +75,7 @@ export function decorativeStyle(style:LayoutStyle={}) {
   const background=(theme:Theme)=>customColour(style.background) ?? ({none:'transparent',paper:theme.palette.background.paper,mist:theme.palette.action.hover,navy:theme.palette.primary.dark,blue:uogColors.blue,gold:theme.palette.secondary.main,blue_gradient:`linear-gradient(120deg,${uogColors.blue},${uogColors.sky})`,navy_gradient:`linear-gradient(120deg,${theme.palette.primary.dark},${theme.palette.primary.main})`})[style.background??'none'];
   const height={natural:"auto",compact:200,medium:360,tall:520}[style.image_height??"natural"];
   return {
-    ...(style.content_width?{width:"100%",maxWidth:PAGE_CONTENT_WIDTHS[normalizePageWidthToken(style.content_width)],mx:"auto"}:{}),
+    ...(style.content_width?contentWidthStyle(style.content_width):{}),
     p:{none:0,sm:1.5,md:3,lg:5,xl:8}[style.padding??"none"],
     color:(theme:Theme)=>customColour(style.text_color) ?? ({default:"inherit",brand:theme.palette.primary.dark,inverse:"#ffffff",muted:theme.palette.text.secondary})[style.text_color??"default"],
     ...(style.background ? {background} : {}),
@@ -128,14 +159,78 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
     },
     ...(hoverZoom?{"@media (hover:hover) and (pointer:fine)":{"&:hover img":{transform:"scale(1.045)"}},"&:focus-within img":{transform:"scale(1.045)"},"@media (prefers-reduced-motion: reduce)":{"&:hover img,&:focus-within img":{transform:"none"}}}:{}),
   }}>{siteId===null?<Box role="img" aria-label="Site image preview placeholder" sx={{minHeight:280,height:'100%',display:'grid',alignContent:'center',justifyItems:'center',gap:2,p:3,bgcolor:'action.hover'}}><LandscapeOutlined sx={{fontSize:100,opacity:.5}}/><Typography>{props.alt}</Typography></Box>:<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${props.asset_id}`,alt:props.alt}} siteId={siteId}/>}</Box>;
-  const card=(item:NonNullable<typeof props.items>[number])=><Box key={item.id} sx={{position:"relative",minWidth:0,alignSelf:"center"}}>
-    <Button type="button" aria-label={`${closedCards.has(item.id)?"Show":"Hide"} ${item.title}`} aria-expanded={!closedCards.has(item.id)} aria-controls={closedCards.has(item.id)?undefined:`${cardScope}-${item.id}`} onClick={()=>setClosedCards(current=>{const next=new Set(current);if(next.has(item.id))next.delete(item.id);else next.add(item.id);return next;})} startIcon={closedCards.has(item.id)?<AddRounded/>:<CloseRounded/>}
-      sx={{position:closedCards.has(item.id)?"relative":"absolute",right:closedCards.has(item.id)?undefined:8,top:closedCards.has(item.id)?undefined:8,zIndex:2,"& .MuiButton-startIcon":{mr:closedCards.has(item.id)?1:0,ml:0},minWidth:44,minHeight:44,bgcolor:"background.paper",color:"text.primary",borderRadius:6,boxShadow:2,"&:hover":{bgcolor:"grey.100"},"&:focus-visible":{outline:"3px solid",outlineColor:"primary.main",outlineOffset:3}}}>{closedCards.has(item.id)?item.title:null}</Button>
-    {!closedCards.has(item.id)?<Box component="article" id={`${cardScope}-${item.id}`} data-hero-info-card={item.id} sx={{bgcolor:"background.paper",color:"text.primary",borderRadius:2,overflow:"hidden",boxShadow:4,minWidth:0,textAlign:"left"}}>
-    <Box sx={{height:{xs:160,md:180},position:"relative","& figure,& picture":{m:0,height:"100%",display:"block"},"& img":{display:"block",width:"100%",height:"100%",objectFit:"cover"}}}>{siteId===null?<Box role="img" aria-label={item.alt} sx={{height:"100%",bgcolor:"action.hover"}}/>:<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${item.asset_id}`,alt:item.alt}} siteId={siteId}/>}</Box>
-    <Box sx={{p:2.5,display:"grid",gap:1.5}}>{item.eyebrow?<Typography variant="body2" color="primary.main" fontWeight={600}>{item.eyebrow}</Typography>:null}<Typography component="h3" variant="h5" fontWeight={700}>{item.title}</Typography><Typography sx={{lineHeight:1.6,overflowWrap:"anywhere"}}>{item.text}</Typography><Box><PresentationLink href={item.href} label={item.label} showArrow/></Box></Box>
-  </Box>:null}
-  </Box>;
+  const card=(item:HeroCard)=>{
+    const open=!closedCards.has(item.id);
+    const ChipIcon=heroChipIcons[item.chip_icon??"plus"]??AddRounded;
+    const chipStyle=item.chip_style??"icon_title";
+    const showTitle=!open && chipStyle==="icon_title";
+    return <Box key={item.id} data-hero-chip-style={chipStyle} data-hero-chip-icon={item.chip_icon??"plus"} sx={{position:"relative",minWidth:0,alignSelf:"center"}}>
+      <Button
+        type="button"
+        aria-label={`${open?"Hide":"Show"} ${item.title}`}
+        aria-expanded={open}
+        aria-controls={open?`${cardScope}-${item.id}`:undefined}
+        onClick={()=>setClosedCards(current=>{const next=new Set(current);if(next.has(item.id))next.delete(item.id);else next.add(item.id);return next;})}
+        startIcon={open?<CloseRounded/>:<ChipIcon/>}
+        sx={{
+          position:open?"absolute":"relative",
+          right:open?8:undefined,
+          top:open?8:undefined,
+          zIndex:2,
+          minWidth:44,
+          minHeight:44,
+          px:showTitle?1.5:0,
+          bgcolor:"background.paper",
+          color:"text.primary",
+          borderRadius:showTitle?999:6,
+          boxShadow:3,
+          textTransform:"none",
+          fontWeight:700,
+          letterSpacing:0.2,
+          transition:"transform 220ms ease, box-shadow 220ms ease, border-radius 220ms ease",
+          "& .MuiButton-startIcon":{mr:showTitle?1:0,ml:0},
+          "&:hover":{bgcolor:"grey.50",boxShadow:5},
+          "@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion: no-preference)":{
+            "&:hover":{transform:open?"scale(1.04)":"translateY(-2px)"},
+          },
+          "@media (prefers-reduced-motion: reduce)":{transition:"none"},
+          "&:focus-visible":{outline:"3px solid",outlineColor:"primary.main",outlineOffset:3},
+        }}
+      >{showTitle?item.title:null}</Button>
+      {open?<Box
+        component="article"
+        id={`${cardScope}-${item.id}`}
+        data-hero-info-card={item.id}
+        sx={{
+          bgcolor:"background.paper",
+          color:"text.primary",
+          borderRadius:2.5,
+          overflow:"hidden",
+          boxShadow:6,
+          minWidth:0,
+          textAlign:"left",
+          transformOrigin:"top right",
+          "@keyframes heroCardIn":{
+            from:{opacity:0,transform:"translateY(14px) scale(.96)"},
+            to:{opacity:1,transform:"translateY(0) scale(1)"},
+          },
+          "@media (prefers-reduced-motion: no-preference)":{
+            animation:"heroCardIn 320ms cubic-bezier(.22,1,.36,1)",
+          },
+        }}
+      >
+        <Box sx={{height:{xs:160,md:180},position:"relative","& figure,& picture":{m:0,height:"100%",display:"block"},"& img":{display:"block",width:"100%",height:"100%",objectFit:"cover"}}}>
+          {siteId===null?<Box role="img" aria-label={item.alt} sx={{height:"100%",bgcolor:"action.hover"}}/>:<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${item.asset_id}`,alt:item.alt}} siteId={siteId}/>}
+        </Box>
+        <Box sx={{p:2.5,display:"grid",gap:1.5}}>
+          {item.eyebrow?<Typography variant="body2" color="primary.main" fontWeight={600}>{item.eyebrow}</Typography>:null}
+          <Typography component="h3" variant="h5" fontWeight={700}>{item.title}</Typography>
+          <Typography sx={{lineHeight:1.6,overflowWrap:"anywhere"}}>{item.text}</Typography>
+          <Box><PresentationLink href={item.href} label={item.label} showArrow/></Box>
+        </Box>
+      </Box>:null}
+    </Box>;
+  };
   return <Box ref={root} data-hero-frame data-hero-height={props.height??"medium"} data-hero-animation={imageAnimation} sx={{...(split?panelBackground:{}),position:"relative",display:"grid",height:overlay||split&&wide?height:280+contentHeight,gridTemplateRows:overlay||split&&wide?"minmax(0,1fr)":`280px minmax(0,${contentHeight}px)`,gridTemplateColumns:split&&wide?`minmax(0,${mode==="split_reverse"?100-ratio:ratio}fr) minmax(0,${mode==="split_reverse"?ratio:100-ratio}fr)`:"minmax(0,1fr)",isolation:"isolate",overflow:"hidden"}}>
     {overlay?<Box sx={{position:"absolute",inset:0}}>{media}</Box>:media}
     {overlay?<Box aria-hidden="true" sx={{position:"absolute",inset:0,background:"linear-gradient(90deg,rgba(0,25,50,.88),rgba(0,25,50,.3))"}}/>:null}
@@ -158,7 +253,8 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
 
 export function ContentCarousel({items,label="Content carousel",navigation="standard",autoplaySeconds=0,frameHeight,frameStacked=false}:{items:{id:string;content:ReactNode;thumbnail?:ReactNode}[];label?:string;navigation?:"standard"|"overlay"|"thumbnails";autoplaySeconds?:number;frameHeight?:"compact"|"medium"|"tall"|"screen";frameStacked?:boolean}) {
   const [selected,setSelected]=useState(0),[paused,setPaused]=useState(false),[hovered,setHovered]=useState(false),[focused,setFocused]=useState(false),[hidden,setHidden]=useState(false);
-  const reducedMotion=useMediaQuery("(prefers-reduced-motion: reduce)",{noSsr:true});
+  // Match server markup during hydration, then apply the browser preference.
+  const reducedMotion=useMediaQuery("(prefers-reduced-motion: reduce)");
   const panelId=useId();
   const carouselRoot=useRef<HTMLDivElement>(null);const [frameWidth,setFrameWidth]=useState(1024);
   useLayoutEffect(()=>{const root=carouselRoot.current;if(!root)return;const measure=()=>setFrameWidth(root.clientWidth||1024);measure();const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;observer?.observe(root);return()=>observer?.disconnect();},[]);

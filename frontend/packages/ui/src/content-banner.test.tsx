@@ -57,6 +57,27 @@ it("renders the title inside the public content banner", () => {
   expect(screen.getByLabelText("Content banner")).toBeTruthy();
 });
 
+it("draws a theme-accent vertical line beside the banner title", () => {
+  const theme = publicThemeFor("institutional");
+  const { container } = render(
+    <ThemeProvider theme={theme}>
+      <ContentBanner
+        title="President's Message"
+        titleId="public-page-title"
+        style={DEFAULT_PUBLIC_BANNER_STYLE}
+      />
+    </ThemeProvider>,
+  );
+  const accent = container.querySelector("[data-title-accent]") as HTMLElement;
+  expect(accent).toBeTruthy();
+  const color = getComputedStyle(accent).backgroundColor;
+  const rgb = theme.palette.secondary.main
+    .match(/[a-f\d]{2}/gi)!
+    .map((part) => parseInt(part, 16))
+    .join(", ");
+  expect(color.includes(theme.palette.secondary.main) || color.includes(rgb)).toBe(true);
+});
+
 it("applies overlay color on pattern banners without tiling the wash", () => {
   const { container } = render(
     <ContentBanner

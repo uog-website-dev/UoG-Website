@@ -130,3 +130,21 @@ it("closes and reopens one hero card by keyboard while preserving focus and the 
  const reopen=view.getByRole("button",{name:"Show Events"});expect(document.activeElement).toBe(reopen);expect(reopen.getAttribute("aria-expanded")).toBe("false");
  await user.keyboard(" ");expect(view.getByRole("link",{name:"Gallery"})).toBeTruthy();expect(view.getByRole("button",{name:"Hide Events"}).getAttribute("aria-expanded")).toBe("true");view.unmount();
 });
+
+it("supports icon-only and icon-with-title closed chips",async()=>{
+ const items=[
+  {id:"music",asset_id:image,alt:"Piano",title:"Music Campus",text:"Practice rooms.",label:"Explore",href:"/music",chip_icon:"music" as const,chip_style:"icon" as const},
+  {id:"sport",asset_id:image,alt:"Sport",title:"Sports",text:"Campus sport.",label:"Sport",href:"/sport",chip_icon:"sports" as const,chip_style:"icon_title" as const},
+ ];
+ const user=userEvent.setup();
+ const view=render(<HeroView props={{asset_id:image,alt:"Campus",title:"Life",items}} siteId={null} width={1280}/>);
+ await user.click(view.getByRole("button",{name:"Hide Music Campus"}));
+ await user.click(view.getByRole("button",{name:"Hide Sports"}));
+ const musicChip=view.getByRole("button",{name:"Show Music Campus"});
+ const sportChip=view.getByRole("button",{name:"Show Sports"});
+ expect(musicChip.textContent?.replace(/\s/g,"")).toBe("");
+ expect(sportChip.textContent).toContain("Sports");
+ expect(view.container.querySelector('[data-hero-chip-style="icon"][data-hero-chip-icon="music"]')).toBeTruthy();
+ expect(view.container.querySelector('[data-hero-chip-style="icon_title"][data-hero-chip-icon="sports"]')).toBeTruthy();
+ view.unmount();
+});

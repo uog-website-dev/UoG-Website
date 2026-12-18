@@ -24,6 +24,7 @@ describe("Configured widget runtime",()=>{
     fetchMock.mockResolvedValueOnce(response(11,[{id:"doc-1",title:"Policy",description:"Published policy",file_type:"application/pdf",download_url:"/api/v1/site-context/documents/doc-1/file/",require_login_to_download:true}]));
     render(<PublicSiteBrandingProvider site={{...EMPTY_SITE,id:11,languages:["am"]}}><VisualLayoutView siteId={11} pageTitle="Home" viewportWidth={390} layout={docLayout}/></PublicSiteBrandingProvider>);
     expect(await screen.findByText(documentsCopy("am").loadError)).toBeTruthy();
+    expect(fetchMock.mock.calls[0]![0]).not.toContain("document_categories=");
     await userEvent.click(screen.getByRole("button",{name:documentsCopy("am").retry}));
     expect((await screen.findByRole("link",{name:/ለማውረድ ይግቡ/})).getAttribute("href")).toBe("/api/v1/site-context/documents/doc-1/file/");
     expect(screen.getByText("Published policy")).toBeTruthy();
@@ -185,4 +186,16 @@ it("revalidates dynamic identity on the same Site after a branding update and re
   await screen.findByText("New title");
   expect(screen.queryByText("Old title")).toBeNull();
   expect(screen.getByRole("img",{name:"New title"}).getAttribute("src")).toContain(`?v=${next.brandingRevision}`);
+});
+
+it("shares a Site-scoped published Post for standalone Page bindings",async()=>{
+  fetchMock.mockResolvedValueOnce(response(11,[post]));
+  const tree=layout([{id:"title",type:"post_title",props:{}},{id:"excerpt",type:"post_excerpt",props:{}}]);
+  const view=render(<VisualLayoutView siteId={11} pageTitle="Showcase" layout={tree}/>);
+  expect(await screen.findByText("Campus excerpt")).toBeTruthy();
+  expect(screen.getByRole("heading",{name:"Campus news"})).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  fetchMock.mockResolvedValueOnce(response(12,[post]));
+  await act(async()=>view.rerender(<VisualLayoutView siteId={12} pageTitle="Other" layout={tree}/>));
+  expect(screen.queryByText("Campus excerpt")).toBeNull();
 });

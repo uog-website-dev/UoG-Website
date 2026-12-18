@@ -56,6 +56,14 @@ export function sanitizeInlineStyle(value: string | null | undefined): string {
 
 export type ImageAlign = "left" | "center" | "right" | "full";
 
+/** Professional width presets shown in the shared post/page image dialog. */
+export const IMAGE_SIZE_PRESETS = [
+  { id: "small", label: "Small", width: 33 },
+  { id: "medium", label: "Medium", width: 50 },
+  { id: "large", label: "Large", width: 75 },
+  { id: "xlarge", label: "Extra large", width: 100 },
+] as const;
+
 export function imageLayoutStyle(align: ImageAlign, widthPercent: number): string {
   const width = Math.max(10, Math.min(100, Math.round(widthPercent)));
   if (align === "left") {
@@ -68,4 +76,30 @@ export function imageLayoutStyle(align: ImageAlign, widthPercent: number): strin
     return sanitizeInlineStyle("width: 100%; max-width: 100%; display: block; margin: 1rem 0");
   }
   return sanitizeInlineStyle(`width: ${width}%; max-width: 100%; display: block; margin: 1rem auto`);
+}
+
+/** Recover alignment + width from an allowlisted image style attribute. */
+export function parseImageLayout(style: string | null | undefined): {
+  align: ImageAlign;
+  widthPercent: number;
+} {
+  const safe = sanitizeInlineStyle(style);
+  if (!safe) return { align: "center", widthPercent: 100 };
+  const props: Record<string, string> = {};
+  for (const part of safe.split(";")) {
+    const colon = part.indexOf(":");
+    if (colon <= 0) continue;
+    props[part.slice(0, colon).trim().toLowerCase()] = part.slice(colon + 1).trim().toLowerCase();
+  }
+  const widthMatch = /^(\d+(?:\.\d+)?)%$/.exec(props.width ?? "");
+  const widthPercent = widthMatch
+    ? Math.max(10, Math.min(100, Math.round(Number(widthMatch[1]))))
+    : 100;
+  if (props.float === "left") return { align: "left", widthPercent };
+  if (props.float === "right") return { align: "right", widthPercent };
+  const margin = props.margin ?? "";
+  if (widthPercent >= 100 && !margin.includes("auto")) {
+    return { align: "full", widthPercent: 100 };
+  }
+  return { align: "center", widthPercent };
 }

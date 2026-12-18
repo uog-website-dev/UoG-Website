@@ -116,6 +116,11 @@ const ratios:LayoutSection["ratios"][]=[[100],[50,50],[60,40],[40,60],[70,30],[3
 const human=(key:string)=>key.replaceAll("_"," ").replace(/^./,value=>value.toUpperCase());
 
 /** A keyed workspace drops all old Page/Site state before rendering the next context. */
+function matchesWidget(entry: {label: string; type: string}, query: string) {
+  const aliases = entry.type === "features" ? "statistics numbers metrics counters showcase feature icon cards content" : "";
+  return [entry.label, entry.type, aliases].join(" ").toLowerCase().includes(query.toLowerCase().trim());
+}
+
 export function VisualBuilder(props:VisualBuilderProps) {
   if(props.builderEnabled===null) return <Alert severity="info" role="status">Loading Visual Builder module availability…</Alert>;
   if(!props.builderEnabled) return <Alert severity="warning">Visual Builder is disabled. Enable the VISUAL_BUILDER module for this Site to continue.</Alert>;
@@ -382,11 +387,21 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
     if(!node){setSelectionBox(null);return;}
     const parent=canvasRef.current.getBoundingClientRect();
     const rect=node.getBoundingClientRect();
-    setSelectionBox({
+    const next={
       top:(rect.top-parent.top)/canvasScale+canvasRef.current.scrollTop,
       left:(rect.left-parent.left)/canvasScale+canvasRef.current.scrollLeft,
       width:rect.width/canvasScale,
       height:rect.height/canvasScale,
+    };
+    setSelectionBox((previous)=>{
+      if(
+        previous
+        && Math.abs(previous.top-next.top)<0.5
+        && Math.abs(previous.left-next.left)<0.5
+        && Math.abs(previous.width-next.width)<0.5
+        && Math.abs(previous.height-next.height)<0.5
+      ) return previous;
+      return next;
     });
   },[selected,layout,previewViewport,focusMode,canvasScale]);
 
@@ -628,7 +643,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
   const chromeWidgets=chromeWidgetsIn(layout);
   // Site branding and menus are part of the global header; legacy stored
   // widgets stay renderable but are never offered for new content.
-  const matchingWidgets=paletteRegistry.map(value=>({...value,label:widgetLabel(value.type)})).filter(value=>`${value.label} ${value.type}`.toLowerCase().includes(widgetQuery.toLowerCase().trim()));
+  const matchingWidgets=paletteRegistry.map(value=>({...value,label:widgetLabel(value.type)})).filter(value=>matchesWidget(value, widgetQuery));
   const canvasWidth=PREVIEW_VIEWPORTS[previewViewport].width;
   const canMoveSelected=!!entry && entry.kind!=="column";
   const canDuplicateSelected=!!entry && (entry.kind==="row" || entry.kind==="widget");
@@ -805,7 +820,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
             {dirty?<Typography variant="caption" color="warning.main" component="p" sx={{mt:1}}>Save the draft before inserting a template.</Typography>:null}
           </Box>}
         </Paper>:null}
-        <Box sx={{minWidth:0,minHeight:{xs:480,md:0},flexShrink:0,overflow:{xs:"visible",md:"auto"},p:{xs:1.5,lg:3},backgroundImage:"repeating-linear-gradient(135deg,rgba(118,137,155,.045) 0 10px,transparent 10px 20px)"}}>
+        <Box sx={{minWidth:0,minHeight:{xs:480,md:0},flexShrink:0,overflow:{xs:"visible",md:"auto"},scrollbarGutter:"stable",p:{xs:1.5,lg:3},backgroundImage:"repeating-linear-gradient(135deg,rgba(118,137,155,.045) 0 10px,transparent 10px 20px)"}}>
           <Box sx={{display:"flex",gap:1,mb:2,flexWrap:"wrap",alignItems:"center"}}>
             <Typography variant="overline" sx={{flex:1}}>LIVE CANVAS · {PREVIEW_VIEWPORTS[previewViewport].label}</Typography>
             <Button size="small" startIcon={<AddRounded/>} disabled={saving} onClick={addRow}>Add row</Button>
@@ -1195,7 +1210,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
 function WidgetPicker({open,context,nested,language="en",onChoose,onClose,returnFocus}:{open:boolean;context:string;nested:boolean;language?:string;onChoose:(type:WidgetType)=>void;onClose:()=>void;returnFocus:()=>void}) {
   const [query,setQuery]=useState("");const [category,setCategory]=useState("All");
   useEffect(()=>{if(open){setQuery("");setCategory("All");}},[open]);
-  const matching=paletteRegistry.map(value=>({...value,label:value.type==="document_list"?documentsCopy(language).widgetName:value.label})).filter(value=>(!nested || ["hero_image","headline","editor","image","button"].includes(value.type)) && `${value.label} ${value.type}`.toLowerCase().includes(query.toLowerCase().trim()));
+  const matching=paletteRegistry.map(value=>({...value,label:value.type==="document_list"?documentsCopy(language).widgetName:value.label})).filter(value=>(!nested || ["hero_image","headline","editor","image","button"].includes(value.type)) && matchesWidget(value, query));
   const visible=matching.filter(value=>category==="All" || categories.find(item=>item.label===category)?.types.includes(value.type));
   function arrow(event:KeyboardEvent<HTMLDivElement>) {
     if(!(event.target as HTMLElement).hasAttribute("data-widget-card"))return;

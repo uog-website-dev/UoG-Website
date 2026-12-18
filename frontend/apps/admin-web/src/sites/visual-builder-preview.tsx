@@ -17,7 +17,11 @@ export function usePreviewScale(width: number, active = true) {
     const frame = frameRef.current;
     if (!active || !frame || typeof ResizeObserver === "undefined") return;
     const resize = () => {
-      if (frame.clientWidth > 0) setScale(Math.min(1, frame.clientWidth / width));
+      if (frame.clientWidth <= 0) return;
+      // Bail when unchanged — zoom can fight a parent scrollbar and otherwise
+      // nest ResizeObserver → setState → layout → ResizeObserver forever.
+      const next = Math.min(1, frame.clientWidth / width);
+      setScale((previous) => (Math.abs(previous - next) < 0.0005 ? previous : next));
     };
     resize();
     const observer = new ResizeObserver(resize);
