@@ -11,7 +11,7 @@ Local Main Site, 18 December 2026. Open [localhost](http://localhost/) in a sign
 
 ## Scope and checks
 
-Homepage revision 7 adds Amharic news, research and journals, academic units, community initiatives, events, statistics, partners and resources. Events links to the official calendar because the Main Site Events module is disabled. The statistics are a snapshot of the university homepage. Confirm them before an external presentation. The published footer now uses the official contact details and Facebook, LinkedIn, YouTube, Telegram and X destinations. The old newsletter link was removed because it pointed to the university homepage rather than a signup form. The previous footer is available through footer history.
+Homepage revision 8 keeps the UoG content model in a tighter professional layout: brand-first hero, essential quick links, President’s message, university and Amharic news, research, academics (searchable unit grid), initiatives, events, statistics, partners and one resources strip. Events links to the official calendar because the Main Site Events module is disabled. The statistics are a snapshot of the university homepage. Confirm them before an external presentation. The published footer now uses the official contact details and Facebook, LinkedIn, YouTube, Telegram and X destinations. The old newsletter link was removed because it pointed to the university homepage rather than a signup form. The previous footer is available through footer history.
 
 Edge at 1440 and 390 pixels showed the section headings and all five profile links, with no horizontal overflow or failed image decodes after loading lazy images. External account ownership and service availability were not independently verified.
 
