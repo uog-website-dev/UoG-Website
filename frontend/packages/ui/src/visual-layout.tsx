@@ -10,17 +10,76 @@ import {
   resolveWidgetPresentation,
   validateVisualLayout,
 } from "@uog/types";
-import type { LayoutSection, VisualLayout, WidgetNode } from "@uog/types";
+import type { LayoutSection, VisualLayout, WidgetNode, WidgetPropsMap } from "@uog/types";
+import {Statistics} from "./statistics";
+import {FeaturesShowcase} from "./features-showcase";
+import {People} from "./people";
 import {ApprovedAnimation} from "./approved-animation";
 import {ApprovedIcon,Countdown,VideoPlayer,LocationMap,TableOfContents} from "./utility-widgets";
 import { BlockView } from "./public-page";
-import { normalizePageWidthToken, PAGE_CONTENT_WIDTHS } from "./page-width";
+import { normalizePageWidthToken } from "./page-width";
 import { ContentCarousel, decorativeStyle, HeroView, PresentationLink } from "./visual-presentation";
-import {WidgetRuntimeProvider, SiteTitleWidget, SiteLogoWidget, LoopGridWidget, TaxonomyFilterWidget,
+import {WidgetRuntimeProvider, PublishedPostScope, SiteTitleWidget, SiteLogoWidget, LoopGridWidget, TaxonomyFilterWidget,
   BreadcrumbsWidget, TaxonomyWidget, PostTitleWidget, PostExcerptWidget, FeaturedImageWidget, ContactFormWidget, PostPreviewSelector, MenuWidget, DocumentListWidget} from "./widget-runtime";
 
 const tokenGap = {none:0,sm:1,md:2,lg:4} as const;
 const focusRing = {"&:focus-visible":{outline:"3px solid",outlineColor:"primary.main",outlineOffset:2}} as const;
+const SHAPE_WIDTH = { xs: 48, sm: 96, md: 168, lg: "55%", full: "100%" } as const;
+const SHAPE_THICKNESS = { thin: 2, regular: 4, thick: 8, heavy: 14 } as const;
+const SHAPE_MARK = { xs: 12, sm: 18, md: 28, lg: 40, full: 56 } as const;
+const HEX_COLOUR = /^#[0-9A-Fa-f]{6}$/u;
+
+function shapeColour(color: WidgetPropsMap["shape"]["color"]) {
+  if (typeof color === "string" && HEX_COLOUR.test(color)) return color;
+  return {
+    gold: "secondary.main",
+    brand: "primary.main",
+    dark: "text.primary",
+    muted: "text.secondary",
+    white: "#ffffff",
+  }[color ?? "gold"] ?? "secondary.main";
+}
+
+/** Decorative underline, bar, rule, or mark — size and colour come from props. */
+function ShapeView({ props }: { props: WidgetPropsMap["shape"] }) {
+  const kind = props.kind ?? "line";
+  const width = props.width ?? "md";
+  const thickness = props.thickness ?? "regular";
+  const colour = shapeColour(props.color ?? "gold");
+  if (kind === "circle" || kind === "square") {
+    const size = SHAPE_MARK[width];
+    return (
+      <Box
+        aria-hidden
+        data-shape={kind}
+        sx={{
+          display: "inline-block",
+          width: size,
+          height: size,
+          bgcolor: colour,
+          borderRadius: kind === "circle" ? "50%" : 0.75,
+          verticalAlign: "middle",
+        }}
+      />
+    );
+  }
+  const height = kind === "bar" ? SHAPE_THICKNESS[thickness] * 2 : kind === "rule" ? Math.max(1, SHAPE_THICKNESS[thickness] / 2) : SHAPE_THICKNESS[thickness];
+  return (
+    <Box
+      aria-hidden
+      data-shape={kind}
+      sx={{
+        display: "inline-block",
+        width: kind === "rule" ? "100%" : SHAPE_WIDTH[width],
+        maxWidth: "100%",
+        height,
+        bgcolor: colour,
+        borderRadius: kind === "line" ? 0.5 : kind === "bar" ? 1 : 0,
+        verticalAlign: "middle",
+      }}
+    />
+  );
+}
 
 function presentationStyle(resolved:{align:string;tone:string;gap:"none"|"sm"|"md"|"lg"},inheritAlign=false) {
   const branded = resolved.tone === "brand";
@@ -51,18 +110,31 @@ function useLayoutViewportWidth(forced?: number) {
   return { rootRef, width };
 }
 
-function SectionRow({row,siteId,pageTitle,width,demoteH1}:{row:LayoutSection;siteId:number|null;pageTitle:string;width:number;demoteH1:boolean}) {
+function SectionRow({row,siteId,pageTitle,width,demoteH1,contentMaxWidth}:{row:LayoutSection;siteId:number|null;pageTitle:string;width:number;demoteH1:boolean;contentMaxWidth?:number|string}) {
   const resolved = resolveSectionPresentation(row.style, row.responsive, width);
   const columns = resolved.stack
     ? "minmax(0,1fr)"
     : row.ratios.map((ratio) => `minmax(0, ${ratio}fr)`).join(" ");
+  const authoredWidth = row.style?.content_width ? normalizePageWidthToken(row.style.content_width) : undefined;
   return <Box
     component="section"
     data-node-id={row.id}
     data-resolved-breakpoint={resolved.breakpoint}
     data-resolved-gap={resolved.gap}
     data-resolved-stack={resolved.stack ? "true" : "false"}
-    sx={{width:"100%",mx:"auto",maxWidth:row.style?.content_width && PAGE_CONTENT_WIDTHS[normalizePageWidthToken(row.style.content_width)]!=="100%"?PAGE_CONTENT_WIDTHS[normalizePageWidthToken(row.style.content_width)]:undefined,display:"grid",gridTemplateColumns:columns,...presentationStyle(resolved),...decorativeStyle(row.style),...(resolved.tone==="muted" && !row.style?.padding ? {p:{xs:2.5,md:4}} : {}),...(resolved.tone==="muted" && !row.style?.radius ? {borderRadius:2} : {})}}
+    data-content-width={authoredWidth}
+    sx={{
+      width:"100%",
+      mx:"auto",
+      // Page default width when the row does not set Presentation content width.
+      ...(!authoredWidth && contentMaxWidth !== undefined ? {maxWidth:contentMaxWidth} : {}),
+      display:"grid",
+      gridTemplateColumns:columns,
+      ...presentationStyle(resolved),
+      ...decorativeStyle(row.style),
+      ...(resolved.tone==="muted" && !row.style?.padding ? {p:{xs:2.5,md:4}} : {}),
+      ...(resolved.tone==="muted" && !row.style?.radius ? {borderRadius:2} : {}),
+    }}
   >
     {row.columns.map((column) => (
       <Box key={column.id} data-node-id={column.id} sx={{minWidth:0,display:"flex",flexDirection:"column",gap:2}}>
@@ -75,19 +147,21 @@ function SectionRow({row,siteId,pageTitle,width,demoteH1}:{row:LayoutSection;sit
 }
 
 /** Shared Admin/portal rendering. Unvalidated or unsupported trees fail closed. */
-export function VisualLayoutView({layout,siteId,pageTitle,pageId,preview=false,mediaBase,viewportWidth,demoteH1=false}:{layout:VisualLayout;siteId:number|null;pageTitle:string;pageId?:string;preview?:boolean;mediaBase?:string;viewportWidth?:number;demoteH1?:boolean}) {
+export function VisualLayoutView({layout,siteId,pageTitle,pageId,preview=false,mediaBase,viewportWidth,demoteH1=false,contentMaxWidth}:{layout:VisualLayout;siteId:number|null;pageTitle:string;pageId?:string;preview?:boolean;mediaBase?:string;viewportWidth?:number;demoteH1?:boolean;contentMaxWidth?:number|string}) {
   const checked=validateVisualLayout(layout);
   const { rootRef, width } = useLayoutViewportWidth(viewportWidth);
   if(!checked.ok)return <Typography role="status">This page content is currently unavailable.</Typography>;
   if(checked.value.rows.length===0)return <Typography role="status" color="text.secondary">This page has no visual content yet.</Typography>;
   const postBindings=/"type":"(?:post_title|post_excerpt|featured_image)"/.test(JSON.stringify(layout));
   return <WidgetRuntimeProvider siteId={siteId} pageId={pageId} preview={preview} mediaBase={mediaBase}>
+    <PublishedPostScope enabled={!preview && postBindings}>
     {preview && postBindings?<PostPreviewSelector/>:null}
-    <Box ref={rootRef} data-layout-version="1" data-viewport-width={width} sx={{display:"grid",gap:{xs:4,md:6},minWidth:0,overflowWrap:"anywhere",containerType:"inline-size",containerName:"visual-layout"}}>
+    <Box ref={rootRef} data-layout-version="1" data-viewport-width={width} sx={{display:"grid",gap:{xs:4,md:6},minWidth:0,width:"100%",overflowWrap:"anywhere",containerType:"inline-size",containerName:"visual-layout"}}>
       {checked.value.rows.map((row) => (
-        <SectionRow key={row.id} row={row} siteId={siteId} pageTitle={pageTitle} width={width} demoteH1={demoteH1}/>
+        <SectionRow key={row.id} row={row} siteId={siteId} pageTitle={pageTitle} width={width} demoteH1={demoteH1} contentMaxWidth={contentMaxWidth}/>
       ))}
     </Box>
+    </PublishedPostScope>
   </WidgetRuntimeProvider>;
 }
 
@@ -206,7 +280,16 @@ function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:W
     case "tabs":body=<TabsWidget items={widget.props.items}/>;break;
     case "accordion":body=<AccordionWidget items={widget.props.items}/>;break;
     case "call_to_action":case "author_box":body=<Box><Typography variant="h3">{widget.props.title}</Typography><Typography>{widget.props.text}</Typography>{widget.props.href && widget.props.label?<BlockView block={{type:"button",href:widget.props.href,label:widget.props.label}}/>:null}</Box>;break;
-    case "features":body=<Box sx={{display:"grid",gridTemplateColumns:{xs:"minmax(0,1fr)",sm:`repeat(${Math.min(widget.props.columns??1,2)},minmax(0,1fr))`,md:`repeat(${widget.props.columns??1},minmax(0,1fr))`},gap:widget.props.presentation==="statistics"?0:2}}>{widget.props.items.map((item,index)=><Box key={item.id} data-item-id={item.id} sx={widget.props.presentation==="statistics"?{p:3,textAlign:"center",display:"grid",alignContent:"center",gap:2,minHeight:220,border:1,borderColor:"divider",bgcolor:index===0?"primary.main":"background.paper",color:index===0?"primary.contrastText":"text.primary"}:undefined}><Typography variant="h3" sx={widget.props.presentation==="statistics"?{fontSize:"clamp(1.75rem,3cqi,3rem)",fontWeight:750}:undefined}>{item.title}</Typography><Typography sx={{whiteSpace:"pre-line"}}>{item.text}</Typography></Box>)}</Box>;break;
+    case "features": {
+      const props=widget.props;
+      const mediaBackground=props.asset_id
+        ? <BlockView block={{type:"image",ref:`sites/${siteId}/assets/${props.asset_id}`,alt:""}} siteId={siteId}/>
+        : null;
+      body=props.presentation==="statistics"
+        ? <Statistics config={props} width={viewportWidth} background={mediaBackground}/>
+        : <FeaturesShowcase config={props} siteId={siteId} width={viewportWidth} background={mediaBackground}/>;
+      break;
+    }
     case "testimonials":body=<Box component="blockquote"><Typography>{widget.props.text}</Typography><Typography component="cite">{widget.props.attribution}</Typography></Box>;break;
     case "page_title":body=<Typography variant="h2">{pageTitle}</Typography>;break;
     case "alert":body=<Typography role="note">{widget.props.text}</Typography>;break;
@@ -215,6 +298,8 @@ function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:W
     case "video_player":body=<VideoPlayer {...widget.props}/>;break;
     case "google_maps":body=<LocationMap {...widget.props}/>;break;
     case "icon":body=<ApprovedIcon {...widget.props}/>;break;
+    case "shape":body=<ShapeView props={widget.props}/>;break;
+    case "people":body=<People config={widget.props} siteId={siteId} width={viewportWidth}/>;break;
     case "price_table":body=<Box><Typography variant="h3">{widget.props.title}</Typography><Typography>{widget.props.price}</Typography><ul>{widget.props.items.map(item=><li key={item.id}>{item.text}</li>)}</ul><BlockView block={{type:"button",label:widget.props.label,href:widget.props.href}}/></Box>;break;
     default:{const unreachable:never=widget;throw new Error(`Missing widget renderer: ${String(unreachable)}`);}
   }
@@ -223,6 +308,7 @@ function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:W
     data-widget-type={widget.type}
     data-resolved-breakpoint={resolved.breakpoint}
     data-resolved-gap={resolved.gap}
+    data-content-width={widget.style?.content_width ? normalizePageWidthToken(widget.style.content_width) : undefined}
     sx={{minWidth:0,...presentationStyle(resolved,!widget.style?.align),...decorativeStyle(widget.style)}}
   >{body}</Box>;
 }

@@ -119,7 +119,10 @@ describe("Visual Builder workspace",()=>{
     await user.click(screen.getByText("Row layout controls"));
     const trigger=screen.getByRole("button",{name:"Add widget to row 1 column 1"});await user.click(trigger);
     const dialog=await screen.findByRole("dialog",{name:/Choose a widget/});
-    await user.type(within(dialog).getByRole("textbox",{name:"Search widgets"}),"not-a-widget");
+    const search=within(dialog).getByRole("textbox",{name:"Search widgets"});
+    fireEvent.change(search,{target:{value:"Statistics"}});
+    expect(within(dialog).getByRole("button",{name:/Feature \/ Content Showcase/})).toBeTruthy();
+    fireEvent.change(search,{target:{value:"not-a-widget"}});
     expect(within(dialog).getByText("No widgets match your search.")).toBeTruthy();
     await user.keyboard("{Escape}");
     await waitFor(()=>expect(document.activeElement).toBe(trigger));

@@ -31,6 +31,7 @@ export {
   PUBLIC_CHROME_MAX_WIDTH,
   PAGE_SAFE_GUTTER_PX,
   PAGE_WIDTH_ERROR_PATH,
+  contentWidthStyle,
   normalizePageWidthToken,
   resolvePageWidth,
 } from "./page-width";
@@ -96,7 +97,12 @@ export {
   ARTICLE_MAX_DEPTH,
 } from "./article-document";
 export type { ArticleDocument } from "./article-document";
-export { sanitizeInlineStyle, imageLayoutStyle } from "./article-style";
+export {
+  sanitizeInlineStyle,
+  imageLayoutStyle,
+  parseImageLayout,
+  IMAGE_SIZE_PRESETS,
+} from "./article-style";
 export type { ImageAlign } from "./article-style";
 export type { ToastApi, ToastOptions } from "./toast";
 

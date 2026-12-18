@@ -3,6 +3,7 @@ import {
   DEFAULT_PAGE_WIDTH,
   PAGE_CONTENT_WIDTHS,
   PAGE_SAFE_GUTTER_PX,
+  contentWidthStyle,
   normalizePageWidthToken,
   resolvePageWidth,
 } from "./page-width";
@@ -81,5 +82,16 @@ describe("resolvePageWidth", () => {
     for (const width of ["compact", "standard", "wide", "extra_wide", "full"] as const) {
       expect(resolvePageWidth({ content_width: width }).gutter).toBe(24);
     }
+  });
+});
+
+describe("contentWidthStyle", () => {
+  it("maps every approved Presentation width token to a centered max-width", () => {
+    expect(contentWidthStyle("compact")).toMatchObject({ width: "100%", maxWidth: 960 });
+    expect(contentWidthStyle("standard")).toMatchObject({ width: "100%", maxWidth: 1120 });
+    expect(contentWidthStyle("wide")).toMatchObject({ width: "100%", maxWidth: 1280 });
+    expect(contentWidthStyle("extra_wide")).toMatchObject({ width: "100%", maxWidth: 1440 });
+    expect(contentWidthStyle("full")).toMatchObject({ width: "100%", maxWidth: "100%" });
+    expect(contentWidthStyle("reading")).toMatchObject({ width: "100%", maxWidth: 960 });
   });
 });

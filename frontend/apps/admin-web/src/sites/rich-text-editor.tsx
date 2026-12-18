@@ -4,6 +4,9 @@
  * Shared Rich Text Editor (WYSIWYG) for Page and Post create/edit forms.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import FormatAlignCenterIcon from "@mui/icons-material/FormatAlignCenter";
+import FormatAlignLeftIcon from "@mui/icons-material/FormatAlignLeft";
+import FormatAlignRightIcon from "@mui/icons-material/FormatAlignRight";
 import FormatBoldIcon from "@mui/icons-material/FormatBold";
 import FormatColorFillIcon from "@mui/icons-material/FormatColorFill";
 import FormatColorTextIcon from "@mui/icons-material/FormatColorText";
@@ -16,6 +19,7 @@ import InsertLinkIcon from "@mui/icons-material/InsertLink";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import TextShadowIcon from "@mui/icons-material/TextFields";
+import WidthFullIcon from "@mui/icons-material/WidthFull";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -27,12 +31,21 @@ import IconButton from "@mui/material/IconButton";
 import MenuItem from "@mui/material/MenuItem";
 import Slider from "@mui/material/Slider";
 import TextField from "@mui/material/TextField";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { APP_BASE_PATH } from "@/base-path";
 import { LazyMediaPickerDialog as MediaPickerDialog } from "./lazy-media-picker";
 import type { MediaPickerResult } from "./media-picker-model";
-import { articleHref, imageLayoutStyle, normalizeArticleDocument, type ImageAlign } from "@uog/ui";
+import {
+  articleHref,
+  IMAGE_SIZE_PRESETS,
+  imageLayoutStyle,
+  normalizeArticleDocument,
+  parseImageLayout,
+  type ImageAlign,
+} from "@uog/ui";
 
 const TEXT_COLORS = ["#173B1B", "#173B1B", "#b42318", "#b54708", "#067647", "#175cd3", "#6941c6", "#ffffff", "#111827"];
 const HIGHLIGHT_COLORS = ["#fef3c7", "#dcfce7", "#dbeafe", "#fce7f3", "#ffedd5", "#e0e7ff", "#f3f4f6", "transparent"];
@@ -134,9 +147,30 @@ export function RichTextEditor({
   const [imageAlt, setImageAlt] = useState("");
   const [imageAlign, setImageAlign] = useState<ImageAlign>("center");
   const [imageWidth, setImageWidth] = useState(100);
+  const [editingImage, setEditingImage] = useState(false);
   const imageRange = useRef<Range | null>(null);
   const pendingImage = useRef<string | null>(null);
   const imageButton = useRef<HTMLButtonElement>(null);
+  const selectedImage = useRef<HTMLImageElement | null>(null);
+
+  function clearImageSelection() {
+    if (selectedImage.current) {
+      selectedImage.current.removeAttribute("data-selected");
+      selectedImage.current = null;
+    }
+  }
+
+  function openImageEdit(image: HTMLImageElement) {
+    clearImageSelection();
+    selectedImage.current = image;
+    image.dataset.selected = "true";
+    const layout = parseImageLayout(image.getAttribute("style"));
+    setImageAlign(layout.align);
+    setImageWidth(layout.widthPercent);
+    setImageAlt(image.alt || "");
+    setImages([]);
+    setEditingImage(true);
+  }
   const [marks, setMarks] = useState({ bold: false, italic: false });
   const [blockStyle, setBlockStyle] = useState("p");
   const [linkOpen, setLinkOpen] = useState(false);
@@ -478,9 +512,12 @@ export function RichTextEditor({
             disabled={disabled}
             buttonRef={imageButton}
             onClick={() => {
+              clearImageSelection();
+              setEditingImage(false);
               imageRange.current = selection.current?.cloneRange() ?? null;
               setImageAlign("center");
               setImageWidth(100);
+              setImageAlt("");
               setImagePicker(true);
             }}
           >
@@ -525,6 +562,19 @@ export function RichTextEditor({
           }}
           onKeyUp={rememberSelection}
           onMouseUp={rememberSelection}
+          onClick={(event) => {
+            const target = event.target;
+            if (
+              target instanceof HTMLImageElement &&
+              target.dataset.assetId &&
+              editor.current?.contains(target)
+            ) {
+              event.preventDefault();
+              if (!disabled) openImageEdit(target);
+              return;
+            }
+            clearImageSelection();
+          }}
           onPaste={(event) => {
             event.preventDefault();
             setProblem("");
@@ -565,7 +615,20 @@ export function RichTextEditor({
             overflowWrap: "anywhere",
             bgcolor: "background.paper",
             "&:focus-visible": { outline: "none" },
-            "& img": { maxWidth: "100%", height: "auto", borderRadius: 1, my: 1.5 },
+            "& img": {
+              maxWidth: "100%",
+              height: "auto",
+              borderRadius: 1,
+              my: 1.5,
+              cursor: disabled ? "default" : "pointer",
+              transition: "outline-color 120ms ease, box-shadow 120ms ease",
+            },
+            '& img[data-selected="true"]': {
+              outline: "2px solid",
+              outlineColor: "primary.main",
+              outlineOffset: 3,
+              boxShadow: "0 0 0 4px rgba(23, 59, 27, 0.12)",
+            },
             "& h2": { fontSize: "1.75rem", fontWeight: 750, mt: 2.5, mb: 1, lineHeight: 1.3 },
             "& h3": { fontSize: "1.4rem", fontWeight: 700, mt: 2.25, mb: 0.75, lineHeight: 1.35 },
             "& h4": { fontSize: "1.15rem", fontWeight: 700, mt: 2, mb: 0.75, lineHeight: 1.4 },
@@ -597,6 +660,7 @@ export function RichTextEditor({
       ) : (
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, py: 1, bgcolor: "grey.50", borderTop: "1px solid", borderColor: "divider" }}>
           Ctrl/⌘ B bold · I italic · K link · S save
+          {siteId && canUseMedia ? " · click an image to edit size and alignment" : ""}
         </Typography>
       )}
 
@@ -622,8 +686,12 @@ export function RichTextEditor({
         />
       ) : null}
       <Dialog
-        open={images.length > 0}
-        onClose={() => setImages([])}
+        open={images.length > 0 || editingImage}
+        onClose={() => {
+          setImages([]);
+          setEditingImage(false);
+          clearImageSelection();
+        }}
         fullWidth
         maxWidth="sm"
         TransitionProps={{
@@ -635,14 +703,18 @@ export function RichTextEditor({
         }}
         aria-labelledby="rich-text-image-title"
       >
-        <DialogTitle id="rich-text-image-title">{imageDialogTitle}</DialogTitle>
-        <DialogContent sx={{ display: "grid", gap: 2 }}>
+        <DialogTitle id="rich-text-image-title">
+          {editingImage ? "Edit image layout" : imageDialogTitle}
+        </DialogTitle>
+        <DialogContent sx={{ display: "grid", gap: 2.5 }}>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            {images.length === 1
-              ? "Set alignment and width for this image."
-              : `${images.length} images selected. The same alignment and width are applied to each.`}
+            {editingImage
+              ? "Adjust size and alignment. Text wraps beside left or right images."
+              : images.length === 1
+                ? "Choose size and alignment before placing the image."
+                : `${images.length} images selected. The same size and alignment apply to each.`}
           </Typography>
-          {images.length === 1 ? (
+          {(editingImage || images.length === 1) ? (
             <TextField
               autoFocus
               fullWidth
@@ -653,20 +725,64 @@ export function RichTextEditor({
               helperText="Describe this image for readers who cannot see it."
             />
           ) : null}
-          <TextField
-            select
-            fullWidth
-            label="Alignment"
-            value={imageAlign}
-            onChange={(event) => setImageAlign(event.target.value as ImageAlign)}
-          >
-            <MenuItem value="left">Left</MenuItem>
-            <MenuItem value="center">Center</MenuItem>
-            <MenuItem value="right">Right</MenuItem>
-            <MenuItem value="full">Full width</MenuItem>
-          </TextField>
           <Box>
             <Typography variant="body2" fontWeight={600} gutterBottom>
+              Alignment
+            </Typography>
+            <ToggleButtonGroup
+              exclusive
+              fullWidth
+              size="small"
+              value={imageAlign}
+              onChange={(_, value: ImageAlign | null) => {
+                if (!value) return;
+                setImageAlign(value);
+                if (value === "full") setImageWidth(100);
+              }}
+              aria-label="Image alignment"
+            >
+              <ToggleButton value="left" aria-label="Align left">
+                <FormatAlignLeftIcon fontSize="small" sx={{ mr: 0.75 }} />
+                Left
+              </ToggleButton>
+              <ToggleButton value="center" aria-label="Align center">
+                <FormatAlignCenterIcon fontSize="small" sx={{ mr: 0.75 }} />
+                Center
+              </ToggleButton>
+              <ToggleButton value="right" aria-label="Align right">
+                <FormatAlignRightIcon fontSize="small" sx={{ mr: 0.75 }} />
+                Right
+              </ToggleButton>
+              <ToggleButton value="full" aria-label="Full width">
+                <WidthFullIcon fontSize="small" sx={{ mr: 0.75 }} />
+                Full
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
+          <Box>
+            <Typography variant="body2" fontWeight={600} gutterBottom>
+              Size
+            </Typography>
+            <ToggleButtonGroup
+              exclusive
+              fullWidth
+              size="small"
+              value={imageAlign === "full" ? 100 : imageWidth}
+              disabled={imageAlign === "full"}
+              onChange={(_, value: number | null) => {
+                if (value == null) return;
+                setImageWidth(value);
+              }}
+              aria-label="Image size preset"
+              sx={{ mb: 1.5 }}
+            >
+              {IMAGE_SIZE_PRESETS.map((preset) => (
+                <ToggleButton key={preset.id} value={preset.width} aria-label={preset.label}>
+                  {preset.label}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
               Width ({imageAlign === "full" ? 100 : imageWidth}%)
             </Typography>
             <Slider
@@ -674,6 +790,12 @@ export function RichTextEditor({
               min={20}
               max={100}
               step={5}
+              marks={[
+                { value: 33, label: "S" },
+                { value: 50, label: "M" },
+                { value: 75, label: "L" },
+                { value: 100, label: "XL" },
+              ]}
               disabled={imageAlign === "full"}
               onChange={(_, value) => setImageWidth(Array.isArray(value) ? value[0]! : value)}
               valueLabelDisplay="auto"
@@ -682,26 +804,59 @@ export function RichTextEditor({
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setImages([])}>Cancel</Button>
           <Button
-            disabled={disabled || (images.length === 1 && !imageAlt.trim())}
             onClick={() => {
+              setImages([]);
+              setEditingImage(false);
+              clearImageSelection();
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            disabled={
+              disabled ||
+              ((editingImage || images.length === 1) && !imageAlt.trim())
+            }
+            onClick={() => {
+              const style = imageLayoutStyle(
+                imageAlign,
+                imageAlign === "full" ? 100 : imageWidth,
+              );
+              if (editingImage && selectedImage.current) {
+                const image = selectedImage.current;
+                image.setAttribute("style", style);
+                image.alt = imageAlt.trim();
+                image.removeAttribute("data-selected");
+                selectedImage.current = null;
+                setEditingImage(false);
+                emitChange();
+                return;
+              }
               if (!siteId || images.length === 0) return;
-              const style = imageLayoutStyle(imageAlign, imageAlign === "full" ? 100 : imageWidth);
-              const markup = images.map((image, index) => {
-                const element = document.createElement("img");
-                element.dataset.assetId = image.assetId;
-                element.dataset.nodeId = crypto.randomUUID();
-                element.alt = (images.length === 1 ? imageAlt.trim() : image.altText.trim()) || `Image ${index + 1}`;
-                element.src = `${APP_BASE_PATH}/sites/${siteId}/media/${image.assetId}/image?variant=display`;
-                element.setAttribute("style", style);
-                return element.outerHTML;
-              }).join("");
+              const markup = images
+                .map((image, index) => {
+                  const element = document.createElement("img");
+                  element.dataset.assetId = image.assetId;
+                  element.dataset.nodeId = crypto.randomUUID();
+                  element.alt =
+                    (images.length === 1
+                      ? imageAlt.trim()
+                      : image.altText.trim()) || `Image ${index + 1}`;
+                  element.src = `${APP_BASE_PATH}/sites/${siteId}/media/${image.assetId}/image?variant=display`;
+                  element.setAttribute("style", style);
+                  return element.outerHTML;
+                })
+                .join("");
               pendingImage.current = `${markup}<p></p>`;
               setImages([]);
             }}
           >
-            {images.length > 1 ? `Insert ${images.length} images` : "Insert image"}
+            {editingImage
+              ? "Apply layout"
+              : images.length > 1
+                ? `Insert ${images.length} images`
+                : "Insert image"}
           </Button>
         </DialogActions>
       </Dialog>

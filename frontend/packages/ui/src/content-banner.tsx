@@ -396,27 +396,68 @@ export function ContentBanner({
         }}
       >
         {crumbItems.length > 0 ? <BannerBreadcrumbs items={crumbItems} color={style.title_color} /> : null}
-        <Typography
-          id={titleId}
-          component={titleHidden ? "span" : "h1"}
-          sx={titleHidden
-            ? { position: "absolute", left: 0, top: 0, width: 1, height: 1, p: 0, m: -1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }
-            : {
-                m: 0,
-                color: style.title_color,
-                fontWeight: 750,
-                letterSpacing: "-0.025em",
-                overflowWrap: "anywhere",
-                textShadow: "0 1px 2px rgba(0,0,0,.28)",
-                fontSize: { xs: "1.75rem", sm: "2.35rem", md: "2.85rem" },
-                lineHeight: 1.18,
-                maxWidth: textAlign === "center" ? "48ch" : "58ch",
-                mx: textAlign === "center" ? "auto" : undefined,
-                ml: textAlign === "right" ? "auto" : undefined,
-              }}
+        <Box
+          sx={
+            titleHidden
+              ? undefined
+              : {
+                  display: "inline-flex",
+                  alignItems: "stretch",
+                  gap: { xs: 1.25, md: 1.75 },
+                  maxWidth: textAlign === "center" ? "48ch" : "58ch",
+                  width: textAlign === "center" || textAlign === "right" ? "fit-content" : undefined,
+                  mx: textAlign === "center" ? "auto" : undefined,
+                  ml: textAlign === "right" ? "auto" : undefined,
+                }
+          }
         >
-          {title}
-        </Typography>
+          {!titleHidden ? (
+            <Box
+              aria-hidden
+              data-title-accent
+              sx={{
+                width: { xs: 4, md: 5 },
+                flexShrink: 0,
+                alignSelf: "stretch",
+                borderRadius: 0.5,
+                bgcolor: "secondary.main",
+                minHeight: "0.85em",
+              }}
+            />
+          ) : null}
+          <Typography
+            id={titleId}
+            component={titleHidden ? "span" : "h1"}
+            sx={
+              titleHidden
+                ? {
+                    position: "absolute",
+                    left: 0,
+                    top: 0,
+                    width: 1,
+                    height: 1,
+                    p: 0,
+                    m: -1,
+                    overflow: "hidden",
+                    clipPath: "inset(50%)",
+                    whiteSpace: "nowrap",
+                  }
+                : {
+                    m: 0,
+                    color: style.title_color,
+                    fontWeight: 750,
+                    letterSpacing: "-0.025em",
+                    overflowWrap: "anywhere",
+                    textShadow: "0 1px 2px rgba(0, 0, 0, 0.28)",
+                    fontSize: { xs: "1.75rem", sm: "2.35rem", md: "2.85rem" },
+                    lineHeight: 1.18,
+                    textAlign,
+                  }
+            }
+          >
+            {title}
+          </Typography>
+        </Box>
         {subtitle ? <Box sx={{ mt: 2, color: style.title_color, opacity: 0.92 }}>{subtitle}</Box> : null}
         {meta ? <Box sx={{ mt: 2, color: style.title_color, opacity: 0.85 }}>{meta}</Box> : null}
         {children}

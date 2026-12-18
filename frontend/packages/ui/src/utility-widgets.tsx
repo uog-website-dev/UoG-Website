@@ -11,7 +11,7 @@ import CheckCircleOutline from '@mui/icons-material/CheckCircleOutline';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import type {WidgetPropsMap} from '@uog/types';
 
-const icons={school:SchoolOutlined,book:MenuBookOutlined,calendar:CalendarMonthOutlined,location:LocationOnOutlined,mail:MailOutline,phone:PhoneOutlined,check:CheckCircleOutline,info:InfoOutlined};
+export const icons={school:SchoolOutlined,book:MenuBookOutlined,calendar:CalendarMonthOutlined,location:LocationOnOutlined,mail:MailOutline,phone:PhoneOutlined,check:CheckCircleOutline,info:InfoOutlined};
 export function ApprovedIcon({icon,label}:WidgetPropsMap['icon']) {const Icon=icons[icon];return <Box sx={{display:'inline-flex',gap:1.5,alignItems:'center'}}><Icon aria-hidden sx={{fontSize:32,color:'primary.main'}}/><Typography>{label}</Typography></Box>;}
 export function Countdown({ends_at,label}:WidgetPropsMap['countdown']) {
  const [now,setNow]=useState<number|null>(null);

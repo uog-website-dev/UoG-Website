@@ -33,7 +33,7 @@ describe("shared visual layout fixtures",()=>{
     expect(JSON.stringify(fixture.layout)).toBe(original);
     if(!result.ok)expect(Object.keys(result.errors).every(path=>path.startsWith("metadata.visual_layout"))).toBe(true);
   });
-  it("exports the typed widget registry",()=>expect(new Set(widgetRegistry.map(widget=>widget.type)).size).toBe(44));
+  it("exports the typed widget registry",()=>expect(new Set(widgetRegistry.map(widget=>widget.type)).size).toBe(46));
   it("renders three ordered columns and the scoped Slider without mutating IDs",()=>{
     const layout=structuredClone(fixtures[0]!.layout);
     const page=pageFromResponse(200,{title:"University",site:11,metadata:{visual_layout:layout},blocks:[]});
@@ -96,10 +96,67 @@ it("isolates private revision image URLs from public rendering and retries a cha
  expect(screen.getByRole("img",{name:"Campus"}).getAttribute("src")).toContain("/api/v1/site-context/media/");
 });
 
+it("renders a gold underline shape with flexible width", () => {
+  const layout: VisualLayout = {
+    schema_version: 1,
+    rows: [{
+      id: "row-shape",
+      type: "section",
+      ratios: [100],
+      columns: [{
+        id: "column-shape",
+        type: "column",
+        children: [{
+          id: "shape-1",
+          type: "shape",
+          props: { kind: "line", width: "md", thickness: "regular", color: "gold" },
+        }],
+      }],
+    }],
+  };
+  expect(validateVisualLayout(layout).ok).toBe(true);
+  const { container } = render(<PublicPageView page={pageDoc(layout, "shape-line")} />);
+  const mark = container.querySelector('[data-widget-type="shape"] [data-shape="line"]') as HTMLElement;
+  expect(mark).toBeTruthy();
+  expect(getComputedStyle(mark).width).toBe("168px");
+});
+
+it("applies Statistics Presentation content width beyond the Page default", () => {
+  const layout: VisualLayout = {
+    schema_version: 1,
+    settings: { content_width: "standard" },
+    rows: [{
+      id: "row-stats",
+      type: "section",
+      ratios: [100],
+      columns: [{
+        id: "column-stats",
+        type: "column",
+        children: [{
+          id: "stats-1",
+          type: "features",
+          style: { content_width: "wide" },
+          props: {
+            presentation: "statistics",
+            items: [{ id: "s1", title: "Students", value: "50,000" }],
+          },
+        }],
+      }],
+    }],
+  };
+  expect(validateVisualLayout(layout).ok).toBe(true);
+  const { container } = render(<PublicPageView page={pageDoc(layout, "stats-wide")} viewportWidth={1440} />);
+  const widget = container.querySelector('[data-widget-type="features"]') as HTMLElement;
+  expect(widget.getAttribute("data-content-width")).toBe("wide");
+  expect(getComputedStyle(widget).maxWidth).toBe("1280px");
+  const section = container.querySelector('[data-node-id="row-stats"]') as HTMLElement;
+  expect(getComputedStyle(section).maxWidth).toBe("1120px");
+});
+
 describe("shared renderer preview/public parity", () => {
   it("produces the same content structure for approved fixtures on both surfaces", () => {
     const approved = fixtures.filter((fixture) => fixture.valid && fixture.name.startsWith("catalog-"));
-    expect(approved.length).toBe(44);
+    expect(approved.length).toBe(46);
     for (const fixture of approved) {
       const page = pageDoc(fixture.layout, fixture.name);
       const publicView = render(<PublicPageView page={page} />);

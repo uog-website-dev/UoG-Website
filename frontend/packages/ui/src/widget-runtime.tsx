@@ -126,7 +126,10 @@ export function DocumentListWidget({categories,limit,display,sort,title}:{catego
   const scope=useContext(ScopeContext);
   const branding=usePublicSiteBranding();
   const copy=documentsCopy(branding.languages?.[0]);
-  const state=useWidgetData({source:"documents",limit:String(limit),document_categories:categories.join(","),document_sort:sort},scope?.siteId!==null);
+  const state=useWidgetData({
+    source:"documents",limit:String(limit),document_sort:sort,
+    ...(categories.length ? {document_categories:categories.join(",")} : {}),
+  },scope?.siteId!==null);
   if(scope?.siteId===null)return <Typography role="status" color="text.secondary">{copy.sectionLabel}</Typography>;
   if(!state.data)return state.error?<Alert severity="warning" action={<Button onClick={state.retry}>{copy.retry}</Button>}>{copy.loadError}</Alert>:<Typography role="status">{copy.loading}</Typography>;
   const rows=state.data.results.filter(row=>typeof row.id==="string"&&typeof row.title==="string"&&typeof row.download_url==="string"&&row.download_url.startsWith("/api/v1/site-context/documents/"));
@@ -172,6 +175,17 @@ export function VisualPostProvider({post,siteId,children}:{post:WidgetPost|null;
   return <PostContext.Provider value={post?.site===siteId?post:null}>{children}</PostContext.Provider>;
 }
 
+// Standalone Page bindings share one published article. An enclosing article always wins.
+export function PublishedPostScope({enabled,children}:{enabled:boolean;children:ReactNode}) {
+  const scope=useContext(ScopeContext);
+  const inherited=useCurrentPost();
+  const active=enabled && !!scope?.siteId && !inherited;
+  const state=useWidgetData({source:"posts",limit:"1"},active);
+  const first=state.data?.results[0];
+  const post=active && first ? asPost(first,scope?.siteId??null) : null;
+  return <PostContext.Provider value={inherited??post}>{children}</PostContext.Provider>;
+}
+
 function useCurrentPost() {
   const post=useContext(PostContext);
   const scope=useContext(ScopeContext);
@@ -180,11 +194,15 @@ function useCurrentPost() {
 
 export function PostTitleWidget({id,level=3}:{id?:string;level?:1|3}={}) {
   const post=useCurrentPost();
+  const scope=useContext(ScopeContext);
+  if (!post && scope && !scope.preview) return null;
   return <Typography id={id} variant={level===1?"h1":"h3"} component={level===1?"h1":"h3"}>{post?post.title:"Choose a Post to preview its title."}</Typography>;
 }
 
 export function PostExcerptWidget() {
   const post=useCurrentPost();
+  const scope=useContext(ScopeContext);
+  if (!post && scope && !scope.preview) return null;
   return <Typography>{post?post.excerpt:"Choose a Post to preview its excerpt."}</Typography>;
 }
 
@@ -197,7 +215,7 @@ export function FeaturedImageWidget({compact=false,variant="inline"}:{compact?:b
   useEffect(()=>setFailed(false),[reference]);
   const omitMissing=compact || variant==="hero";
   if(!post || !match || Number(match[1])!==post.site || !uuid.test(match[2]!) || failed){
-    return omitMissing?null:<Typography role="status">{post?"This Post has no available featured image.":"Choose a Post to preview its featured image."}</Typography>;
+    return omitMissing || (!post && scope && !scope.preview)?null:<Typography role="status">{post?"This Post has no available featured image.":"Choose a Post to preview its featured image."}</Typography>;
   }
   let base="/api/v1/site-context/media";
   if(scope?.preview){

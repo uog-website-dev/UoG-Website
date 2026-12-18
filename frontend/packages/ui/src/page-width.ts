@@ -89,6 +89,21 @@ export function normalizePageWidthToken(value: unknown): PageWidthToken {
   return DEFAULT_PAGE_WIDTH;
 }
 
+/**
+ * Section / widget Presentation `content_width` styles.
+ * The visual layout root is not capped by the article column, so wide / full
+ * tokens can grow past the Page default when authored on a widget or row.
+ */
+export function contentWidthStyle(token: unknown): Record<string, string | number> {
+  const width = normalizePageWidthToken(token);
+  return {
+    width: "100%",
+    maxWidth: PAGE_CONTENT_WIDTHS[width],
+    marginLeft: "auto",
+    marginRight: "auto",
+  };
+}
+
 function labelFor(width: PageWidthToken): string {
   return PAGE_CONTENT_WIDTH_OPTIONS.find((option) => option.value === width)?.label
     ?? "Standard · 1120px";

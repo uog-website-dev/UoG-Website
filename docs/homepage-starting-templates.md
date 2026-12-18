@@ -64,6 +64,6 @@ Both require Keycloak authentication and a live canonical Site Author/Editor-equ
 
 Existing Layout Slider and Anything Carousel widgets accept optional navigation (`standard`, `overlay`, `thumbnails`) and autoplay_seconds (`0`, `5`, `8`, `10`). Rotation pauses for pointer hover, keyboard focus, explicit Pause and hidden documents; reduced motion disables it. Thumbnail selectors use an existing image/hero asset in the slide, without copying storage objects. Controls move below content at narrow widths.
 
-Features accepts optional columns (`1`-`4`) and presentation (`plain`, `statistics`). These are leaf-widget columns, not nested Sections or an expansion of the one-to-three-column row contract. Existing documents keep their defaults. Widget alignment inherits its parent row unless explicitly configured.
+**Statistics / Numbers** (widget type `features`) accepts presentation `plain` or `statistics`, desktop columns `1`–`6` (plus tablet/mobile column overrides), spacing, padding, dividers, appearance presets, background colour/gradient/image/pattern/overlay, number typography, and optional count-up animation. These are leaf-widget columns, not nested Sections or an expansion of the one-to-three-column row contract. Existing documents keep their defaults. Widget alignment inherits its parent row unless explicitly configured.
 
 The isolated [AAU comparison review](qa/aau-comparison-2026-11-22/README.md) records real imported media, articles, builder/private-preview roundtrip and public viewport results. Shared catalogue templates remain institution-neutral.

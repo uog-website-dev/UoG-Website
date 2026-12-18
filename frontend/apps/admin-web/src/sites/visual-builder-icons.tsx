@@ -30,6 +30,8 @@ import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
 import FormatListBulletedOutlined from "@mui/icons-material/FormatListBulletedOutlined";
 import AnchorOutlined from "@mui/icons-material/AnchorOutlined";
 import TimerOutlined from "@mui/icons-material/TimerOutlined";
+import HorizontalRuleOutlined from "@mui/icons-material/HorizontalRuleOutlined";
+import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import type { WidgetType } from "@uog/types";
 
 const widgetIcons = {
@@ -77,6 +79,8 @@ const widgetIcons = {
   menu_anchor: AnchorOutlined,
   countdown: TimerOutlined,
   document_list: FolderOutlined,
+  shape: HorizontalRuleOutlined,
+  people: GroupsOutlined,
 } satisfies Record<WidgetType, typeof ImageOutlined>;
 
 export function WidgetIcon({ type }: { type: WidgetType }) {

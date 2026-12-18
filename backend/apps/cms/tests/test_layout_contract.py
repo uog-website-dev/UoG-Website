@@ -23,7 +23,7 @@ def test_shared_contract_cases(case):
 
 
 def test_exact_product_catalog():
-    assert len(REGISTRY) == len({entry["type"] for entry in REGISTRY}) == 44
+    assert len(REGISTRY) == len({entry["type"] for entry in REGISTRY}) == 46
 
 
 @pytest.mark.django_db
@@ -146,3 +146,25 @@ def test_page_chrome_setting_is_explicit_and_bounded():
     assert "chrome" not in validate_layout({**base, "settings": {"bleed": False}})["settings"]
     with pytest.raises(ValidationError):
         validate_layout({**base, "settings": {"chrome": "hidden"}})
+
+
+@pytest.mark.django_db
+def test_showcase_inventories_background_and_only_existing_card_images():
+    from apps.cms.management.commands.seed_builder_showcase import showcase
+
+    images = [dict(asset_id=f"00000000-0000-4000-8000-{i:012}", alt="Campus") for i in range(3)]
+    layout = showcase(images)
+    cards = next(node for row in layout["rows"] for col in row["columns"]
+                 for node in col["children"] if node["props"].get("presentation") == "showcase")
+    cards["props"]["asset_id"] = images[0]["asset_id"]
+    del cards["props"]["items"][0]["asset_id"]
+    validate_layout(layout)
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT media_effective_blocks(%s::jsonb)",
+                       [json.dumps({"site_id": 12, "metadata": {"visual_layout": layout}})])
+        blocks = cursor.fetchone()[0]
+    if isinstance(blocks, str):
+        blocks = json.loads(blocks)
+    references = [block for block in blocks if block["id"] == cards["id"]]
+    assert references[0]["asset_id"] == images[0]["asset_id"]
+    assert [item["asset_id"] for item in references[1]["items"]] == [image["asset_id"] for image in images[1:]]
