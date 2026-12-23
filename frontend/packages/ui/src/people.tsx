@@ -126,6 +126,7 @@ function PersonPhoto({
         aria-label={alt}
         sx={{
           width: size,
+          maxWidth: "100%",
           height: ratio === "original" ? size : undefined,
           aspectRatio: ratio === "original" ? undefined : ratios[ratio],
           borderRadius: radius,
@@ -424,14 +425,20 @@ export function People({
   const palette = presets[config.preset ?? "light"];
   const base = config.background_color ?? palette.surface;
   const display = config.display ?? "grid";
-  const columns = width < 768 ? config.mobile_columns ?? 1 : width < 1280 ? config.tablet_columns ?? Math.min(2, config.columns ?? 3) : config.columns ?? 3;
-  const carouselColumns =
+  const gap = config.gap ?? 16;
+  // Never squeeze cards below a readable width, whatever the authored column count.
+  const minCard = (config.layout ?? "vertical") === "compact" || config.layout === "horizontal" ? 260 : 150;
+  const fit = Math.max(1, Math.floor((width + gap) / (minCard + gap)));
+  const authoredColumns = width < 768 ? config.mobile_columns ?? 1 : width < 1280 ? config.tablet_columns ?? Math.min(2, config.columns ?? 3) : config.columns ?? 3;
+  const columns = Math.min(authoredColumns, fit);
+  const carouselColumns = Math.min(
+    fit,
     width < 768
       ? config.carousel_mobile ?? 1
       : width < 1280
         ? config.carousel_tablet ?? 2
-        : config.carousel_desktop ?? Math.min(4, config.columns ?? 3);
-  const gap = config.gap ?? 16;
+        : config.carousel_desktop ?? Math.min(4, config.columns ?? 3),
+  );
   const [query, setQuery] = useState("");
   const [visible, setVisible] = useState(config.initial_count && config.initial_count > 0 ? config.initial_count : 0);
   const [detail, setDetail] = useState<Person | null>(null);

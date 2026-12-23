@@ -7,6 +7,7 @@ import type {SitePostListQuery, SitePostListResponse, SiteTaxonomyRecord} from "
 import type {SiteNavigation, MenuRecord, MenuInheritanceRecord} from "@/app/sites/menu-actions";
 import type {MediaListQuery, PaginatedResponse} from "@uog/types";
 import type {MediaAssetRecord} from "@/app/sites/media-actions";
+import type {Page, SiteDirectoryUser, SiteRole} from "@/app/sites/user-actions";
 import {validSummary, validActivity, type DashboardSummary, type DashboardActivity} from "./dashboard-contract";
 
 async function read<T>(site:number, resource:string, query:object={}, signal?:AbortSignal):Promise<ActionResult<T>> {
@@ -29,6 +30,10 @@ export interface SiteContentAuthor { id:number; name:string; site:number }
 export interface SiteContentAuthorList { count:number; next:null; previous:null; results:SiteContentAuthor[] }
 export const loadSitePageAuthors=(site:number,signal?:AbortSignal)=>read<SiteContentAuthorList>(site,"page-authors",{},signal);
 export const loadSitePostAuthors=(site:number,signal?:AbortSignal)=>read<SiteContentAuthorList>(site,"post-authors",{},signal);
+export interface SiteUserDirectoryQuery { search?:string; role?:string; ordering?:string; page?:number }
+/** Site members, one row per user. GETs run in parallel and can be cancelled, unlike Server Actions. */
+export const loadSiteUsers=(site:number,query:SiteUserDirectoryQuery={},signal?:AbortSignal)=>read<Page<SiteDirectoryUser>>(site,"site-users",query,signal);
+export const loadSiteRoles=(site:number,signal?:AbortSignal)=>read<SiteRole[]>(site,"site-roles",{},signal);
 export const listSiteMedia=(site:number,query:MediaListQuery={},signal?:AbortSignal)=>read<PaginatedResponse<MediaAssetRecord>>(site,"media",query,signal);
 async function collect<T>(site:number,resource:string,query:object,signal?:AbortSignal):Promise<T[]> {
   const rows:T[]=[];

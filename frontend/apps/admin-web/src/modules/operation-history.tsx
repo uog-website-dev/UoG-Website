@@ -93,7 +93,7 @@ export function OperationHistory({ modules, refreshKey }: { modules: ModuleActiv
         <SelectFilter
           label="Action"
           value={draft.action}
-          options={[{ value: "ENABLE", label: "Enable" }, { value: "DISABLE", label: "Disable" }]}
+          options={[{ value: "ENABLE", label: "Turn on" }, { value: "DISABLE", label: "Turn off" }]}
           onChange={(value) => setDraft((previous) => ({ ...previous, action: value }))}
         />
         <SelectFilter

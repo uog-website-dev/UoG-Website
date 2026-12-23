@@ -71,15 +71,15 @@ function describeFailure(payload: ApiErrorPayload): string {
         ? "Writing organizations is not enabled in this environment. The local development setup requires development-mode writes to be enabled before these changes are accepted."
         : "Your account does not have permission to make this organization change. Ask a platform administrator to review your access.";
     case 409:
-      return "This change conflicts with the current organization state — the code may already exist, or the hierarchy/lifecycle rules forbid it. Reload to see the latest data, then adjust your change.";
+      return "This change can't be saved: the code may already be in use, or the parent or status doesn't allow it. Reload the page, then try again.";
     case 412:
       return "This organization changed since you opened it. Reload to get the current version, then reapply your edit.";
     case 428:
-      return "The update is missing its concurrency token. Reload the organization and try again.";
+      return "This organization changed since you opened it. Reload it and try again.";
     case 401:
       return "Your session has expired. Sign in again to continue.";
     case 0:
-      return "The API could not be reached. Check that the backend is running, then try again.";
+      return "Could not connect. Check your connection and try again.";
     default:
       return payload.message;
   }
@@ -312,7 +312,7 @@ export function OrganizationForm({
             sx={{ display: "block", mt: 0.5 }}
           >
             {allErrors.organization_type ??
-              (hierarchyLocked ? hierarchyLockReason : "Server validates this choice.")}
+              (hierarchyLocked ? hierarchyLockReason : "What kind of unit this is.")}
           </Typography>
         </Box>
       </Box>
@@ -363,7 +363,7 @@ export function OrganizationForm({
             {allErrors.parent ??
               (hierarchyLocked
                 ? hierarchyLockReason
-                : "Self and descendant units are excluded; the server checks for cycles.")}
+                : "An organization can't be placed under itself or one of its sub-organizations.")}
           </Typography>
         </Box>
       </Box>
@@ -380,12 +380,12 @@ export function OrganizationForm({
       />
 
       <FormField
-        label="Metadata (JSON)"
+        label="Advanced: extra details (JSON)"
         name="metadata"
         value={values.metadata}
         onChange={setField("metadata")}
         error={allErrors.metadata}
-        hint='Optional JSON object, e.g. {"established": 1954}. Leave blank for none.'
+        hint='Optional. For technical staff only, for example {"established": 1954}.'
         multiline
         rows={4}
       />

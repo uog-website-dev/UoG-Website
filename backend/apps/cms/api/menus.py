@@ -102,7 +102,7 @@ class NavigationPreviewOutput(serializers.Serializer):
 class LocationInput(StrictFields, serializers.Serializer):
     version = serializers.IntegerField(min_value=0)
     menu = serializers.UUIDField(allow_null=True, required=False)
-    menus = serializers.ListField(child=serializers.UUIDField(), max_length=4, required=False)
+    menus = serializers.ListField(child=serializers.UUIDField(), max_length=12, required=False)  # keep in sync with MAX_LOCATION_MENUS
 
     def validate(self, attrs):
         if ('menu' in attrs) == ('menus' in attrs):
@@ -361,7 +361,7 @@ class MenuViewSet(MenuAPIBase):
         with menu_errors(),hierarchy_write():
             return Response(location_state(self._site()))
 
-    @extend_schema(parameters=[OpenApiParameter("location",str,OpenApiParameter.PATH,enum=["header","secondary","footer","sidebar"])],request=LocationInput,responses=LocationOutput,description="menu.write. Save a Site-local assignment draft. version is required; occupied-slot changes require replace=true. menu=null saves an explicit unassignment draft. Footer alternatively accepts ordered menus (0-4 distinct same-Site IDs), one equal-width column per menu.")
+    @extend_schema(parameters=[OpenApiParameter("location",str,OpenApiParameter.PATH,enum=["header","secondary","footer","sidebar"])],request=LocationInput,responses=LocationOutput,description="menu.write. Save a Site-local assignment draft. version is required; occupied-slot changes require replace=true. menu=null saves an explicit unassignment draft. Header and Footer accept ordered menus (0-12 distinct same-Site IDs). Footer renders one column per menu; Header concatenates each menu's top-level items.")
     @action(detail=False,methods=["post"],url_path=r"locations/(?P<location>[a-z-]+)/draft")
     def location_draft(self,request,*args,**kwargs):
         from ..services.menu_locations import write_location

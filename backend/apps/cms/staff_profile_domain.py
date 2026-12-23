@@ -1,6 +1,7 @@
 """Validation, stewardship and lifecycle helpers for canonical Staff profiles."""
 from __future__ import annotations
 
+import re
 from typing import Any
 from urllib.parse import urlparse
 from uuid import UUID
@@ -151,6 +152,71 @@ def _normalize_approved_links(value) -> list[dict[str, str]]:
     return links
 
 
+# Supported social platforms and the hosts their profile links may use.
+SOCIAL_PLATFORM_HOSTS: dict[str, tuple[str, ...]] = {
+    "LINKEDIN": ("linkedin.com",),
+    "X": ("x.com", "twitter.com"),
+    "FACEBOOK": ("facebook.com", "fb.com"),
+    "INSTAGRAM": ("instagram.com",),
+    "YOUTUBE": ("youtube.com", "youtu.be"),
+    "TELEGRAM": ("t.me", "telegram.me"),
+    "TIKTOK": ("tiktok.com",),
+    "GITHUB": ("github.com",),
+    "RESEARCHGATE": ("researchgate.net",),
+    "ACADEMIA": ("academia.edu",),
+}
+SOCIAL_PLATFORM_LABELS = {
+    "LINKEDIN": "LinkedIn",
+    "X": "X (Twitter)",
+    "FACEBOOK": "Facebook",
+    "INSTAGRAM": "Instagram",
+    "YOUTUBE": "YouTube",
+    "TELEGRAM": "Telegram",
+    "TIKTOK": "TikTok",
+    "GITHUB": "GitHub",
+    "RESEARCHGATE": "ResearchGate",
+    "ACADEMIA": "Academia.edu",
+}
+
+
+def _host_matches(host: str, allowed: tuple[str, ...]) -> bool:
+    host = host.lower().rstrip(".")
+    return any(host == domain or host.endswith(f".{domain}") for domain in allowed)
+
+
+def _normalize_social_links(value) -> list[dict[str, str]]:
+    if value in (None, ""):
+        return []
+    if not isinstance(value, list):
+        raise ValidationError({"social_links": ["Provide a list of social media links."]})
+    links: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in value:
+        if not isinstance(item, dict):
+            raise ValidationError({"social_links": ["Each social link needs a platform and a web address."]})
+        platform = str(item.get("platform") or "").strip().upper()
+        url = str(item.get("url") or "").strip()
+        if not url:
+            continue
+        if platform not in SOCIAL_PLATFORM_HOSTS:
+            raise ValidationError({"social_links": ["Choose one of the listed social media platforms."]})
+        label = SOCIAL_PLATFORM_LABELS[platform]
+        if platform in seen:
+            raise ValidationError({"social_links": [f"Add only one {label} link."]})
+        try:
+            validate_external_url(url)
+        except ValidationError as error:
+            raise ValidationError({"social_links": [f"Enter a valid {label} web address."]}) from error
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or not _host_matches(parsed.hostname or "", SOCIAL_PLATFORM_HOSTS[platform]):
+            raise ValidationError({
+                "social_links": [f"The {label} link must be an https:// address on {SOCIAL_PLATFORM_HOSTS[platform][0]}."],
+            })
+        seen.add(platform)
+        links.append({"platform": platform, "url": url})
+    return links
+
+
 def _validate_website(value: str) -> str:
     url = (value or "").strip()
     if not url:
@@ -171,6 +237,66 @@ def _validate_website(value: str) -> str:
 def contact_is_public(profile: StaffProfile, key: str) -> bool:
     visibility = normalize_contact_visibility(profile.contact_visibility or {})
     return bool(visibility.get(key, DEFAULT_CONTACT_VISIBILITY.get(key, False)))
+
+
+ABOUT_SECTION_LIMIT = 12
+ABOUT_SECTION_TITLE_MAX = 120
+
+
+def normalize_about_sections(value: Any) -> list[dict[str, str]]:
+    """Keep titled rich-text sections and reject untitled content."""
+    if value in (None, ""):
+        return []
+    if not isinstance(value, list):
+        raise ValidationError({"about_sections": ["Provide a list of About sections."]})
+    if len(value) > ABOUT_SECTION_LIMIT:
+        raise ValidationError({"about_sections": [f"Add at most {ABOUT_SECTION_LIMIT} About sections."]})
+    cleaned: list[dict[str, str]] = []
+    for index, row in enumerate(value, start=1):
+        if not isinstance(row, dict):
+            raise ValidationError({"about_sections": [f"Section {index} must include a title and body."]})
+        title = re.sub(r"<[^>]+>", "", str(row.get("title") or "")).strip()
+        body = sanitize_rich_text(str(row.get("body") or ""))
+        if not title and not re.sub(r"<[^>]+>", "", body).strip():
+            continue
+        if not title:
+            raise ValidationError({"about_sections": [f"Section {index} needs a title."]})
+        if len(title) > ABOUT_SECTION_TITLE_MAX:
+            raise ValidationError({"about_sections": [f"Section {index} title is too long."]})
+        cleaned.append({"title": title, "body": body})
+    return cleaned
+
+
+def _sections_from_legacy(profile: StaffProfile) -> list[dict[str, str]]:
+    sections: list[dict[str, str]] = []
+    if (profile.teaching_interests or "").strip():
+        sections.append({"title": "Teaching interests", "body": profile.teaching_interests})
+    if (profile.responsibilities or "").strip():
+        sections.append({"title": "Responsibilities", "body": profile.responsibilities})
+    return sections
+
+
+def staff_about_sections(profile: StaffProfile) -> list[dict[str, str]]:
+    stored = profile.about_sections if isinstance(profile.about_sections, list) else []
+    if stored:
+        return [
+            {"title": str(row.get("title") or ""), "body": str(row.get("body") or "")}
+            for row in stored
+            if isinstance(row, dict) and str(row.get("title") or "").strip()
+        ]
+    return _sections_from_legacy(profile)
+
+
+def _sync_legacy_about_fields(profile: StaffProfile) -> None:
+    sections = profile.about_sections if isinstance(profile.about_sections, list) else []
+    profile.teaching_interests = next(
+        (str(row.get("body") or "") for row in sections if str(row.get("title") or "").casefold() == "teaching interests"),
+        "",
+    )
+    profile.responsibilities = next(
+        (str(row.get("body") or "") for row in sections if str(row.get("title") or "").casefold() == "responsibilities"),
+        "",
+    )
 
 
 def find_duplicate_warnings(profile: StaffProfile) -> list[dict[str, Any]]:
@@ -238,9 +364,9 @@ def validate_staff_profile(profile: StaffProfile, *, require_publishable: bool =
         slug = slugify(display_name)[:255]
     profile.slug = slug
     if require_publishable and not slug:
-        errors["slug"] = ["Enter a URL slug."]
+        errors["slug"] = ["Enter a web address for the profile."]
     elif slug and StaffProfile.objects.filter(slug=slug).exclude(pk=profile.pk).exists():
-        errors["slug"] = ["Choose a different URL slug; this one is taken."]
+        errors["slug"] = ["This web address is already used by another profile. Choose a different one."]
 
     identifier = (profile.institutional_identifier or "").strip()
     profile.institutional_identifier = identifier
@@ -291,6 +417,11 @@ def validate_staff_profile(profile: StaffProfile, *, require_publishable: bool =
 
     try:
         profile.approved_external_links = _normalize_approved_links(profile.approved_external_links)
+    except ValidationError as error:
+        errors.update(error.message_dict)
+
+    try:
+        profile.social_links = _normalize_social_links(profile.social_links)
     except ValidationError as error:
         errors.update(error.message_dict)
 
@@ -349,6 +480,7 @@ def _snapshot(profile: StaffProfile) -> dict[str, Any]:
         "biography": profile.biography,
         "teaching_interests": profile.teaching_interests,
         "responsibilities": profile.responsibilities,
+        "about_sections": staff_about_sections(profile),
         "orcid": profile.orcid,
         "google_scholar_url": profile.google_scholar_url,
         "research_url": profile.research_url,
@@ -385,6 +517,8 @@ def _assign_fields(profile: StaffProfile, payload: dict[str, Any]) -> None:
         profile.professional_website = payload.get("professional_website") or ""
     if "approved_external_links" in payload:
         profile.approved_external_links = payload.get("approved_external_links") or []
+    if "social_links" in payload:
+        profile.social_links = payload.get("social_links") or []
     if "contact_visibility" in payload:
         profile.contact_visibility = payload.get("contact_visibility") or {}
     if "photo_asset" in payload:
@@ -400,6 +534,11 @@ def _assign_fields(profile: StaffProfile, payload: dict[str, Any]) -> None:
         profile.teaching_interests = sanitize_rich_text(payload.get("teaching_interests") or "")
     if "responsibilities" in payload:
         profile.responsibilities = sanitize_rich_text(payload.get("responsibilities") or "")
+    if "about_sections" in payload:
+        profile.about_sections = normalize_about_sections(payload.get("about_sections"))
+        _sync_legacy_about_fields(profile)
+    elif "teaching_interests" in payload or "responsibilities" in payload:
+        profile.about_sections = _sections_from_legacy(profile)
     if "orcid" in payload or "google_scholar_url" in payload or "research_url" in payload:
         from apps.cms.staff_research_domain import (
             normalize_google_scholar_url,
@@ -465,7 +604,7 @@ def update_staff_profile(
     if expected != staff_profile_etag(profile):
         raise StaffProfileConflict()
     if profile.status == StaffProfileStatus.ARCHIVED:
-        raise ValidationError({"status": ["Archived profiles cannot be edited. Restore is not available in this story."]})
+        raise ValidationError({"status": ["Archived profiles can't be edited."]})
     before = _snapshot(profile)
     _assign_fields(profile, payload)
     profile.updated_by = actor

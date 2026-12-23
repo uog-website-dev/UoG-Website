@@ -10,6 +10,7 @@ export default function VisualBuilderChooserPage() {
   return (
     <SiteSection sectionKey="builder">
       <SitePagesPanel
+        asPage
         siteId={site.id}
         pagesEnabled={pagesEnabled}
         builderEnabled={builderEnabled}

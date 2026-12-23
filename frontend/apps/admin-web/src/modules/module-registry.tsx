@@ -1,23 +1,14 @@
 "use client";
 
 /**
- * Platform module registry: the catalogue of capabilities and where they run.
- *
- * Three separate facts are shown per module and never merged:
- *   - implementation status (Available, Planned, Deprecated, Implemented
- *     but disabled), from the registry plus the shipped implementation list;
- *   - platform availability, the global switch;
- *   - Site activation, counted from SiteModule rows by the backend.
- *
- * Reads go through server actions, so the Keycloak access token stays
- * server-side. The platform switch uses a conditional backend update;
- * enabling a module for Sites happens on the Site modules tab.
+ * Modules: every platform capability, whether Sites may use it, and how many
+ * Sites have it turned on. The switch makes a module available (or not) to
+ * all Sites; turning it on for a particular Site happens on the Sites tab.
  */
 import { useMemo, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
@@ -25,6 +16,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import Switch from "@mui/material/Switch";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import {
   DataTable,
   FilterBar,
@@ -39,6 +31,7 @@ import type { TableColumn } from "@uog/ui";
 
 import { listModuleActivationSummary, setPlatformModuleAvailability } from "@/app/modules/actions";
 import { listPlatformModules } from "@/app/sites/actions";
+import { RowIconAction, StatusChip, TitleCell } from "@/admin/list-table";
 import { implementationLabel } from "@/modules/bulk-contract";
 import type { ImplementationStatus, ModuleActivationSummary } from "@/modules/bulk-contract";
 import { unwrap } from "@/organizations/contract";
@@ -76,7 +69,7 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
     setWriteError(null);
     try {
       const updated = unwrap(await setPlatformModuleAvailability(pending.id, !pending.is_enabled, pending.updated_at));
-      setNotice(`${updated.name} ${updated.is_enabled ? "enabled" : "disabled"} platform-wide.`);
+      setNotice(`${updated.name} is now ${updated.is_enabled ? "available to" : "turned off for"} all Sites.`);
       setPending(null);
       setDetails(null);
       registry.reload();
@@ -93,9 +86,10 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
     async () =>
       unwrap(
         await listPlatformModules({
+          exclude_planned: true,
           ...(filters.search ? { search: filters.search } : {}),
           ...(filters.status
-            ? { status: filters.status as "PLANNED" | "IMPLEMENTED" | "DEPRECATED" }
+            ? { status: filters.status as "IMPLEMENTED" | "DEPRECATED" }
             : {}),
           page,
         }),
@@ -113,22 +107,31 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
 
   const activeCount =
     (filters.search ? 1 : 0) + (filters.status ? 1 : 0);
-  const modules = registry.data?.results ?? [];
+  const modules = (registry.data?.results ?? []).filter((module) => module.status !== "PLANNED");
   const filtered = activeCount > 0;
   const count = (value: number | undefined) =>
     summary.loading ? "…" : value === undefined ? "—" : String(value);
 
   const columns: TableColumn<PlatformModule>[] = [
     {
-      field: "code",
-      header: "Code",
-      render: (row) => (
-        <Typography sx={{ fontFamily: "monospace", fontWeight: 700 }}>
-          {row.code}
-        </Typography>
-      ),
+      field: "name",
+      header: "Module",
+      wrap: true,
+      minWidth: 260,
+      render: (row) => {
+        const requires = byCode.get(row.code)?.requires ?? [];
+        return (
+          <TitleCell
+            title={row.name}
+            secondary={<>
+              <Box component="span" sx={{ fontFamily: "monospace" }}>{row.code}</Box>
+              {requires.length ? <span>Needs {requires.join(", ")}</span> : null}
+              {row.description ? <Box component="span" sx={{ flexBasis: "100%" }}>{row.description}</Box> : null}
+            </>}
+          />
+        );
+      },
     },
-    { field: "name", header: "Name", render: (row) => row.name },
     {
       field: "status",
       header: "Status",
@@ -136,14 +139,14 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
         const chip = implementationLabel(
           byCode.get(row.code)?.implementation_status ?? fallbackImplementation(row),
         );
-        return <Chip size="small" variant="outlined" color={chip.color} label={chip.label} />;
+        return <StatusChip label={chip.label} tone={chip.color} />;
       },
     },
     {
       field: "is_enabled",
-      header: "Platform availability",
+      header: "Available to Sites",
       render: (row) => (
-        <Box sx={{ display: "flex", alignItems: "center" }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
           <Switch
             checked={row.is_enabled}
             disabled={saving || (!row.is_enabled && (row.status !== "IMPLEMENTED" || !byCode.get(row.code)?.is_shipped))}
@@ -156,37 +159,14 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
     },
     {
       field: "enabled_sites",
-      header: "Sites enabled",
+      header: "Sites using it",
       align: "right",
-      render: (row) => count(byCode.get(row.code)?.enabled_sites),
-    },
-    {
-      field: "eligible_sites",
-      header: "Eligible Sites",
-      align: "right",
-      render: (row) => count(byCode.get(row.code)?.eligible_sites),
-    },
-    {
-      field: "requires",
-      header: "Depends on",
       render: (row) => {
-        const requires = byCode.get(row.code)?.requires;
-        if (!requires) return count(undefined);
-        return requires.length === 0 ? "None" : requires.join(", ");
+        const entry = byCode.get(row.code);
+        if (summary.loading) return "…";
+        if (!entry) return "—";
+        return `${entry.enabled_sites} of ${entry.total_sites}`;
       },
-    },
-    {
-      field: "description",
-      header: "Description",
-      render: (row) => (
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          sx={{ maxWidth: 320, whiteSpace: "normal" }}
-        >
-          {row.description || "—"}
-        </Typography>
-      ),
     },
   ];
 
@@ -194,31 +174,17 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
   const detailProperties = details ? moduleSchemaProperties(details) : null;
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <Alert severity="info" variant="outlined">
-        <Typography variant="body2" sx={{ fontWeight: 700 }}>
-          Implementation, platform availability and Site activation are separate.
-        </Typography>
-        <Typography variant="body2">
-          <strong>Available</strong> means implemented, shipped and switched
-          on platform-wide, so Sites may enable it. <strong>Planned</strong>{" "}
-          modules are registered but not implemented and cannot be enabled
-          anywhere. <strong>Deprecated</strong> modules cannot be newly
-          enabled. <strong>Implemented but disabled</strong> modules wait for
-          the platform switch. Use Platform availability below to enable or
-          disable a shipped module. Site activation is managed on the Site modules tab.
-        </Typography>
-      </Alert>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
 
       {notice ? <Alert severity="success">{notice}</Alert> : null}
 
       <Dialog open={pending !== null} onClose={() => { if (!saving) setPending(null); }} aria-labelledby="module-switch-title">
-        <DialogTitle id="module-switch-title">{pending?.is_enabled ? "Disable" : "Enable"} {pending?.name} platform-wide?</DialogTitle>
+        <DialogTitle id="module-switch-title">{pending?.is_enabled ? "Turn off" : "Make available"} {pending?.name}?</DialogTitle>
         <DialogContent>
           <Typography>
             {pending?.is_enabled
-              ? "This makes the module unavailable across all Sites. Existing Site assignments, settings and content are preserved."
-              : "This allows Sites to activate the module. Existing Site assignments become effective again; unassigned Sites remain unchanged."}
+              ? "No Site can use this module until it is made available again. Sites keep their settings and content."
+              : "Sites can then turn this module on. Sites that used it before get it back with their settings."}
           </Typography>
           {writeError ? <Alert severity="error" sx={{ mt: 2 }}>{writeError}</Alert> : null}
         </DialogContent>
@@ -237,46 +203,51 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
         </Alert>
       ) : null}
 
-      <FilterBar
-        label="Module filters"
-        activeCount={activeCount}
-        resetDisabled={registry.loading}
-        onApply={() => {
-          setFilters({ ...draft });
-          setPage(1);
-        }}
-        onReset={() => {
-          setDraft({ search: "", status: "" });
-          setFilters({ search: "", status: "" });
-          setPage(1);
-        }}
-      >
-        <TextFilter
-          label="Search"
-          value={draft.search}
-          onChange={(value) => setDraft((previous) => ({ ...previous, search: value }))}
-          placeholder="Posts, menus…"
-          hint="Name or code substring."
-        />
-        <SelectFilter
-          label="Registry status"
-          value={draft.status}
-          options={MODULE_STATUS_OPTIONS.filter((option) => option.value !== "").map(
-            (option) => ({ value: option.value as string, label: option.label }),
-          )}
-          onChange={(value) => setDraft((previous) => ({ ...previous, status: value }))}
-          includeAll
-          allLabel="All"
-        />
-      </FilterBar>
 
       <Paper variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
         <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
           <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>
-            Registered capabilities
+            Modules
+          </Typography>
+          <Typography variant="body2" color="text.secondary" aria-live="polite">
+            {registry.loading ? "Loading modules…" : `${modules.length} module${modules.length === 1 ? "" : "s"}`}
           </Typography>
         </Box>
-        <Box sx={{ overflowX: "auto" }}>
+        <Box sx={{ borderTop: 1, borderColor: "divider", p: { xs: 1.5, sm: 2.5 } }}>
+          <FilterBar
+            label="Module filters"
+            activeCount={activeCount}
+            resetDisabled={registry.loading}
+            onApply={() => {
+              setFilters({ ...draft });
+              setPage(1);
+            }}
+            onReset={() => {
+              setDraft({ search: "", status: "" });
+              setFilters({ search: "", status: "" });
+              setPage(1);
+            }}
+          >
+            <TextFilter
+              label="Search"
+              value={draft.search}
+              onChange={(value) => setDraft((previous) => ({ ...previous, search: value }))}
+              placeholder="Posts, menus…"
+              hint="Part of the name or code."
+            />
+            <SelectFilter
+              label="Status"
+              value={draft.status}
+              options={MODULE_STATUS_OPTIONS.filter((option) => option.value !== "").map(
+                (option) => ({ value: option.value as string, label: option.label }),
+              )}
+              onChange={(value) => setDraft((previous) => ({ ...previous, status: value }))}
+              includeAll
+              allLabel="All"
+            />
+          </FilterBar>
+        </Box>
+        <Box sx={{ borderTop: 1, borderColor: "divider", overflowX: "auto" }}>
           <DataTable
             caption="Platform module registry"
             columns={columns}
@@ -286,13 +257,12 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
             error={registry.error}
             onRetry={() => registry.reload()}
             renderActions={(row) => (
-              <Button
-                size="small"
+              <RowIconAction
+                label={`Details for ${row.code}`}
+                tooltip="Details"
+                icon={<InfoOutlinedIcon fontSize="small" />}
                 onClick={() => setDetails(row)}
-                aria-label={`Details for ${row.code}`}
-              >
-                Details
-              </Button>
+              />
             )}
             emptyState={
               filtered ? (
@@ -301,7 +271,7 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
                     No modules match these filters
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    Clear the filters to see the whole registry.
+                    Clear the filters to see every module.
                   </Typography>
                   <Button
                     variant="outlined"
@@ -320,8 +290,7 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
                     No modules registered
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    The platform module registry is empty, so no capability can
-                    be enabled on any site.
+                    There are no modules to manage yet.
                   </Typography>
                 </Box>
               )
@@ -352,17 +321,15 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
               <Box component="dl" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "180px 1fr" }, columnGap: 2, rowGap: 1, m: 0, "& dt": { fontWeight: 700 }, "& dd": { m: 0 } }}>
                 <dt>Status</dt>
                 <dd>{implementationLabel(detailSummary?.implementation_status ?? fallbackImplementation(details)).label}</dd>
-                <dt>Registry status</dt>
-                <dd>{details.status}</dd>
-                <dt>Shipped in this deployment</dt>
+                                <dt>Installed</dt>
                 <dd>{detailSummary ? (detailSummary.is_shipped ? "Yes" : "No") : "—"}</dd>
-                <dt>Platform availability</dt>
+                <dt>Available to Sites</dt>
                 <dd>{details.is_enabled ? "On" : "Off"}</dd>
-                <dt>Sites enabled</dt>
+                <dt>Sites using it</dt>
                 <dd>{detailSummary ? `${detailSummary.enabled_sites} of ${detailSummary.total_sites}` : "—"}</dd>
-                <dt>Sites with it turned off</dt>
+                <dt>Sites that turned it off</dt>
                 <dd>{detailSummary ? detailSummary.disabled_sites : "—"}</dd>
-                <dt>Eligible Sites</dt>
+                <dt>Sites that can use it</dt>
                 <dd>{detailSummary ? detailSummary.eligible_sites : "—"}</dd>
                 <dt>Depends on</dt>
                 <dd>{detailSummary ? detailSummary.requires.join(", ") || "None" : "—"}</dd>
@@ -371,7 +338,7 @@ export function ModuleRegistry({ refreshKey = 0, onChanged }: { refreshKey?: num
                 <dt>Site settings</dt>
                 <dd>
                   {detailProperties === null
-                    ? "Schema unapproved"
+                    ? "None"
                     : detailProperties.length === 0
                       ? "None"
                       : detailProperties.map((property) => `${property.label}${property.required ? " (required)" : ""}`).join(", ")}

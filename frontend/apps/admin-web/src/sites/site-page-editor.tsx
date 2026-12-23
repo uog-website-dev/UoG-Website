@@ -22,7 +22,7 @@ import { validateVisualLayout } from "@uog/types";
 import type { VisualLayout } from "@uog/types";
 import { ApiError } from "@uog/api-client";
 import dynamic from "next/dynamic";
-import { PublicPageView, useToast } from "@uog/ui";
+import { PublicPageView, useConfirmDialog, useToast } from "@uog/ui";
 import type { PublicPageDocument } from "@uog/ui";
 import { useRouter } from "next/navigation";
 
@@ -208,7 +208,7 @@ function formSyntaxError(form: PageForm): string | null {
     seoInput(form);
     blockInputs(form);
   } catch (error) {
-    return error instanceof Error ? error.message : "Correct the JSON fields before saving.";
+    return error instanceof Error ? error.message : "Fix the advanced fields before saving.";
   }
   return null;
 }
@@ -270,6 +270,7 @@ function SitePageEditorContent({
   pageId?: string;
 }) {
   const toast = useToast();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const router = useRouter();
   const listHref = `/sites/${siteId}/admin/pages`;
   const defaultLocale = defaultLocaleFor(languages);
@@ -374,9 +375,14 @@ function SitePageEditorContent({
     return () => { cancelled = true; };
   }, [mode, pageId, siteId, canEdit, pagesEnabled, defaultLocale]);
 
-  function leaveEditor() {
+  async function leaveEditor() {
     if (saving) return;
-    if (!dirty || window.confirm("Discard your unsaved Page changes?")) {
+    if (!dirty || await confirm({
+      title: "Discard unsaved changes?",
+      description: "Discard your unsaved Page changes?",
+      confirmLabel: "Discard",
+      confirmColor: "error",
+    })) {
       router.push(listHref);
     }
   }
@@ -470,7 +476,7 @@ function SitePageEditorContent({
       <Paper variant="outlined" sx={{ borderRadius: 3, p: { xs: 2, sm: 3 } }}>
         <Alert severity="warning">
           {pagesEnabled === false
-            ? "Pages are off for this Site. Create, edit and workflow changes are blocked."
+            ? "Pages are turned off for this site, so pages can't be created or changed."
             : "You do not have permission to create Pages for this Site."}
         </Alert>
         <Button component={Link} href={listHref} sx={{ mt: 2 }}>Back to Pages</Button>
@@ -492,6 +498,7 @@ function SitePageEditorContent({
   }
 
   return (
+    <>
     <Paper
       component="section"
       variant="outlined"
@@ -500,7 +507,7 @@ function SitePageEditorContent({
     >
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
         <Box>
-          <Typography id="page-editor-title" variant="h1" sx={{ fontSize: "1.5rem", fontWeight: 700 }}>
+          <Typography id="page-editor-title" variant="h4" component="h1">
             {titleLabel}
           </Typography>
           <Typography variant="body2" color="text.secondary">
@@ -510,7 +517,7 @@ function SitePageEditorContent({
           </Typography>
         </Box>
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-          <Button onClick={leaveEditor} disabled={saving}>Cancel</Button>
+          <Button onClick={() => void leaveEditor()} disabled={saving}>Cancel</Button>
           <Button
             variant="contained"
             onClick={() => void savePage()}
@@ -587,9 +594,9 @@ function SitePageEditorContent({
         disabled={!enabled || Boolean(activePage?.draft_of) || activePage?.status === "PUBLISHED"}
         required
         helperText={activePage?.status === "PUBLISHED"
-          ? "The live Page route stays fixed while the Page is published."
+          ? "The address can't change while the page is published."
           : activePage?.draft_of
-          ? "Publication keeps the live Page route. This draft uses an internal slug."
+          ? "Publishing this draft keeps the live page's address."
           : mode === "create"
             ? "Filled from the title until you edit it. Use lowercase letters, numbers and hyphens."
             : "Use lowercase letters, numbers and hyphens."}
@@ -650,11 +657,11 @@ function SitePageEditorContent({
         value={form.seoImage}
         onChange={(event) => setForm((current) => ({ ...current, seoImage: event.target.value }))}
         inputProps={{ maxLength: 512 }}
-        helperText={`Use a ready image from sites/${siteId}/ or shared/. Leave blank for renderer fallback (${form.seoImage.length}/512).`}
+        helperText={`Image shown when the page is shared. Leave empty to use the site's default image (${form.seoImage.length}/512).`}
       />
       <Alert severity="info" aria-label="Effective SEO preview">
         Search preview: <strong>{form.seoTitle.trim() || form.title || "Untitled Page"}</strong>
-        <br />Description: {form.seoDescription.trim() || "Site display name (fallback)"}
+        <br />Description: {form.seoDescription.trim() || "Site name (default)"}
       </Alert>
       <TitleBannerOverrideSection
         siteId={siteId}
@@ -664,8 +671,8 @@ function SitePageEditorContent({
       <Accordion disableGutters elevation={0} sx={{ border: 1, borderColor: "divider", "&:before": { display: "none" } }}>
         <AccordionSummary expandIcon={<ExpandMoreIcon />}>Advanced</AccordionSummary>
         <AccordionDetails sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <TextField label="Metadata (JSON object)" value={form.metadata} onChange={(event) => setForm((current) => ({ ...current, metadata: event.target.value }))} multiline minRows={3} helperText="Technical page metadata. Leave this as {} for an ordinary Page." />
-          <TextField label="Additional SEO (JSON object)" value={form.seoExtra} onChange={(event) => setForm((current) => ({ ...current, seoExtra: event.target.value }))} multiline minRows={3} helperText="Other search settings. SEO title and description are edited above." />
+          <TextField label="Advanced page data (JSON)" value={form.metadata} onChange={(event) => setForm((current) => ({ ...current, metadata: event.target.value }))} multiline minRows={3} helperText="For technical staff only. Leave as {} for a normal Page." />
+          <TextField label="Advanced search settings (JSON)" value={form.seoExtra} onChange={(event) => setForm((current) => ({ ...current, seoExtra: event.target.value }))} multiline minRows={3} helperText="Other search settings. SEO title and description are edited above." />
         </AccordionDetails>
       </Accordion>
       <Box component="section" aria-label="Extra blocks" sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
@@ -708,7 +715,7 @@ function SitePageEditorContent({
           try { mediaBlock = parseMediaBlock(JSON.parse(block)); } catch { mediaBlock = null; }
           return (
             <Paper key={`block-${index}`} variant="outlined" sx={{ p: 1.5, display: "flex", flexDirection: "column", gap: 1 }}>
-              <Typography variant="caption">Block {index + 1}{mediaBlock ? ` · ${mediaBlock.type}` : " · edit structured JSON"}</Typography>
+              <Typography variant="caption">Block {index + 1}{mediaBlock ? ` · ${mediaBlock.type}` : " · advanced block"}</Typography>
               {mediaBlock && permissions.includes("content.media.view") ? (
                 <Box sx={{ minHeight: mediaBlock.type === "image" ? 88 : Math.max(300, (mediaBlock.type === "slider" ? mediaBlock.slides.length : mediaBlock.images.length) * 300 + 48) }}>
                   <MediaBlockEditor
@@ -764,11 +771,13 @@ function SitePageEditorContent({
                 />
               );
             } catch {
-              return <Alert severity="error">Fix block JSON errors to preview this draft.</Alert>;
+              return <Alert severity="error">Fix the advanced block errors to preview this draft.</Alert>;
             }
           })()}
         </Paper>
       ) : null}
     </Paper>
+    {confirmDialog}
+    </>
   );
 }

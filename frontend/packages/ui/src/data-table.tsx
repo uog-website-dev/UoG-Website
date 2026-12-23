@@ -54,6 +54,14 @@ export interface TableColumn<T> {
   /** Column width hint, e.g. "20%" or 160. */
   width?: string | number;
   align?: "left" | "right" | "center";
+  /**
+   * Let long cell content wrap. Cells stay on one line by default so short
+   * values (status, dates) do not break; turn this on for titles and other
+   * free text so the table does not grow sideways.
+   */
+  wrap?: boolean;
+  /** Minimum column width, e.g. 240. Useful together with `wrap`. */
+  minWidth?: string | number;
 }
 
 export interface DataTableSelection<T> {
@@ -148,7 +156,7 @@ export function DataTable<T>({
       <MuiTable
         aria-label={caption}
         size="small"
-        sx={{ "& th, & td": { whiteSpace: "nowrap" } }}
+        sx={{ "& th": { whiteSpace: "nowrap" }, "& td": { verticalAlign: "middle" } }}
       >
         <TableHead>
           <TableRow>
@@ -255,12 +263,20 @@ export function DataTable<T>({
                     </TableCell>
                   ) : null}
                   {columns.map((column) => (
-                    <TableCell key={column.field} align={column.align ?? "left"}>
+                    <TableCell
+                      key={column.field}
+                      align={column.align ?? "left"}
+                      sx={{
+                        whiteSpace: column.wrap ? "normal" : "nowrap",
+                        ...(column.wrap ? { overflowWrap: "anywhere" } : {}),
+                        ...(column.minWidth != null ? { minWidth: column.minWidth } : {}),
+                      }}
+                    >
                       {column.render(row)}
                     </TableCell>
                   ))}
                   {hasActions ? (
-                    <TableCell align="right">{renderActions?.(row)}</TableCell>
+                    <TableCell align="right" sx={{ width: "1%", whiteSpace: "nowrap" }}>{renderActions?.(row)}</TableCell>
                   ) : null}
                 </TableRow>
                 );

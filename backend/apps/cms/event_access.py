@@ -1,16 +1,16 @@
 """Central Site-scoped authorization for Event Management.
 
-Every management mutation and private read uses the Site Administrator role
-(`sites.update` on the Site) plus the EVENTS module gate. No Event-specific
-management roles exist. Nested child loaders always bind to the parent Event
-and Site so cross-Site identifier substitution fails closed.
+Site Administrators (`sites.update` on the Site) manage every Event. Event
+Managers (`events.manage_assigned` on the Site) manage only the Events they are
+assigned to. Both need the EVENTS module. Nested child loaders always bind to
+the parent Event and Site so cross-Site identifier substitution fails closed.
 """
 from __future__ import annotations
 
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound, PermissionDenied
 
-from apps.cms.event_domain import public_events_for_site, require_events_admin
+from apps.cms.event_domain import public_events_for_site, require_event_access
 from apps.cms.event_models import Event
 from apps.sites.events import EVENTS_MODULE_CODE
 from apps.sites.models import Site
@@ -29,7 +29,34 @@ def load_site(site_pk: int) -> Site:
 
 
 def admin_event(request, site_pk, event_id) -> tuple[Site, Event]:
-    """Authorize Site Admin + EVENTS and load an Event owned by that Site."""
+    """Load a Site's Event for its Site Administrator or assigned Event Manager.
+
+    Unauthorized callers get 403 whether or not the Event id exists, so ids of
+    Events a manager isn't assigned to are not disclosed.
+    """
+    site = load_site(site_pk)
+    event = Event.objects.filter(pk=event_id, site_id=site.pk).select_related("site").first()
+    if event is None:
+        from apps.cms.event_domain import require_events_workspace
+
+        require_events_workspace(request.user, site)
+        if not is_site_admin(request.user, site):
+            raise PermissionDenied("You don't have access to manage this Event.")
+        raise NotFound("Event not found.")
+    require_event_access(request.user, event)
+    return site, event
+
+
+def is_site_admin(user, site: Site) -> bool:
+    from apps.cms.event_domain import is_events_admin
+
+    return is_events_admin(user, site)
+
+
+def admin_site_event(request, site_pk, event_id) -> tuple[Site, Event]:
+    """Site-Administrator-only Event loader (delete, duplicate, archive, managers)."""
+    from apps.cms.event_domain import require_events_admin
+
     site = load_site(site_pk)
     require_events_admin(request.user, site)
     event = get_object_or_404(Event, pk=event_id, site_id=site.pk)

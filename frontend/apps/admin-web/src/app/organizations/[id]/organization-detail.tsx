@@ -70,7 +70,7 @@ export function OrganizationDetail({ organization, error }: OrganizationDetailPr
                 px: 3,
                 py: { xs: 6, sm: 8 },
                 background:
-                  "linear-gradient(145deg, rgba(0,51,102,0.07), rgba(255,184,28,0.12))",
+                  "linear-gradient(145deg, rgba(23, 59, 27, 0.07), rgba(251, 214, 50, 0.12))",
               }}
             >
               <Box
@@ -176,7 +176,7 @@ export function OrganizationDetail({ organization, error }: OrganizationDetailPr
             borderRadius: 3,
             p: { xs: 2.5, sm: 4 },
             background:
-              "linear-gradient(125deg, rgba(0,51,102,0.08) 0%, rgba(255,255,255,1) 58%, rgba(255,184,28,0.13) 100%)",
+              "linear-gradient(125deg, rgba(23, 59, 27, 0.08) 0%, rgba(255,255,255,1) 58%, rgba(251, 214, 50, 0.13) 100%)",
             "&::before": {
               content: '""',
               position: "absolute",

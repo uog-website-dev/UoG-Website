@@ -25,8 +25,8 @@ function moduleFixture(partial: Partial<PlatformModule> = {}): PlatformModule {
     code: "CMS",
     name: "Content management",
     description: "Page authoring and publishing.",
-    status: "PLANNED",
-    is_enabled: false,
+  status: "IMPLEMENTED",
+  is_enabled: true,
     configuration_schema: {},
     created_at: STAMP,
     updated_at: STAMP,
@@ -83,7 +83,7 @@ beforeEach(() => {
   listModuleActivationSummary.mockResolvedValue({
     ok: true,
     data: [
-      summaryRow("CMS", { status: "PLANNED", implementation_status: "PLANNED", platform_enabled: false }),
+      summaryRow("CMS", { enabled_sites: 1, disabled_sites: 0, eligible_sites: 4 }),
       summaryRow("EVENTS", { enabled_sites: 3, disabled_sites: 1, eligible_sites: 4, requires: ["PAGES"] }),
     ],
   });
@@ -102,7 +102,7 @@ describe("ModuleRegistry", () => {
     expect(setPlatformModuleAvailability).not.toHaveBeenCalled();
     listPlatformModules.mockResolvedValue(ok({ count: 1, next: null, previous: null, results: [IMPLEMENTED] }));
     fireEvent.click(screen.getByRole("button", { name: "Enable module" }));
-    await screen.findByText("Events enabled platform-wide.");
+    await screen.findByText("Events is now available to all Sites.");
     expect(setPlatformModuleAvailability).toHaveBeenCalledWith(10, true, STAMP);
     expect(onChanged).toHaveBeenCalledOnce();
     await waitFor(() => expect((screen.getByRole("checkbox", { name: "Platform availability for EVENTS" }) as HTMLInputElement).checked).toBe(true));
@@ -119,9 +119,9 @@ describe("ModuleRegistry", () => {
     expect(setPlatformModuleAvailability).toHaveBeenCalledWith(10, false, STAMP);
   });
 
-  it("does not allow planned or unshipped modules to be enabled and supports cancel", async () => {
+  it("does not allow unshipped modules to be enabled and supports cancel", async () => {
     listModuleActivationSummary.mockResolvedValue({ ok: true, data: [summaryRow("CMS", { is_shipped: false }), summaryRow("EVENTS", { is_shipped: false })] });
-    listPlatformModules.mockResolvedValue(ok({ count: 2, next: null, previous: null, results: [moduleFixture(), { ...IMPLEMENTED, is_enabled: false }] }));
+    listPlatformModules.mockResolvedValue(ok({ count: 2, next: null, previous: null, results: [moduleFixture({ is_enabled: false }), { ...IMPLEMENTED, is_enabled: false }] }));
     const view = render(<ModuleRegistry />);
     expect((await screen.findByRole("checkbox", { name: "Platform availability for CMS" }) as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByRole("checkbox", { name: "Platform availability for EVENTS" }) as HTMLInputElement).disabled).toBe(true);
@@ -140,18 +140,26 @@ describe("ModuleRegistry", () => {
     await waitFor(() => expect(listModuleActivationSummary).toHaveBeenCalled());
 
     const rows = screen.getAllByRole("row");
-    const plannedRow = rows.find((row) => row.textContent?.includes("CMS"));
+    const cmsRow = rows.find((row) => row.textContent?.includes("CMS"));
     const implementedRow = rows.find((row) =>
       row.textContent?.includes("EVENTS"),
     );
 
     await waitFor(() => expect(implementedRow?.textContent).toContain("PAGES"));
-    expect(plannedRow?.textContent).toContain("Planned");
-    expect(plannedRow?.textContent).toContain("Off");
+    expect(cmsRow?.textContent).toContain("Available");
+    expect(cmsRow?.textContent).toContain("On");
+    expect(screen.queryByText("Planned")).toBeNull();
     expect(implementedRow?.textContent).toContain("Available");
     expect(implementedRow?.textContent).toContain("On");
     expect(implementedRow?.textContent).toContain("3");
     expect(implementedRow?.textContent).toContain("4");
+  });
+
+  it("asks the registry to omit planned modules", async () => {
+    render(<ModuleRegistry />);
+    await screen.findByText("EVENTS");
+    expect(listPlatformModules).toHaveBeenCalledWith(expect.objectContaining({ exclude_planned: true, page: 1 }));
+    expect(screen.queryByText("Planned")).toBeNull();
   });
 
   it("labels an implemented module that is switched off platform-wide", async () => {
@@ -163,7 +171,7 @@ describe("ModuleRegistry", () => {
       data: [summaryRow("EVENTS", { implementation_status: "IMPLEMENTED_DISABLED", platform_enabled: false })],
     });
     render(<ModuleRegistry />);
-    expect(await screen.findByText("Implemented but disabled")).toBeTruthy();
+    expect(await screen.findByText("Off platform-wide")).toBeTruthy();
   });
 
   it("opens a details view with counts, dependencies and settings", async () => {
@@ -176,7 +184,7 @@ describe("ModuleRegistry", () => {
     expect(dialog.textContent).toContain("3 of 4");
     expect(dialog.textContent).toContain("PAGES");
     expect(dialog.textContent).toContain("Page size (required)");
-    expect(dialog.textContent).toContain("Available: implemented and enabled platform-wide");
+    expect(dialog.textContent).toContain("Sites can turn it on.");
   });
 
   it("still lists the registry when the activation summary fails", async () => {
@@ -197,6 +205,7 @@ describe("ModuleRegistry", () => {
 
     await waitFor(() =>
       expect(listPlatformModules).toHaveBeenLastCalledWith({
+        exclude_planned: true,
         search: "cms",
         page: 1,
       }),
@@ -272,7 +281,7 @@ describe("ModuleRegistry", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
 
     await waitFor(() =>
-      expect(listPlatformModules).toHaveBeenLastCalledWith({ page: 2 }),
+      expect(listPlatformModules).toHaveBeenLastCalledWith({ exclude_planned: true, page: 2 }),
     );
   });
 });

@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -26,6 +26,7 @@ import {
 } from "@uog/ui";
 import type { PublicDirectoryPresentation } from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
+import { StaffAvatar, primaryStaffAffiliation, staffCategoryLabel } from "@/public-staff-shared";
 
 type FilterOption = { id?: number; value?: string; label?: string; name?: string; code?: string };
 
@@ -60,26 +61,6 @@ function isStaffList(value: unknown): value is StaffListResponse {
   return typeof row.count === "number" && Number(row.count) >= 0 && Array.isArray(row.results);
 }
 
-function primaryAffiliation(profile: PublicStaffProfile) {
-  const rows = profile.affiliations ?? [];
-  return rows.find((row) => row.is_primary) ?? rows[0] ?? null;
-}
-
-function FallbackAvatar({ name }: { name: string }) {
-  const initials =
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? "")
-      .join("") || "?";
-  return (
-    <Avatar aria-hidden sx={{ width: 64, height: 64, bgcolor: "grey.500" }}>
-      {initials}
-    </Avatar>
-  );
-}
-
 export function PublicStaffDirectoryPage() {
   const router = useRouter();
   const site = usePublicSiteBranding();
@@ -94,6 +75,8 @@ export function PublicStaffDirectoryPage() {
   const department = searchParams.get("department") ?? "";
   const rank = searchParams.get("rank") ?? "";
   const specialization = searchParams.get("specialization") ?? "";
+  const organizationParam = searchParams.get("organization") ?? "";
+  const organization = /^\d+$/.test(organizationParam) ? organizationParam : "";
   const sort = searchParams.get("sort") ?? "";
   const rawLetter = (searchParams.get("letter") ?? "").trim().toUpperCase();
   const letter = rawLetter.length === 1 && LATIN_LETTERS.includes(rawLetter) ? rawLetter : "";
@@ -109,7 +92,7 @@ export function PublicStaffDirectoryPage() {
   const [draftSort, setDraftSort] = useState(sort);
 
   const identity = JSON.stringify([
-    search, category, college, department, rank, specialization, sort, letter, page, pageSize, attempt, site.id,
+    search, category, college, department, organization, rank, specialization, sort, letter, page, pageSize, attempt, site.id,
   ]);
   const [view, setView] = useState<{
     key: string;
@@ -145,6 +128,7 @@ export function PublicStaffDirectoryPage() {
         if (category) params.set("category", category);
         if (college) params.set("college", college);
         if (department) params.set("department", department);
+        if (organization) params.set("organization", organization);
         if (rank) params.set("rank", rank);
         if (specialization) params.set("specialization", specialization);
         if (sort) params.set("sort", sort);
@@ -181,7 +165,7 @@ export function PublicStaffDirectoryPage() {
       cancelled = true;
       controller.abort();
     };
-  }, [identity, site, search, category, college, department, rank, specialization, sort, letter, page, pageSize]);
+  }, [identity, site, search, category, college, department, organization, rank, specialization, sort, letter, page, pageSize]);
 
   const settings = useMemo(
     () => staffDirectorySettingsFrom(current?.data?.settings) ?? defaultSiteStaffDirectorySettings(),
@@ -205,6 +189,7 @@ export function PublicStaffDirectoryPage() {
     letter?: string;
     page?: number;
     layout?: PublicDirectoryPresentation;
+    organization?: string;
     clear?: boolean;
   }) {
     const params = new URLSearchParams();
@@ -214,6 +199,7 @@ export function PublicStaffDirectoryPage() {
       const nextCategory = next.category ?? category;
       const nextCollege = next.college ?? college;
       const nextDepartment = next.department ?? department;
+      const nextOrganization = next.organization ?? organization;
       const nextRank = next.rank ?? rank;
       const nextSpecialization = next.specialization ?? specialization;
       const nextSort = next.sort ?? sort;
@@ -223,6 +209,7 @@ export function PublicStaffDirectoryPage() {
       if (nextCategory) params.set("category", nextCategory);
       if (nextCollege) params.set("college", nextCollege);
       if (nextDepartment) params.set("department", nextDepartment);
+      if (nextOrganization) params.set("organization", nextOrganization);
       if (nextRank) params.set("rank", nextRank);
       if (nextSpecialization) params.set("specialization", nextSpecialization);
       if (nextSort) params.set("sort", nextSort);
@@ -237,7 +224,13 @@ export function PublicStaffDirectoryPage() {
     router.push(params.size ? `/staff?${params}` : "/staff", { scroll: false });
   }
 
-  const hasFilters = Boolean(search || category || college || department || rank || specialization || sort || letter);
+  const hasFilters = Boolean(search || category || college || department || organization || rank || specialization || sort || letter);
+  const organizationName = organization
+    ? [...(filters?.colleges ?? []), ...(filters?.departments ?? [])].find((row) => String(row.id) === organization)?.name
+      ?? data?.results.flatMap((row) => row.affiliations ?? []).find((row) => String(row.organization) === organization)?.organization_name
+      ?? "the selected organization"
+    : "";
+  const optionalSelect = (options: FilterOption[] | undefined, selected: string) => (options?.length ?? 0) > 0 || Boolean(selected);
 
   return (
     <PublicDirectoryPage
@@ -324,33 +317,33 @@ export function PublicStaffDirectoryPage() {
         <TextField select label="Category" value={draftCategory} onChange={(e) => setDraftCategory(e.target.value)} size="small" fullWidth>
           <MenuItem value="">All categories</MenuItem>
           {(filters?.categories ?? []).map((row) => (
-            <MenuItem key={row.value} value={row.value}>{row.label || row.value}</MenuItem>
+            <MenuItem key={row.value} value={row.value}>{row.label || staffCategoryLabel(row.value)}</MenuItem>
           ))}
         </TextField>
-        <TextField select label="College" value={draftCollege} onChange={(e) => setDraftCollege(e.target.value)} size="small" fullWidth>
+        {optionalSelect(filters?.colleges, draftCollege) ? <TextField select label="College" value={draftCollege} onChange={(e) => setDraftCollege(e.target.value)} size="small" fullWidth>
           <MenuItem value="">All colleges</MenuItem>
           {(filters?.colleges ?? []).map((row) => (
             <MenuItem key={row.id} value={String(row.id)}>{row.name}</MenuItem>
           ))}
-        </TextField>
-        <TextField select label="Department" value={draftDepartment} onChange={(e) => setDraftDepartment(e.target.value)} size="small" fullWidth>
+        </TextField> : null}
+        {optionalSelect(filters?.departments, draftDepartment) ? <TextField select label="Department" value={draftDepartment} onChange={(e) => setDraftDepartment(e.target.value)} size="small" fullWidth>
           <MenuItem value="">All departments</MenuItem>
           {(filters?.departments ?? []).map((row) => (
             <MenuItem key={row.id} value={String(row.id)}>{row.name}</MenuItem>
           ))}
-        </TextField>
-        <TextField select label="Academic rank" value={draftRank} onChange={(e) => setDraftRank(e.target.value)} size="small" fullWidth>
+        </TextField> : null}
+        {optionalSelect(filters?.ranks, draftRank) ? <TextField select label="Academic rank" value={draftRank} onChange={(e) => setDraftRank(e.target.value)} size="small" fullWidth>
           <MenuItem value="">All ranks</MenuItem>
           {(filters?.ranks ?? []).map((row) => (
             <MenuItem key={row.value} value={row.value}>{row.label || row.value}</MenuItem>
           ))}
-        </TextField>
-        <TextField select label="Specialization" value={draftSpecialization} onChange={(e) => setDraftSpecialization(e.target.value)} size="small" fullWidth>
+        </TextField> : null}
+        {optionalSelect(filters?.specializations, draftSpecialization) ? <TextField select label="Specialization" value={draftSpecialization} onChange={(e) => setDraftSpecialization(e.target.value)} size="small" fullWidth>
           <MenuItem value="">All specializations</MenuItem>
           {(filters?.specializations ?? []).map((row) => (
             <MenuItem key={row.value} value={row.value}>{row.label || row.value}</MenuItem>
           ))}
-        </TextField>
+        </TextField> : null}
         <TextField select label="Sort" value={draftSort} onChange={(e) => setDraftSort(e.target.value)} size="small" fullWidth>
           <MenuItem value="">Default</MenuItem>
           {(filters?.sorts ?? [
@@ -364,9 +357,20 @@ export function PublicStaffDirectoryPage() {
         </TextField>
       </PublicDirectorySearch>
 
+      {organization ? (
+        <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+          <Typography variant="body2" color="text.secondary">Showing staff in</Typography>
+          <Chip
+            label={organizationName}
+            onDelete={() => navigate({ organization: "", page: 1 })}
+            aria-label={`Showing staff in ${organizationName}. Remove this filter`}
+          />
+        </Box>
+      ) : null}
+
       {loading ? <PublicDirectoryLoading label="Loading staff…" rows={3} presentation={presentation} /> : null}
       {current?.phase === "disabled" ? (
-        <Typography role="status">Staff Directory is not available on this Site.</Typography>
+        <Typography role="status">The staff directory is not available on this site.</Typography>
       ) : null}
       {current?.phase === "error" ? (
         <PublicDirectoryError
@@ -388,42 +392,37 @@ export function PublicStaffDirectoryPage() {
             />
           ) : (
             <>
-              <PublicDirectoryViewToggle
-                value={presentation}
-                onChange={(next) => navigate({ layout: next, page: pageNumber })}
-              />
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
+                <Typography variant="body2" color="text.secondary" role="status">
+                  {data.count} {data.count === 1 ? "person" : "people"}
+                </Typography>
+                <PublicDirectoryViewToggle
+                  value={presentation}
+                  onChange={(next) => navigate({ layout: next, page: pageNumber })}
+                />
+              </Box>
               <PublicDirectoryResults label="Published staff" presentation={presentation}>
                 {data.results.map((row) => {
                   const name = row.display_name || row.full_name;
-                  const affiliation = primaryAffiliation(row);
+                  const affiliation = primaryStaffAffiliation(row);
+                  const title = (row.professional_title || "").trim();
+                  // Position and rank often repeat the job title; show each detail once.
+                  const extras = [affiliation?.rank, affiliation?.position]
+                    .map((value) => (value || "").trim())
+                    .filter((value) => value && value.toLowerCase() !== title.toLowerCase());
+                  const meta = [affiliation?.organization_name || affiliation?.organization_code, ...new Set(extras)]
+                    .filter(Boolean)
+                    .join(" · ");
                   return (
                     <PublicDirectoryItem
                       key={row.id}
                       presentation={presentation}
                       href={`/staff/${encodeURIComponent(row.slug)}`}
+                      eyebrow={staffCategoryLabel(row.category) || undefined}
                       title={name}
-                      description={row.professional_title || undefined}
-                      meta={
-                        affiliation
-                          ? [affiliation.organization_name || affiliation.organization_code, affiliation.position, affiliation.rank]
-                              .filter(Boolean)
-                              .join(" · ")
-                          : undefined
-                      }
-                      media={
-                        row.photo_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={row.photo_url}
-                            alt={row.photo_alt_text || name}
-                            width={64}
-                            height={64}
-                            style={{ objectFit: "cover", borderRadius: 8, flexShrink: 0 }}
-                          />
-                        ) : (
-                          <FallbackAvatar name={name} />
-                        )
-                      }
+                      description={title || undefined}
+                      meta={meta || undefined}
+                      media={<StaffAvatar name={name} src={row.photo_url} alt={row.photo_alt_text || name} size={presentation === "cards" ? 72 : 56} decorative />}
                     />
                   );
                 })}
@@ -437,7 +436,7 @@ export function PublicStaffDirectoryPage() {
             pageSize={effectivePageSize}
             label="Staff directory pagination"
             onPageChange={(nextPage) =>
-              navigate({ page: nextPage, search, category, college, department, rank, specialization, sort, letter })
+              navigate({ page: nextPage, search, category, college, department, organization, rank, specialization, sort, letter })
             }
           />
         </>

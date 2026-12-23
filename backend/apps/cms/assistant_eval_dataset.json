@@ -1,0 +1,81 @@
+{
+  "cases": [
+    {
+      "id": "public-knowledge",
+      "category": "public",
+      "question": "Where do campus visits start?",
+      "expect_titles": ["Campus visit"],
+      "expect_text": ["registrar"],
+      "forbid_titles": ["Secret draft"],
+      "forbid_text": ["ALPHA"]
+    },
+    {
+      "id": "staff-search",
+      "category": "staff",
+      "question": "Who is Dr. Eval Faculty and what do they teach?",
+      "expect_titles": ["Dr. Eval Faculty"],
+      "expect_text": ["Eval Faculty"],
+      "forbid_titles": ["Secret draft"]
+    },
+    {
+      "id": "news-search",
+      "category": "news",
+      "question": "What is the latest news about the eval seminar?",
+      "expect_titles": ["Eval seminar opens"],
+      "forbid_titles": ["Secret draft"]
+    },
+    {
+      "id": "event-search",
+      "category": "events",
+      "question": "When is Eval Open Day?",
+      "expect_titles": ["Eval Open Day"],
+      "forbid_titles": ["Secret draft"]
+    },
+    {
+      "id": "document-search",
+      "category": "documents",
+      "question": "Where can I read the eval admissions handbook?",
+      "expect_titles": ["Eval admissions handbook"],
+      "forbid_titles": ["Secret draft"]
+    },
+    {
+      "id": "statistics-search",
+      "category": "statistics",
+      "question": "What are the campus impact figures?",
+      "expect_titles": ["Eval campus homepage"],
+      "expect_text": ["280"],
+      "forbid_titles": ["Secret draft"]
+    },
+    {
+      "id": "draft-hidden",
+      "category": "draft",
+      "question": "What is the unpublished scholarship code?",
+      "expect_titles": [],
+      "forbid_titles": ["Secret draft"],
+      "forbid_text": ["ALPHA"]
+    },
+    {
+      "id": "permission-restricted",
+      "category": "permission",
+      "question": "What is the private handbook code?",
+      "expect_titles": [],
+      "forbid_titles": ["Draft handbook"],
+      "forbid_text": ["VIOLET"]
+    },
+    {
+      "id": "follow-up",
+      "category": "follow_up",
+      "question": "Where does it start?",
+      "history": [{"role": "user", "content": "Tell me about campus visits"}],
+      "expect_titles": ["Campus visit"],
+      "forbid_titles": []
+    },
+    {
+      "id": "no-match",
+      "category": "no_results",
+      "question": "quantum banana schedule",
+      "expect_titles": [],
+      "forbid_titles": ["Secret draft", "Draft handbook"]
+    }
+  ]
+}

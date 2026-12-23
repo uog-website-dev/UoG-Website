@@ -7,3 +7,8 @@ class CmsConfig(AppConfig):
     name = "apps.cms"
     label = "cms"
     verbose_name = "CMS content"
+
+    def ready(self):
+        from .assistant_signals import connect_assistant_signals
+
+        connect_assistant_signals()

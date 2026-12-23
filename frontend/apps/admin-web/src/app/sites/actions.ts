@@ -395,7 +395,7 @@ export async function updateSiteModuleSettings(
  * a working feature and is shown as such.
  */
 export async function listPlatformModules(
-  query: { search?: string; status?: ModuleStatus; page?: number } = {},
+  query: { search?: string; status?: ModuleStatus; page?: number; exclude_planned?: boolean } = {},
 ): Promise<ActionResult<PaginatedResponse<PlatformModule>>> {
   return attempt((adapter) => adapter.listModules(query));
 }

@@ -75,6 +75,10 @@ class Event(models.Model):
     registration_required_fields = models.JSONField(default=list, blank=True)
     registration_notice = models.TextField(blank=True, default="")
     cancellation_notice = models.TextField(blank=True, default="")
+    is_featured = models.BooleanField(
+        default=False,
+        help_text="Show this Event in the featured slider on the public Events page.",
+    )
     published_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     version = models.PositiveIntegerField(default=1, editable=False)

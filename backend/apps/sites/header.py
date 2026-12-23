@@ -5,6 +5,8 @@ Site's existing published menu locations, so this module only owns typed
 presentation settings. Draft values publish separately and visitors only ever
 read the published snapshot.
 """
+import re
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
@@ -21,6 +23,7 @@ from .models.header import HEADER_FIELDS, SiteHeader
 
 MAX_URL = 2048
 MAX_BRAND_QUOTE_LENGTH = 280
+HEX_COLOUR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
 def defaults():
@@ -33,6 +36,10 @@ def defaults():
         "cta_label": "",
         "cta_url": "",
         "language_switcher": False,
+        "background_color": "",
+        "accent_color": "",
+        "accent_underline": "medium",
+        "accent_underline_style": "solid",
     }
 
 
@@ -90,6 +97,20 @@ def validate_header(values):
             errors["cta_label"] = "Add a label for the call to action."
     elif cta_label:
         errors["cta_url"] = "Add a destination URL for the call to action."
+    for colour_field in ("background_color", "accent_color"):
+        colour = values.get(colour_field, "")
+        if colour is None:
+            colour = ""
+        if not isinstance(colour, str):
+            errors[colour_field] = "Enter a hex colour such as #00325A, or leave blank to inherit the theme."
+        elif colour and not HEX_COLOUR.match(colour):
+            errors[colour_field] = "Enter a hex colour such as #00325A, or leave blank to inherit the theme."
+    underline = values.get("accent_underline", "medium")
+    if underline not in {"none", "thin", "medium", "thick", "bar"}:
+        errors["accent_underline"] = "Choose an approved underline weight."
+    underline_style = values.get("accent_underline_style", "solid")
+    if underline_style not in {"solid", "double", "gradient"}:
+        errors["accent_underline_style"] = "Choose an approved underline style."
     if errors:
         raise ValidationError(errors)
 

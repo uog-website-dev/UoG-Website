@@ -91,15 +91,15 @@ function describeFailure(payload: ApiErrorPayload): string {
         ? "Writing sites is not enabled in this environment. The local development setup requires development-mode writes to be enabled before these changes are accepted."
         : "Your account does not have permission to make this Site change. Check your Site and organization access.";
     case 409:
-      return "This change conflicts with the current site state — the code may already exist, or the ownership/topology rules forbid it. Reload to see the latest data, then adjust your change.";
+      return "This change can't be saved: the code may already be in use, or the owning organization doesn't allow it. Reload the page, then try again.";
     case 412:
       return "This site changed since you opened it. Reload to get the current version, then reapply your edit.";
     case 428:
-      return "The update is missing its concurrency token. Reload the site and try again.";
+      return "This site changed since you opened it. Reload it and try again.";
     case 401:
       return "Your session has expired. Sign in again to continue.";
     case 0:
-      return "The API could not be reached. Check that the backend is running, then try again.";
+      return "Could not connect. Check your connection and try again.";
     default:
       return payload.message;
   }
@@ -303,7 +303,7 @@ export function SiteForm({ site }: SiteFormProps) {
             status: 428,
             code: "precondition_required",
             message:
-              "The server did not return a concurrency token for this site.",
+              "This site can't be changed right now. Reload the page and try again.",
             details: null,
             requestId: current.data.requestId,
           }),
@@ -515,7 +515,7 @@ export function SiteForm({ site }: SiteFormProps) {
             {allErrors.organization_unit ??
               (archived
                 ? "Archived sites cannot change owner."
-                : "One organization may own several sites; the server validates the owner's state.")}
+                : "An organization can own several sites. It must be active.")}
           </Typography>
         </Box>
       </Box>
@@ -684,7 +684,7 @@ export function SiteForm({ site }: SiteFormProps) {
               <Box component="img" alt="Site logo preview" src={values.logo_asset_id && site ? `${APP_BASE_PATH}/sites/${site.id}/media/${values.logo_asset_id}/image?variant=thumbnail` : `${APP_BASE_PATH}/brand/uog-primary.png`} sx={{ width: 80, height: 54, objectFit: "contain", m: "27px", flexShrink: 0 }} />
               <Box sx={{ minWidth: 0 }}>
                 <Typography fontWeight={700} sx={{ overflowWrap: "anywhere" }}>{values.display_name.trim() || values.name || "Site title"}</Typography>
-                <Typography variant="caption" sx={{ opacity: 0.85 }}>{values.theme === "custom" ? "Custom - edit in Appearance" : values.theme === "high-contrast" ? "High contrast · approved black and white palette" : `${SITE_THEME_OPTIONS.find(option=>option.value===values.theme)?.label ?? "Forest Green"} · White and Gold`}</Typography>
+                <Typography variant="caption" sx={{ opacity: 0.85 }}>{values.theme === "custom" ? "Custom · edit in Appearance" : values.theme === "high-contrast" ? "High contrast · approved black and white palette" : `${SITE_THEME_OPTIONS.find(option=>option.value===values.theme)?.label ?? "Forest Green"} · White and Gold`}</Typography>
               </Box>
               <Divider orientation="vertical" flexItem sx={{ ml: "auto", borderColor: publicThemeFor(values.theme,values.colors).palette.secondary.main, borderRightWidth: 4 }} />
             </Box>

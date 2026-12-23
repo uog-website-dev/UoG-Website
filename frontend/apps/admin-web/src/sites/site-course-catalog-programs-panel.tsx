@@ -72,7 +72,7 @@ export function SiteCourseCatalogProgramsPanel() {
       status: "DRAFT",
     });
     setBusy(false);
-    if (!result.ok) {setError("Program could not be created. Check code, slug and Organization."); return;}
+    if (!result.ok) {setError("Program could not be created. Check the code, URL slug and organization."); return;}
     setNotice(`Program ${result.data.code} created.`);
     setDraft({code: "", slug: "", title: "", organization_unit: site.organizationId ?? 0, academic_level: "UNDERGRADUATE", image_asset: null});
     setSelectedImage(null);
@@ -141,7 +141,7 @@ export function SiteCourseCatalogProgramsPanel() {
         <TextField label="Academic level" value={draft.academic_level} onChange={(event) => setDraft({...draft, academic_level: event.target.value})} disabled={busy} />
         <Box sx={{display: "flex", alignItems: "center", gap: 1}}>
           <Button variant="outlined" onClick={() => setMediaOpen(true)} disabled={busy}>Choose or upload image</Button>
-          <Typography variant="body2">{selectedImage?.originalFilename ?? "Using fallback image"}</Typography>
+          <Typography variant="body2">{selectedImage?.originalFilename ?? "Using the default image"}</Typography>
         </Box>
         <Button variant="contained" onClick={() => void createProgram()} disabled={busy || !draft.code || !draft.slug || !draft.title || !draft.organization_unit}>Create Program</Button>
       </Box>

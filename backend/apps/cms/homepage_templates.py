@@ -13,7 +13,7 @@ MANIFESTS = tuple(json.loads((Path(__file__).parent / "schemas/homepage" / (code
 # Only existing Sprint 3 widgets are allowed. The dynamic entries resolve data
 # from the active Site through the public widget runtime; manifests never carry
 # Site IDs or media URLs.
-EDITABLE_WIDGETS = frozenset({"headline", "editor", "features", "call_to_action", "button", "button_grid", "alert", "layout_slider", "anything_carousel", "hero_image", "image", "tabs", "accordion", "menu_anchor", "contact_form", "icon"})
+EDITABLE_WIDGETS = frozenset({"headline", "editor", "features", "call_to_action", "button", "button_grid", "alert", "layout_slider", "anything_carousel", "hero_image", "image", "tabs", "accordion", "collapsible", "faq", "video_showcase", "menu_anchor", "contact_form", "icon"})
 # Site branding and menus come from the global header. Homepage templates may
 # only use dynamic content (loop_grid); chrome widgets are never allowed.
 SITE_WIDGETS = frozenset({"loop_grid"})

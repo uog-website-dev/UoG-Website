@@ -69,7 +69,7 @@ export function MediaUploadPanel({siteId, policy, inputRef, onAccepted, onBusyCh
       const accepted = incoming.slice(0, Math.max(0,20-current.length));
       return [...current,...accepted.map(file => ({key:requestKey(),file,name:file.name.replace(/\.[^.]+$/, "") || file.name,categories:"",alt:"",phase:"queued" as const}))];
     });
-    if (files.length + entries.length > 20) setNotice("A queue holds up to 20 files. Upload or clear this queue before adding more.");
+    if (files.length + entries.length > 20) setNotice("You can add up to 20 files at a time. Upload or clear these first.");
   };
   const validate = (entry: UploadEntry): string | null => {
     if (!entry.name.trim() || entry.name.length > 255) return "Enter a media name of 1 to 255 characters.";
@@ -103,7 +103,7 @@ export function MediaUploadPanel({siteId, policy, inputRef, onAccepted, onBusyCh
         const response = await fetch(`${APP_BASE_PATH}/sites/${siteId}/media-upload?filename=${encodeURIComponent(entry.file.name)}`, {
           method:"POST",headers:{"Content-Type":"application/octet-stream","Idempotency-Key":entry.key},body:entry.file,signal:controller.signal,
         });
-        const body = await response.json().catch(() => { throw new Error(response.status === 413 ? "This file exceeds the server upload limit." : "The upload service returned an unexpected response. Retry this file."); });
+        const body = await response.json().catch(() => { throw new Error(response.status === 413 ? "This file is larger than the upload limit." : "The upload service returned an unexpected response. Retry this file."); });
         if (!response.ok) {
           const details = body.error?.details;
           const explanation = details && typeof details === "object" ? Object.values(details).flat().filter(value => typeof value === "string").join(" ") : "";
@@ -121,7 +121,7 @@ export function MediaUploadPanel({siteId, policy, inputRef, onAccepted, onBusyCh
       if (!mounted.current) return;
       patch(entry.key,{asset:saved,phase:"complete"}); onAccepted(saved);
     } catch (cause) {
-      if (mounted.current) patch(entry.key,{asset,phase:"error",error:asset ? "File uploaded, but metadata could not be saved. Retry to save metadata without uploading again." : cause instanceof Error ? cause.message : "Upload failed. Retry this file."});
+      if (mounted.current) patch(entry.key,{asset,phase:"error",error:asset ? "File uploaded, but its details could not be saved. Try again to save the details — the file won't be uploaded twice." : cause instanceof Error ? cause.message : "Upload failed. Retry this file."});
     } finally { controllers.current.delete(controller); }
   };
   const upload = async (onlyKey?: string) => {
@@ -178,7 +178,7 @@ export function MediaUploadPanel({siteId, policy, inputRef, onAccepted, onBusyCh
             <LocalPreview file={entry.file} />
             <Box sx={{minWidth:0,flex:1}}><Typography variant="body2" fontWeight={600} sx={{overflowWrap:"anywhere"}}>{entry.file.name}</Typography><Typography variant="caption" color="text.secondary">{mediaBytes(entry.file.size)}</Typography></Box>
             <Chip size="small" color={entry.phase==="error"?"error":entry.phase==="complete"?"success":"default"} label={entry.phase==="complete"?(entry.asset?.processing_state==="READY"?"Ready":"Added - processing"):entry.phase==="metadata"?"Saving metadata":entry.phase==="uploading"?"Uploading":entry.phase==="error"?"Needs attention":"Queued"} />
-            <IconButton disabled={busy} aria-label={`Remove ${entry.file.name} from queue`} onClick={() => setEntries(current => current.filter(item => item.key !== entry.key))}><CloseRoundedIcon fontSize="small" /></IconButton>
+            <IconButton disabled={busy} aria-label={`Remove ${entry.file.name} from the list`} onClick={() => setEntries(current => current.filter(item => item.key !== entry.key))}><CloseRoundedIcon fontSize="small" /></IconButton>
           </Stack>
           <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr",md:"1fr 1fr"},gap:1.5,mt:1.5}}>
             <TextField size="small" label={`Media name for ${entry.file.name}`} value={entry.name} disabled={busy || entry.phase==="complete"} onChange={e=>patch(entry.key,{name:e.target.value})} inputProps={{maxLength:255}} />
@@ -186,7 +186,7 @@ export function MediaUploadPanel({siteId, policy, inputRef, onAccepted, onBusyCh
             <TextField size="small" label={`Alt text for ${entry.file.name}`} value={entry.alt} disabled={busy || entry.phase==="complete"} onChange={e=>patch(entry.key,{alt:e.target.value})} inputProps={{maxLength:255}} multiline minRows={2} sx={{gridColumn:"1 / -1"}} helperText="Describe the image for accessibility, up to 255 characters. Optional for documents." />
           </Box>
           {["uploading","metadata"].includes(entry.phase) ? <LinearProgress aria-label={`Uploading ${entry.file.name}`} sx={{mt:1.5}} /> : null}
-          {entry.error ? <Alert severity="error" sx={{mt:1.5}} action={<Button disabled={busy} onClick={()=>void upload(entry.key)}>{entry.asset?"Retry metadata":"Retry upload"}</Button>}>{entry.error}</Alert> : null}
+          {entry.error ? <Alert severity="error" sx={{mt:1.5}} action={<Button disabled={busy} onClick={()=>void upload(entry.key)}>{entry.asset?"Retry saving details":"Retry upload"}</Button>}>{entry.error}</Alert> : null}
         </Box>)}
       </Box>
     </Paper> : null}

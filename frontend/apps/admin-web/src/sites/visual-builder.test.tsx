@@ -5,11 +5,11 @@ import type {SitePageRecord} from "@/app/sites/page-actions";
 import type {ActionResult} from "@/organizations/contract";
 import {starterLayout} from "./visual-builder-model";
 
-const {load,save,open,push,replace,preview,transition,listTemplates,createTemplate,insertTemplate}=vi.hoisted(()=>({load:vi.fn(),save:vi.fn(),open:vi.fn(),push:vi.fn(),replace:vi.fn(),preview:vi.fn(),transition:vi.fn(),listTemplates:vi.fn(),createTemplate:vi.fn(),insertTemplate:vi.fn()}));
+const {load,save,push,replace,preview,transition,listTemplates,createTemplate,insertTemplate}=vi.hoisted(()=>({load:vi.fn(),save:vi.fn(),push:vi.fn(),replace:vi.fn(),preview:vi.fn(),transition:vi.fn(),listTemplates:vi.fn(),createTemplate:vi.fn(),insertTemplate:vi.fn()}));
 const { readSiteTheme }=vi.hoisted(()=>({readSiteTheme:vi.fn(async()=>({ok:true,data:{data:{id:11,configuration:{presentation:{theme:"institutional"}}}}}))}));
 vi.mock("@/app/sites/actions",()=>({getSite:readSiteTheme}));
 vi.mock("@/app/sites/page-actions",()=>({
-  getSiteVisualDraft:load,saveSiteVisualDraft:save,openWorkingDraft:open,
+  getSiteVisualDraft:load,saveSiteVisualDraft:save,
   getSitePagePreview:preview,transitionSitePage:transition,
   listSiteSectionTemplates:listTemplates,createSiteSectionTemplate:createTemplate,insertSiteSectionTemplate:insertTemplate,
 }));
@@ -33,7 +33,9 @@ function heroLayout(showTitle:boolean, level:1|2){
 }
 beforeEach(()=>{vi.clearAllMocks();load.mockResolvedValue({ok:true,data:record()});save.mockResolvedValue({ok:true,data:record({etag:'"revision-2"',revision_number:2})});preview.mockResolvedValue({ok:true,data:{revision_id:1,revision_number:1,content_hash:"abc",status:"DRAFT",approval_id:null,reviewed_revision_id:null,approved_revision_id:null,page:{title:"Admissions",path:"/admissions",site:11,blocks:[],metadata:{},seo:{}},etag:'"preview-1"'}});transition.mockResolvedValue({ok:true,data:record({status:"IN_REVIEW",etag:'"revision-3"',revision_number:3,available_actions:["approve","reject"]})});listTemplates.mockResolvedValue({ok:true,data:[]});createTemplate.mockResolvedValue({ok:true,data:{id:"tmpl-1",site:11,name:"Band",status:"ACTIVE",schema_version:1,version:1,section:{id:"row",type:"section",ratios:[100],columns:[]},created_at:"2026-11-12T00:00:00Z",updated_at:"2026-11-12T00:00:00Z"}});insertTemplate.mockResolvedValue({ok:true,data:record({etag:'"revision-2"',revision_number:2})});});
 
-describe("Visual Builder workspace",()=>{
+// Full-workspace interaction tests drive a large tree through userEvent and
+// routinely run close to the global 20 s limit on shared CI/dev containers.
+describe("Visual Builder workspace",{timeout:60_000},()=>{
   it("uses the Site public theme for the canvas independently of admin chrome",async()=>{
     readSiteTheme.mockResolvedValueOnce({ok:true,data:{data:{id:11,configuration:{presentation:{theme:"high-contrast"}}}}});
     load.mockResolvedValue({ok:true,data:record({metadata:{visual_layout:starterLayout()}})});
@@ -76,7 +78,7 @@ describe("Visual Builder workspace",()=>{
     const view=render(<VisualBuilder {...props} builderEnabled={null}/>);
     expect(screen.getByRole("status").textContent).toContain("availability");
     view.rerender(<VisualBuilder {...props} builderEnabled={false}/>);
-    expect(screen.getByRole("alert").textContent).toContain("disabled");
+    expect(screen.getByRole("alert").textContent).toContain("turned off");
     view.rerender(<VisualBuilder {...props} permissions={["content.pages.view"]}/>);
     expect(screen.getByRole("alert").textContent).toContain("do not have access");
     view.rerender(<VisualBuilder {...props} pageId="bad-id"/>);
@@ -145,11 +147,11 @@ describe("Visual Builder workspace",()=>{
     await user.click(await screen.findByRole("button",{name:"Use sample starter"}));
     await user.click(screen.getByRole("button",{name:"Save draft"}));
     await waitFor(()=>expect(save).toHaveBeenCalledWith(11,id,'"revision-1"',expect.objectContaining({schema_version:1,rows:expect.any(Array)})));
-    expect(await screen.findByText(/A newer draft was saved elsewhere/)).toBeTruthy();
+    expect(await screen.findByText(/Someone saved a newer draft/)).toBeTruthy();
     expect(screen.getByText("Welcome to your Site")).toBeTruthy();
     expect(screen.getByText("Unsaved changes")).toBeTruthy();
-    expect(screen.getByRole("button",{name:"Reload server draft"})).toBeTruthy();
-    expect(screen.getByRole("button",{name:"Adopt server draft"})).toBeTruthy();
+    expect(screen.getByRole("button",{name:"Reload saved draft"})).toBeTruthy();
+    expect(screen.getByRole("button",{name:"Use saved version"})).toBeTruthy();
   });
   it("keeps local edits on conflict and lets Reload refresh the ETag for reconciliation",async()=>{
     save.mockResolvedValueOnce(fail(409));
@@ -157,9 +159,9 @@ describe("Visual Builder workspace",()=>{
     const user=userEvent.setup();render(<VisualBuilder {...props}/>);
     await user.click(await screen.findByRole("button",{name:"Use sample starter"}));
     await user.click(screen.getByRole("button",{name:"Save draft"}));
-    expect(await screen.findByRole("button",{name:"Reload server draft"})).toBeTruthy();
-    await user.click(screen.getByRole("button",{name:"Reload server draft"}));
-    expect(await screen.findByText(/Server draft reloaded/)).toBeTruthy();
+    expect(await screen.findByRole("button",{name:"Reload saved draft"})).toBeTruthy();
+    await user.click(screen.getByRole("button",{name:"Reload saved draft"}));
+    expect(await screen.findByText(/Saved draft reloaded/)).toBeTruthy();
     expect(screen.getByText("Welcome to your Site")).toBeTruthy();
     expect(screen.getByText("Unsaved changes")).toBeTruthy();
     save.mockResolvedValueOnce({ok:true,data:record({etag:'"revision-10"',revision_number:10,metadata:{visual_layout:starterLayout()}})});
@@ -167,16 +169,30 @@ describe("Visual Builder workspace",()=>{
     await waitFor(()=>expect(save).toHaveBeenLastCalledWith(11,id,'"revision-9"',expect.objectContaining({schema_version:1})));
   });
   it("warns before discarding unsaved edits when leaving the builder",async()=>{
-    const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
     const user=userEvent.setup();render(<VisualBuilder {...props}/>);
     await user.click(await screen.findByRole("button",{name:"Use sample starter"}));
     await user.click(screen.getByRole("button",{name:"Back to Pages"}));
-    expect(confirm).toHaveBeenCalledWith("Discard unsaved visual draft changes?");
+    const dialog=await screen.findByRole("dialog",{name:"Discard unsaved changes?"});
+    expect(within(dialog).getByText("Discard unsaved visual draft changes?")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button",{name:"Cancel"}));
     expect(push).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
     await user.click(screen.getByRole("button",{name:"Back to Pages"}));
+    await user.click(within(await screen.findByRole("dialog",{name:"Discard unsaved changes?"})).getByRole("button",{name:"Discard"}));
     expect(push).toHaveBeenCalledWith(`/sites/11/admin/pages`);
-    confirm.mockRestore();
+  });
+  it("never writes a published Page just to preview edits",async()=>{
+    load.mockResolvedValue({ok:true,data:record({status:"PUBLISHED"})});
+    const replace=vi.fn();
+    const open=vi.spyOn(window,"open").mockReturnValue({opener:null,location:{replace},close:vi.fn()} as unknown as Window);
+    vi.stubGlobal("BroadcastChannel",class {close(){}});
+    try {
+      const user=userEvent.setup();
+      render(<VisualBuilder {...props}/>);
+      await user.click(await screen.findByRole("button",{name:"Use sample starter"}));
+      await user.click(screen.getByRole("button",{name:"Preview in new tab"}));
+      expect(replace).toHaveBeenCalledWith(expect.stringContaining("&local="));
+      expect(save).not.toHaveBeenCalled();
+    } finally {open.mockRestore();vi.unstubAllGlobals();}
   });
   it('saves current edits and opens a revision-bound preview in a new tab',async()=>{
     const replace=vi.fn();
@@ -215,7 +231,7 @@ describe("Visual Builder workspace",()=>{
     await user.click(screen.getByRole("button",{name:/Submit Admissions for review/}));
     const dialog=await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button",{name:/Confirm|Submit/i}));
-    expect(await screen.findByText(/Workflow submit completed. Status is now IN_REVIEW/)).toBeTruthy();
+    expect(await screen.findByText(/Done. The page is now in review/)).toBeTruthy();
     expect(transition).toHaveBeenCalledWith(11,id,"submit","",'"revision-2"');
     expect(screen.getByText(/Revision 3 · IN_REVIEW/)).toBeTruthy();
     expect(screen.getByText("Review revision")).toBeTruthy();
@@ -256,7 +272,6 @@ describe("Visual Builder workspace",()=>{
     await user.click(screen.getByRole("button",{name:"Undo"}));
     expect(screen.getByText("Unsaved changes")).toBeTruthy();
     expect(save).toHaveBeenCalledTimes(1);
-    expect(open).not.toHaveBeenCalled();
   });
   it("undo and redo restore layout order and selection, and a divergent edit clears redo",async()=>{
     const user=userEvent.setup(),tree=starterLayout();load.mockResolvedValue({ok:true,data:record({metadata:{visual_layout:tree}})});
@@ -265,7 +280,7 @@ describe("Visual Builder workspace",()=>{
     const order=()=>Array.from(container.querySelectorAll("[data-node-id]")).map(node=>node.getAttribute("data-node-id")).filter(id=>ids.includes(id!));
     await user.click(await screen.findByRole("tab",{name:"Structure"}));
     await user.click((await screen.findAllByRole("button",{name:/Select Headline/}))[0]!);
-    expect((screen.getByRole("textbox",{name:"Text"}) as HTMLInputElement).value).toBe("Welcome to your Site");
+    expect((await screen.findByRole("textbox",{name:"Text"}) as HTMLInputElement).value).toBe("Welcome to your Site");
     fireEvent.click(screen.getByText("Row layout controls"));
     await waitFor(()=>expect(order()).toEqual(ids));
     fireEvent.click(screen.getByRole("button",{name:"Move row 2 up"}));
@@ -336,9 +351,8 @@ describe("Visual Builder workspace",()=>{
   it("edits a published Page in place in the Visual Builder",async()=>{
     load.mockResolvedValue({ok:true,data:record({status:"PUBLISHED",metadata:{visual_layout:starterLayout()}})});
     render(<VisualBuilder {...props}/>);
-    expect(await screen.findByRole("button",{name:"Save"})).toBeTruthy();
+    expect(await screen.findByRole("button",{name:"Update live Page"})).toBeTruthy();
     expect(screen.queryByRole("button",{name:"Open working draft"})).toBeNull();
-    expect(open).not.toHaveBeenCalled();
   });
   it("keeps the canvas visible in focus mode and Escape returns to the full workspace",async()=>{
     const user=userEvent.setup();render(<VisualBuilder {...props}/>);
@@ -422,7 +436,7 @@ describe("Visual Builder workspace",()=>{
     expect(screen.getAllByRole("heading",{level:1})).toHaveLength(1);
     expect(screen.getByRole("heading",{name:"Welcome",level:1})).toBeTruthy();
   });
-  it("defaults page width to Wide and warns only when bleed is enabled",async()=>{
+  it("defaults page width to Standard and warns only when bleed is enabled",async()=>{
     const user=userEvent.setup();
     load.mockResolvedValue({ok:true,data:record({metadata:{visual_layout:starterLayout()}})});
     render(<VisualBuilder {...props}/>);
@@ -432,11 +446,11 @@ describe("Visual Builder workspace",()=>{
     expect(width.textContent).toContain("Standard · 1120px");
     expect(screen.getByText(/24 px safe gutter/)).toBeTruthy();
     fireEvent.mouseDown(width);
-    fireEvent.click(await screen.findByRole("option",{name:"Full width · 100%"}));
+    fireEvent.click(await screen.findByRole("option",{name:"Full Width · 100%"}));
     const canvas=screen.getByRole("region",{name:"Live Page canvas"});
     expect(canvas.querySelector("[data-page-width]")?.getAttribute("data-page-width")).toBe("full");
     expect(canvas.querySelector("[data-page-gutter]")?.getAttribute("data-page-gutter")).toBe("24px");
-    const bleed=screen.getByRole("checkbox",{name:/Edge-to-edge bleed/}) as HTMLInputElement;
+    const bleed=screen.getByRole("switch",{name:/Edge-to-edge bleed/}) as HTMLInputElement;
     expect(bleed.checked).toBe(false);
     expect(screen.queryByText(/Bleed removes the 24 px safe gutter/)).toBeNull();
     await user.click(bleed);
@@ -449,7 +463,8 @@ describe("Visual Builder workspace",()=>{
     render(<VisualBuilder {...props}/>);
     await screen.findByRole("region",{name:"Live Page canvas"});
     await user.click(screen.getByRole("button",{name:"Page settings"}));
-    const toggle=()=>screen.getByRole("checkbox",{name:/Hide the global header and footer/}) as HTMLInputElement;
+    await screen.findByRole("switch",{name:/Hide the global header and footer/});
+    const toggle=()=>screen.getByRole("switch",{name:/Hide the global header and footer/}) as HTMLInputElement;
     expect(toggle().checked).toBe(false);
     await user.click(toggle());
     const dialog=await screen.findByRole("dialog",{name:"Hide the global header and footer?"});
@@ -479,14 +494,15 @@ describe("Visual Builder workspace",()=>{
     load.mockResolvedValue({ok:true,data:record({metadata:{visual_layout:starterLayout()}})});
     render(<VisualBuilder {...props}/>);
     await user.click(await screen.findByRole("tab",{name:"Structure"}));
-    await user.click(screen.getByRole("button",{name:/Select Row 1/}));
-    expect(screen.getByText("Breakpoint overrides")).toBeTruthy();
-    await user.click(screen.getByLabelText("Mobile spacing"));
+    await user.click(await screen.findByRole("button",{name:/Select Row 1/}));
+    expect(await screen.findByText("Breakpoint overrides")).toBeTruthy();
+    await user.click(await screen.findByLabelText("Mobile spacing"));
     await user.click(await screen.findByRole("option",{name:"Lg"}));
-    expect(screen.getByLabelText("Mobile spacing").textContent).toMatch(/Lg/i);
+    await waitFor(()=>expect(screen.getByLabelText("Mobile spacing").textContent).toMatch(/Lg/i));
+    await waitFor(()=>expect(screen.queryByRole("listbox")).toBeNull());
     await user.click(screen.getByLabelText("Mobile spacing"));
     await user.click(await screen.findByRole("option",{name:"Inherit"}));
-    expect(screen.getByLabelText("Mobile spacing").textContent).toMatch(/Inherit/i);
+    await waitFor(()=>expect(screen.getByLabelText("Mobile spacing").textContent).toMatch(/Inherit/i));
     await user.click(screen.getByRole("button",{name:"Mobile"}));
     expect(screen.getByRole("group",{name:"Canvas viewport"})).toBeTruthy();
   });

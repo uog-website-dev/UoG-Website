@@ -1,0 +1,2615 @@
+{
+  "source": "https://coi.uog.edu.et/",
+  "programs": [
+    {
+      "code": "BSC-CS",
+      "slug": "bsc-computer-science",
+      "title": "BSc in Computer Science",
+      "level": "UNDERGRADUATE",
+      "degree_award": "Bachelor of Science in Computer Science",
+      "url": "https://coi.uog.edu.et/cs-bsc-programs/",
+      "department": "Computer Science",
+      "study_modes": [
+        "FULL_TIME",
+        "PART_TIME",
+        "SUMMER"
+      ],
+      "duration_years": 4,
+      "admission_requirements": "The placement of regular undergraduate students is managed by the Ministry of Education (MoE) based on the outcomes of the Ethiopian Higher Education Entrance Certificate Examination (EHEECE). In a similar vein, enrolment and acceptance to the extension program are determined by the outcomes of the Ethiopian Higher Education Entrance Certificate Examination (EHEECE). There will be an entrance exam available for other applicants having diplomas (regular advanced), evening, distance (if any), and summer programs in related subjects. Course Breakdown",
+      "courses": [
+        {
+          "code": "MATH1011",
+          "title": "Mathematics for Natural Science",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 2,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "FLEN1011",
+          "title": "Communicative English Language Skills I",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "PHYS1011",
+          "title": "General Physics",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 1,
+          "tutorial": 2,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "PSCH1011",
+          "title": "General Psychology",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "LOCT1011",
+          "title": "Critical Thinking",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "SPSC1011",
+          "title": "Physical Fitness",
+          "ects": 2,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "GEES1011",
+          "title": "Geography of Ethiopia and the Horn",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "FLEN1012",
+          "title": "Communicative English Language Skills II",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "ANTH1012",
+          "title": "Social Anthropology",
+          "ects": 3,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "MATH1041",
+          "title": "Applied Mathematics I",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "ECON1011",
+          "title": "Economics",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "EMTE1012",
+          "title": "Introduction to Emerging Technologies",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "MCIE1012",
+          "title": "Moral and Civic Education",
+          "ects": 3,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "CHEM1012",
+          "title": "General Chemistry /Basic Computer Programming",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 1,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "EENG2041",
+          "title": "Digital Logic Design",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC2051",
+          "title": "Object Oriented Programming",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "MATH2011",
+          "title": "Linear Algebra",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 1,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC2041",
+          "title": "Fundamentals of Database Systems",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC1012",
+          "title": "Computer Programming",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 1,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "STAT2015",
+          "title": "Probability and Statistics",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 1,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "SINE2011",
+          "title": "Inclusiveness",
+          "ects": 4,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3023",
+          "title": "Operating Systems",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3081",
+          "title": "Web programming",
+          "ects": 7,
+          "lecture": 3,
+          "lab": 3,
+          "tutorial": 1,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3053",
+          "title": "Java Programming",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3061",
+          "title": "Software Engineering",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 2,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3101",
+          "title": "Automata and Complexity Theory",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 2,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3025",
+          "title": "Microprocessor and Assembly Language Programming",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 1,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "IRGI3021",
+          "title": "Global Trends",
+          "ects": 4,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC2032",
+          "title": "Data Communication and Computer Networks",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC2042",
+          "title": "Advanced Database Systems",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "MATH2082",
+          "title": "Numerical Analysis",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "MATH2052",
+          "title": "Discrete Mathematics and Combinatorics",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC2092",
+          "title": "Data Structures and Algorithms",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC2022",
+          "title": "Computer organization and Architecture",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 1,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3034",
+          "title": "Wireless Communication and Mobile Computing",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 1,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3112",
+          "title": "Introduction to Artificial Intelligence",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3094",
+          "title": "Design and Analysis of Algorithms",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3026",
+          "title": "Real Time and Embedded Systems",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3072",
+          "title": "Computer Graphics",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 1,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC3122",
+          "title": "Industrial Practice",
+          "ects": 3,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "MGMT4102",
+          "title": "Entrepreneurship & Business Development",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC4035",
+          "title": "Computer Security",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 1,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC4113",
+          "title": "Computer Vision and Image Processing",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC4123",
+          "title": "Research Methods in Computer Science",
+          "ects": 3,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "ELECTIVE1",
+          "title": "Elective I",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 1,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "ELECTIVE"
+        },
+        {
+          "code": "COSC4103",
+          "title": "Compiler Design",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC4125",
+          "title": "Final Year Project I",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC4036",
+          "title": "Network and System Administration",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 1,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC4038",
+          "title": "Introduction to Distributed Systems",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 2,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "CORE"
+        },
+        {
+          "code": "COSC4132",
+          "title": "Selected Topics in Computer Science",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "CORE"
+        },
+        {
+          "code": "ELECTIVE2",
+          "title": "Elective II",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 1,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "ELECTIVE"
+        },
+        {
+          "code": "COSC4126",
+          "title": "Final Year Project II",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "CORE"
+        }
+      ],
+      "table_count": 8
+    },
+    {
+      "code": "BSC-IT",
+      "slug": "bsc-information-technology",
+      "title": "BSc in Information Technology",
+      "level": "UNDERGRADUATE",
+      "degree_award": "Bachelor of Science in Information Technology",
+      "url": "https://coi.uog.edu.et/it-bsc-programs/",
+      "department": "Information Technology",
+      "study_modes": [
+        "FULL_TIME",
+        "PART_TIME",
+        "SUMMER"
+      ],
+      "duration_years": 4,
+      "admission_requirements": "Admission requirements would be similar to the general institutional requirements. That is, the student should complete preparatory level education and the entry point is determined accordingly by the Ministry of Education for the regular students whereas the admission criteria for distance and continuing education program are as per the University’s requirement. Information Technology",
+      "courses": [
+        {
+          "code": "LOCT1011",
+          "title": "Critical Thinking",
+          "ects": 5,
+          "lecture": 0,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "BIOL1011",
+          "title": "General Physics",
+          "ects": 5,
+          "lecture": 0,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "FLEN1011",
+          "title": "Communicative English Skills I",
+          "ects": 5,
+          "lecture": 0,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "GEES1011",
+          "title": "Geography of Ethiopia and the Horn",
+          "ects": 5,
+          "lecture": 0,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "MATH1011",
+          "title": "Math for Natural Sciences",
+          "ects": 5,
+          "lecture": 0,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "PSYC1011",
+          "title": "General Psychology",
+          "ects": 5,
+          "lecture": 0,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "SPSC1011",
+          "title": "Physical Fitness",
+          "ects": 2,
+          "lecture": 0,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "EMTE1012",
+          "title": "Introduction to Emerging Technologies",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "ANTH1012",
+          "title": "Social Anthropology",
+          "ects": 3,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "BIO1012",
+          "title": "General Biology",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 1,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "ECON1012",
+          "title": "Economics",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "FLEN1012",
+          "title": "Communicative English Skills II",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "MCIE1012",
+          "title": "Moral and Civics Education",
+          "ects": 3,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "CHEM1012",
+          "title": "General Chemistry",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 1,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "GLTR2015",
+          "title": "Global Trends and International Relations",
+          "ects": 4,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 2,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "INCL2011",
+          "title": "Inclusiveness",
+          "ects": 4,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 2,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "ECO2013",
+          "title": "Economics",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 3,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC2041",
+          "title": "Fundamentals of Programming II",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC2071",
+          "title": "Fundamentals of Database Systems",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "STAT2171",
+          "title": "Introduction to Statistics",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 2,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "EENG2161",
+          "title": "Fundamentals of Electricity and Electronics Device",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 2,
+          "term": 1,
+          "semester": 3,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC2022",
+          "title": "Operating Systems",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC2024",
+          "title": "Computer Organization and Architecture",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 3,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC2102",
+          "title": "Data Communication and Computer Networks",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC2052",
+          "title": "Data structure and Algorithms",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "MATH2182",
+          "title": "Discrete Mathematics",
+          "ects": 5,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 2,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC2092",
+          "title": "Internet Programming I",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3061",
+          "title": "System Analysis and Design",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 3,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3121",
+          "title": "Multimedia Systems",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3051",
+          "title": "Object Oriented Programming in Java",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3093",
+          "title": "Internet Programming II",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3071",
+          "title": "Advanced Database Systems",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3031",
+          "title": "Computer Maintenance and Technical Support",
+          "ects": 6,
+          "lecture": 2,
+          "lab": 4,
+          "tutorial": 0,
+          "year": 3,
+          "term": 1,
+          "semester": 5,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3102",
+          "title": "Introduction to Distributed Systems",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3062",
+          "title": "Information Technology Project Management",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 3,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3054",
+          "title": "Event-Driven Programming",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3082",
+          "title": "Information Storage and Retrieval",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3058",
+          "title": "Advanced Programming",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC3056",
+          "title": "Mobile Application Development",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 3,
+          "term": 2,
+          "semester": 6,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4121",
+          "title": "Artificial Intelligence",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4151",
+          "title": "Internship",
+          "ects": 3,
+          "lecture": 0,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4133",
+          "title": "Information Assurance and Security",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4153",
+          "title": "Final year Project I",
+          "ects": 5,
+          "lecture": 0,
+          "lab": 5,
+          "tutorial": 0,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4081",
+          "title": "GIS and Remote Sensing",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4155",
+          "title": "Basic Research Method in IT",
+          "ects": 3,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4111",
+          "title": "Network Device and Configuration",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4131",
+          "title": "Seminar on Current Trends in IT",
+          "ects": 1,
+          "lecture": 1,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 4,
+          "term": 1,
+          "semester": 7,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4154",
+          "title": "Final year Project II",
+          "ects": 5,
+          "lecture": 0,
+          "lab": 5,
+          "tutorial": 0,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4112",
+          "title": "System and Network Administration",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4134",
+          "title": "Social and Professional Ethics in IT",
+          "ects": 3,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC4114",
+          "title": "Network Design",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "CORE"
+        },
+        {
+          "code": "ENBD5012",
+          "title": "Entrepreneurship and business development",
+          "ects": 4,
+          "lecture": 2,
+          "lab": 0,
+          "tutorial": 3,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "CORE"
+        },
+        {
+          "code": "ITEC414ELEC1",
+          "title": "Elective",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "ELECTIVE"
+        },
+        {
+          "code": "ITEC4102",
+          "title": "Wireless Networking and Telecom Technologies",
+          "ects": 5,
+          "lecture": 2,
+          "lab": 3,
+          "tutorial": 0,
+          "year": 4,
+          "term": 2,
+          "semester": 8,
+          "classification": "CORE"
+        }
+      ],
+      "table_count": 8
+    },
+    {
+      "code": "BSC-IS",
+      "slug": "bsc-information-systems",
+      "title": "BSc in Information Systems",
+      "level": "UNDERGRADUATE",
+      "degree_award": "Bachelor of Science in Information Systems",
+      "url": "https://coi.uog.edu.et/information-system-programs/",
+      "department": "Information Systems",
+      "study_modes": [
+        "FULL_TIME",
+        "PART_TIME",
+        "SUMMER"
+      ],
+      "duration_years": 4,
+      "listing_only": true,
+      "admission_requirements": "",
+      "courses": [],
+      "table_count": 2
+    },
+    {
+      "code": "BSC-INSC",
+      "slug": "bsc-information-science",
+      "title": "BSc in Information Science",
+      "level": "UNDERGRADUATE",
+      "degree_award": "Bachelor of Science in Information Science",
+      "url": "https://coi.uog.edu.et/information-science-programs/",
+      "department": "Information Science",
+      "study_modes": [
+        "FULL_TIME",
+        "PART_TIME",
+        "SUMMER"
+      ],
+      "duration_years": 4,
+      "listing_only": true,
+      "admission_requirements": "",
+      "courses": [],
+      "table_count": 2
+    },
+    {
+      "code": "MSC-CS",
+      "slug": "msc-computer-science",
+      "title": "MSc in Computer Science",
+      "level": "POSTGRADUATE",
+      "degree_award": "Master of Science in Computer Science",
+      "url": "https://coi.uog.edu.et/cs-msc-programs/",
+      "department": "Computer Science",
+      "study_modes": [
+        "FULL_TIME",
+        "PART_TIME"
+      ],
+      "duration_years": 2,
+      "admission_requirements": "Candidates for the MSc program must have a four-year bachelor's degree from a recognized college or university, as well as pass the department's entrance exam.",
+      "courses": [],
+      "table_count": 0
+    },
+    {
+      "code": "MSC-IT",
+      "slug": "msc-information-technology",
+      "title": "MSc in Information Technology",
+      "level": "POSTGRADUATE",
+      "degree_award": "Master of Science in Information Technology",
+      "url": "https://coi.uog.edu.et/it-msc-programs/",
+      "department": "Information Technology",
+      "study_modes": [
+        "FULL_TIME",
+        "PART_TIME",
+        "SUMMER"
+      ],
+      "duration_years": 2,
+      "error": "<urlopen error [WinError 10060] A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond>",
+      "courses": [],
+      "admission_requirements": "",
+      "table_count": 0
+    },
+    {
+      "code": "MSC-IS",
+      "slug": "msc-information-systems",
+      "title": "MSc in Information Systems",
+      "level": "POSTGRADUATE",
+      "degree_award": "Master of Science in Information Systems",
+      "url": "https://coi.uog.edu.et/information-system-programs/",
+      "department": "Information Systems",
+      "study_modes": [
+        "FULL_TIME",
+        "PART_TIME"
+      ],
+      "duration_years": 2,
+      "listing_only": true,
+      "admission_requirements": "",
+      "courses": [],
+      "table_count": 0
+    },
+    {
+      "code": "MSC-DSA",
+      "slug": "msc-data-science-and-analytics",
+      "title": "MSc in Data Science and Analytics",
+      "level": "POSTGRADUATE",
+      "degree_award": "Master of Science in Data Science and Analytics",
+      "url": "https://coi.uog.edu.et/msc-in-data-science-and-analytics/",
+      "department": "Information Science",
+      "study_modes": [
+        "FULL_TIME",
+        "PART_TIME"
+      ],
+      "duration_years": 2,
+      "admission_requirements": "",
+      "courses": [
+        {
+          "code": "DSA1101",
+          "title": "Introduction to Data Science and Analytics",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1102",
+          "title": "Research Methods for Data Science",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1113",
+          "title": "Statistical and Mathematical Methods for Data Science",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1114",
+          "title": "Data Science and Analytics Workshop",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1211",
+          "title": "Big Data Analytics and Visualization",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1212",
+          "title": "Natural Language Processing",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1213",
+          "title": "Advanced Data Management & Curation",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1214",
+          "title": "Advanced Data Management & Curation",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1215",
+          "title": "Computer Vision",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": null,
+          "term": null,
+          "semester": null,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA2111",
+          "title": "Master’s Thesis",
+          "ects": 6,
+          "lecture": 6,
+          "lab": 0,
+          "tutorial": 0,
+          "year": null,
+          "term": null,
+          "semester": null,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1221",
+          "title": "Internship",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": null,
+          "term": null,
+          "semester": null,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1222",
+          "title": "Social Network Analytics",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": null,
+          "term": null,
+          "semester": null,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1224",
+          "title": "Data Science in Business",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": null,
+          "term": null,
+          "semester": null,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1225",
+          "title": "Data Science for Life Sciences",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": null,
+          "term": null,
+          "semester": null,
+          "classification": "CORE"
+        },
+        {
+          "code": "BRIDGE1",
+          "title": "Fundamentals of Database systems",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": null,
+          "term": null,
+          "semester": null,
+          "classification": "CORE"
+        },
+        {
+          "code": "BRIDGE2",
+          "title": "Fundamental of Programing",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": null,
+          "term": null,
+          "semester": null,
+          "classification": "CORE"
+        },
+        {
+          "code": "BRIDGE3",
+          "title": "Introduction to Statistics",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": null,
+          "term": null,
+          "semester": null,
+          "classification": "CORE"
+        },
+        {
+          "code": "BRIDGE4",
+          "title": "Applied Mathematics",
+          "ects": 3,
+          "lecture": 3,
+          "lab": 0,
+          "tutorial": 0,
+          "year": null,
+          "term": null,
+          "semester": null,
+          "classification": "CORE"
+        },
+        {
+          "code": "DSA1115",
+          "title": "Advanced Machine Learning",
+          "ects": 3,
+          "lecture": 0,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 1,
+          "semester": 1,
+          "classification": "CORE"
+        },
+        {
+          "code": "ELECTIVE5",
+          "title": "Elective",
+          "ects": 3,
+          "lecture": 0,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 1,
+          "term": 2,
+          "semester": 2,
+          "classification": "ELECTIVE"
+        },
+        {
+          "code": "DSA2121",
+          "title": "Master’s thesis",
+          "ects": 6,
+          "lecture": 0,
+          "lab": 0,
+          "tutorial": 0,
+          "year": 2,
+          "term": 2,
+          "semester": 4,
+          "classification": "CORE"
+        }
+      ],
+      "table_count": 2
+    }
+  ],
+  "courses": [
+    {
+      "code": "MATH1011",
+      "title": "Mathematics for Natural Science",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 2
+    },
+    {
+      "code": "FLEN1011",
+      "title": "Communicative English Language Skills I",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "PHYS1011",
+      "title": "General Physics",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 1,
+      "tutorial": 2
+    },
+    {
+      "code": "PSCH1011",
+      "title": "General Psychology",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "LOCT1011",
+      "title": "Critical Thinking",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "SPSC1011",
+      "title": "Physical Fitness",
+      "ects": 2,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "GEES1011",
+      "title": "Geography of Ethiopia and the Horn",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "FLEN1012",
+      "title": "Communicative English Language Skills II",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "ANTH1012",
+      "title": "Social Anthropology",
+      "ects": 3,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "MATH1041",
+      "title": "Applied Mathematics I",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "ECON1011",
+      "title": "Economics",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "EMTE1012",
+      "title": "Introduction to Emerging Technologies",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "MCIE1012",
+      "title": "Moral and Civic Education",
+      "ects": 3,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "CHEM1012",
+      "title": "General Chemistry /Basic Computer Programming",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 1
+    },
+    {
+      "code": "EENG2041",
+      "title": "Digital Logic Design",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "COSC2051",
+      "title": "Object Oriented Programming",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "MATH2011",
+      "title": "Linear Algebra",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 1
+    },
+    {
+      "code": "COSC2041",
+      "title": "Fundamentals of Database Systems",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC1012",
+      "title": "Computer Programming",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 1
+    },
+    {
+      "code": "STAT2015",
+      "title": "Probability and Statistics",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 1
+    },
+    {
+      "code": "SINE2011",
+      "title": "Inclusiveness",
+      "ects": 4,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "COSC3023",
+      "title": "Operating Systems",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC3081",
+      "title": "Web programming",
+      "ects": 7,
+      "lecture": 3,
+      "lab": 3,
+      "tutorial": 1
+    },
+    {
+      "code": "COSC3053",
+      "title": "Java Programming",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC3061",
+      "title": "Software Engineering",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC3101",
+      "title": "Automata and Complexity Theory",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC3025",
+      "title": "Microprocessor and Assembly Language Programming",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 1
+    },
+    {
+      "code": "IRGI3021",
+      "title": "Global Trends",
+      "ects": 4,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "COSC2032",
+      "title": "Data Communication and Computer Networks",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC2042",
+      "title": "Advanced Database Systems",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "MATH2082",
+      "title": "Numerical Analysis",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "MATH2052",
+      "title": "Discrete Mathematics and Combinatorics",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "COSC2092",
+      "title": "Data Structures and Algorithms",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC2022",
+      "title": "Computer organization and Architecture",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 1
+    },
+    {
+      "code": "COSC3034",
+      "title": "Wireless Communication and Mobile Computing",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 1
+    },
+    {
+      "code": "COSC3112",
+      "title": "Introduction to Artificial Intelligence",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC3094",
+      "title": "Design and Analysis of Algorithms",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "COSC3026",
+      "title": "Real Time and Embedded Systems",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC3072",
+      "title": "Computer Graphics",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 1
+    },
+    {
+      "code": "COSC3122",
+      "title": "Industrial Practice",
+      "ects": 3,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "MGMT4102",
+      "title": "Entrepreneurship & Business Development",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "COSC4035",
+      "title": "Computer Security",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 1
+    },
+    {
+      "code": "COSC4113",
+      "title": "Computer Vision and Image Processing",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC4123",
+      "title": "Research Methods in Computer Science",
+      "ects": 3,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "ELECTIVE1",
+      "title": "Elective I",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 1
+    },
+    {
+      "code": "COSC4103",
+      "title": "Compiler Design",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC4125",
+      "title": "Final Year Project I",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "COSC4036",
+      "title": "Network and System Administration",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 1
+    },
+    {
+      "code": "COSC4038",
+      "title": "Introduction to Distributed Systems",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 2
+    },
+    {
+      "code": "COSC4132",
+      "title": "Selected Topics in Computer Science",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "ELECTIVE2",
+      "title": "Elective II",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 1
+    },
+    {
+      "code": "COSC4126",
+      "title": "Final Year Project II",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "BIOL1011",
+      "title": "General Physics",
+      "ects": 5,
+      "lecture": 0,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "PSYC1011",
+      "title": "General Psychology",
+      "ects": 5,
+      "lecture": 0,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "BIO1012",
+      "title": "General Biology",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 1,
+      "tutorial": 0
+    },
+    {
+      "code": "ECON1012",
+      "title": "Economics",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "GLTR2015",
+      "title": "Global Trends and International Relations",
+      "ects": 4,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 2
+    },
+    {
+      "code": "INCL2011",
+      "title": "Inclusiveness",
+      "ects": 4,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 2
+    },
+    {
+      "code": "ECO2013",
+      "title": "Economics",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 3
+    },
+    {
+      "code": "ITEC2041",
+      "title": "Fundamentals of Programming II",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC2071",
+      "title": "Fundamentals of Database Systems",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "STAT2171",
+      "title": "Introduction to Statistics",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 2
+    },
+    {
+      "code": "EENG2161",
+      "title": "Fundamentals of Electricity and Electronics Device",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC2022",
+      "title": "Operating Systems",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC2024",
+      "title": "Computer Organization and Architecture",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 3
+    },
+    {
+      "code": "ITEC2102",
+      "title": "Data Communication and Computer Networks",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC2052",
+      "title": "Data structure and Algorithms",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "MATH2182",
+      "title": "Discrete Mathematics",
+      "ects": 5,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 2
+    },
+    {
+      "code": "ITEC2092",
+      "title": "Internet Programming I",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC3061",
+      "title": "System Analysis and Design",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 3
+    },
+    {
+      "code": "ITEC3121",
+      "title": "Multimedia Systems",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC3051",
+      "title": "Object Oriented Programming in Java",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC3093",
+      "title": "Internet Programming II",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC3071",
+      "title": "Advanced Database Systems",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC3031",
+      "title": "Computer Maintenance and Technical Support",
+      "ects": 6,
+      "lecture": 2,
+      "lab": 4,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC3102",
+      "title": "Introduction to Distributed Systems",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC3062",
+      "title": "Information Technology Project Management",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 3
+    },
+    {
+      "code": "ITEC3054",
+      "title": "Event-Driven Programming",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC3082",
+      "title": "Information Storage and Retrieval",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC3058",
+      "title": "Advanced Programming",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC3056",
+      "title": "Mobile Application Development",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4121",
+      "title": "Artificial Intelligence",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4151",
+      "title": "Internship",
+      "ects": 3,
+      "lecture": 0,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4133",
+      "title": "Information Assurance and Security",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4153",
+      "title": "Final year Project I",
+      "ects": 5,
+      "lecture": 0,
+      "lab": 5,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4081",
+      "title": "GIS and Remote Sensing",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4155",
+      "title": "Basic Research Method in IT",
+      "ects": 3,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4111",
+      "title": "Network Device and Configuration",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4131",
+      "title": "Seminar on Current Trends in IT",
+      "ects": 1,
+      "lecture": 1,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4154",
+      "title": "Final year Project II",
+      "ects": 5,
+      "lecture": 0,
+      "lab": 5,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4112",
+      "title": "System and Network Administration",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4134",
+      "title": "Social and Professional Ethics in IT",
+      "ects": 3,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4114",
+      "title": "Network Design",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ENBD5012",
+      "title": "Entrepreneurship and business development",
+      "ects": 4,
+      "lecture": 2,
+      "lab": 0,
+      "tutorial": 3
+    },
+    {
+      "code": "ITEC414ELEC1",
+      "title": "Elective",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "ITEC4102",
+      "title": "Wireless Networking and Telecom Technologies",
+      "ects": 5,
+      "lecture": 2,
+      "lab": 3,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1101",
+      "title": "Introduction to Data Science and Analytics",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1102",
+      "title": "Research Methods for Data Science",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1113",
+      "title": "Statistical and Mathematical Methods for Data Science",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1114",
+      "title": "Data Science and Analytics Workshop",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1211",
+      "title": "Big Data Analytics and Visualization",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1212",
+      "title": "Natural Language Processing",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1213",
+      "title": "Advanced Data Management & Curation",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1214",
+      "title": "Advanced Data Management & Curation",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1215",
+      "title": "Computer Vision",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA2111",
+      "title": "Master’s Thesis",
+      "ects": 6,
+      "lecture": 6,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1221",
+      "title": "Internship",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1222",
+      "title": "Social Network Analytics",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1224",
+      "title": "Data Science in Business",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1225",
+      "title": "Data Science for Life Sciences",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "BRIDGE1",
+      "title": "Fundamentals of Database systems",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "BRIDGE2",
+      "title": "Fundamental of Programing",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "BRIDGE3",
+      "title": "Introduction to Statistics",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "BRIDGE4",
+      "title": "Applied Mathematics",
+      "ects": 3,
+      "lecture": 3,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA1115",
+      "title": "Advanced Machine Learning",
+      "ects": 3,
+      "lecture": 0,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "ELECTIVE5",
+      "title": "Elective",
+      "ects": 3,
+      "lecture": 0,
+      "lab": 0,
+      "tutorial": 0
+    },
+    {
+      "code": "DSA2121",
+      "title": "Master’s thesis",
+      "ects": 6,
+      "lecture": 0,
+      "lab": 0,
+      "tutorial": 0
+    }
+  ]
+}

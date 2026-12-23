@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@uog/ui";
 
 import type { ModuleActivationSummary, SiteActivationRow } from "./bulk-contract";
 
@@ -40,14 +41,17 @@ function page(results: SiteActivationRow[], count = results.length) {
 
 function renderScreen() {
   const props = { modules: MODULES, onApplied: vi.fn(), onShowHistory: vi.fn() };
-  render(<SiteModuleManagement {...props} />);
+  render(
+    <ToastProvider>
+      <SiteModuleManagement {...props} />
+    </ToastProvider>,
+  );
   return props;
 }
 
-async function chooseModule(name: RegExp) {
-  fireEvent.mouseDown(screen.getByLabelText("Modules"));
+async function chooseBulkModule(name: string) {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Module" }));
   fireEvent.click(await screen.findByRole("option", { name }));
-  fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
 }
 
 beforeEach(() => {
@@ -67,27 +71,50 @@ beforeEach(() => {
 });
 
 describe("SiteModuleManagement", () => {
-  it("shows each Site's activation from the backend, with planned modules left out", async () => {
+  it("shows each Site's modules as switches, with planned modules left out", async () => {
     renderScreen();
     const table = await screen.findByRole("table", { name: "Sites and module activation" });
     await within(table).findByText("INF Site");
-    const med = within(table).getAllByRole("row").find((row) => row.textContent?.includes("MED Site"));
-    expect(med?.textContent).toContain("Enabled");
-    expect(med?.textContent).toContain("Disabled");
-    const inf = within(table).getAllByRole("row").find((row) => row.textContent?.includes("INF Site"));
-    expect(inf?.textContent).toContain("Not assigned");
-    expect(within(table).queryByText("EVENTS")).toBeNull();
+    expect((screen.getByRole("checkbox", { name: "PAGES on MED Site" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox", { name: "POSTS on MED Site" }) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole("checkbox", { name: "POSTS on INF Site" }) as HTMLInputElement).checked).toBe(false);
+    expect(within(table).queryByText("Events")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Events on/ })).toBeNull();
   });
 
-  it("previews exactly the visibly selected Sites", async () => {
+  it("checks one module on one Site when its switch is flipped", async () => {
     renderScreen();
     await screen.findByText("INF Site");
-    expect(screen.getByRole("button", { name: "Preview enable" })).toHaveProperty("disabled", true);
-    await chooseModule(/POSTS · POSTS/);
+    fireEvent.click(screen.getByRole("checkbox", { name: "POSTS on INF Site" }));
+    await waitFor(() =>
+      expect(previewModuleOperation).toHaveBeenCalledWith({
+        action: "ENABLE", modules: ["POSTS"], scope: { type: "SITE", site_ids: [2] },
+      }),
+    );
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("asks before turning a module off on a Site", async () => {
+    renderScreen();
+    await screen.findByText("INF Site");
+    fireEvent.click(screen.getByRole("checkbox", { name: "PAGES on MED Site" }));
+    await waitFor(() =>
+      expect(previewModuleOperation).toHaveBeenCalledWith({
+        action: "DISABLE", modules: ["PAGES"], scope: { type: "SITE", site_ids: [3] },
+      }),
+    );
+  });
+
+  it("changes a module on exactly the selected Sites", async () => {
+    renderScreen();
+    await screen.findByText("INF Site");
+    expect(screen.queryByRole("button", { name: "Turn on" })).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select INF Site" }));
-    expect(screen.getByText(/POSTS on INF Site/)).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select MED Site" }));
-    fireEvent.click(screen.getByRole("button", { name: "Preview enable" }));
+    expect(screen.getByText("2 sites selected")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Turn on" })).toHaveProperty("disabled", true);
+    await chooseBulkModule("POSTS");
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     await waitFor(() =>
       expect(previewModuleOperation).toHaveBeenCalledWith({
         action: "ENABLE", modules: ["POSTS"], scope: { type: "SELECTED", site_ids: [2, 3] },
@@ -98,9 +125,9 @@ describe("SiteModuleManagement", () => {
   it("uses one Site scope for a single selection", async () => {
     renderScreen();
     await screen.findByText("INF Site");
-    await chooseModule(/PAGES · PAGES/);
     fireEvent.click(screen.getByRole("checkbox", { name: "Select MED Site" }));
-    fireEvent.click(screen.getByRole("button", { name: "Preview disable" }));
+    await chooseBulkModule("PAGES");
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
     await waitFor(() =>
       expect(previewModuleOperation).toHaveBeenCalledWith({
         action: "DISABLE", modules: ["PAGES"], scope: { type: "SITE", site_ids: [3] },
@@ -117,13 +144,13 @@ describe("SiteModuleManagement", () => {
     await waitFor(() => expect(listSiteModuleActivation).toHaveBeenLastCalledWith({ search: "med", page: 1 }));
     await screen.findByText("INF Site");
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select every Site on this page" }));
-    expect(screen.getByText("All 2 Sites on this page are selected. Sites on other pages are not.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Use all 45 matching Sites" }));
-    expect(screen.getByText(/targets all 45 Sites matching the filters, including Sites on other pages/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select every site on this page" }));
+    expect(screen.getByText("2 sites selected")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Select all 45 sites matching the filters" }));
+    expect(screen.getByText(/All 45 sites matching the filters selected/)).toBeTruthy();
 
-    await chooseModule(/POSTS · POSTS/);
-    fireEvent.click(screen.getByRole("button", { name: "Preview enable" }));
+    await chooseBulkModule("POSTS");
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     await waitFor(() =>
       expect(previewModuleOperation).toHaveBeenCalledWith({
         action: "ENABLE", modules: ["POSTS"], scope: { type: "FILTER", filters: { search: "med" } },
@@ -131,19 +158,25 @@ describe("SiteModuleManagement", () => {
     );
   });
 
-  it("targets an Organization with or without its descendants", async () => {
+  it("targets an Organization and its sub-organizations through the filters", async () => {
+    listSiteModuleActivation.mockResolvedValue(page(ROWS, 45));
     renderScreen();
     await screen.findByText("INF Site");
-    await chooseModule(/POSTS · POSTS/);
-    fireEvent.click(screen.getByRole("radio", { name: "An Organization" }));
-    expect(screen.getByRole("button", { name: "Preview enable" })).toHaveProperty("disabled", true);
-    await waitFor(() => expect(screen.getAllByRole("option", { name: /Informatics/ }).length).toBeGreaterThan(0));
-    fireEvent.change(screen.getByRole("combobox", { name: "Target Organization" }), { target: { value: "6" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Include descendant Organizations" }));
-    fireEvent.click(screen.getByRole("button", { name: "Preview enable" }));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Organization" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Informatics/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Include sub-organizations" }));
+    fireEvent.submit(screen.getByRole("search"));
+    await waitFor(() =>
+      expect(listSiteModuleActivation).toHaveBeenLastCalledWith({ organization: 6, include_descendants: true, page: 1 }),
+    );
+    await screen.findByText("INF Site");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select every site on this page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select all 45 sites matching the filters" }));
+    await chooseBulkModule("POSTS");
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     await waitFor(() =>
       expect(previewModuleOperation).toHaveBeenCalledWith({
-        action: "ENABLE", modules: ["POSTS"], scope: { type: "ORGANIZATION", organization: 6, include_descendants: true },
+        action: "ENABLE", modules: ["POSTS"], scope: { type: "FILTER", filters: { organization: 6, include_descendants: true } },
       }),
     );
   });

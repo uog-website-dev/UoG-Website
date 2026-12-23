@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PublicStaffDetailPage } from "@/public-staff-detail";
-import { publicStaffPayload, staffRouteMetadata } from "@/public-metadata";
+import { publicStaffPayload, staffRouteMetadata, staffStructuredData } from "@/public-metadata";
 import type { PublicStaffProfile } from "@uog/types";
 
 export async function generateMetadata({
@@ -36,9 +36,19 @@ export default async function StaffDetailRoute({
   if (slug !== initialProfile.slug) {
     redirect(`/staff/${encodeURIComponent(initialProfile.slug)}`);
   }
+  const structured = await staffStructuredData(initialProfile as unknown as Record<string, unknown>);
   return (
-    <Suspense fallback={<p role="status">Loading staff profile…</p>}>
-      <PublicStaffDetailPage slug={slug} initialProfile={initialProfile} />
-    </Suspense>
+    <>
+      {structured ? (
+        <script
+          type="application/ld+json"
+          // JSON with "<" escaped cannot close the script element.
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, "\\u003c") }}
+        />
+      ) : null}
+      <Suspense fallback={<p role="status">Loading staff profile…</p>}>
+        <PublicStaffDetailPage slug={slug} initialProfile={initialProfile} />
+      </Suspense>
+    </>
   );
 }

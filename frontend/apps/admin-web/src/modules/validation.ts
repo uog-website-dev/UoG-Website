@@ -173,31 +173,6 @@ export function moduleAvailability(
   return module.is_enabled ? "available" : "globally-disabled";
 }
 
-/** Registry status chip, consistent across the registry and site screens. */
-export function moduleStatusChip(module: PlatformModule): {
-  color: "default" | "success" | "warning";
-  label: string;
-} {
-  switch (module.status) {
-    case "IMPLEMENTED":
-      return { color: "success", label: "Implemented" };
-    case "DEPRECATED":
-      return { color: "warning", label: "Deprecated" };
-    case "PLANNED":
-      return { color: "default", label: "Planned" };
-  }
-}
-
-/** Can-be-enabled-on-this-site chip: honest about all non-usable rows. */
-export function moduleAvailabilityChip(module: PlatformModule): {
-  color: "default" | "success";
-  label: string;
-} {
-  return isModuleAvailable(module)
-    ? { color: "success", label: "Available" }
-    : { color: "default", label: "Unavailable" };
-}
-
 /**
  * One-line explanation of *why* a module can or cannot be enabled. Every
  * message states that a registry record is not a working feature where that
@@ -206,25 +181,14 @@ export function moduleAvailabilityChip(module: PlatformModule): {
 export function availabilityMessage(module: PlatformModule): string {
   switch (moduleAvailability(module)) {
     case "available":
-      return "Available: implemented and enabled platform-wide, so this site can turn it on. The server still verifies the capability is shipped before accepting the write.";
+      return "Sites can turn it on.";
     case "planned":
-      return "Planned: registered but not implemented. It cannot be enabled on any site — a registry row is not a working feature.";
+      return "Not available yet.";
     case "deprecated":
-      return "Deprecated: this capability is retired and cannot be newly enabled. Sites that already have it keep their stored settings.";
+      return "Retired. It can't be turned on again; sites that use it keep their settings.";
     case "globally-disabled":
-      return "Implemented, but switched off platform-wide: no site can enable it until it is turned on globally.";
+      return "Turned off for all sites. Make it available in Modules first.";
   }
-}
-
-/** Short human summary of a stored settings document. */
-export function settingsSummary(
-  configuration: Record<string, unknown> | null | undefined,
-): string {
-  const entries = Object.entries(configuration ?? {});
-  if (entries.length === 0) return "No settings stored";
-  return entries
-    .map(([key, value]) => `${key}: ${typeof value === "boolean" ? (value ? "Yes" : "No") : String(value)}`)
-    .join(" · ");
 }
 
 /** Registry status filter options shared by both screens. */
@@ -233,7 +197,6 @@ export const MODULE_STATUS_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { value: "", label: "All" },
-  { value: "PLANNED", label: "Planned" },
   { value: "IMPLEMENTED", label: "Implemented" },
   { value: "DEPRECATED", label: "Deprecated" },
 ];

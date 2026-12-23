@@ -34,6 +34,8 @@ from apps.cms.event_registration_domain import (
     create_registration,
     list_participants,
     registration_summary,
+    BADGE_ISSUED_STATUSES,
+    find_badge_registration,
     serialize_badge,
     serialize_registration,
 )
@@ -73,12 +75,35 @@ class RegistrationCancelInput(StrictFields, serializers.Serializer):
     token = serializers.CharField(max_length=64)
 
 
+class ParticipantBadgeSerializer(serializers.Serializer):
+    event_title = serializers.CharField()
+    participant_name = serializers.CharField()
+    display_category = serializers.CharField()
+    organization = serializers.CharField(allow_blank=True)
+    check_in_token = serializers.CharField()
+    reference = serializers.CharField()
+    event_starts_at = serializers.DateTimeField(allow_null=True)
+    event_ends_at = serializers.DateTimeField(allow_null=True)
+    event_timezone = serializers.CharField(allow_blank=True)
+    event_venue = serializers.CharField(allow_blank=True)
+    qr_payload = serializers.CharField(required=False)
+    qr_svg = serializers.CharField(required=False)
+    fields = serializers.ListField(child=serializers.CharField())
+
+
 class RegistrationReceipt(serializers.Serializer):
     id = serializers.UUIDField()
     status = serializers.CharField()
     management_token = serializers.CharField()
+    badge_code = serializers.CharField()
     waitlist_position = serializers.IntegerField(allow_null=True)
     notification_status = serializers.CharField()
+    badge = ParticipantBadgeSerializer(allow_null=True, required=False)
+
+
+class BadgeLookupInput(StrictFields, serializers.Serializer):
+    email = serializers.EmailField()
+    code = serializers.CharField(max_length=32)
 
 
 class RegistrationSummarySerializer(serializers.Serializer):
@@ -133,15 +158,6 @@ class ParticipantAdminSerializer(serializers.Serializer):
     deleted_at = serializers.DateTimeField(allow_null=True)
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
-
-
-class ParticipantBadgeSerializer(serializers.Serializer):
-    event_title = serializers.CharField()
-    participant_name = serializers.CharField()
-    display_category = serializers.CharField()
-    check_in_token = serializers.CharField()
-    qr_payload = serializers.CharField(required=False)
-    fields = serializers.ListField(child=serializers.CharField())
 
 
 class ParticipantListSerializer(serializers.Serializer):
@@ -234,7 +250,60 @@ class PublicSiteEventRegistrations(APIView):
         except Exception as error:
             _domain_error(error)
         status_code = 202 if row.status == RegistrationStatus.WAITLISTED else 201
-        return Response(serialize_registration(row, public=True), status=status_code)
+        body = serialize_registration(row, public=True)
+        body["badge"] = _public_badge(event, row)
+        return Response(body, status=status_code)
+
+
+def _public_badge(event, row):
+    """Badge for the participant themself; only once their place is confirmed."""
+    if row.status not in BADGE_ISSUED_STATUSES:
+        return None
+    from apps.cms.api.event_attendance import enhance_badge
+
+    return enhance_badge(event, row)
+
+
+class PublicSiteEventBadgeLookup(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [RegistrationThrottle]
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "private, no-store"
+        response["Vary"] = "Host, Origin"
+        return response
+
+    @extend_schema(
+        operation_id="v1_site_context_events_badge_lookup",
+        tags=["Public Events"],
+        request=BadgeLookupInput,
+        responses={200: ParticipantBadgeSerializer},
+        description=(
+            "Find a participant's printable badge with the email used to register and the badge "
+            "code shown after registration. Unknown pairs return 404 without revealing whether the "
+            "email is registered. Waitlisted places return 400 until confirmed. Rate limit: 10/min."
+        ),
+    )
+    def post(self, request, slug):
+        event = public_event(request, slug)
+        origin = request.headers.get("Origin")
+        if origin and urlsplit(origin).netloc.lower() != request.get_host().lower():
+            raise PermissionDenied("Submit the form from this Site.")
+        payload = BadgeLookupInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        try:
+            row = find_badge_registration(
+                event,
+                email=payload.validated_data["email"],
+                code=payload.validated_data["code"],
+            )
+        except Exception as error:
+            _domain_error(error)
+        from apps.cms.api.event_attendance import enhance_badge
+
+        return Response(enhance_badge(event, row))
 
 
 class PublicSiteEventRegistrationCancel(APIView):

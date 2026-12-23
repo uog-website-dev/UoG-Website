@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
@@ -105,7 +106,7 @@ class SiteVacancyNotices(_VacancyNoticeAdminView):
     @extend_schema(
         operation_id="v1_sites_vacancies_notices_list",
         tags=["Site Job Vacancies"],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def get(self, request, site_pk: int, vacancy_id):
         site = load_site(site_pk)
@@ -128,7 +129,7 @@ class SiteVacancyNotices(_VacancyNoticeAdminView):
         operation_id="v1_sites_vacancies_notices_create",
         tags=["Site Job Vacancies"],
         request=VacancyNoticeCreateSerializer,
-        responses={201: serializers.DictField()},
+        responses={201: OpenApiTypes.OBJECT},
     )
     def post(self, request, site_pk: int, vacancy_id):
         site = load_site(site_pk)
@@ -150,7 +151,7 @@ class SiteVacancyNoticeDetail(_VacancyNoticeAdminView):
     @extend_schema(
         operation_id="v1_sites_vacancies_notices_retrieve",
         tags=["Site Job Vacancies"],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def get(self, request, site_pk: int, vacancy_id, notice_id):
         site = load_site(site_pk)
@@ -164,7 +165,7 @@ class SiteVacancyNoticeDetail(_VacancyNoticeAdminView):
         operation_id="v1_sites_vacancies_notices_update",
         tags=["Site Job Vacancies"],
         request=VacancyNoticeUpdateSerializer,
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def patch(self, request, site_pk: int, vacancy_id, notice_id):
         site = load_site(site_pk)
@@ -189,7 +190,7 @@ class SiteVacancyNoticePublish(_VacancyNoticeAdminView):
         operation_id="v1_sites_vacancies_notices_publish",
         tags=["Site Job Vacancies"],
         request=VacancyNoticePublishSerializer,
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def post(self, request, site_pk: int, vacancy_id, notice_id):
         site = load_site(site_pk)
@@ -214,7 +215,7 @@ class SiteVacancyNoticeWithdraw(_VacancyNoticeAdminView):
         operation_id="v1_sites_vacancies_notices_withdraw",
         tags=["Site Job Vacancies"],
         request=VacancyNoticeWithdrawSerializer,
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def post(self, request, site_pk: int, vacancy_id, notice_id):
         site = load_site(site_pk)
@@ -239,7 +240,7 @@ class SiteVacancyNoticeReorder(_VacancyNoticeAdminView):
         operation_id="v1_sites_vacancies_notices_reorder",
         tags=["Site Job Vacancies"],
         request=VacancyNoticeReorderSerializer,
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def post(self, request, site_pk: int, vacancy_id):
         site = load_site(site_pk)
@@ -267,7 +268,7 @@ class SiteVacancyNoticeHistory(_VacancyNoticeAdminView):
     @extend_schema(
         operation_id="v1_sites_vacancies_notices_history",
         tags=["Site Job Vacancies"],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def get(self, request, site_pk: int, vacancy_id, notice_id):
         site = load_site(site_pk)
@@ -284,7 +285,7 @@ class SiteVacancyNoticeDocuments(_VacancyNoticeAdminView):
         operation_id="v1_sites_vacancies_notices_documents_attach",
         tags=["Site Job Vacancies"],
         request=VacancyNoticeDocumentAttachSerializer,
-        responses={201: serializers.DictField()},
+        responses={201: OpenApiTypes.OBJECT},
     )
     def post(self, request, site_pk: int, vacancy_id, notice_id):
         site = load_site(site_pk)
@@ -327,7 +328,7 @@ class PublicSiteJobNoticeFollowUps(APIView):
     @extend_schema(
         operation_id="v1_site_context_jobs_notices_list",
         tags=["Public Job Notice Board"],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def get(self, request, slug: str):
         now = timezone.now()

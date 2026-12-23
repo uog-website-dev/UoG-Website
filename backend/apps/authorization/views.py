@@ -1,7 +1,7 @@
 """Database-backed authorization administration API."""
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Max, Min, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
@@ -35,6 +35,7 @@ from .serializers import (
     SiteAssignableRoleSerializer,
     SiteDirectoryUserSerializer,
     SiteIdentitySearchSerializer,
+    UserIdentitySearchSerializer,
 )
 from .services import effective_permissions, permission_granted, record_decision
 
@@ -99,16 +100,16 @@ class RoleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Creat
 
     def perform_create(self, serializer):
         if "is_active" in serializer.initial_data:
-            raise serializers.ValidationError({"is_active": ["Create the role first, then change its active state."]})
+            raise serializers.ValidationError({"is_active": ["New roles start active. Turn the role off after creating it."]})
         if serializer.validated_data.get("is_active") is False:
-            raise serializers.ValidationError({"is_active": ["Custom roles are created active; disable them with PATCH after creation."]})
+            raise serializers.ValidationError({"is_active": ["New roles start active. Turn the role off after creating it."]})
         role = serializer.save(is_system=False)
         record_decision(user=self.request.user, action="ROLE_CREATED", outcome="CHANGE", role_code=role.code, request=self.request)
 
     def perform_update(self, serializer):
         before = {"name": serializer.instance.name, "description": serializer.instance.description, "is_active": serializer.instance.is_active}
         if serializer.instance.is_system:
-            raise PermissionDenied("System role templates cannot be changed at runtime.")
+            raise PermissionDenied("Built-in roles can't be changed.")
         with transaction.atomic():
             role = serializer.save()
             record_decision(user=self.request.user, action="ROLE_UPDATED", outcome="CHANGE", role_code=role.code,
@@ -127,7 +128,7 @@ class RoleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Creat
                 permission_codes = list(permissions.values_list("code", flat=True))
             return Response({"role": RoleSerializer(role).data, "permissions": PermissionSerializer(permissions, many=True).data, "permission_codes": permission_codes})
         if role.is_system:
-            raise PermissionDenied("Standard role templates are controlled by code and migrations. Create a custom role to customize permissions.")
+            raise PermissionDenied("Built-in roles can't be changed. Create a new role to choose different permissions.")
         payload = PermissionSetSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         permissions = list(Permission.objects.filter(code__in=payload.validated_data["permissions"], is_active=True, is_system=True))
@@ -135,7 +136,7 @@ class RoleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Creat
             for assigned_code in payload.validated_data["permissions"]:
                 capability = capability_for(assigned_code)
                 if not capability or not capability.delegable or not permission_granted(request.user, assigned_code, audit=False):
-                    raise PermissionDenied("You cannot grant permissions beyond your delegation authority.")
+                    raise PermissionDenied("You can only add permissions that you hold yourself.")
         with transaction.atomic():
             before = list(role.permission_links.values_list("permission__code", flat=True))
             RolePermission.objects.filter(role=role).exclude(permission__in=permissions).delete()
@@ -155,6 +156,7 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
         "revoke": "platform.users.assign_roles", "scope": "platform.users.assign_roles",
         "effective": "platform.users.view",
         "site_users": "platform.users.view", "site_user_search": "platform.users.view",
+        "user_search": "platform.users.view",
         "site_roles": "platform.users.view",
         "site_create_user": "platform.users.assign_roles",
     }
@@ -163,9 +165,10 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
         permission_code = "platform.users.view" if self.action in {"list", "effective", "site_users", "site_user_search", "site_roles"} else "platform.users.assign_roles"
         allowed = authorized_assignment_ids(self.request.user, permission_code)
         query = UserRoleAssignment.objects.select_related("user", "role", "organization", "site", "assigned_by", "revoked_by")
-        if allowed is None:
-            return query
-        if not allowed:
+        # None means unrestricted (platform scope). Such accounts still get the
+        # Site, role and search filters below; returning early here used to
+        # ignore them, so a platform administrator's search matched everyone.
+        if allowed is not None and not allowed:
             return query.none()
         query = query if allowed is None else query.filter(pk__in=allowed)
         site_value = self.request.query_params.get("site")
@@ -219,30 +222,43 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
         site = get_object_or_404(Site.objects.only("pk", "organization_unit_id"), pk=site_id)
         if not permission_granted(request.user, "platform.users.view", organization_id=site.organization_unit_id, site_id=site.pk, request=request):
             raise PermissionDenied("You cannot view users for this Site.")
-        query = self.filter_queryset(self.get_queryset().filter(user__is_active=True,scope=UserRoleAssignment.Scope.SITE, site_id=site_id, revoked_at__isnull=True).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))).select_related("user__account_profile")
+        query = self.filter_queryset(self.get_queryset().filter(user__is_active=True,scope=UserRoleAssignment.Scope.SITE, site_id=site_id, revoked_at__isnull=True).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())))
         ordering = request.query_params.get("ordering", "name")
         order_fields = {"name": ("user__last_name", "user__first_name", "user__username", "role_id"), "-name": ("-user__last_name", "-user__first_name", "-user__username", "role_id"), "assigned_at": ("assigned_at", "pk"), "-assigned_at": ("-assigned_at", "pk")}
+        # One row per member, in the order members first appear in the
+        # assignment ordering above. Paginating these in SQL means a page loads
+        # only its own members' assignments and profile pictures, not the
+        # whole Site directory.
+        member_order = {
+            "name": ("user__last_name", "user__first_name", "user__username", "user_id"),
+            "-name": ("-user__last_name", "-user__first_name", "-user__username", "user_id"),
+            "assigned_at": ("earliest", "user_id"),
+            "-assigned_at": ("-latest", "user_id"),
+        }
         if ordering not in order_fields:
             raise serializers.ValidationError({"ordering": ["Choose name or assigned_at, optionally prefixed with '-'."]})
-        query = query.order_by(*order_fields[ordering])
-        people = {}
-        for assignment in query:
-            import base64
-            profile=getattr(assignment.user,"account_profile",None)
-            picture = "data:image/jpeg;base64,"+base64.b64encode(bytes(profile.picture)).decode() if profile and profile.picture and profile.state=="ACTIVE" else ""
-            person = people.setdefault(assignment.user_id, {
-                "user": assignment.user_id,
-                "user_name": assignment.user.get_username(),
-                "user_email": assignment.user.email,
-                "user_first_name": assignment.user.first_name,
-                "user_last_name": assignment.user.last_name,
-                "profile_picture": picture,
-                "assignments": [],
-            })
-            person["assignments"].append(AssignmentSerializer(assignment).data)
-        directory = list(people.values())
-        page = self.paginate_queryset(directory)
-        return self.get_paginated_response(page) if page is not None else Response(directory)
+        members = (query.order_by().values("user_id", "user__last_name", "user__first_name", "user__username")
+                   .annotate(earliest=Min("assigned_at"), latest=Max("assigned_at")).order_by(*member_order[ordering]))
+        page = self.paginate_queryset(members)
+        member_ids = [row["user_id"] for row in (page if page is not None else members)]
+        people = {user_id: None for user_id in member_ids}
+        import base64
+        for assignment in query.filter(user_id__in=member_ids).select_related("user__account_profile").order_by(*order_fields[ordering]):
+            if people[assignment.user_id] is None:
+                profile=getattr(assignment.user,"account_profile",None)
+                picture = "data:image/jpeg;base64,"+base64.b64encode(bytes(profile.picture)).decode() if profile and profile.picture and profile.state=="ACTIVE" else ""
+                people[assignment.user_id] = {
+                    "user": assignment.user_id,
+                    "user_name": assignment.user.get_username(),
+                    "user_email": assignment.user.email,
+                    "user_first_name": assignment.user.first_name,
+                    "user_last_name": assignment.user.last_name,
+                    "profile_picture": picture,
+                    "assignments": [],
+                }
+            people[assignment.user_id]["assignments"].append(AssignmentSerializer(assignment).data)
+        directory = [person for person in people.values() if person is not None]
+        return self.get_paginated_response(directory) if page is not None else Response(directory)
 
     @extend_schema(parameters=[OpenApiParameter("site", int, required=True), OpenApiParameter("search", str)], responses=SiteIdentitySearchSerializer(many=True), description="Search existing platform identities. Results include active roles already assigned in this Site so the interface can prevent duplicate grants. Requires platform.users.view in that Site.")
     @action(detail=False, methods=["get"], url_path="site-user-search")
@@ -267,6 +283,24 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
             assigned.setdefault(user_id, []).append(role_id)
         result = [{"id": user.pk, "username": user.get_username(), "email": user.email, "first_name": user.first_name, "last_name": user.last_name, "assigned_role_ids": assigned.get(user.pk, [])} for user in matches]
         return Response(SiteIdentitySearchSerializer(result, many=True).data)
+
+    @extend_schema(
+        parameters=[OpenApiParameter("search", str, required=True, description="At least two characters of a name, email or username.")],
+        responses=UserIdentitySearchSerializer(many=True),
+        description="Find active platform identities to grant a role to. Same policy as site-user-search: requires platform.users.view; returns at most 20 matches and no role data.",
+    )
+    @action(detail=False, methods=["get"], url_path="user-search")
+    def user_search(self, request):
+        term = request.query_params.get("search", "").strip()[:120]
+        if len(term) < 2:
+            raise serializers.ValidationError({"search": ["Type at least two characters."]})
+        matches = (
+            get_user_model().objects.filter(is_active=True)
+            .filter(Q(username__icontains=term) | Q(email__icontains=term) | Q(first_name__icontains=term) | Q(last_name__icontains=term))
+            .order_by("last_name", "first_name", "username")[:20]
+        )
+        result = [{"id": user.pk, "username": user.get_username(), "email": user.email, "first_name": user.first_name, "last_name": user.last_name} for user in matches]
+        return Response(UserIdentitySearchSerializer(result, many=True).data)
 
     @extend_schema(parameters=[OpenApiParameter("site", int, required=True)], responses=SiteAssignableRoleSerializer(many=True), description="Returns active roles and whether the caller can assign each one within the selected Site, based on delegated permissions.")
     @action(detail=False, methods=["get"], url_path="site-roles")
@@ -305,7 +339,7 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
         values = serializer.validated_data
         role = values["role"]
         if values["user"].pk == request.user.pk:
-            raise PermissionDenied("You cannot assign a role to yourself.")
+            raise PermissionDenied("You can't change your own access. Ask another administrator.")
         scope = values["scope"]
         organization = values.get("organization")
         site = values.get("site")
@@ -325,22 +359,22 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
                     )
                     for code in target_codes
                 ):
-                    raise PermissionDenied("You cannot assign a role with permissions beyond your authority in the requested scope.")
+                    raise PermissionDenied("This role includes permissions you don't hold there, so you can't give it.")
             delegations = live_assignments(request.user, "platform.users.assign_roles")
             if not any(
                 (item.scope == UserRoleAssignment.Scope.ORGANIZATION and assignment_covers_target(item, organization_id=target_org_id, site_id=target_site_id))
                 or (item.scope == UserRoleAssignment.Scope.SITE and scope == UserRoleAssignment.Scope.SITE and item.site_id == target_site_id)
                 for item in delegations
             ):
-                raise PermissionDenied("The requested assignment is outside your delegation scope.")
+                raise PermissionDenied("You can only give roles within the organizations and sites you manage.")
             if scope == UserRoleAssignment.Scope.PLATFORM:
-                raise PermissionDenied("Only a platform administrator may assign platform-wide roles.")
+                raise PermissionDenied("Only a platform administrator can give whole-platform roles.")
             if role.is_system and role.code == "organization-administrator" and scope != UserRoleAssignment.Scope.ORGANIZATION:
-                raise PermissionDenied("Organization Administrator roles require organization scope.")
+                raise PermissionDenied("Organization Administrator can only be given for an organization.")
             if role.is_system and role.code == "site-administrator" and scope != UserRoleAssignment.Scope.SITE:
-                raise PermissionDenied("Site Administrator roles require site scope.")
+                raise PermissionDenied("Site Administrator can only be given for a site.")
             if role.code == "platform-administrator":
-                raise PermissionDenied("Platform administrator assignments require an existing platform administrator.")
+                raise PermissionDenied("Only a platform administrator can make someone a platform administrator.")
         try:
             with transaction.atomic():
                 assignment = UserRoleAssignment.objects.create(
@@ -350,14 +384,14 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
                 record_decision(user=request.user, action="ROLE_ASSIGNED", outcome="CHANGE", assignment=assignment,
                                 details={"assignment_id": assignment.pk, "before": {"roles": []}, "after": {"roles": [role.code]}}, request=request)
         except IntegrityError as exc:
-            raise serializers.ValidationError({"assignment": ["An active assignment with this role and scope already exists."]}) from exc
+            raise serializers.ValidationError({"assignment": ["This person already has this role there."]}) from exc
         return Response(AssignmentSerializer(assignment).data, status=201)
 
     @action(detail=True, methods=["post"])
     def revoke(self, request, pk=None):
         assignment = self.get_object()
         if assignment.user_id == request.user.pk:
-            raise PermissionDenied("You cannot revoke your own role assignment.")
+            raise PermissionDenied("You can't remove your own access. Ask another administrator.")
         if assignment.revoked_at is not None:
             return Response(AssignmentSerializer(assignment).data)
         with transaction.atomic():
@@ -369,7 +403,7 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
                     role__code="site-administrator", role__is_active=True, revoked_at__isnull=True,
                 ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())).count()
                 if active_admins <= 1:
-                    raise PermissionDenied("The last active Site Administrator assignment cannot be revoked.")
+                    raise PermissionDenied("This is the site's last Site Administrator. Add another one before removing this role.")
             assignment.revoked_at = timezone.now()
             assignment.revoked_by = request.user
             assignment.save(update_fields=["revoked_at", "revoked_by"])
@@ -381,9 +415,9 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
     def scope(self, request, pk=None):
         assignment = self.get_object()
         if assignment.user_id == request.user.pk:
-            raise PermissionDenied("You cannot change your own role assignment.")
+            raise PermissionDenied("You can't change your own access. Ask another administrator.")
         if assignment.revoked_at is not None:
-            raise PermissionDenied("Revoked assignments cannot be changed.")
+            raise PermissionDenied("This role has already been removed.")
         payload = AssignmentCreateSerializer(data={
             "user": assignment.user_id,
             "role": assignment.role_id,
@@ -403,7 +437,7 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
                 or (item.scope == UserRoleAssignment.Scope.SITE and values["scope"] == UserRoleAssignment.Scope.SITE and item.site_id == new_site_id)
                 for item in delegations
             ):
-                raise PermissionDenied("The requested assignment is outside your delegation scope.")
+                raise PermissionDenied("You can only give roles within the organizations and sites you manage.")
             target_codes = set(assignment.role.permission_links.filter(
                 permission__is_active=True, permission__is_system=True,
             ).values_list("permission__code", flat=True))
@@ -417,7 +451,7 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
                     audit=False,
                 ) for code in target_codes
             ):
-                raise PermissionDenied("You lack authority over the requested assignment scope.")
+                raise PermissionDenied("You can't give this role there.")
         before = {"scope": assignment.scope, "organization": assignment.organization_id, "site": assignment.site_id}
         with transaction.atomic():
             leaving_site = (
@@ -434,7 +468,7 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
                     role__code="site-administrator", role__is_active=True, revoked_at__isnull=True,
                 ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())).count()
                 if active_admins <= 1:
-                    raise PermissionDenied("The last active Site Administrator assignment cannot be moved or expired.")
+                    raise PermissionDenied("This is the site's last Site Administrator. Add another one first.")
             assignment.scope = values["scope"]
             assignment.organization = values.get("organization")
             assignment.site = values.get("site")

@@ -58,6 +58,7 @@ export interface PublicSiteContext {
     staffDirectory: boolean;
     jobNoticeBoard?: boolean;
     courseCatalog?: boolean;
+    assistant?: boolean;
   };
 }
 
@@ -82,6 +83,7 @@ export const EMPTY_SITE: PublicSiteContext = {
     events: false,
     staffDirectory: false,
     jobNoticeBoard: false,
+    assistant: false,
   },
 };
 
@@ -179,6 +181,7 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
       staffDirectory: modules.includes("STAFF_DIRECTORY"),
       jobNoticeBoard: modules.includes("JOB_NOTICE_BOARD"),
       courseCatalog: modules.includes("COURSE_CATALOG"),
+      assistant: modules.includes("ASSISTANT"),
     },
   };
 }

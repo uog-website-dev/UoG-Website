@@ -41,14 +41,14 @@ class RoleSerializer(serializers.ModelSerializer):
         if self.instance and self.instance.is_system:
             forbidden = set(self.initial_data) - {"name", "description"}
             if forbidden:
-                raise serializers.ValidationError({key: ["System role templates are controlled by code and migrations."] for key in sorted(forbidden)})
+                raise serializers.ValidationError({key: ["Built-in roles can't be changed."] for key in sorted(forbidden)})
         elif set(self.initial_data) - {"code", "name", "description", "is_active"}:
             raise serializers.ValidationError("Unknown or read-only role field.")
         if not self.instance and attrs.get("code") in {
             "platform-administrator", "organization-administrator", "site-administrator",
             "editor", "reviewer", "publisher", "viewer",
         }:
-            raise serializers.ValidationError({"code": ["Standard role codes are reserved."]})
+            raise serializers.ValidationError({"code": ["This name is used by a built-in role. Choose another name."]})
         return attrs
 
 
@@ -83,11 +83,11 @@ class AssignmentCreateSerializer(serializers.Serializer):
         site = attrs.get("site")
         role = attrs["role"]
         if role.code == "platform-administrator" and scope != UserRoleAssignment.Scope.PLATFORM:
-            raise serializers.ValidationError({"scope": ["Platform Administrator assignments must be platform-wide."]})
+            raise serializers.ValidationError({"scope": ["Platform Administrator can only be given for the whole platform."]})
         if role.code == "organization-administrator" and scope != UserRoleAssignment.Scope.ORGANIZATION:
-            raise serializers.ValidationError({"scope": ["Organization Administrator assignments must be organization-scoped."]})
+            raise serializers.ValidationError({"scope": ["Organization Administrator can only be given for an organization."]})
         if role.code == "site-administrator" and scope != UserRoleAssignment.Scope.SITE:
-            raise serializers.ValidationError({"scope": ["Site Administrator assignments must be site-scoped."]})
+            raise serializers.ValidationError({"scope": ["Site Administrator can only be given for a site."]})
         if scope == UserRoleAssignment.Scope.PLATFORM:
             if organization or site:
                 raise serializers.ValidationError("Platform assignments cannot include an organization or site.")
@@ -95,12 +95,12 @@ class AssignmentCreateSerializer(serializers.Serializer):
             if organization is None or site is not None:
                 raise serializers.ValidationError("Organization assignments require an organization and no site.")
             if organization.status != OrganizationUnit.Status.ACTIVE:
-                raise serializers.ValidationError({"organization": ["Assignments require an active organization."]})
+                raise serializers.ValidationError({"organization": ["Roles can only be given in an active organization."]})
         elif scope == UserRoleAssignment.Scope.SITE:
             if organization is None or site is None or site.organization_unit_id != organization.pk:
-                raise serializers.ValidationError({"site": ["The selected site must belong to the selected organization."]})
+                raise serializers.ValidationError({"site": ["This site doesn't belong to the chosen organization."]})
             if organization.status != OrganizationUnit.Status.ACTIVE or site.status == Site.Status.ARCHIVED:
-                raise serializers.ValidationError({"site": ["Assignments require an active organization and a non-archived site."]})
+                raise serializers.ValidationError({"site": ["Roles can't be given on an archived site or inactive organization."]})
             if role.code not in SITE_MEMBERSHIP_ROLE_CODES:
                 raise serializers.ValidationError({
                     "role": [
@@ -172,6 +172,14 @@ class SiteUserCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError(errors)
         attrs["profile_picture"] = normalize_picture(attrs.get("profile_picture",""))
         return attrs
+
+
+class UserIdentitySearchSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    username = serializers.CharField()
+    email = serializers.EmailField(allow_blank=True)
+    first_name = serializers.CharField(allow_blank=True)
+    last_name = serializers.CharField(allow_blank=True)
 
 
 class SiteIdentitySearchSerializer(serializers.Serializer):

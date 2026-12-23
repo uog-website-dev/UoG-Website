@@ -187,7 +187,7 @@ describe("MediaLibrary", () => {
     await screen.findByText(/References: 0/);
     fireEvent.click(screen.getByRole("button", { name: "Delete unused asset" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm deletion" }));
-    expect(await screen.findByText(/in use by a draft, publication or nested placement/)).toBeTruthy();
+    expect(await screen.findByText(/used on a page or post, so it can't be deleted/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Confirm deletion" })).toBeNull();
     expect(screen.getAllByText("campus.png").length).toBeGreaterThan(0);
     expect(screen.getByText("Alt text: Campus")).toBeTruthy();

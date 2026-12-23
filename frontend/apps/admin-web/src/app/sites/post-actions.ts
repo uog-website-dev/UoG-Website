@@ -35,6 +35,8 @@ export interface SitePostRecord {
   review_comment?: string;
   last_publication_at?: string | null;
   author: number | string | null;
+  /** Display name of the author account; absent on older responses. */
+  author_name?: string | null;
   categories: string[];
   tags: string[];
   status: SitePostStatus;
@@ -242,14 +244,6 @@ export async function createSiteTaxonomy(
   }));
 }
 
-
-export async function openSitePostWorkingDraft(siteId:number,postId:string,ifMatch:string):Promise<ActionResult<SitePostRecord>> {
-  return invalidated(siteId, "posts", attempt(async () => {
-    const result = await (await client()).postDetailed<SitePostRecord>(sitePostsPath(siteId,`${postId}/working-draft/`),undefined,{headers:{"If-Match":ifMatch}});
-    if (result.data.site !== siteId) throw new Error("The article does not belong to this Site.");
-    return {...result.data,etag:result.etag ?? ""};
-  }));
-}
 
 export async function deleteSitePost(siteId: number, postId: string): Promise<ActionResult<null>> {
   return invalidated(siteId, "posts", attempt(async () => {

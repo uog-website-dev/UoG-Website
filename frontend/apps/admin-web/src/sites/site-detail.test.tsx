@@ -298,7 +298,8 @@ describe("SiteDetail — modules", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Modules" }));
 
     expect(await screen.findByText(/No modules are enabled for this site/i)).toBeTruthy();
-    expect(screen.getByText(/planned capabilities only/i)).toBeTruthy();
+    expect(screen.queryByText(/planned capabilities only/i)).toBeNull();
+    expect(listPlatformModules).toHaveBeenCalledWith(expect.objectContaining({ exclude_planned: true }));
   });
 
   it("renders enabled and disabled assignments once a capability ships", async () => {
@@ -431,7 +432,7 @@ describe("SiteDetail — primary domain", () => {
     renderDetail({ site: site() });
 
     expect(
-      await screen.findByText(/Primary domain unavailable/i),
+      await screen.findByText(/Primary domain couldn't be loaded/i),
     ).toBeTruthy();
   });
 });

@@ -14,12 +14,15 @@ export interface SiteFooterSettings {
  newsletter_label:string;newsletter_url:string;support_label:string;support_url:string;
  description:string;address:string;email:string;phone:string;links_heading:string;
  highlight_label:string;highlight_url:string;copyright_text:string;
+ /** Optional footer background; blank inherits theme primary.dark. */
+ background_color:string;
  social_links:{platform:FooterSocialPlatform;url:string}[];
  columns:FooterColumn[];
 }
+const HEX_COLOUR=/^#[0-9A-Fa-f]{6}$/;
 const COLUMN_MENU=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function defaultSiteFooter():SiteFooterSettings {
- return {legal_links:[],newsletter_label:"",newsletter_url:"",support_label:"",support_url:"",description:"",address:"",email:"",phone:"",links_heading:"Explore",highlight_label:"",highlight_url:"",copyright_text:"\u00a9 {year} {site}. All rights reserved.",social_links:[],columns:[]};
+ return {legal_links:[],newsletter_label:"",newsletter_url:"",support_label:"",support_url:"",description:"",address:"",email:"",phone:"",links_heading:"Explore",highlight_label:"",highlight_url:"",copyright_text:"\u00a9 {year} {site}. All rights reserved.",background_color:"",social_links:[],columns:[]};
 }
 export function safeFooterUrl(value:unknown,httpsOnly=false):string|null {
  if(typeof value!=="string"||value.length>2048||!value||/[\u0000-\u0020\u007f\\]/.test(value)||/%(?:0[0-9a-f]|1[0-9a-f]|7f|5c|25)/i.test(value)||/%(?![0-9a-f]{2})/i.test(value))return null;
@@ -30,6 +33,9 @@ export function footerSettingsFrom(value:unknown):SiteFooterSettings {
  const row=value as Record<string,unknown>;
  for(const [key,max] of Object.entries({newsletter_label:120,newsletter_url:2048,support_label:120,support_url:2048,description:600,address:300,email:254,phone:48,links_heading:80,highlight_label:80,highlight_url:2048,copyright_text:300})){
   const content=row[key];if(typeof content==="string"&&content.length<=max)(result as unknown as Record<string,unknown>)[key]=content;
+ }
+ if(typeof row.background_color==="string"&&(row.background_color===""||HEX_COLOUR.test(row.background_color))){
+  result.background_color=row.background_color?row.background_color.toUpperCase():"";
  }
  result.newsletter_url=safeFooterUrl(result.newsletter_url,true)??"";result.support_url=safeFooterUrl(result.support_url,true)??"";
  result.highlight_url=safeFooterUrl(result.highlight_url)??"";

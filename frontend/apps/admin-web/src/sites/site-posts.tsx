@@ -1,4 +1,5 @@
 "use client";
+import { PanelFrame } from "@/page-header";
 import {loadSitePosts, loadSiteTaxonomy, loadSitePostAuthors} from "@/data/read-client";
 import {usePageBoundary} from "@/data/page-boundary";
 import {useSectionState} from "@/data/section-state";
@@ -11,8 +12,12 @@ import { APP_BASE_PATH } from "@/base-path";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
-import Paper from "@mui/material/Paper";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import HistoryIcon from "@mui/icons-material/History";
+import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { ApiError } from "@uog/api-client";
 import {
   ConfirmDialog, DataTable, FilterBar, Pagination, SelectFilter, TextFilter, useToast,
@@ -40,19 +45,13 @@ import { ContentWorkflowButtons, ContentWorkflowDialog, ContentWorkflowHistory }
 import { useOptionalSiteAdmin } from "@/sites/site-admin-frame";
 import { sitePublicContentUrl } from "@/sites/site-public-content-url";
 import type { WorkflowAction, WorkflowTransition } from "@/sites/content-workflow";
+import {
+  CONTENT_STATUSES, CONTENT_STATUS_LABELS, ContentDate, ContentRowActions, ContentStatusChip, ContentTitleCell, RowIconAction, RowMoreMenu,
+} from "@/sites/content-list";
 
 const PAGE_SIZE = 20;
-const STATUSES: readonly SitePostStatus[] = [
-  "DRAFT", "IN_REVIEW", "APPROVED", "PUBLISHED", "UNPUBLISHED", "ARCHIVED",
-];
-const STATUS_LABELS: Record<SitePostStatus, string> = {
-  DRAFT: "Draft",
-  IN_REVIEW: "In review",
-  APPROVED: "Approved",
-  PUBLISHED: "Published",
-  UNPUBLISHED: "Unpublished",
-  ARCHIVED: "Archived",
-};
+const STATUSES: readonly SitePostStatus[] = CONTENT_STATUSES;
+const STATUS_LABELS: Record<SitePostStatus, string> = CONTENT_STATUS_LABELS;
 const PERMISSIONS = {
   view: "content.posts.view",
   create: "content.posts.create",
@@ -97,14 +96,18 @@ export function SitePostsPanel({
   postsEnabled,
   mediaEnabled = false,
   permissions = [],
+  asPage = false,
 }: {
   siteId: number;
   postsEnabled: boolean | null;
   mediaEnabled?: boolean;
   permissions?: readonly string[];
+  /** Render as the whole Site section, with the page title above the card. */
+  asPage?: boolean;
 }) {
   return (
     <SitePostsPanelContent
+      asPage={asPage}
       key={siteId}
       siteId={siteId}
       postsEnabled={postsEnabled}
@@ -118,11 +121,13 @@ function SitePostsPanelContent({
   siteId,
   postsEnabled,
   permissions,
+  asPage,
 }: {
   siteId: number;
   postsEnabled: boolean | null;
   mediaEnabled: boolean;
   permissions: readonly string[];
+  asPage: boolean;
 }) {
   const toast = useToast();
   const canView = permissions.includes(PERMISSIONS.view);
@@ -175,10 +180,18 @@ function SitePostsPanelContent({
   const tags = taxonomy.data?.tags ?? EMPTY_TAXONOMY;
   const categoryNames = useMemo(() => new Map(categories.map((row) => [row.id, row.name])), [categories]);
   const tagNames = useMemo(() => new Map(tags.map((row) => [row.id, row.name])), [tags]);
+  const authorNames = useMemo(
+    () => new Map((authors.data?.results ?? []).filter((row) => row.site === siteId).map((row) => [row.id, row.name])),
+    [authors.data, siteId],
+  );
   const rows = (posts.data?.results ?? []).filter((row) => row.site === siteId);
   const enabled = postsEnabled === true && busyPostId === null && !bulkBusy;
   const selectedPosts = rows.filter((row) => selectedIds.has(row.id) && canDeletePost(row));
   const canBulkDelete = selectedPosts.length > 0 && canEdit;
+
+  function canEditPost(row: SitePostRecord) {
+    return canEdit && ["DRAFT", "UNPUBLISHED", "PUBLISHED"].includes(row.status) && !row.draft_of;
+  }
 
   function canDeletePost(row: SitePostRecord) {
     if (!canEdit) return false;
@@ -287,7 +300,7 @@ function SitePostsPanelContent({
     try {
       setHistory(unwrap(await loadSitePostWorkflowHistory(siteId, row.id)));
     } catch (cause) {
-      setHistoryError(apiErrorText(cause, "Workflow history could not be loaded."));
+      setHistoryError(apiErrorText(cause, "History could not be loaded."));
     } finally {
       setHistoryLoading(false);
     }
@@ -306,7 +319,7 @@ function SitePostsPanelContent({
       toast.success(`Post ${action} completed.`);
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) posts.reload();
-      setWorkflowError(apiErrorText(cause, "The Post workflow could not be updated."));
+      setWorkflowError(apiErrorText(cause, "The post's status could not be changed."));
     } finally {
       setBusyPostId(null);
     }
@@ -314,48 +327,110 @@ function SitePostsPanelContent({
 
   const columns: TableColumn<SitePostRecord>[] = [
     {
-      field: "title", header: "Post", sortable: true,
+      field: "title", header: "Title", sortable: true, wrap: true, minWidth: 240,
       render: (row) => (
-        <Box sx={{ minWidth: 150 }}>
-          <Typography fontWeight={600}>{row.title}</Typography>
-          <Typography variant="caption" color="text.secondary">{row.draft_of ? `Working draft of /posts/${row.publication_slug}` : `/${row.slug}`}</Typography>
+        <ContentTitleCell
+          title={row.title}
+          href={canEditPost(row) ? `/sites/${siteId}/admin/posts/${row.id}/edit` : null}
+          badges={<>
+            {row.draft_of ? <Chip size="small" variant="outlined" label="Working draft" /> : null}
+            {row.featured_media ? (
+              <Tooltip title="Has a featured image">
+                <ImageOutlinedIcon aria-label="Has a featured image" fontSize="small" sx={{ color: "text.secondary" }} />
+              </Tooltip>
+            ) : null}
+          </>}
+          secondary={<span>/posts/{row.publication_slug || row.slug}</span>}
+        />
+      ),
+    },
+    { field: "status", header: "Status", render: (row) => <ContentStatusChip status={row.status} /> },
+    {
+      field: "author", header: "Author",
+      render: (row) => {
+        const name = row.author == null ? "—" : row.author_name || authorNames.get(Number(row.author)) || `User ${row.author}`;
+        return (
+          <Tooltip title={name}>
+            <Box component="span" sx={{ display: "block", maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis" }}>{name}</Box>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      field: "categories", header: "Categories & tags", wrap: true, minWidth: 120,
+      render: (row) => {
+        const categoryLabels = row.categories.map((id) => categoryNames.get(id) ?? (taxonomy.loading ? "…" : "Removed category"));
+        const tagLabels = row.tags.map((id) => tagNames.get(id) ?? (taxonomy.loading ? "…" : "Removed tag"));
+        if (!categoryLabels.length && !tagLabels.length) return <Typography variant="body2" color="text.secondary" component="span">—</Typography>;
+        return (
+          <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", alignItems: "center" }}>
+            {categoryLabels.map((label, index) => <Chip key={`c-${row.categories[index]}`} size="small" label={label} />)}
+            {tagLabels.map((label, index) => <Chip key={`t-${row.tags[index]}`} size="small" variant="outlined" label={label} />)}
+          </Box>
+        );
+      },
+    },
+    {
+      // One date column: the publication date when published, otherwise the
+      // creation date. Sorting follows creation date, the list default.
+      field: "created_at", header: "Date", sortable: true,
+      render: (row) => (
+        <Box sx={{ display: "grid", lineHeight: 1.3 }}>
+          <ContentDate value={row.published_at ?? row.created_at} />
+          <Typography variant="caption" color="text.secondary">{row.published_at ? "Published" : "Created"}</Typography>
         </Box>
       ),
     },
-    {
-      field: "status", header: "Status",
-      render: (row) => <Chip size="small" label={STATUS_LABELS[row.status]} color={row.status === "PUBLISHED" ? "success" : row.status === "IN_REVIEW" ? "info" : "default"} />,
-    },
-    { field: "author", header: "Author", render: (row) => row.author == null ? "—" : `User ${row.author}` },
-    {
-      field: "categories", header: "Categories",
-      render: (row) => row.categories.map((id) => categoryNames.get(id) ?? (taxonomy.loading ? "Loading category..." : `Unavailable category (${id})`)).join(", ") || "—",
-    },
-    { field: "tags", header: "Tags", render: (row) => row.tags.map((id) => tagNames.get(id) ?? (taxonomy.loading ? "Loading tag..." : `Unavailable tag (${id})`)).join(", ") || "—" },
-    {
-      field: "published_at", header: "Published", sortable: true,
-      render: (row) => row.published_at ? formatDate(row.published_at) : "Not published",
-    },
-    {
-      field: "created_at", header: "Created", sortable: true,
-      render: (row) => formatDate(row.created_at),
-    },
-    {
-      field: "featured_media", header: "Featured image",
-      render: (row) => row.featured_media ? <Chip size="small" variant="outlined" label="Set" /> : "Not set",
-    },
   ];
 
+  function renderActions(row: SitePostRecord) {
+    if (postsEnabled !== true || !canView) return null;
+    const publicHref = row.status === "PUBLISHED" && siteAdmin?.site.id === siteId
+      ? sitePublicContentUrl(siteAdmin.site, `/posts/${row.publication_slug || row.slug}`)
+      : null;
+    return (
+      <ContentRowActions
+        title={row.title}
+        primary={<>
+          {canEditPost(row) ? (
+            <Button component={Link} href={`/sites/${siteId}/admin/posts/${row.id}/edit`} size="small" variant="outlined" aria-label={`Edit ${row.title}`} disabled={!enabled}>
+              Edit
+            </Button>
+          ) : null}
+          {!canEdit && row.available_actions?.length ? (
+            <Button component={Link} href={`/sites/${siteId}/admin/posts/${row.id}/edit`} size="small" variant="outlined" aria-label={`Review ${row.title}`} disabled={!enabled}>
+              Review
+            </Button>
+          ) : null}
+          <ContentWorkflowButtons
+            title={row.title}
+            available={(row.available_actions ?? []).filter((action) => action !== "archive")}
+            disabled={!enabled}
+            onAction={(action) => queueWorkflow(row, action)}
+          />
+        </>}
+        secondary={<>
+          {publicHref ? <RowIconAction label={`View public ${row.title}`} tooltip="View on the public website" icon={<OpenInNewIcon fontSize="small" />} href={publicHref} external /> : null}
+          <RowMoreMenu
+            title={row.title}
+            actions={[
+              { key: "history", label: "Workflow history", icon: <HistoryIcon fontSize="small" />, onClick: () => void openHistory(row) },
+              ...(canDeletePost(row) ? [{ key: "delete", label: "Delete", icon: <DeleteOutlineIcon fontSize="small" />, color: "error" as const, disabled: !enabled, onClick: () => setDeleteTarget(row) }] : []),
+            ]}
+          />
+        </>}
+      />
+    );
+  }
+
   return (
-    <Paper data-perf-section="posts" data-perf-pending={posts.loading || taxonomy.loading?"true":"false"} variant="outlined" sx={{ borderRadius: 3, p: { xs: 2, sm: 3 }, display: "flex", flexDirection: "column", gap: 2 }}>
-      {posts.error && posts.data ? <Alert severity="warning" action={<Button onClick={posts.reload}>Retry refresh</Button>}>Refresh failed. Showing previously loaded posts.</Alert> : null}
-      {posts.refreshing || taxonomy.refreshing ? <Typography role="status" variant="caption">Refreshing Posts?</Typography> : null}
-      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
-        <Box>
-          <Typography variant="h2" component="h2" sx={{ fontSize: "1.25rem", fontWeight: 700 }}>Posts</Typography>
-          <Typography variant="body2" color="text.secondary">Search and manage Posts belonging to this Site.</Typography>
-        </Box>
-        {canCreate && postsEnabled === true ? (
+    <PanelFrame
+      asPage={asPage}
+      dataAttributes={{ "data-perf-section": "posts", "data-perf-pending": posts.loading || taxonomy.loading ? "true" : "false" }}
+      title="Posts"
+      description="Write, review and publish news and announcements for this Site."
+      actions={
+        canCreate && postsEnabled === true ? (
           <Button
             component={Link}
             href={`/sites/${siteId}/admin/posts/new`}
@@ -363,12 +438,14 @@ function SitePostsPanelContent({
             startIcon={<AddIcon />}
             disabled={!enabled}
           >
-            Create Post
+            Create post
           </Button>
-        ) : null}
-      </Box>
-
-      {postsEnabled === null ? <Typography role="status">Checking the POSTS module…</Typography> : null}
+        ) : null
+      }
+    >
+      {posts.error && posts.data ? <Alert severity="warning" action={<Button onClick={posts.reload}>Retry refresh</Button>}>Refresh failed. Showing previously loaded posts.</Alert> : null}
+      {posts.refreshing || taxonomy.refreshing ? <Typography role="status" variant="caption">Refreshing Posts…</Typography> : null}
+      {postsEnabled === null ? <Typography role="status">Checking whether Posts is enabled…</Typography> : null}
       {postsEnabled === false ? <Alert severity="warning">Posts are disabled for this Site. Create and edit actions are blocked.</Alert> : null}
       {!canView ? <Alert severity="warning">You do not have permission to view Posts for this Site.</Alert> : null}
       {taxonomy.error ? <Alert severity="error" role="alert">Category and Tag filters could not be loaded: {taxonomy.error.message}</Alert> : null}
@@ -406,35 +483,7 @@ function SitePostsPanelContent({
                 isRowSelectable: (row) => canDeletePost(row),
                 getCheckboxLabel: (row) => `Select ${row.title}`,
               } : undefined}
-              renderActions={(row) => postsEnabled !== true || !canView ? null : (
-                <Box role="group" aria-label={`Actions for ${row.title}`} sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                  <Button size="small" aria-label={`Workflow history for ${row.title}`} onClick={() => void openHistory(row)}>History</Button>
-                  {canEdit && ["DRAFT", "UNPUBLISHED", "PUBLISHED"].includes(row.status) && !row.draft_of ? (
-                    <Button
-                      component={Link}
-                      href={`/sites/${siteId}/admin/posts/${row.id}/edit`}
-                      size="small"
-                      aria-label={`Edit ${row.title}`}
-                      disabled={!enabled}
-                    >
-                      Edit
-                    </Button>
-                  ) : null}
-                  {!canEdit && row.available_actions?.length ? <Button component={Link} href={`/sites/${siteId}/admin/posts/${row.id}/edit`} size="small" aria-label={`Review ${row.title}`} disabled={!enabled}>Review</Button> : null}
-                  {row.status === "PUBLISHED" && siteAdmin?.site.id === siteId ? (() => { const href = sitePublicContentUrl(siteAdmin.site, `/posts/${row.publication_slug || row.slug}`); return href ? <Button component="a" href={href} target="_blank" rel="noopener noreferrer" size="small" aria-label={`View public ${row.title}`}>View Public</Button> : null; })() : null}
-                  {canDeletePost(row) ? (
-                    <Button size="small" color="error" aria-label={`Delete ${row.title}`} disabled={!enabled} onClick={() => setDeleteTarget(row)}>Delete</Button>
-                  ) : null}
-                  {postsEnabled === true ? (
-                    <ContentWorkflowButtons
-                      title={row.title}
-                      available={(row.available_actions ?? []).filter((action) => action !== "archive")}
-                      disabled={!enabled}
-                      onAction={(action) => queueWorkflow(row, action)}
-                    />
-                  ) : null}
-                </Box>
-              )}
+              renderActions={renderActions}
               sort={sort}
               onSortChange={(next) => { setSort(next); setPage(1); }}
               loading={posts.loading}
@@ -494,6 +543,6 @@ function SitePostsPanelContent({
           {selectedPosts.map((row) => <li key={row.id}>{row.title}</li>)}
         </Box>
       </ConfirmDialog>
-    </Paper>
+    </PanelFrame>
   );
 }

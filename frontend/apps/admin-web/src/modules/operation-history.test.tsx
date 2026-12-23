@@ -32,15 +32,15 @@ describe("OperationHistory", () => {
     render(<OperationHistory modules={[]} refreshKey={0} />);
     const row = (await screen.findByText("Content review")).closest("tr");
     expect(row?.textContent).toContain("devuser");
-    expect(row?.textContent).toContain("Disable");
+    expect(row?.textContent).toContain("Turn off");
     expect(row?.textContent).toContain("2 on 2 Sites");
 
     fireEvent.click(screen.getByRole("button", { name: /Details for operation/ }));
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(dialog.textContent).toContain("Informatics"));
     expect(getModuleOperation).toHaveBeenCalledWith(OPERATION.id);
-    expect(dialog.textContent).toContain("Enabled");
-    expect(dialog.textContent).toContain("Disabled");
+    expect(dialog.textContent).toContain("On");
+    expect(dialog.textContent).toContain("Off");
     expect(dialog.textContent).toContain(OPERATION.request_id);
   });
 
@@ -48,7 +48,7 @@ describe("OperationHistory", () => {
     const { rerender } = render(<OperationHistory modules={[]} refreshKey={0} />);
     await screen.findByText("Content review");
     fireEvent.mouseDown(screen.getByLabelText("Action"));
-    fireEvent.click(await screen.findByRole("option", { name: "Enable" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Turn on" }));
     fireEvent.submit(screen.getByRole("search"));
     await waitFor(() => expect(listModuleOperations).toHaveBeenLastCalledWith({ action: "ENABLE", page: 1 }));
     rerender(<OperationHistory modules={[]} refreshKey={1} />);

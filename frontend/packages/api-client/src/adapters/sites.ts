@@ -142,6 +142,7 @@ export interface PlatformModuleListQuery {
   search?: string;
   status?: ModuleStatus;
   page?: number;
+  exclude_planned?: boolean;
 }
 
 export interface SitesAdapter {
@@ -602,6 +603,7 @@ export function createLiveSitesAdapter(options: {
           search: query?.search,
           status: query?.status,
           page: query?.page,
+          exclude_planned: query?.exclude_planned,
         }),
       );
       return client.get<PaginatedResponse<PlatformModule>>(path);
@@ -710,11 +712,9 @@ export function createMockSitesAdapter(options?: {
   }));
   let nextId = store.reduce((max, site) => Math.max(max, site.id), 0) + 1;
 
-  // Registry and assignment stores: the default fixtures keep every seeded
-  // capability PLANNED and globally disabled (registering a row is not
-  // implementing a feature), so enabling anything out of the box is refused
-  // exactly as the live API would refuse it. Tests/local work can seed an
-  // IMPLEMENTED, globally enabled module to exercise the success paths.
+  // Registry and assignment stores: default fixtures list shipped modules.
+  // MEDIA starts implemented and globally disabled, matching the live registry.
+  // Tests/local work can seed an enabled module to exercise the success paths.
   let modules: PlatformModule[] = (options?.seedModules ?? moduleFixtures).map(
     (entry) => ({
       ...entry,
@@ -1490,6 +1490,11 @@ export function createMockSitesAdapter(options?: {
       }
       if (query.status) {
         results = results.filter((entry) => entry.status === query.status);
+      } else {
+        results = results.filter((entry) => entry.status !== "PLANNED");
+      }
+      if (query.exclude_planned) {
+        results = results.filter((entry) => entry.status !== "PLANNED");
       }
       results.sort((left, right) => left.code.localeCompare(right.code));
       return pageOf(results, query.page);

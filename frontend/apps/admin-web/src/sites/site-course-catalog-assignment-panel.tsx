@@ -173,7 +173,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
 
   async function save() {
     if (!curriculum || !etag) {
-      setError("Reload the curriculum before saving; its concurrency token is missing.");
+      setError("The curriculum changed since you opened it. Reload it before saving.");
       return;
     }
     setBusy(true);
@@ -197,12 +197,12 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
     setWarningAcknowledged(false);
     setTargetTerm(result.data.data.years[0]?.terms[0]?.id ?? "");
     setMoveTargets({});
-    setNotice("Curriculum draft saved. Semester and annual totals were recalculated by the server.");
+    setNotice("Curriculum draft saved and totals updated.");
   }
 
   async function publish() {
     if (!curriculum || !etag) {
-      setError("Reload the curriculum before publishing; its concurrency token is missing.");
+      setError("The curriculum changed since you opened it. Reload it before publishing.");
       return;
     }
     setBusy(true);
@@ -244,7 +244,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
       for_curriculum: true,
     });
     if (!result.ok) {
-      setError("Course search failed. Check your Site and Organization access.");
+      setError("Course search failed. Try again.");
       return;
     }
     setCourses(result.data.results.filter((course) => course.status !== "ARCHIVED"));
@@ -477,7 +477,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
     <Stack spacing={2} sx={{border: 1, borderColor: "divider", borderRadius: 1, p: {xs: 1.5, sm: 2}}}>
       <Box>
         <Typography component="h2" variant="h6">Program Curriculum: {programTitle}</Typography>
-        <Typography variant="body2">Curriculum ECTS are assigned per Program. Contact hours remain canonical on each Course.</Typography>
+        <Typography variant="body2">ECTS credits are set per Program. Contact hours are set on each Course.</Typography>
       </Box>
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {error ? <Alert severity="error">{error}</Alert> : null}
@@ -516,7 +516,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
                           ...current, ects_mismatch_policy: event.target.value as "BLOCK" | "WARN",
                         }))}>
                         <MenuItem value="BLOCK">Block publication</MenuItem>
-                        <MenuItem value="WARN">Warn; acknowledge to publish</MenuItem>
+                        <MenuItem value="WARN">Warn, and ask to confirm before publishing</MenuItem>
                       </TextField>
                     </>
                   ) : null}
@@ -557,7 +557,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
                   />
                 ) : null}
           {editable ? (
-            <Alert severity="info">Totals shown below are the last server-calculated values. Save draft to recalculate after edits.</Alert>
+            <Alert severity="info">Totals below are from the last save. Save the draft to update them.</Alert>
           ) : (
             <Alert severity="info">Published curriculum versions are read-only. Create a new draft to make changes.</Alert>
           )}
@@ -786,7 +786,7 @@ export function SiteCourseCatalogAssignmentPanel({programId, programTitle}: {pro
                   {result.message} {result.fix}
                 </Alert>
               ))}
-              {dirty ? <Alert severity="warning">Changes are not saved; totals and validation reflect the last saved revision.</Alert> : null}
+              {dirty ? <Alert severity="warning">You have unsaved changes. Totals and checks show the last saved version.</Alert> : null}
             </Stack>
           ) : null}
         </DialogContent>

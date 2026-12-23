@@ -12,17 +12,27 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
 }));
 
-vi.mock("next/link", () => ({
-  default: ({
-    href,
-    children,
-    ...props
-  }: React.ComponentProps<"a"> & { href: string }) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  ),
-}));
+// `useLinkStatus` reports the enclosing link's navigation; the mock marks the
+// link whose href matches `linkState.pending` as in flight.
+const linkState = vi.hoisted(() => ({ pending: "" }));
+vi.mock("next/link", async () => {
+  const { createContext, useContext } = await import("react");
+  const Pending = createContext(false);
+  return {
+    default: ({
+      href,
+      children,
+      ...props
+    }: React.ComponentProps<"a"> & { href: string }) => (
+      <Pending.Provider value={href === linkState.pending}>
+        <a href={href} {...props}>
+          {children}
+        </a>
+      </Pending.Provider>
+    ),
+    useLinkStatus: () => ({ pending: useContext(Pending) }),
+  };
+});
 
 const signInAgainIfExpired = vi.fn(async () => true);
 vi.mock("@/session-watch", () => ({ signInAgainIfExpired: () => signInAgainIfExpired() }));
@@ -61,6 +71,7 @@ function respond(next: {platformPermissions?: string[]; site?: {id: number; enab
 
 beforeEach(() => {
   pathname.mockReturnValue("/");
+  linkState.pending = "";
   push.mockReset();
   respond({ platformPermissions: PLATFORM_ADMIN });
   fetchMock = vi.fn(async (url: string) => ({ ok: true, json: async () => url.includes("/sites/?") ? {results: SITES, count: 2} : payload }));
@@ -100,12 +111,22 @@ describe("DesktopSidebar — platform workspace", () => {
     expect(linkNamed("Sites")?.getAttribute("aria-current")).toBeNull();
   });
 
+  it("shows click feedback only on the link whose navigation is in flight", async () => {
+    linkState.pending = "/organizations";
+    render(<DesktopSidebar />);
+    await screen.findByText("Organizations");
+    expect(linkNamed("Organizations")?.querySelector("[data-nav-pending]")).not.toBeNull();
+    expect(linkNamed("Sites")?.querySelector("[data-nav-pending]")).toBeNull();
+    // Decorative: the link keeps its name and the current page keeps aria-current.
+    expect(linkNamed("Organizations")?.querySelector("[data-nav-pending]")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("hides platform navigation from a Site-only account and offers its Sites", async () => {
     respond({ platformPermissions: [] });
     render(<DesktopSidebar />);
 
     expect(await screen.findByText(/Platform administration is not assigned/)).toBeTruthy();
-    for (const label of ["Dashboard", "Organizations", "Sites", "Domains", "Modules", "Access control"]) {
+    for (const label of ["Dashboard", "Organizations", "Sites", "Domains", "Modules", "Assistant", "Access control"]) {
       expect(linkNamed(label)).toBeUndefined();
     }
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -120,7 +141,7 @@ describe("DesktopSidebar — platform workspace", () => {
     await waitFor(() => expect(selector).toHaveProperty("disabled", false));
     fireEvent.click(selector);
     fireEvent.click(await screen.findByRole("button", {name: "Medicine"}));
-    expect(push).toHaveBeenCalledWith("/sites/3/admin");
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/sites/3/admin"));
   });
 
   it("reports a failed workspace read instead of an empty menu", async () => {
@@ -155,7 +176,7 @@ describe("DesktopSidebar — Site workspace", () => {
     const builder=await within(nav).findByRole("link",{name:/Visual Builder/});
     expect(builder.getAttribute("href")).toBe("/sites/2/admin/builder");
     expect(builder.getAttribute("aria-current")).toBe("page");
-    expect(within(nav).getByRole("link",{name:/Pages Site pages/}).getAttribute("aria-current")).toBeNull();
+    expect(within(nav).getByRole("link",{name:/Pages Create and publish pages/}).getAttribute("aria-current")).toBeNull();
   });
   it("shows the active Site and only its enabled, authorized sections", async () => {
     pathname.mockReturnValue("/sites/2/admin/pages");
@@ -176,13 +197,16 @@ describe("DesktopSidebar — Site workspace", () => {
     expect(within(nav).queryByText("informatics.uog.local")).toBeNull();
     expect(within(nav).queryByText("Active")).toBeNull();
     expect(screen.getByText("UoG Digital Platform")).toBeTruthy();
-    expect(screen.getByText("Informatics")).toBeTruthy();
+    expect(await screen.findByText("Informatics")).toBeTruthy();
     const pages = within(nav).getAllByRole("link").find((link) => link.textContent?.includes("Pages"));
     expect(pages?.getAttribute("href")).toBe("/sites/2/admin/pages");
     expect(pages?.getAttribute("aria-current")).toBe("page");
     expect(within(nav).getAllByRole("link").find((link) => link.textContent?.includes("Dashboard"))?.getAttribute("href"))
       .toBe("/sites/2/admin");
     // MENUS is enabled but menu.read was not granted; POSTS is not enabled.
+    expect(within(nav).getByRole("group", { name: "Overview" })).toBeTruthy();
+    expect(within(nav).getByRole("group", { name: "CMS" })).toBeTruthy();
+    expect(within(nav).queryByRole("group", { name: "Appearance" })).toBeNull();
     expect(within(nav).queryAllByRole("link").some((link) => link.textContent?.includes("Menus"))).toBe(false);
     expect(within(nav).queryAllByRole("link").some((link) => link.textContent?.includes("Posts"))).toBe(false);
     expect(screen.queryByRole("button", {name: /^Workspace:/})).toBeNull();

@@ -1,37 +1,16 @@
 "use client";
 
 /**
- * Per-Site module configuration: which registry capabilities this site has
- * enabled, and the controls to change that.
+ * Modules for one Site: a switch per module plus its settings.
  *
- * Reads go through server actions (`listPlatformModules`,
- * `listSiteModuleAssignments`), so the Keycloak access token stays
- * server-side. Writes go through `enableSiteModule`, `disableSiteModule`
- * and `updateSiteModuleSettings`, each of which fetches a fresh strong ETag
- * immediately before the conditional call.
- *
- * Honesty rules this screen encodes:
- *
- *   - a registry row is a capability *announcement*, never a working
- *     feature: only a module that is IMPLEMENTED and switched on
- *     platform-wide shows an available state, and the backend re-verifies
- *     it is shipped before accepting any write;
- *   - PLANNED/DEPRECATED/globally-disabled rows get no enable control at
- *     all, with the reason spelled out inline;
- *   - disabling keeps the assignment row and its configuration, and the
- *     screen says so — toggling never deletes data;
- *   - a failed assignments read hides the controls instead of guessing,
- *     because without knowing the current rows an enable could collide.
- *
- * Client-side settings validation only gives early feedback; the Django
- * serializer and the module schema validate authoritatively, and their 400
- * answers are rendered verbatim (field errors under their own keys, the
- * rest as a row banner with the request id).
+ * Turning a module on opens its settings first when it has required ones.
+ * Turning it off asks for confirmation and keeps its settings and content.
+ * Only modules made available platform-wide can be turned on, and the
+ * backend validates every change; its errors are shown as returned.
  */
 import { useState } from "react";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import PowerSettingsNewIcon from "@mui/icons-material/PowerSettingsNew";
 import TuneIcon from "@mui/icons-material/Tune";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -39,6 +18,7 @@ import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
 import Paper from "@mui/material/Paper";
+import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import {
@@ -61,6 +41,7 @@ import type {
 } from "@uog/types";
 
 import { Breadcrumb } from "@/breadcrumb";
+import { PageHeader } from "@/page-header";
 import {
   listPlatformModules,
   listSiteModuleAssignments,
@@ -78,11 +59,8 @@ import {
   availabilityMessage,
   buildSettingsPayload,
   isModuleAvailable,
-  moduleAvailabilityChip,
   moduleSchemaProperties,
-  moduleStatusChip,
   settingsFromConfiguration,
-  settingsSummary,
   validateSettings,
 } from "@/modules/validation";
 import type { ModuleSettings } from "@/modules/validation";
@@ -97,17 +75,17 @@ interface SiteModulesProps {
 function describeFailure(payload: ApiErrorPayload): string {
   switch (payload.status) {
     case 403:
-      return "Writing site modules is not enabled in this environment. The platform requires development-mode writes to be switched on before this change is accepted.";
+      return "You don't have permission to change modules for this site.";
     case 409:
-      return "This module was already enabled for the site by someone else. Reload to see the current state.";
+      return "Someone else already turned this module on. Reload to see the current state.";
     case 412:
       return "This module changed since you loaded it. Reload to get the current version, then try again.";
     case 428:
-      return "The change is missing its concurrency token. Reload and try again.";
+      return "This setting changed since you opened it. Reload and try again.";
     case 401:
       return "Your session has expired. Sign in again to continue.";
     case 0:
-      return "The API could not be reached. Check that the backend is running, then try again.";
+      return "Could not connect. Check your connection and try again.";
     default:
       return payload.message;
   }
@@ -120,7 +98,7 @@ export function SiteModules({ site, error }: SiteModulesProps) {
   // page), so this screen pages it rather than pretending it is complete.
   const [page, setPage] = useState(1);
   const registry = useAsync<PaginatedResponse<PlatformModule> | null>(
-    async () => unwrap(await listPlatformModules({ page })),
+    async () => unwrap(await listPlatformModules({ page, exclude_planned: true })),
     [page],
   );
   const assignments = useAsync<
@@ -249,7 +227,7 @@ export function SiteModules({ site, error }: SiteModulesProps) {
     void runWrite(module, async () => {
       const result = await enableSiteModule(site!.id, module.id);
       if (!result.ok) return result;
-      toast.success(`${module.code} enabled for ${site!.name}.`);
+      toast.success(`${module.name} turned on for ${site!.name}.`);
       return result;
     });
   }
@@ -283,8 +261,8 @@ export function SiteModules({ site, error }: SiteModulesProps) {
       }
       toast.success(
         assignment
-          ? `Settings saved for ${module.code}.`
-          : `${module.code} enabled for ${site!.name}.`,
+          ? `Settings saved for ${module.name}.`
+          : `${module.name} turned on for ${site!.name}.`,
       );
       setOpenModule(null);
       return result;
@@ -335,7 +313,7 @@ export function SiteModules({ site, error }: SiteModulesProps) {
         return;
       }
       toast.success(
-        `${module?.code ?? `Module #${confirmRow.module}`} disabled for ${site!.name}. Its settings are kept.`,
+        `${module?.name ?? `Module #${confirmRow.module}`} turned off for ${site!.name}. Its settings are kept.`,
       );
       setConfirmRow(null);
       assignments.reload();
@@ -345,63 +323,31 @@ export function SiteModules({ site, error }: SiteModulesProps) {
     }
   }
 
-  const modules = registry.data?.results ?? [];
+  const modules = (registry.data?.results ?? []).filter((module) => module.status !== "PLANNED");
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <Box>
-        <Breadcrumb
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Sites", href: "/sites" },
-            { label: site.name, href: `/sites/${site.id}` },
-            { label: "Modules" },
-          ]}
-        />
-        <Paper
-          variant="outlined"
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 2,
-            p: { xs: 2.5, sm: 3.5 },
-            borderRadius: 3,
-            background:
-              "linear-gradient(115deg, rgba(0,51,102,0.08), rgba(255,255,255,0.96) 64%, rgba(255,184,28,0.14))",
-          }}
-        >
-          <Box>
-            <Chip
-              size="small"
-              label={site.code}
-              color="primary"
-              variant="outlined"
-              sx={{ mb: 1, fontWeight: 600, fontFamily: "monospace" }}
-            />
-            <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
-              Modules — {site.name}
-            </Typography>
-            <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 720 }}>
-              Enable capabilities and edit their settings for this Site.
-            </Typography>
-          </Box>
-          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-            <Button
-              component={Link}
-              href={`/sites/${site.id}`}
-              startIcon={<ArrowBackIcon />}
-              variant="outlined"
-            >
+      <PageHeader
+        breadcrumb={[
+          { label: "Home", href: "/" },
+          { label: "Sites", href: "/sites" },
+          { label: site.name, href: `/sites/${site.id}` },
+          { label: "Modules" },
+        ]}
+        title={`Modules — ${site.name}`}
+        status={<Chip size="small" label={site.code} color="primary" variant="outlined" sx={{ fontWeight: 600, fontFamily: "monospace" }} />}
+        description="Turn features on or off and edit their settings for this Site."
+        actions={
+          <>
+            <Button component={Link} href={`/sites/${site.id}`} startIcon={<ArrowBackIcon />} variant="outlined">
               Site details
             </Button>
             <Button component={Link} href="/modules" variant="outlined">
-              Module registry
+              All modules
             </Button>
-          </Box>
-        </Paper>
-      </Box>
+          </>
+        }
+      />
 
       {assignments.error ? (
         <Alert severity="warning" variant="outlined">
@@ -410,8 +356,7 @@ export function SiteModules({ site, error }: SiteModulesProps) {
           {assignments.error.requestId
             ? ` (reference ${assignments.error.requestId})`
             : ""}
-          . Enable, disable and settings controls are hidden until this read
-          succeeds — a read failure does not mean no modules are enabled.
+          . The switches are hidden until it loads.
         </Alert>
       ) : null}
 
@@ -425,46 +370,40 @@ export function SiteModules({ site, error }: SiteModulesProps) {
       <Paper variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
         <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-            Module registry
+            Modules
           </Typography>
         </Box>
         <Divider />
 
         {registry.loading ? (
           <Box sx={{ px: { xs: 2, sm: 3 } }}>
-            <LoadingState label="Loading module registry…" />
+            <LoadingState label="Loading modules…" />
           </Box>
         ) : registry.error ? (
           <Box sx={{ px: { xs: 2, sm: 3 } }}>
             <ApiErrorState
               error={registry.error}
-              title="Module registry unavailable"
+              title="Modules unavailable"
               onRetry={() => registry.reload()}
             />
           </Box>
         ) : modules.length === 0 ? (
           <EmptyState
             title="No modules registered"
-            description="No modules are available to enable for this Site."
+            description="There are no modules to turn on for this Site."
           />
         ) : (
           <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
             {modules.map((module) => {
               const assignment = assignmentByModule.get(module.id) ?? null;
               const available = isModuleAvailable(module);
-              const statusChip = moduleStatusChip(module);
-              const availability = moduleAvailabilityChip(module);
               const properties = moduleSchemaProperties(module);
               const rowError = rowErrors[module.id];
               const isOpen = openModule === module.id;
               const busy = pendingModule === module.id;
               const controlsHidden = Boolean(assignments.error);
-              const showEnable =
-                !controlsHidden &&
-                available &&
-                (assignment === null || !assignment.is_enabled);
-              const showDisable =
-                !controlsHidden && assignment !== null && assignment.is_enabled;
+              const isOn = assignment !== null && assignment.is_enabled;
+              const canToggle = !controlsHidden && (isOn || available);
               const showSettings =
                 !controlsHidden &&
                 assignment !== null &&
@@ -480,98 +419,36 @@ export function SiteModules({ site, error }: SiteModulesProps) {
                   <Box
                     sx={{
                       display: "flex",
-                      alignItems: "flex-start",
+                      alignItems: "center",
                       justifyContent: "space-between",
                       flexWrap: "wrap",
                       gap: 1.5,
                       px: { xs: 2, sm: 3 },
-                      py: 2,
+                      py: 1.75,
                     }}
                   >
                     <Box sx={{ minWidth: 0, flex: "1 1 320px" }}>
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1,
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        <Typography sx={{ fontWeight: 700 }}>
-                          {module.code} — {module.name}
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                        <Typography sx={{ fontWeight: 700 }}>{module.name}</Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
+                          {module.code}
                         </Typography>
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          color={statusChip.color}
-                          label={statusChip.label}
-                        />
-                        <Chip
-                          size="small"
-                          variant="filled"
-                          color={availability.color}
-                          label={availability.label}
-                        />
-                        {assignment ? (
-                          <Chip
-                            size="small"
-                            variant="outlined"
-                            color={assignment.is_enabled ? "success" : "default"}
-                            label={
-                              assignment.is_enabled
-                                ? "Enabled on this site"
-                                : "Disabled on this site"
-                            }
-                          />
-                        ) : null}
+                        {isOn ? <Chip size="small" color="success" label="On" /> : null}
+                        {!available && !isOn ? <Chip size="small" variant="outlined" label="Not available" /> : null}
                       </Box>
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{ mt: 0.75 }}
-                      >
-                        {module.description}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {availabilityMessage(module)}
-                      </Typography>
-                      {assignment ? (
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ display: "block", mt: 0.5, fontFamily: "monospace" }}
-                        >
-                          {settingsSummary(assignment.configuration)}
+                      {module.description ? (
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                          {module.description}
+                        </Typography>
+                      ) : null}
+                      {!available ? (
+                        <Typography variant="caption" color="text.secondary">
+                          {availabilityMessage(module)}
                         </Typography>
                       ) : null}
                     </Box>
 
-                    <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-                      {showEnable ? (
-                        <Button
-                          size="small"
-                          variant="contained"
-                          startIcon={<PowerSettingsNewIcon />}
-                          disabled={busy}
-                          onClick={() => handleEnable(module, assignment)}
-                        >
-                          Enable
-                        </Button>
-                      ) : null}
-                      {showDisable ? (
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          color="warning"
-                          disabled={busy}
-                          onClick={() => {
-                            setConfirmError(null);
-                            setConfirmRow(assignment);
-                          }}
-                        >
-                          Disable
-                        </Button>
-                      ) : null}
+                    <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
                       {showSettings ? (
                         <Button
                           size="small"
@@ -589,6 +466,21 @@ export function SiteModules({ site, error }: SiteModulesProps) {
                         >
                           {isOpen ? "Close settings" : "Settings"}
                         </Button>
+                      ) : null}
+                      {!controlsHidden ? (
+                        <Switch
+                          checked={isOn}
+                          disabled={busy || !canToggle}
+                          onChange={(event) => {
+                            if (event.target.checked) {
+                              handleEnable(module, assignment);
+                            } else if (assignment) {
+                              setConfirmError(null);
+                              setConfirmRow(assignment);
+                            }
+                          }}
+                          slotProps={{ input: { "aria-label": `${module.name} on this site` } }}
+                        />
                       ) : null}
                     </Box>
                   </Box>
@@ -623,13 +515,13 @@ export function SiteModules({ site, error }: SiteModulesProps) {
                       <Box>
                         <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                           {assignment
-                            ? `${module.code} settings`
-                            : `Enable ${module.code}`}
+                            ? `${module.name} settings`
+                            : `Turn on ${module.name}`}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
                           {assignment
-                            ? "Saving replaces this site's settings for the module; enablement is unchanged. The server validates every value against the approved schema."
-                            : "These settings are stored with the module for this site. The server validates every value against the approved schema."}
+                            ? "Changes apply to this site only. The module stays on or off as it is."
+                            : "These settings apply to this site only."}
                         </Typography>
                       </Box>
 
@@ -669,7 +561,7 @@ export function SiteModules({ site, error }: SiteModulesProps) {
                           disabled={busy}
                           onClick={() => void submitPanel()}
                         >
-                          {assignment ? "Save settings" : "Enable module"}
+                          {assignment ? "Save settings" : "Turn on"}
                         </Button>
                         <Button
                           variant="outlined"
@@ -718,17 +610,16 @@ export function SiteModules({ site, error }: SiteModulesProps) {
       >
         <CheckCircleOutlineIcon fontSize="small" />
         <Typography variant="body2">
-          Disabling a module keeps its row and stored settings — no module data
-          is deleted by turning a capability off.
+          Turning a module off keeps its settings and content. Nothing is deleted.
         </Typography>
       </Box>
 
       <ConfirmDialog
         open={confirmRow !== null}
-        title="Disable this module for the site?"
-        description="The module stops being available on this site. Its row and stored settings are kept, so re-enabling later restores exactly the same configuration — nothing is deleted."
+        title="Turn off this module?"
+        description="It stops working on this site. Its settings and content are kept, so turning it back on restores the same setup. Nothing is deleted."
         confirmColor="error"
-        confirmLabel="Disable"
+        confirmLabel="Turn off"
         pending={confirmPending}
         error={confirmError}
         onConfirm={() => void runDisable()}
@@ -741,9 +632,9 @@ export function SiteModules({ site, error }: SiteModulesProps) {
       >
         {confirmRow ? (
           <Typography variant="body2" sx={{ fontFamily: "monospace" }}>
-            {site.code} ·{" "}
             {registry.data?.results.find((entry) => entry.id === confirmRow.module)
-              ?.code ?? `Module #${confirmRow.module}`}
+              ?.name ?? `Module #${confirmRow.module}`}{" "}
+            · {site.name}
           </Typography>
         ) : null}
       </ConfirmDialog>

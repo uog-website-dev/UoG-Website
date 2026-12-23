@@ -166,11 +166,13 @@ describe("createLiveSitesAdapter", () => {
     await adapter.listDomains(3);
     await adapter.listModuleAssignments(3, { is_enabled: true });
     await adapter.listModules({ status: "PLANNED" });
+    await adapter.listModules({ exclude_planned: true, page: 1 });
 
     expect(calls).toEqual([
       "/api/v1/sites/3/domains/",
       "/api/v1/sites/3/modules/?is_enabled=true",
       "/api/v1/modules/?status=PLANNED",
+      "/api/v1/modules/?page=1&exclude_planned=true",
     ]);
   });
 });
@@ -473,25 +475,25 @@ describe("createMockSitesAdapter", () => {
     });
   });
 
-  it("lists per-site module assignments and the planned registry honestly", async () => {
+  it("lists per-site module assignments and the shipped registry honestly", async () => {
     const adapter = createMockSitesAdapter(instant);
     const assignments = await adapter.listModuleAssignments(1);
-    // No shipped capability exists, so no site may claim an enabled module.
+    // Fixture sites have no enablement rows, so no site may claim a module.
     expect(assignments.count).toBe(0);
 
     const registry = await adapter.listModules();
     expect(registry.results.map((entry) => entry.code)).toEqual([
-      "ANALYTICS",
-      "CMS",
       "MEDIA",
+      "PAGES",
     ]);
-    for (const entry of registry.results) {
-      expect(entry.status).toBe("PLANNED");
-      expect(entry.is_enabled).toBe(false);
-    }
+    expect(registry.results.find((entry) => entry.code === "MEDIA")?.status).toBe("IMPLEMENTED");
+    expect(registry.results.every((entry) => entry.status !== "PLANNED")).toBe(true);
 
     const planned = await adapter.listModules({ status: "PLANNED" });
-    expect(planned.count).toBe(registry.count);
+    expect(planned.count).toBe(0);
+
+    const visible = await adapter.listModules({ exclude_planned: true });
+    expect(visible.results.map((entry) => entry.code)).toEqual(["MEDIA", "PAGES"]);
   });
 
   it("404s module assignments for an unknown site", async () => {

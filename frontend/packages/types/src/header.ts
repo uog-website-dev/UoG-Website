@@ -3,6 +3,8 @@
  * existing published menu locations. No HTML, CSS or JavaScript is accepted.
  */
 export type SiteHeaderVariant = "standard" | "centered" | "compact";
+export type SiteHeaderUnderline = "none" | "thin" | "medium" | "thick" | "bar";
+export type SiteHeaderUnderlineStyle = "solid" | "double" | "gradient";
 
 export interface SiteHeaderSettings {
   /** Approved header layout variant. Defaults to standard. */
@@ -18,7 +20,17 @@ export interface SiteHeaderSettings {
   cta_label: string;
   cta_url: string;
   language_switcher: boolean;
+  /** Optional header background; blank inherits theme primary.dark. */
+  background_color: string;
+  /** Optional accent / underline colour; blank inherits theme secondary. */
+  accent_color: string;
+  /** Professional underline decorator weight under the header. */
+  accent_underline: SiteHeaderUnderline;
+  /** Underline treatment: solid line, double rule, or soft gradient fade. */
+  accent_underline_style: SiteHeaderUnderlineStyle;
 }
+
+const HEX_COLOUR = /^#[0-9A-Fa-f]{6}$/;
 
 export function defaultSiteHeader(): SiteHeaderSettings {
   return {
@@ -30,6 +42,10 @@ export function defaultSiteHeader(): SiteHeaderSettings {
     cta_label: "",
     cta_url: "",
     language_switcher: false,
+    background_color: "",
+    accent_color: "",
+    accent_underline: "medium",
+    accent_underline_style: "solid",
   };
 }
 
@@ -72,5 +88,23 @@ export function headerSettingsFrom(value: unknown): SiteHeaderSettings {
   }
   result.cta_url = safeHeaderHref(row.cta_url) ?? "";
   if (!result.cta_url) result.cta_label = "";
+  for (const key of ["background_color", "accent_color"] as const) {
+    const colour = row[key];
+    if (typeof colour === "string" && (colour === "" || HEX_COLOUR.test(colour))) {
+      result[key] = colour ? colour.toUpperCase() : "";
+    }
+  }
+  if (
+    typeof row.accent_underline === "string"
+    && ["none", "thin", "medium", "thick", "bar"].includes(row.accent_underline)
+  ) {
+    result.accent_underline = row.accent_underline as SiteHeaderUnderline;
+  }
+  if (
+    typeof row.accent_underline_style === "string"
+    && ["solid", "double", "gradient"].includes(row.accent_underline_style)
+  ) {
+    result.accent_underline_style = row.accent_underline_style as SiteHeaderUnderlineStyle;
+  }
   return result;
 }

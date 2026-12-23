@@ -1,0 +1,47 @@
+﻿localhost 1440 {
+  h1: 1,
+  anchors: [],
+  nav: [ 'Builder demo' ],
+  rows: 28,
+  bad: [
+    'University of Gondar and Queen’s University Launch 10-Year Project Showcase',
+    'University of Gondar Signs a Memorandum of Understanding with One Health Global Alliance (OHGA)',
+    'University of Gondar and Queen’s University Launch 10-Year Project Showcase',
+    'University of Gondar Signs a Memorandum of Understanding with One Health Global Alliance (OHGA)',
+    'University of Gondar and Queen’s University Launch 10-Year Project Showcase',
+    'University of Gondar Signs a Memorandum of Understanding with One Health Global Alliance (OHGA)'
+  ],
+  overflow: 0,
+  errors: null
+}
+{ overlap: 60, width: 0.9399919181034483, hits: [] }
+localhost 390 {
+  h1: 1,
+  anchors: [],
+  nav: [ 'Builder demo' ],
+  rows: 28,
+  bad: [],
+  overflow: 0,
+  errors: null
+}
+{ overlap: -32, width: 1, hits: [] }
+aau-review.localhost 1440 {
+  h1: 1,
+  anchors: [],
+  nav: [ 'Builder demo' ],
+  rows: 28,
+  bad: [],
+  overflow: 0,
+  errors: null
+}
+{ overlap: 60, width: 0.9399919181034483, hits: [] }
+aau-review.localhost 390 {
+  h1: 1,
+  anchors: [],
+  nav: [ 'Builder demo' ],
+  rows: 28,
+  bad: [],
+  overflow: 0,
+  errors: null
+}
+{ overlap: -32, width: 1, hits: [] }

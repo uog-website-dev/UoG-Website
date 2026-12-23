@@ -100,7 +100,7 @@ function useWidgetData(query:Record<string,string>,enabled=true) {
 }
 
 function DataState({error,retry}:{error:string|null;retry:()=>void}) {
-  if(error)return <Alert severity="warning" action={<Button onClick={retry}>Retry</Button>}>{error==="unavailable"?"This content source is unavailable for this Site.":error==="invalid_response"?"Content does not belong to the active Site.":"Content could not be loaded. Try again."}</Alert>;
+  if(error)return <Alert severity="warning" action={<Button onClick={retry}>Retry</Button>}>{error==="unavailable"?"This content source is unavailable for this Site.":error==="invalid_response"?"This content could not be shown.":"Content could not be loaded. Try again."}</Alert>;
   return <Typography role="status">Loading content…</Typography>;
 }
 
@@ -236,6 +236,23 @@ export function FeaturedImageWidget({compact=false,variant="inline"}:{compact?:b
   />;
 }
 
+const EMPTY_LOOP_TEXT:Record<"posts"|"pages"|"events"|"staff"|"leadership"|"jobs"|"programs"|"courses",string>={
+  posts:"No published posts match these filters.",
+  pages:"No published pages match these filters.",
+  events:"No upcoming events right now.",
+  staff:"No staff profiles match these filters.",
+  leadership:"No leadership roles to show right now.",
+  jobs:"No vacancies are open right now.",
+  programs:"No programs match these filters.",
+  courses:"No courses match these filters.",
+};
+
+/** Loaded on the client only, so the visitor's locale is used without hydration risk. */
+function formatWidgetDateTime(value:string) {
+  const date=new Date(value);
+  return Number.isNaN(date.getTime())?"":date.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
+}
+
 function asPost(row:Record<string,unknown>,siteId:number|null):WidgetPost|null {
   if(row.site!==siteId || typeof row.id!=="string" || typeof row.title!=="string" || typeof row.slug!=="string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug))return null;
   return {id:row.id,site:row.site as number,title:row.title,slug:row.slug,
@@ -323,7 +340,7 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
     return <Typography role="status" color="text.secondary">{preview}</Typography>;
   }
   if(!state.data)return <DataState {...state}/>;
-  if(!state.data.results.length)return <Typography role="status">No published {source} match these filters.</Typography>;
+  if(!state.data.results.length)return <Typography role="status" color="text.secondary">{EMPTY_LOOP_TEXT[source]}</Typography>;
   if(source==="programs"||source==="courses"){
     const label=source==="programs"?"Programs":"Courses";
     const cards=state.data.results.flatMap((row,index)=>{
@@ -354,7 +371,7 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
           {event.banner_url?<Box data-image-hover={image_hover} sx={image_hover==='zoom'?containedImageHover:{overflow:'hidden',borderRadius:2}}><Link href={event.href} aria-label={`Open ${event.title}`} sx={{display:'block'}}><Box component="img" src={event.banner_url} alt="" loading="lazy" sx={{width:'100%',height:compact?140:220,objectFit:'cover',display:'block'}}/></Link></Box>:null}
           <Box sx={{display:'grid',alignContent:'start',gap:1,minWidth:0}}>
             <Typography component="h3" variant={compact?'h6':'h5'} sx={{lineHeight:1.4,fontWeight:750}}><Link href={event.href} color="inherit" underline="hover">{event.title}</Link></Typography>
-            {event.starts_at?<Typography component="time" dateTime={event.starts_at} variant="body2" color="text.secondary">{new Date(event.starts_at).toLocaleString()}</Typography>:null}
+            {event.starts_at?<Typography component="time" dateTime={event.starts_at} variant="body2" color="text.secondary">{formatWidgetDateTime(event.starts_at)}</Typography>:null}
             {event.venue?<Typography variant="body2" color="text.secondary">{event.venue}</Typography>:null}
             {!compact && event.summary?<Typography variant="body2">{event.summary}</Typography>:null}
           </Box>
@@ -387,14 +404,14 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
       const job=asJobCard(row,scope?.siteId??null);if(!job)return [];
       const compact=display!=='slider'&&(presentation==='list'||(presentation==='featured'&&index>0));
       const ctaLabel=typeof job.cta?.label==="string"?job.cta.label:null;
-      const ctaUrl=typeof job.cta?.external_url==="string"?job.cta.external_url:null;
+      const ctaUrl=typeof job.cta?.external_url==="string"&&/^https:\/\/[^\s]+$/i.test(job.cta.external_url)?job.cta.external_url:null;
       return [{id:job.id,content:
         <Box component="article" sx={{...newsCardHover,display:'grid',gap:1.25,pb:3,borderBottom:1,borderColor:'divider',height:'100%',minWidth:0}}>
           <Typography component="h3" variant={compact?'h6':'h5'} sx={{lineHeight:1.4,fontWeight:750}}>
             <Link href={job.href} color="inherit" underline="hover">{job.title}</Link>
           </Typography>
           {job.organization_name?<Typography variant="body2" color="text.secondary">{job.organization_name}</Typography>:null}
-          {job.closes_at?<Typography component="time" dateTime={job.closes_at} variant="body2" color="text.secondary">Closes {new Date(job.closes_at).toLocaleString()}</Typography>:null}
+          {job.closes_at?<Typography component="time" dateTime={job.closes_at} variant="body2" color="text.secondary">Closes {formatWidgetDateTime(job.closes_at)}</Typography>:null}
           {!compact && job.summary?<Typography variant="body2">{job.summary}</Typography>:null}
           {ctaUrl && ctaLabel?(
             <Link href={ctaUrl} rel="noopener noreferrer" target="_blank" sx={{fontWeight:700}}>{ctaLabel}</Link>
@@ -447,7 +464,7 @@ export function PostPreviewSelector() {
   const state=useWidgetData({source:"posts",limit:"20"});
   if(!state.data)return <DataState {...state}/>;
   const posts=state.data.results.map(row=>asPost(row,scope?.siteId??null)).filter((post):post is WidgetPost=>post!==null);
-  return <TextField select SelectProps={{native:true}} label="Preview Post context" value={current?.id??""} onChange={event=>scope?.selectPost(posts.find(post=>post.id===event.target.value)??null)}>
+  return <TextField select size="small" slotProps={{select:{native:true},inputLabel:{shrink:true}}} label="Preview with post" value={current?.id??""} onChange={event=>scope?.selectPost(posts.find(post=>post.id===event.target.value)??null)}>
     <option value="">Choose a published Post</option>
     {posts.map(post=><option key={post.id} value={post.id}>{post.title}</option>)}
   </TextField>;

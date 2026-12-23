@@ -1,6 +1,7 @@
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import BusinessIcon from "@mui/icons-material/Business";
+import ChatOutlinedIcon from "@mui/icons-material/ChatOutlined";
 import ExtensionIcon from "@mui/icons-material/Extension";
 import LanguageIcon from "@mui/icons-material/Language";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
@@ -30,7 +31,7 @@ export const adminNavItems: AdminNavItem[] = [
     key: "dashboard",
     label: "Dashboard",
     href: "/",
-    description: "Console overview",
+    description: "Platform overview",
     icon: DashboardIcon,
     requiresAny: ["platform.dashboard.view"],
   },
@@ -62,15 +63,23 @@ export const adminNavItems: AdminNavItem[] = [
     key: "modules",
     label: "Modules",
     href: "/modules",
-    description: "Capability registry",
+    description: "Features for sites",
     icon: ExtensionIcon,
+    requiresAny: ["platform.sites.manage_registry"],
+  },
+  {
+    key: "assistant",
+    label: "Assistant",
+    href: "/assistant",
+    description: "Model provider and API key",
+    icon: ChatOutlinedIcon,
     requiresAny: ["platform.sites.manage_registry"],
   },
   {
     key: "access",
     label: "Access control",
     href: "/access",
-    description: "Roles, permissions and assignments",
+    description: "People, roles and permissions",
     icon: AdminPanelSettingsIcon,
     requiresAny: ["platform.roles.view", "platform.roles.create", "platform.roles.update", "platform.roles.assign_permissions", "platform.users.view", "platform.users.assign_roles", "audit.logs.view"],
   },

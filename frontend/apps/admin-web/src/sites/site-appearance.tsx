@@ -1,8 +1,9 @@
 "use client";
+import { PageHeader } from "@/page-header";
 
 import {useEffect,useState} from "react";
 import {Alert,Box,Button,CircularProgress,Divider,MenuItem,Paper,TextField,Typography,FormControl,FormControlLabel,FormHelperText,FormLabel,Radio,RadioGroup} from "@mui/material";
-import {fieldErrorsFrom,FormErrorSummary} from "@uog/ui";
+import {fieldErrorsFrom,FormErrorSummary,useConfirmDialog} from "@uog/ui";
 import {PUBLIC_THEME_OPTIONS,publicThemeFor,presetColors,paletteError} from "@uog/ui/theme";
 import {ThemeProvider} from "@mui/material/styles";
 import type {SiteTheme, TitleBannerSettings, TitleBannerStyle} from "@uog/types";
@@ -41,6 +42,7 @@ export function SiteAppearancePanel() {
   return <AppearanceForm key={site.id} siteId={site.id} siteName={site.name}/>;
 }
 function AppearanceForm({siteId,siteName}:{siteId:number;siteName:string}) {
+  const {confirm,dialog:confirmDialog}=useConfirmDialog();
   const [values,setValues]=useState<Values>({colors:presetColors("institutional"),title:"",logo:null,theme:"institutional",banner:defaultTitleBannerSettings()});
   const [saved,setSaved]=useState<Values|null>(null);
   const [etag,setEtag]=useState<string|null>(null);
@@ -82,14 +84,14 @@ function AppearanceForm({siteId,siteName}:{siteId:number;siteName:string}) {
       const fresh=unwrap(await getSite(siteId));
       if(fresh.data.id!==siteId)throw new Error("Appearance does not belong to this Site.");
       let writeEtag=fresh.etag ?? etag;
-      if(!writeEtag)throw new Error("The server did not return a concurrency token for this Site.");
+      if(!writeEtag)throw new Error("Could not confirm the latest version of these settings. Reload the page and try again.");
       setEtag(writeEtag);
 
       let result=await updateSiteConfiguration(siteId,writeEtag,changes);
       if(!result.ok && [409,412,428].includes(result.error.status)){
         const again=unwrap(await getSite(siteId));
         writeEtag=again.etag ?? null;
-        if(!writeEtag)throw new Error("The server did not return a concurrency token for this Site.");
+        if(!writeEtag)throw new Error("Could not confirm the latest version of these settings. Reload the page and try again.");
         setEtag(writeEtag);
         result=await updateSiteConfiguration(siteId,writeEtag,changes);
       }
@@ -110,8 +112,9 @@ function AppearanceForm({siteId,siteName}:{siteId:number;siteName:string}) {
   if(loading)return <Box role="status" sx={{display:"flex",gap:2,alignItems:"center"}}><CircularProgress size={24}/>Loading appearance…</Box>;
   if(!saved)return <Alert severity="error" action={<Button onClick={()=>setAttempt(v=>v+1)}>Retry</Button>}>{error}</Alert>;
   const editingStyle=values.banner.scope==="shared"?"shared":"page";
-  return <Paper component="form" variant="outlined" onSubmit={save} sx={{p:{xs:2,md:4},maxWidth:960,display:"grid",gap:3}}>
-    <Box><Typography component="h1" variant="h4">Appearance</Typography><Typography color="text.secondary">Public branding for {siteName}.</Typography></Box>
+  return <>
+  <Paper component="form" variant="outlined" onSubmit={save} sx={{p:{xs:2,md:4},maxWidth:960,display:"grid",gap:3}}>
+    <PageHeader title="Appearance" description={`Site title, logo and colours of the public website for ${siteName}.`}/>
     {error?<Alert severity="error">{error}</Alert>:null}
     <FormErrorSummary errors={fields}/>
     {message?<Alert severity="success" role="status">{message}</Alert>:null}
@@ -204,8 +207,10 @@ function AppearanceForm({siteId,siteName}:{siteId:number;siteName:string}) {
     )}
     <Box sx={{display:"flex",flexWrap:"wrap",gap:2}}>
       <Button type="submit" variant="contained" disabled={saving||!!colorError||!dirty||!etag}>{saving?"Saving…":"Save appearance"}</Button>
-      <Button disabled={saving} onClick={()=>{if(!dirty||window.confirm("Discard unsaved appearance changes and reload?"))setAttempt(v=>v+1);}}>Reload current settings</Button>
+      <Button disabled={saving} onClick={()=>{void (async()=>{if(!dirty||await confirm({title:"Discard unsaved changes?",description:"Discard unsaved appearance changes and reload?",confirmLabel:"Reload",confirmColor:"error"}))setAttempt(v=>v+1);})();}}>Reload current settings</Button>
     </Box>
     <Typography variant="caption" color="text.secondary">Editing {editingStyle} defaults. Existing published content using the global banner updates automatically after save.</Typography>
-  </Paper>;
+  </Paper>
+  {confirmDialog}
+  </>;
 }

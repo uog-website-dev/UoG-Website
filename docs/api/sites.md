@@ -123,15 +123,16 @@ Module management registry exposes this operation as a confirmed availability
 switch; Site assignments and stored content are preserved.
 
 Template and module lists accept `search`, `code`, `status`, `ordering`, and
-`page`. Modules also accept `is_enabled`. New templates default to
+`page`. Modules also accept `is_enabled` and `exclude_planned`. New templates default to
 `INACTIVE`. Codes are immutable after create. Editing a template does not
 rewrite Sites that were provisioned from it.
 
-The module registry lists planned capabilities. A planned module cannot be
-marked implemented or globally enabled unless that code is already a shipped
-capability. Registering or editing a row does not implement the feature.
-Seeded CMS, media, staff directory, academics, news, events, jobs, search,
-and analytics rows stay planned until a shipped capability exists.
+The default module list omits planned capabilities. Pass `status=PLANNED` to
+inspect any remaining planned rows. Admin Module management uses the default
+list. A planned module cannot be marked implemented or globally enabled unless
+that code is already a shipped capability. Registering or editing a row does
+not implement the feature. MEDIA is implemented. Unused planned codes such as
+CMS, academics, news, search and analytics are removed from the registry.
 
 `POST /api/v1/sites/{site_pk}/modules/` enables one usable module for that
 Site. Usable means implemented, globally enabled, and shipped. Each enablement

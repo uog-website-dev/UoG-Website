@@ -29,17 +29,75 @@ PUBLISH_REQUIRED = (
 )
 
 
+EVENT_MANAGER_PERMISSION = "events.manage_assigned"
+
+
+def _active(actor) -> bool:
+    return bool(actor and actor.is_authenticated and actor.is_active)
+
+
+def is_events_admin(actor, site: Site) -> bool:
+    return _active(actor) and permission_granted(
+        actor, "sites.update", site_id=site.pk,
+        organization_id=effective_scope_for_site(site.pk), audit=False,
+    )
+
+
+def has_event_manager_role(actor, site: Site) -> bool:
+    return _active(actor) and permission_granted(
+        actor, EVENT_MANAGER_PERMISSION, site_id=site.pk,
+        organization_id=effective_scope_for_site(site.pk), audit=False,
+    )
+
+
 def require_events_admin(actor, site: Site) -> None:
-    if (
-        not actor or not actor.is_authenticated or not actor.is_active
-        or not permission_granted(
-            actor, "sites.update", site_id=site.pk,
-            organization_id=effective_scope_for_site(site.pk), audit=False,
-        )
-    ):
+    if not is_events_admin(actor, site):
         raise PermissionDenied("A Site Administrator is required to manage Events.")
     if not module_is_available(site.pk, EVENTS_MODULE_CODE):
         raise PermissionDenied("Events are not enabled for this Site.")
+
+
+def assigned_event_ids(actor, site: Site) -> list:
+    """Events this Event Manager is assigned to on the Site (role required)."""
+    from apps.cms.event_manager_models import EventManagerAssignment
+
+    if not has_event_manager_role(actor, site):
+        return []
+    return list(
+        EventManagerAssignment.objects.filter(site_id=site.pk, user_id=actor.pk)
+        .values_list("event_id", flat=True)
+    )
+
+
+def can_manage_event(actor, event: Event) -> bool:
+    """Site Administrators manage every Event; Event Managers only assigned ones."""
+    from apps.cms.event_manager_models import EventManagerAssignment
+
+    site = event.site
+    if is_events_admin(actor, site):
+        return True
+    return has_event_manager_role(actor, site) and EventManagerAssignment.objects.filter(
+        event_id=event.pk, site_id=site.pk, user_id=actor.pk,
+    ).exists()
+
+
+def require_event_access(actor, event: Event) -> None:
+    """Authorize work on one Event: Site Administrator or its assigned Event Manager."""
+    if not can_manage_event(actor, event):
+        raise PermissionDenied("You don't have access to manage this Event.")
+    if not module_is_available(event.site_id, EVENTS_MODULE_CODE):
+        raise PermissionDenied("Events are not enabled for this Site.")
+
+
+def require_events_workspace(actor, site: Site) -> bool:
+    """Allow the Events workspace to admins and Event Managers. Returns True for admins."""
+    if not module_is_available(site.pk, EVENTS_MODULE_CODE):
+        raise PermissionDenied("Events are not enabled for this Site.")
+    if is_events_admin(actor, site):
+        return True
+    if has_event_manager_role(actor, site):
+        return False
+    raise PermissionDenied("You don't have access to Events on this Site.")
 
 
 def event_etag(event: Event) -> str:
@@ -237,7 +295,7 @@ def create_event(site: Site, payload: dict[str, Any], *, actor) -> Event:
 
 
 def update_event(event: Event, payload: dict[str, Any], *, actor, expected: str | None) -> Event:
-    require_events_admin(actor, event.site)
+    require_event_access(actor, event)
     if not expected:
         raise EventPreconditionRequired()
     if expected != event_etag(event):
@@ -260,7 +318,7 @@ def update_event(event: Event, payload: dict[str, Any], *, actor, expected: str 
 
 
 def publish_event(event: Event, *, actor, expected: str | None) -> Event:
-    require_events_admin(actor, event.site)
+    require_event_access(actor, event)
     if not expected:
         raise EventPreconditionRequired()
     if expected != event_etag(event):
@@ -291,7 +349,7 @@ def publish_event(event: Event, *, actor, expected: str | None) -> Event:
 
 
 def cancel_event(event: Event, *, actor, expected: str | None, notice: str = "") -> Event:
-    require_events_admin(actor, event.site)
+    require_event_access(actor, event)
     if not expected:
         raise EventPreconditionRequired()
     if expected != event_etag(event):
@@ -459,6 +517,8 @@ def _assign_fields(event: Event, payload: dict[str, Any], *, site_id: int) -> No
         "registration_open": "registration_open",
         "cancellation_notice": "cancellation_notice",
     }
+    if "is_featured" in payload:
+        event.is_featured = bool(payload["is_featured"])
     for key, attr in mapping.items():
         if key in payload:
             setattr(event, attr, payload[key])
@@ -527,4 +587,5 @@ def _snapshot(event: Event) -> dict[str, Any]:
         "registration_capacity": event.registration_capacity,
         "registration_open": event.registration_open,
         "cancellation_notice": event.cancellation_notice,
+        "is_featured": event.is_featured,
     }

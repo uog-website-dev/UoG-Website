@@ -64,7 +64,7 @@ interface SiteSwitch {
   site: Pick<WorkspaceSite, "id" | "name">;
   href: string;
 }
-const NavigationContext = createContext<{pending: SiteSwitch | null; cancel: () => void; select: (site: Pick<WorkspaceSite, "id" | "name">) => boolean} | null>(null);
+const NavigationContext = createContext<{pending: SiteSwitch | null; cancel: () => void; select: (site: Pick<WorkspaceSite, "id" | "name">) => Promise<boolean>} | null>(null);
 export function useWorkspaceNavigation() {return useContext(NavigationContext);}
 
 /** Drop all old-Site data synchronously, including while the new request is pending. */
@@ -127,9 +127,9 @@ export function WorkspaceProvider({children}: {children: ReactNode}) {
     if (path !== href) {router.replace(href); return;}
     setPending(null);
   }, [pending, state.status, data, routeSite, path, router]);
-  const select = useCallback((site: Pick<WorkspaceSite, "id" | "name">) => {
+  const select = useCallback(async (site: Pick<WorkspaceSite, "id" | "name">) => {
     if (!Number.isSafeInteger(site.id) || site.id < 1) return false;
-    if (!confirmSiteSwitch(site.id)) return false;
+    if (!await confirmSiteSwitch(site.id)) return false;
     const href = siteSwitchHref(site.id, path);
     window.dispatchEvent(new CustomEvent("uog:navigation:request", {detail: {target: `${APP_BASE_PATH}${href}`}}));
     reachedTarget.current = false;
@@ -167,6 +167,12 @@ export function useWorkspace(siteId: number | null): WorkspaceState {
   const context = useContext(WorkspaceContext);
   if (!context) throw new Error("WorkspaceProvider is required");
   return context.siteId === siteId ? context.state : {status: "loading"};
+}
+
+export function useCurrentWorkspace(): {siteId: number | null; state: WorkspaceState} {
+  const context = useContext(WorkspaceContext);
+  if (!context) throw new Error("WorkspaceProvider is required");
+  return context;
 }
 
 export function refreshWorkspace() {window.dispatchEvent(new Event("uog:workspace:refresh"));}

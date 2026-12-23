@@ -57,7 +57,19 @@ class Command(BaseCommand):
             update_asset(actor,site.pk,asset.pk,changes={'alt_text':entry['alt'][:1000],'display_name':'AAU reference - '+key,'categories':['AAU comparison']})
             assets[key]=str(asset.pk);states.append({'key':key,'asset_id':str(asset.pk),'states':seen,'checksum':asset.checksum,'source':entry['url']})
             self.stdout.write(json.dumps({'asset':key,'status':asset.status}))
-        apply_site_configuration(site.pk,{'identity':{'display_name':'Addis Ababa University - comparison','logo_ref':assets['logo']}})
+        apply_site_configuration(site.pk,{
+            'identity':{'display_name':'Addis Ababa University','logo_ref':assets['logo']},
+            'presentation':{
+                'theme':'custom',
+                'colors':{
+                    'primary':'#004B87',
+                    'dark':'#00325A',
+                    'accent':'#E57373',
+                    'background':'#F5F7FA',
+                    'text':'#102A43',
+                },
+            },
+        })
         categories={}
         for label in ['News','Announcements']:
             categories[label],_=Category.objects.get_or_create(site=site,code='AAU_'+label.upper(),defaults={'name':label,'slug':label.lower(),'created_by':actor,'updated_by':actor})
@@ -100,7 +112,7 @@ class Command(BaseCommand):
             row=write_location(site.pk,location,actor=actor,expected=state['version'],replace=True,**({'menu_ids':values} if location=='footer' else {'menu_id':values[0]}))
             write_location(site.pk,location,actor=actor,expected=row['version'],publish=True)
         current=SiteFooter.objects.filter(site=site).first()
-        save_footer(site.pk,{'description':'Local AAU reference comparison for CMS review. Original university content: aau.edu.et.','links_heading':'Explore','highlight_label':'Stay Tuned 99.4FM','newsletter_label':'Visit AAU newsletter','newsletter_url':'https://aau.edu.et/','copyright_text':'AAU source content. Local CMS comparison {year}.','social_links':[]},actor=actor,expected=footer_etag(site.pk,current))
+        save_footer(site.pk,{'description':'','links_heading':'Explore','highlight_label':'Stay Tuned 99.4FM','newsletter_label':'Visit AAU newsletter','newsletter_url':'https://aau.edu.et/','copyright_text':'\u00a9 {year} Addis Ababa University. All rights reserved.','social_links':[]},actor=actor,expected=footer_etag(site.pk,current))
         after={s.pk:{'homepage':str(s.homepage_id),'configuration':s.configuration} for s in Site.objects.exclude(pk=site.pk)}
         if after!=before:raise CommandError('Another Site changed during import; inspect the isolation report.')
         draft,_=open_working_draft(page,actor=actor,if_match=content_etag(page))

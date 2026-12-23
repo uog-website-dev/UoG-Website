@@ -14,7 +14,11 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.audit.writer import record_event
-from apps.cms.event_attendance_models import AttendanceMethod, EventAttendance
+from apps.cms.event_attendance_models import (
+    AttendanceMethod,
+    EventAttendance,
+    EventSessionAttendance,
+)
 from apps.cms.event_models import Event
 from apps.cms.event_registration_domain import (
     neutralize_csv_cell,
@@ -68,6 +72,21 @@ def badge_qr_payload(event: Event, row: EventRegistration) -> str:
         "e": str(event.pk),
         "t": row.check_in_token,
     })
+
+
+def badge_qr_svg(payload: str) -> str:
+    """Self-contained SVG QR code for a badge payload (no external service)."""
+    import io
+
+    import segno
+
+    qr = segno.make(payload, error="m", micro=False)
+    out = io.BytesIO()
+    qr.save(
+        out, kind="svg", scale=4, border=2, xmldecl=False, svgns=True,
+        omitsize=True, dark="#000", light="#fff", nl=False,
+    )
+    return out.getvalue().decode("ascii")
 
 
 def parse_check_in_credential(raw: str, *, event: Event) -> str:
@@ -297,6 +316,7 @@ def event_report(
 
     return {
         "event": str(event.pk),
+        "sessions": session_attendance_summary(event),
         "metrics": {
             "registrations": _alive_registrations(event).count(),
             "confirmed": summary["confirmed"],
@@ -389,3 +409,207 @@ def _parse_day_end(value: str):
     except ValueError as error:
         raise ValidationError({"date_to": ["Use YYYY-MM-DD."]}) from error
     return timezone.make_aware(datetime.combine(day, datetime.max.time()))
+
+
+# --- Session-level attendance ----------------------------------------------
+
+def _resolve_session(event: Event, session_id):
+    from apps.cms.event_session_models import EventSession, SessionStatus
+
+    session = EventSession.objects.filter(
+        pk=session_id, event_id=event.pk, removed_at__isnull=True,
+    ).first()
+    if session is None:
+        raise AttendanceNotFound("Session was not found.")
+    if session.status == SessionStatus.CANCELLED:
+        raise AttendanceForbidden("This session is cancelled. Check-in is closed.")
+    return session
+
+
+def serialize_session_attendance(row: EventSessionAttendance) -> dict[str, Any]:
+    registration = row.registration
+    return {
+        "id": row.pk,
+        "session": row.session_id,
+        "registration": row.registration_id,
+        "participant_name": registration.participant_name,
+        "display_category": registration.display_category,
+        "organization": registration.organization,
+        "checked_in_at": row.checked_in_at,
+        "method": row.method,
+        "replayed": False,
+    }
+
+
+def check_in_session(
+    event: Event,
+    session_id,
+    *,
+    actor,
+    registration_id=None,
+    credential: str = "",
+    override: bool = False,
+) -> tuple[EventSessionAttendance, bool]:
+    """Idempotent Session check-in by participant id or badge QR/token.
+
+    A Session check-in also records the participant's Event attendance when it
+    is missing, so Event totals always include everyone seen at a Session.
+    """
+    method = AttendanceMethod.MANUAL
+    token = ""
+    if credential:
+        token = parse_check_in_credential(credential, event=event)
+        method = AttendanceMethod.QR
+    elif registration_id is None:
+        raise ValidationError({"token": ["Scan a badge or choose a participant."]})
+    with hierarchy_write(), transaction.atomic():
+        session = _resolve_session(event, session_id)
+        registrations = _alive_registrations(event).select_for_update().filter(site_id=event.site_id)
+        registration = (
+            registrations.filter(check_in_token=token).first() if token
+            else registrations.filter(pk=registration_id).first()
+        )
+        if registration is None:
+            raise AttendanceNotFound(
+                "This badge was not recognized for this Event." if token else "Participant was not found."
+            )
+        resolved = _assert_check_in_allowed(registration, override=override)
+        if resolved == AttendanceMethod.OVERRIDE:
+            method = AttendanceMethod.OVERRIDE
+        existing = (
+            EventSessionAttendance.objects.select_for_update()
+            .select_related("registration")
+            .filter(session_id=session.pk, registration_id=registration.pk)
+            .first()
+        )
+        if existing is not None:
+            return existing, False
+        now = timezone.now()
+        operator = actor if getattr(actor, "is_authenticated", False) else None
+        row = EventSessionAttendance.objects.create(
+            event=event,
+            site_id=event.site_id,
+            session=session,
+            registration=registration,
+            checked_in_at=now,
+            method=method,
+            operator=operator,
+        )
+        if not EventAttendance.objects.filter(registration_id=registration.pk).exists():
+            EventAttendance.objects.create(
+                event=event,
+                site_id=event.site_id,
+                registration=registration,
+                checked_in_at=now,
+                method=method,
+                operator=operator,
+                notes="Recorded from a session check-in.",
+            )
+        record_event(
+            action="EVENT_SESSION_ATTENDANCE_CHECKED_IN",
+            entity_type="cms.event_session_attendance",
+            entity_id=row.pk,
+            after={
+                "session": str(session.pk),
+                "registration": str(registration.pk),
+                "method": method,
+                "override": bool(override),
+            },
+            changed_fields=["checked_in_at", "method"],
+        )
+        return row, True
+
+
+def undo_session_check_in(event: Event, session_id, registration_id, *, actor) -> None:
+    with hierarchy_write(), transaction.atomic():
+        row = (
+            EventSessionAttendance.objects.select_for_update()
+            .filter(event_id=event.pk, session_id=session_id, registration_id=registration_id)
+            .first()
+        )
+        if row is None:
+            raise AttendanceNotFound("This participant isn't checked in to the session.")
+        row_id = row.pk
+        row.delete()
+        record_event(
+            action="EVENT_SESSION_ATTENDANCE_UNDONE",
+            entity_type="cms.event_session_attendance",
+            entity_id=row_id,
+            before={"session": str(session_id), "registration": str(registration_id)},
+            changed_fields=["checked_in_at"],
+        )
+
+
+def session_attendance(event: Event, session_id, *, search: str = "") -> dict[str, Any]:
+    """Session roster: who is checked in, plus eligible participants not yet seen."""
+    from apps.cms.event_session_models import EventSession
+
+    session = EventSession.objects.filter(
+        pk=session_id, event_id=event.pk, removed_at__isnull=True,
+    ).first()
+    if session is None:
+        raise AttendanceNotFound("Session was not found.")
+    attended = {
+        row.registration_id: row
+        for row in EventSessionAttendance.objects.filter(session_id=session.pk)
+    }
+    regs = _alive_registrations(event).filter(status__in=list(ELIGIBLE_WITHOUT_OVERRIDE))
+    term = (search or "").strip()
+    if term:
+        regs = regs.filter(
+            Q(participant_name__icontains=term) | Q(organization__icontains=term)
+            | Q(email__icontains=term)
+        )
+    eligible_count = _alive_registrations(event).filter(
+        status__in=list(ELIGIBLE_WITHOUT_OVERRIDE),
+    ).count()
+    results = []
+    for reg in regs.order_by("participant_name", "id")[:500]:
+        row = attended.get(reg.pk)
+        results.append({
+            "registration": reg.pk,
+            "participant_name": reg.participant_name,
+            "organization": reg.organization,
+            "display_category": reg.display_category,
+            "checked_in": row is not None,
+            "checked_in_at": row.checked_in_at if row else None,
+            "method": row.method if row else None,
+        })
+    return {
+        "session": {
+            "id": session.pk,
+            "title": session.title,
+            "starts_at": session.starts_at,
+            "ends_at": session.ends_at,
+            "venue_room": session.venue_room,
+            "status": session.status,
+        },
+        "metrics": {"eligible": eligible_count, "checked_in": len(attended)},
+        "results": results,
+    }
+
+
+def session_attendance_summary(event: Event) -> list[dict[str, Any]]:
+    from apps.cms.event_session_models import EventSession
+
+    counts = dict(
+        EventSessionAttendance.objects.filter(event_id=event.pk)
+        .values("session_id")
+        .annotate(c=Count("id"))
+        .values_list("session_id", "c")
+    )
+    sessions = EventSession.objects.filter(event_id=event.pk, removed_at__isnull=True).order_by(
+        "starts_at", "sort_order", "id",
+    )
+    return [
+        {
+            "id": session.pk,
+            "title": session.title,
+            "starts_at": session.starts_at,
+            "ends_at": session.ends_at,
+            "venue_room": session.venue_room,
+            "status": session.status,
+            "checked_in": counts.get(session.pk, 0),
+        }
+        for session in sessions
+    ]

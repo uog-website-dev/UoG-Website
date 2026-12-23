@@ -143,7 +143,7 @@ export function SiteCourseCatalogResourcesPanel({
       return;
     }
     setResources((current) => current.map((item) => item.id === result.data.id ? result.data : item));
-    setNotice(`Saved "${result.data.title}" metadata.`);
+    setNotice(`Saved details for "${result.data.title}".`);
   }
 
   async function detach(resource: CourseCatalogResource) {

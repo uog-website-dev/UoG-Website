@@ -211,6 +211,7 @@ class SiteEventGalleryDetail(APIView):
         operation_id="v1_sites_events_gallery_destroy",
         tags=["Event Gallery"],
         description="Detach from the Event gallery. Canonical Site media is retained.",
+        responses={204: None},
     )
     def delete(self, request, site_pk, event_id, image_id):
         _site, event = admin_event(request, site_pk, event_id)

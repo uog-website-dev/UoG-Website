@@ -4,10 +4,10 @@ Implementation date: 2026-10-27 (content codes added 2026-10-29 by
 P2-CMS-001; PAGES shipped by P2-CMS-006; VISUAL_BUILDER shipped 2026-11-12;
 EVENTS shipped by P0-EVENT-001).
 `Module` is the platform catalog of capabilities. Sites do not invent module
-names. Pages, Media, Staff directory, Academics, News and announcements,
-Events, Job notice board, Search and Analytics are registry rows. POSTS,
-MENUS, VISUAL_BUILDER, DOCUMENTS and EVENTS are implemented; platform operators
-enable their global switches, then Site administrators enable them per Site.
+names. The registry keeps shipped rows such as PAGES, POSTS, MENUS, MEDIA,
+VISUAL_BUILDER, DOCUMENTS, EVENTS, STAFF_DIRECTORY, COURSE_CATALOG,
+JOB_NOTICE_BOARD and ASSISTANT. Unused planned codes are removed. Platform operators enable
+global switches, then Site administrators enable modules per Site.
 VISUAL_BUILDER requires PAGES on the same Site and drives the Visual Builder
 admin menu. EVENTS is administered only by Site Administrators (`sites.update`);
 University Main aggregation eligibility never grants cross-Site write access.
@@ -26,7 +26,8 @@ University Main aggregation eligibility never grants cross-Site write access.
 
 `PLANNED` may become `IMPLEMENTED` or `DEPRECATED`. `IMPLEMENTED` may become
 `DEPRECATED`. `DEPRECATED` may return to `IMPLEMENTED`. A module cannot return
-to `PLANNED`. Codes and rows are not deleted.
+to `PLANNED`. Implemented and deprecated rows are not deleted. Unused planned
+rows may be removed.
 
 ## What is usable
 
@@ -41,7 +42,8 @@ The P2-CMS-006 migration records PAGES as shipped and marks its registry row
 IMPLEMENTED. Its global switch remains off by default. A platform
 administrator enables the global switch, then a Site administrator enables
 PAGES for an individual Site. Public delivery checks all three conditions
-for every request. Other planned capability codes remain unavailable.
+for every request. MEDIA is implemented. Unused planned codes are removed
+from the registry.
 
 Per-site enablement, settings and the availability check are specified in
 [site modules](site-module.md). A planned module still cannot be enabled for
@@ -52,8 +54,10 @@ Provisioning a Site does not enable modules. The registry is administered at
 
 ## Platform availability control
 
-In Module management → Registry, the Platform availability switch reads the
-stored `is_enabled` value, including modules disabled by default such as MEDIA.
+In Module management, Admin lists use `GET /api/v1/modules/`, which omits
+planned registry rows. MEDIA is implemented. The Platform availability switch
+reads the stored `is_enabled` value, including modules disabled by default
+such as MEDIA.
 Only shipped, IMPLEMENTED modules can be switched on. Each change requires
 confirmation and `platform.sites.manage_registry`; changing `is_enabled` alone
 is permitted in production. Other registry edits retain the development gate.

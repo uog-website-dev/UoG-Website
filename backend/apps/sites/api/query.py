@@ -66,6 +66,7 @@ class ModuleQuerySerializer(QuerySerializer):
     code = serializers.CharField(required=False, max_length=64)
     status = serializers.ChoiceField(choices=Module.Status.choices, required=False)
     is_enabled = serializers.BooleanField(required=False)
+    exclude_planned = serializers.BooleanField(required=False)
 
     def validate_code(self, value):
         return value.strip().upper()
@@ -83,6 +84,8 @@ def apply_filters(queryset, data, specs, default):
     for field, lookup in specs:
         if field in data:
             queryset = queryset.filter(**{lookup: data[field]})
+    if data.get("exclude_planned"):
+        queryset = queryset.exclude(status="PLANNED")
     return queryset.order_by(*(data.get("ordering") or [default]))
 
 

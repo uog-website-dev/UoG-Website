@@ -130,7 +130,9 @@ def test_content_modules_are_platform_available_without_site_activation():
         assert module.is_enabled is True
         assert capability_is_shipped(code)
     # Planned registry rows stay unusable until their implementation ships.
-    planned = Module.objects.get(code="CMS")
+    planned = Module.objects.create(
+        code="UNSHIPPED", name="Unshipped", description="Registered but not implemented.",
+    )
     assert planned.status == "PLANNED"
     assert not capability_is_shipped(planned.code)
     planned.status = "IMPLEMENTED"
@@ -142,7 +144,9 @@ def test_content_modules_are_platform_available_without_site_activation():
 
 @pytest.mark.django_db
 def test_registry_database_gates_activation():
-    planned = Module.objects.get(code="CMS")
+    planned = Module.objects.create(
+        code="UNSHIPPED", name="Unshipped", description="Registered but not implemented.",
+    )
     with pytest.raises(IntegrityError), transaction.atomic():
         Module.objects.filter(pk=planned.pk).update(status="IMPLEMENTED")
     with pytest.raises(IntegrityError), transaction.atomic():
@@ -154,7 +158,9 @@ def test_registry_database_gates_activation():
 @pytest.mark.django_db
 def test_a_site_cannot_enable_a_planned_module(sites):
     site, _ = sites
-    module = Module.objects.get(code="CMS")
+    module = Module.objects.create(
+        code="UNSHIPPED", name="Unshipped", description="Registered but not implemented.",
+    )
     with pytest.raises(ValidationError):
         enable_module_for_site(site.pk, module.pk)
     with pytest.raises(IntegrityError), transaction.atomic():

@@ -73,7 +73,7 @@ describe("OrganizationForm — create", () => {
     expect(screen.getByLabelText(/Parent unit/)).toBeTruthy();
     expect(screen.getByLabelText(/Short name/)).toBeTruthy();
     expect(screen.getByLabelText(/Description/)).toBeTruthy();
-    expect(screen.getByLabelText(/Metadata/)).toBeTruthy();
+    expect(screen.getByLabelText(/extra details/)).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /Create organization/i }),
     ).toBeTruthy();
@@ -104,7 +104,7 @@ describe("OrganizationForm — create", () => {
       target: { value: "New College" },
     });
     await pickOption(/Organization type/i, "College");
-    fireEvent.change(screen.getByLabelText(/Metadata/), {
+    fireEvent.change(screen.getByLabelText(/extra details/), {
       target: { value: '{"established": 2000}' },
     });
 
@@ -195,7 +195,7 @@ describe("OrganizationForm — create", () => {
     fireEvent.change(screen.getByLabelText(/Code/i), { target: { value: "X1" } });
     fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: "N" } });
     await pickOption(/Organization type/i, "College");
-    fireEvent.change(screen.getByLabelText(/Metadata/), { target: { value: "{ nope" } });
+    fireEvent.change(screen.getByLabelText(/extra details/), { target: { value: "{ nope" } });
 
     fireEvent.click(screen.getByRole("button", { name: /Create organization/i }));
 
@@ -279,7 +279,7 @@ describe("OrganizationForm — edit", () => {
     await waitFor(() => {
       const alerts = screen.getAllByRole("alert");
       expect(
-        alerts.some((alert) => /missing its concurrency token/i.test(alert.textContent ?? "")),
+        alerts.some((alert) => /changed since you opened it/i.test(alert.textContent ?? "")),
       ).toBe(true);
     });
   });

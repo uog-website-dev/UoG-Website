@@ -34,6 +34,7 @@ DEFAULT_CONTACT_VISIBILITY = {
     "office_location": True,
     "professional_website": True,
     "approved_external_links": True,
+    "social_links": True,
 }
 
 CANONICAL_STAFF_PROFILE_FIELDS = (
@@ -51,10 +52,12 @@ CANONICAL_STAFF_PROFILE_FIELDS = (
     "office_location",
     "professional_website",
     "approved_external_links",
+    "social_links",
     "contact_visibility",
     "biography",
     "teaching_interests",
     "responsibilities",
+    "about_sections",
     "orcid",
     "google_scholar_url",
     "research_url",
@@ -106,6 +109,11 @@ class StaffProfile(models.Model):
     office_location = models.CharField(max_length=255, blank=True, default="")
     professional_website = models.CharField(max_length=2048, blank=True, default="")
     approved_external_links = models.JSONField(default=list, blank=True)
+    social_links = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Social media profiles as [{platform, url}]; one link per platform.",
+    )
     contact_visibility = models.JSONField(
         default=dict,
         blank=True,
@@ -114,6 +122,11 @@ class StaffProfile(models.Model):
     biography = models.TextField(blank=True, default="")
     teaching_interests = models.TextField(blank=True, default="")
     responsibilities = models.TextField(blank=True, default="")
+    about_sections = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Optional titled About sections as [{title, body}].",
+    )
     orcid = models.CharField(max_length=19, blank=True, default="")
     google_scholar_url = models.CharField(max_length=2048, blank=True, default="")
     research_url = models.CharField(max_length=2048, blank=True, default="")

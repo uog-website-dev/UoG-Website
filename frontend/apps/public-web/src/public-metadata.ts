@@ -285,15 +285,51 @@ export async function staffRouteMetadata(slug: string): Promise<Metadata> {
   if (!profile) return {};
   const canonical = new URL(`/staff/${profile.slug}`, resolved.origin).toString();
   const title = profile.name ? `${profile.name} | ${resolved.site.name}` : resolved.site.name;
-  const description = profile.title
-    ? `${profile.title} — ${resolved.site.name}`
-    : `Staff profile from ${resolved.site.name}`;
+  const role = [profile.title, profile.organization].filter(Boolean).join(", ");
+  const description = role
+    ? `${profile.name}, ${role}. Contact details, biography, research and publications.`
+    : `Staff profile of ${profile.name} at ${resolved.site.name}.`;
+  const images = profile.photo ? [{ url: new URL(profile.photo, resolved.origin).toString(), alt: profile.name }] : undefined;
   return {
     title,
     description,
     alternates: { canonical },
-    openGraph: { type: "website", url: canonical, title, description },
+    openGraph: { type: "profile", url: canonical, title, description, ...(images ? { images } : {}) },
   };
+}
+
+/**
+ * schema.org Person data for a published staff profile. Only fields the
+ * public API already returned are used, so hidden contact details stay hidden.
+ */
+export async function staffStructuredData(profile: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+  const resolved = await resolvedSite();
+  const meta = staffForMetadata(profile);
+  if (!resolved || !meta) return null;
+  const text = (value: unknown) => (typeof value === "string" && value.trim() ? plainText(value, 500) : undefined);
+  const httpsUrl = (value: unknown) => (typeof value === "string" && /^https:\/\//.test(value) ? value : undefined);
+  const affiliations = (Array.isArray(profile.affiliations) ? profile.affiliations : [])
+    .map(record)
+    .map((item) => text(item?.organization_name))
+    .filter((name): name is string => Boolean(name));
+  const links = Array.isArray(profile.approved_external_links) ? profile.approved_external_links.map(record).map((item) => httpsUrl(item?.url)) : [];
+  const social = Array.isArray(profile.social_links) ? profile.social_links.map(record).map((item) => httpsUrl(item?.url)) : [];
+  const sameAs = [httpsUrl(profile.orcid_url), httpsUrl(profile.google_scholar_url), httpsUrl(profile.research_url), httpsUrl(profile.professional_website), ...links, ...social]
+    .filter((url): url is string => Boolean(url));
+  const data: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: meta.name,
+    url: new URL(`/staff/${meta.slug}`, resolved.origin).toString(),
+    jobTitle: meta.title || undefined,
+    image: meta.photo ? new URL(meta.photo, resolved.origin).toString() : undefined,
+    email: text(profile.institutional_email),
+    telephone: text(profile.office_phone),
+    worksFor: affiliations.length ? affiliations.map((name) => ({ "@type": "Organization", name })) : { "@type": "Organization", name: resolved.site.name },
+    knowsAbout: Array.isArray(profile.research_keywords) ? profile.research_keywords.map(text).filter(Boolean) : undefined,
+    sameAs: sameAs.length ? [...new Set(sameAs)] : undefined,
+  };
+  return Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
 }
 
 export async function eventRouteMetadata(slug: string): Promise<Metadata> {
@@ -417,7 +453,7 @@ function eventForMetadata(value: unknown): {
   };
 }
 
-function staffForMetadata(value: unknown): { name: string; slug: string; title: string } | null {
+function staffForMetadata(value: unknown): { name: string; slug: string; title: string; organization: string; photo: string } | null {
   const row = record(value);
   if (!row || typeof row.slug !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug)) return null;
   if ("contact_visibility" in row || "institutional_identifier" in row) return null;
@@ -428,10 +464,17 @@ function staffForMetadata(value: unknown): { name: string; slug: string; title: 
         ? plainText(row.full_name, 255)
         : "";
   if (!name) return null;
+  const affiliations = Array.isArray(row.affiliations) ? row.affiliations.map(record).filter(Boolean) : [];
+  const primary = affiliations.find((item) => item?.is_primary === true) ?? affiliations[0] ?? null;
+  const organization = primary && typeof primary.organization_name === "string" ? plainText(primary.organization_name, 255) : "";
+  // Only same-origin media paths are trusted for share images.
+  const photo = typeof row.photo_url === "string" && row.photo_url.startsWith("/api/") ? row.photo_url : "";
   return {
     name,
     slug: row.slug,
     title: typeof row.professional_title === "string" ? plainText(row.professional_title, 255) : "",
+    organization,
+    photo,
   };
 }
 

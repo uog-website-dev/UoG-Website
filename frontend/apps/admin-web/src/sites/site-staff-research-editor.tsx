@@ -1,5 +1,6 @@
 "use client";
 
+import { STAFF_SECTION_SX } from "@/sites/staff-profile-utils";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -37,20 +38,35 @@ const TYPES: { value: StaffPublicationType; label: string }[] = [
   { value: "OTHER", label: "Other" },
 ];
 
+export interface StaffPublicationDraft extends StaffPublicationInput {
+  id: string;
+}
+
 export function SiteStaffResearchEditor({
   siteId,
   profileId,
   canEdit,
   initialKeywords = [],
   readOnly = false,
+  draftKeywords,
+  draftPublications,
+  onDraftKeywordsChange,
+  onDraftPublicationsChange,
+  onPendingChange,
 }: {
   siteId: number;
-  profileId: string;
+  profileId?: string;
   canEdit: boolean;
   initialKeywords?: string[];
   readOnly?: boolean;
+  draftKeywords?: string[];
+  draftPublications?: StaffPublicationDraft[];
+  onDraftKeywordsChange?: (rows: string[]) => void;
+  onDraftPublicationsChange?: (rows: StaffPublicationDraft[]) => void;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const toast = useToast();
+  const drafting = !profileId && Boolean(onDraftKeywordsChange || onDraftPublicationsChange);
   const disabled = readOnly || !canEdit;
   const [keywords, setKeywords] = useState<string[]>(initialKeywords);
   const [keywordDraft, setKeywordDraft] = useState("");
@@ -70,12 +86,39 @@ export function SiteStaffResearchEditor({
   const [error, setError] = useState<unknown>(null);
   const fields = staffFieldErrors(error);
   const errorMessage = staffErrorMessage(error);
+  const visibleKeywords = drafting ? (draftKeywords ?? []) : keywords;
+  const visiblePublications: StaffPublicationAssociation[] = drafting
+    ? (draftPublications ?? []).map((row, index) => ({
+        id: row.id,
+        staff_profile: "",
+        publication: row.publication ?? row.id,
+        sort_order: index,
+        publication_detail: {
+          id: row.id,
+          home_site: siteId,
+          title: row.title ?? "",
+          authors: row.authors ?? "",
+          year: row.year ?? null,
+          venue: row.venue ?? "",
+          doi: row.doi ?? "",
+          url: row.url ?? "",
+          publication_type: row.publication_type ?? "OTHER",
+          description: row.description ?? "",
+        },
+      }))
+    : publications;
+
+  useEffect(() => {
+    onPendingChange?.(Boolean(keywordDraft.trim() || (draft.title || "").trim() || draft.publication));
+  }, [keywordDraft, draft.title, draft.publication, onPendingChange]);
 
   async function reloadPublications() {
+    if (!profileId) return;
     setPublications(unwrap(await listStaffProfilePublications(siteId, profileId)).results);
   }
 
   useEffect(() => {
+    if (!profileId) return;
     let cancelled = false;
     async function load() {
       try {
@@ -92,6 +135,11 @@ export function SiteStaffResearchEditor({
   }, [siteId, profileId]);
 
   async function saveKeywords(next: string[]) {
+    if (drafting) {
+      onDraftKeywordsChange?.(next);
+      return;
+    }
+    if (!profileId) return;
     setBusy(true);
     setError(null);
     try {
@@ -106,6 +154,24 @@ export function SiteStaffResearchEditor({
   }
 
   async function addPublication() {
+    if (drafting) {
+      onDraftPublicationsChange?.([
+        ...(draftPublications ?? []),
+        { ...draft, id: `draft-pub-${(draftPublications ?? []).length + 1}` },
+      ]);
+      setDraft({
+        title: "",
+        authors: "",
+        year: null,
+        venue: "",
+        doi: "",
+        url: "",
+        publication_type: "JOURNAL",
+        description: "",
+      });
+      return;
+    }
+    if (!profileId) return;
     setBusy(true);
     setError(null);
     setWarnings([]);
@@ -123,7 +189,7 @@ export function SiteStaffResearchEditor({
         description: "",
       });
       await reloadPublications();
-      toast.success("Publication associated.");
+      toast.success("Publication added.");
     } catch (cause) {
       setError(cause);
     } finally {
@@ -132,7 +198,11 @@ export function SiteStaffResearchEditor({
   }
 
   async function removePublication(row: StaffPublicationAssociation) {
-    if (row.version == null) return;
+    if (drafting) {
+      onDraftPublicationsChange?.((draftPublications ?? []).filter((item) => item.id !== row.id));
+      return;
+    }
+    if (!profileId || row.version == null) return;
     const etag = `"site-staff-pub-assoc-${profileId}-${row.id}-v${row.version}"`;
     setBusy(true);
     setError(null);
@@ -148,7 +218,14 @@ export function SiteStaffResearchEditor({
 
   async function movePublication(index: number, direction: -1 | 1) {
     const next = index + direction;
-    if (next < 0 || next >= publications.length) return;
+    if (next < 0 || next >= visiblePublications.length) return;
+    if (drafting) {
+      const order = [...(draftPublications ?? [])];
+      [order[index], order[next]] = [order[next]!, order[index]!];
+      onDraftPublicationsChange?.(order);
+      return;
+    }
+    if (!profileId) return;
     const order = publications.map((row) => row.id);
     [order[index], order[next]] = [order[next], order[index]];
     setBusy(true);
@@ -168,7 +245,7 @@ export function SiteStaffResearchEditor({
       <FormErrorSummary errors={fields} />
       {!canEdit ? (
         <Typography color="text.secondary" variant="body2">
-          Only the stewarding Site may change canonical research details.
+          Only the Site that owns this profile can change research details.
         </Typography>
       ) : null}
       {warnings.map((warning) => (
@@ -177,12 +254,12 @@ export function SiteStaffResearchEditor({
         </Alert>
       ))}
 
-      <Box component="section" aria-labelledby="staff-keywords-heading" sx={{ display: "flex", flexDirection: "column", gap: 1.5, maxWidth: 720 }}>
+      <Box component="section" aria-labelledby="staff-keywords-heading" sx={STAFF_SECTION_SX}>
         <Typography id="staff-keywords-heading" variant="h6" component="h2">
           Research keywords
         </Typography>
         <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-          {keywords.map((label) => (
+          {visibleKeywords.map((label) => (
             <Chip
               key={label}
               label={label}
@@ -190,7 +267,7 @@ export function SiteStaffResearchEditor({
                 disabled
                   ? undefined
                   : () => {
-                      const next = keywords.filter((item) => item !== label);
+                      const next = visibleKeywords.filter((item) => item !== label);
                       void saveKeywords(next);
                     }
               }
@@ -211,7 +288,7 @@ export function SiteStaffResearchEditor({
               variant="outlined"
               disabled={busy || !keywordDraft.trim()}
               onClick={() => {
-                const next = [...keywords, keywordDraft.trim()];
+                const next = [...visibleKeywords, keywordDraft.trim()];
                 setKeywordDraft("");
                 void saveKeywords(next);
               }}
@@ -222,12 +299,12 @@ export function SiteStaffResearchEditor({
         ) : null}
       </Box>
 
-      <Box component="section" aria-labelledby="staff-publications-heading" sx={{ display: "flex", flexDirection: "column", gap: 1.5, maxWidth: 720 }}>
+      <Box component="section" aria-labelledby="staff-publications-heading" sx={STAFF_SECTION_SX}>
         <Typography id="staff-publications-heading" variant="h6" component="h2">
           Publications
         </Typography>
         <Stack component="ol" spacing={1} sx={{ m: 0, pl: 2 }}>
-          {publications.map((row, index) => {
+          {visiblePublications.map((row, index) => {
             const detail = row.publication_detail;
             return (
               <Box component="li" key={row.id}>
@@ -238,7 +315,7 @@ export function SiteStaffResearchEditor({
                 {!disabled ? (
                   <Box sx={{ display: "flex", gap: 1, mt: 0.5 }}>
                     <Button size="small" disabled={busy || index === 0} onClick={() => void movePublication(index, -1)}>Up</Button>
-                    <Button size="small" disabled={busy || index === publications.length - 1} onClick={() => void movePublication(index, 1)}>Down</Button>
+                    <Button size="small" disabled={busy || index === visiblePublications.length - 1} onClick={() => void movePublication(index, 1)}>Down</Button>
                     <Button size="small" color="warning" disabled={busy} onClick={() => void removePublication(row)}>Remove</Button>
                   </Box>
                 ) : null}
@@ -257,8 +334,8 @@ export function SiteStaffResearchEditor({
             <TextField select label="Type" value={draft.publication_type ?? "OTHER"} onChange={(e) => setDraft((p) => ({ ...p, publication_type: e.target.value as StaffPublicationType }))} disabled={busy} fullWidth>
               {TYPES.map((row) => <MenuItem key={row.value} value={row.value}>{row.label}</MenuItem>)}
             </TextField>
-            <TextField label="Description (HTML sanitized)" value={draft.description ?? ""} onChange={(e) => setDraft((p) => ({ ...p, description: e.target.value }))} disabled={busy} fullWidth multiline minRows={2} />
-            <TextField label="Associate existing publication ID" value={draft.publication ?? ""} onChange={(e) => setDraft((p) => ({ ...p, publication: e.target.value || undefined }))} helperText="Optional: link a shared publication without creating a new record" disabled={busy} fullWidth />
+            <TextField label="Description" value={draft.description ?? ""} onChange={(e) => setDraft((p) => ({ ...p, description: e.target.value }))} disabled={busy} fullWidth multiline minRows={2} />
+            <TextField label="Existing publication number" value={draft.publication ?? ""} onChange={(e) => setDraft((p) => ({ ...p, publication: e.target.value || undefined }))} helperText="Optional. Use this to link a publication that is already recorded instead of adding it again." disabled={busy} fullWidth />
             <Button variant="outlined" disabled={busy || (!(draft.title || "").trim() && !draft.publication)} onClick={() => void addPublication()}>
               Add publication
             </Button>

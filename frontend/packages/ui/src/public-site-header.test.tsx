@@ -1,3 +1,4 @@
+import { defaultSiteHeader } from "@uog/types";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { EMPTY_SITE } from "./public-site";
@@ -24,7 +25,7 @@ describe("PublicSiteHeader", () => {
       site={{ ...base, modules: { ...EMPTY_SITE.modules, pages: true, posts: false, menus: true } }}
       headerItems={[{ label: "About", href: "/about" }]}
       utilityItems={[{ label: "Jobs", href: "/jobs" }]}
-      settings={{ brand_href: "/", search_enabled: true, sticky: false, brand_quote: "", cta_label: "Apply now", cta_url: "/apply", language_switcher: false }}
+      settings={{ ...defaultSiteHeader(), brand_href: "/", search_enabled: true, sticky: false, brand_quote: "", cta_label: "Apply now", cta_url: "/apply", language_switcher: false }}
     />);
     expect(document.querySelector("[data-mobile-header-row]")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open site header" }));
@@ -40,19 +41,19 @@ describe("PublicSiteHeader", () => {
   });
 
   it("hides search when the Site turns it off even with PAGES enabled", () => {
-    render(<PublicSiteHeader site={{ ...base, modules: { ...EMPTY_SITE.modules, pages: true, posts: false, menus: true } }} settings={{
+    render(<PublicSiteHeader site={{ ...base, modules: { ...EMPTY_SITE.modules, pages: true, posts: false, menus: true } }} settings={{ ...defaultSiteHeader(),
       brand_href: "/", search_enabled: false, sticky: false, brand_quote: "", cta_label: "", cta_url: "", language_switcher: false,
     }} />);
     expect(screen.queryByRole("button", { name: "Search this Site" })).toBeNull();
   });
 
   it("renders a safe call to action and rejects scriptable destinations", () => {
-    const view = render(<PublicSiteHeader site={base} settings={{
+    const view = render(<PublicSiteHeader site={base} settings={{ ...defaultSiteHeader(),
       brand_href: "/", search_enabled: true, sticky: false,
       brand_quote: "", cta_label: "Apply now", cta_url: "/apply", language_switcher: false,
     }} />);
     expect(screen.getByRole("link", { name: "Apply now" }).getAttribute("href")).toBe("/apply");
-    view.rerender(<PublicSiteHeader site={base} settings={{
+    view.rerender(<PublicSiteHeader site={base} settings={{ ...defaultSiteHeader(),
       brand_href: "/", search_enabled: true, sticky: false,
       brand_quote: "", cta_label: "Apply now", cta_url: "javascript:alert(1)", language_switcher: false,
     }} />);
@@ -63,7 +64,7 @@ describe("PublicSiteHeader", () => {
     const view = render(<PublicSiteHeader site={base} />);
     const header = () => document.querySelector('[data-site-header="11"]') as HTMLElement;
     expect(header().getAttribute("data-site-header-sticky")).toBeNull();
-    view.rerender(<PublicSiteHeader site={base} settings={{
+    view.rerender(<PublicSiteHeader site={base} settings={{ ...defaultSiteHeader(),
       brand_href: "/", search_enabled: true, sticky: true, brand_quote: "", cta_label: "", cta_url: "", language_switcher: false,
     }} />);
     expect(header().getAttribute("data-site-header-sticky")).toBe("true");
@@ -81,7 +82,7 @@ describe("PublicSiteHeader", () => {
 
   it("renders a configured quote beneath the Site name as plain text", () => {
     const quote = "<b>Inspiring words</b>";
-    const view = render(<PublicSiteHeader site={base} settings={{
+    const view = render(<PublicSiteHeader site={base} settings={{ ...defaultSiteHeader(),
       brand_href: "/", search_enabled: true, sticky: false, brand_quote: quote,
       cta_label: "", cta_url: "", language_switcher: false,
     }} />);
@@ -89,7 +90,7 @@ describe("PublicSiteHeader", () => {
     expect(brandingQuote?.textContent).toBe(quote);
     expect(brandingQuote?.querySelector("b")).toBeNull();
     expect(document.querySelector("[data-site-branding-name]")?.textContent).toBe("Informatics");
-    view.rerender(<PublicSiteHeader site={base} settings={{
+    view.rerender(<PublicSiteHeader site={base} settings={{ ...defaultSiteHeader(),
       brand_href: "/", search_enabled: true, sticky: false, brand_quote: quote,
       cta_label: "", cta_url: "", language_switcher: false,
     }} preview previewLogo={{

@@ -1,5 +1,6 @@
 "use client";
 
+import { STAFF_SECTION_SX } from "@/sites/staff-profile-utils";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -37,13 +38,24 @@ export function SiteStaffCredentialEditor({
   profileId,
   canEdit,
   readOnly = false,
+  draftQualifications,
+  draftExperiences,
+  onDraftQualificationsChange,
+  onDraftExperiencesChange,
+  onPendingChange,
 }: {
   siteId: number;
-  profileId: string;
+  profileId?: string;
   canEdit: boolean;
   readOnly?: boolean;
+  draftQualifications?: StaffQualification[];
+  draftExperiences?: StaffExperience[];
+  onDraftQualificationsChange?: (rows: StaffQualification[]) => void;
+  onDraftExperiencesChange?: (rows: StaffExperience[]) => void;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const toast = useToast();
+  const drafting = !profileId && Boolean(onDraftQualificationsChange || onDraftExperiencesChange);
   const disabled = readOnly || !canEdit;
   const [qualifications, setQualifications] = useState<StaffQualification[]>([]);
   const [experiences, setExperiences] = useState<StaffExperience[]>([]);
@@ -53,8 +65,15 @@ export function SiteStaffCredentialEditor({
   const [error, setError] = useState<unknown>(null);
   const fields = staffFieldErrors(error);
   const errorMessage = staffErrorMessage(error);
+  const visibleQualifications = drafting ? (draftQualifications ?? []) : qualifications;
+  const visibleExperiences = drafting ? (draftExperiences ?? []) : experiences;
+
+  useEffect(() => {
+    onPendingChange?.(Boolean((qualDraft.degree || "").trim() || (expDraft.employer || "").trim()));
+  }, [qualDraft.degree, expDraft.employer, onPendingChange]);
 
   async function reload() {
+    if (!profileId) return;
     const [quals, exps] = await Promise.all([
       listStaffQualifications(siteId, profileId),
       listStaffExperiences(siteId, profileId),
@@ -64,6 +83,7 @@ export function SiteStaffCredentialEditor({
   }
 
   useEffect(() => {
+    if (!profileId) return;
     let cancelled = false;
     async function load() {
       try {
@@ -80,6 +100,24 @@ export function SiteStaffCredentialEditor({
   }, [siteId, profileId]);
 
   async function addQualification() {
+    if (drafting) {
+      onDraftQualificationsChange?.([
+        ...(draftQualifications ?? []),
+        {
+          id: `draft-qual-${(draftQualifications ?? []).length + 1}`,
+          staff_profile: "",
+          degree: qualDraft.degree ?? "",
+          field: qualDraft.field ?? "",
+          institution: qualDraft.institution ?? "",
+          year_completed: qualDraft.year_completed ?? null,
+          verification_note: qualDraft.verification_note ?? "",
+          sort_order: (draftQualifications ?? []).length,
+        },
+      ]);
+      setQualDraft({ degree: "", field: "", institution: "", year_completed: null, verification_note: "" });
+      return;
+    }
+    if (!profileId) return;
     setBusy(true);
     setError(null);
     try {
@@ -95,6 +133,11 @@ export function SiteStaffCredentialEditor({
   }
 
   async function removeQualification(row: StaffQualification) {
+    if (drafting) {
+      onDraftQualificationsChange?.((draftQualifications ?? []).filter((item) => item.id !== row.id));
+      return;
+    }
+    if (!profileId) return;
     const etag = etagFor("qualification", profileId, row);
     if (!etag) return;
     setBusy(true);
@@ -111,7 +154,14 @@ export function SiteStaffCredentialEditor({
 
   async function moveQualification(index: number, direction: -1 | 1) {
     const next = index + direction;
-    if (next < 0 || next >= qualifications.length) return;
+    if (next < 0 || next >= visibleQualifications.length) return;
+    if (drafting) {
+      const order = [...visibleQualifications];
+      [order[index], order[next]] = [order[next]!, order[index]!];
+      onDraftQualificationsChange?.(order);
+      return;
+    }
+    if (!profileId) return;
     const order = qualifications.map((row) => row.id);
     [order[index], order[next]] = [order[next], order[index]];
     setBusy(true);
@@ -126,6 +176,23 @@ export function SiteStaffCredentialEditor({
   }
 
   async function addExperience() {
+    if (drafting) {
+      onDraftExperiencesChange?.([
+        ...(draftExperiences ?? []),
+        {
+          id: `draft-exp-${(draftExperiences ?? []).length + 1}`,
+          staff_profile: "",
+          employer: expDraft.employer ?? "",
+          role_title: expDraft.role_title ?? "",
+          starts_on: expDraft.starts_on ?? null,
+          ends_on: expDraft.ends_on ?? null,
+          sort_order: (draftExperiences ?? []).length,
+        },
+      ]);
+      setExpDraft({ employer: "", role_title: "", starts_on: null, ends_on: null });
+      return;
+    }
+    if (!profileId) return;
     setBusy(true);
     setError(null);
     try {
@@ -141,6 +208,11 @@ export function SiteStaffCredentialEditor({
   }
 
   async function removeExperience(row: StaffExperience) {
+    if (drafting) {
+      onDraftExperiencesChange?.((draftExperiences ?? []).filter((item) => item.id !== row.id));
+      return;
+    }
+    if (!profileId) return;
     const etag = etagFor("experience", profileId, row);
     if (!etag) return;
     setBusy(true);
@@ -157,7 +229,14 @@ export function SiteStaffCredentialEditor({
 
   async function moveExperience(index: number, direction: -1 | 1) {
     const next = index + direction;
-    if (next < 0 || next >= experiences.length) return;
+    if (next < 0 || next >= visibleExperiences.length) return;
+    if (drafting) {
+      const order = [...visibleExperiences];
+      [order[index], order[next]] = [order[next]!, order[index]!];
+      onDraftExperiencesChange?.(order);
+      return;
+    }
+    if (!profileId) return;
     const order = experiences.map((row) => row.id);
     [order[index], order[next]] = [order[next], order[index]];
     setBusy(true);
@@ -177,16 +256,16 @@ export function SiteStaffCredentialEditor({
       <FormErrorSummary errors={fields} />
       {!canEdit ? (
         <Typography color="text.secondary" variant="body2">
-          Only the stewarding Site may change qualifications and experience.
+          Only the Site that owns this profile can change qualifications and experience.
         </Typography>
       ) : null}
 
-      <Box component="section" aria-labelledby="staff-qualifications-heading" sx={{ display: "flex", flexDirection: "column", gap: 1.5, maxWidth: 640 }}>
+      <Box component="section" aria-labelledby="staff-qualifications-heading" sx={STAFF_SECTION_SX}>
         <Typography id="staff-qualifications-heading" variant="h6" component="h2">
           Qualifications
         </Typography>
         <Stack component="ol" spacing={1} sx={{ m: 0, pl: 2 }}>
-          {qualifications.map((row, index) => (
+          {visibleQualifications.map((row, index) => (
             <Box component="li" key={row.id}>
               <Typography fontWeight={600}>
                 {row.degree}
@@ -199,7 +278,7 @@ export function SiteStaffCredentialEditor({
               {!disabled ? (
                 <Box sx={{ display: "flex", gap: 1, mt: 0.5 }}>
                   <Button size="small" disabled={busy || index === 0} onClick={() => void moveQualification(index, -1)}>Up</Button>
-                  <Button size="small" disabled={busy || index === qualifications.length - 1} onClick={() => void moveQualification(index, 1)}>Down</Button>
+                  <Button size="small" disabled={busy || index === visibleQualifications.length - 1} onClick={() => void moveQualification(index, 1)}>Down</Button>
                   <Button size="small" color="warning" disabled={busy} onClick={() => void removeQualification(row)}>Remove</Button>
                 </Box>
               ) : null}
@@ -218,12 +297,12 @@ export function SiteStaffCredentialEditor({
         ) : null}
       </Box>
 
-      <Box component="section" aria-labelledby="staff-experience-heading" sx={{ display: "flex", flexDirection: "column", gap: 1.5, maxWidth: 640 }}>
+      <Box component="section" aria-labelledby="staff-experience-heading" sx={STAFF_SECTION_SX}>
         <Typography id="staff-experience-heading" variant="h6" component="h2">
           Experience
         </Typography>
         <Stack component="ol" spacing={1} sx={{ m: 0, pl: 2 }}>
-          {experiences.map((row, index) => (
+          {visibleExperiences.map((row, index) => (
             <Box component="li" key={row.id}>
               <Typography fontWeight={600}>
                 {row.role_title || "Role"}
@@ -235,7 +314,7 @@ export function SiteStaffCredentialEditor({
               {!disabled ? (
                 <Box sx={{ display: "flex", gap: 1, mt: 0.5 }}>
                   <Button size="small" disabled={busy || index === 0} onClick={() => void moveExperience(index, -1)}>Up</Button>
-                  <Button size="small" disabled={busy || index === experiences.length - 1} onClick={() => void moveExperience(index, 1)}>Down</Button>
+                  <Button size="small" disabled={busy || index === visibleExperiences.length - 1} onClick={() => void moveExperience(index, 1)}>Down</Button>
                   <Button size="small" color="warning" disabled={busy} onClick={() => void removeExperience(row)}>Remove</Button>
                 </Box>
               ) : null}

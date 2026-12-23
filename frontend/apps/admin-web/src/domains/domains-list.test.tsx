@@ -159,15 +159,12 @@ describe("DomainsList", () => {
     expect(screen.getByText("press.uog.edu.et")).toBeTruthy();
 
     // Site link opens the corresponding Site details screen.
-    const siteLink = screen.getByRole("link", {
-      name: "University of Gondar (UOG_MAIN)",
-    });
+    const siteLink = screen.getAllByRole("link", { name: "University of Gondar" })[0];
     expect(siteLink.getAttribute("href")).toBe("/sites/1");
 
     // Organization resolved from the hierarchy read (the press row shares
     // the root unit with the main site, so it appears twice).
-    expect(screen.getAllByText("UOG — University of Gondar").length).toBe(2);
-    expect(screen.getByText("CI — College of Informatics")).toBeTruthy();
+    expect(screen.getAllByText("College of Informatics").length).toBeGreaterThan(1);
 
     // Primary and alias are visually distinguishable (filled vs outlined).
     expect(screen.getAllByText("Primary").length).toBe(2);
@@ -272,7 +269,7 @@ describe("DomainsList", () => {
     renderList();
 
     expect(await screen.findByText("Backend exploded.")).toBeTruthy();
-    expect(screen.queryByText("No domains are registered")).toBeNull();
+    expect(screen.queryByText("No domains yet")).toBeNull();
 
     listAllDomains.mockResolvedValue(
       ok(page([record()])),
@@ -305,9 +302,9 @@ describe("DomainsList", () => {
 
     renderList();
 
-    expect(await screen.findByText("No domains are registered")).toBeTruthy();
+    expect(await screen.findByText("No domains yet")).toBeTruthy();
     expect(
-      screen.getByText(/Domains are registered per Site on the site details screen/i),
+      screen.getByText(/Add a domain to make a Site reachable/i),
     ).toBeTruthy();
   });
 
@@ -319,7 +316,7 @@ describe("DomainsList", () => {
     expect(await screen.findByText("www.uog.edu.et")).toBeTruthy();
     expect((await screen.findAllByText("Unit #1")).length).toBeGreaterThan(0);
     expect(
-      screen.getByText(/Organization names unavailable/i),
+      screen.getByText(/Organization names couldn't be loaded/i),
     ).toBeTruthy();
   });
 

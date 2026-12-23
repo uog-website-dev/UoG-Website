@@ -166,25 +166,25 @@ export const IMPLEMENTATION_LABELS: Record<ImplementationStatus, { label: string
   AVAILABLE: { label: "Available", color: "success" },
   PLANNED: { label: "Planned", color: "default" },
   DEPRECATED: { label: "Deprecated", color: "warning" },
-  IMPLEMENTED_DISABLED: { label: "Implemented but disabled", color: "info" },
+  IMPLEMENTED_DISABLED: { label: "Off platform-wide", color: "info" },
 };
 
 export const STATE_LABELS: Record<ActivationState, string> = {
-  ENABLED: "Enabled",
-  DISABLED: "Disabled",
-  NOT_ASSIGNED: "Not assigned",
+  ENABLED: "On",
+  DISABLED: "Off",
+  NOT_ASSIGNED: "Off",
 };
 
 export const OUTCOME_LABELS: Record<SiteOutcome, string> = {
   CHANGE: "Will change",
-  UNCHANGED: "Already in state",
-  BLOCKED: "Blocked",
-  PARTIAL: "Partly blocked",
+  UNCHANGED: "Already set",
+  BLOCKED: "Skipped",
+  PARTIAL: "Partly skipped",
 };
 
 export const ACTION_LABELS: Record<ModuleAction, { verb: string; past: string }> = {
-  ENABLE: { verb: "Enable", past: "Enabled" },
-  DISABLE: { verb: "Disable", past: "Disabled" },
+  ENABLE: { verb: "Turn on", past: "Turned on" },
+  DISABLE: { verb: "Turn off", past: "Turned off" },
 };
 
 export const SITE_STATUS_OPTIONS: Array<{ value: SiteStatus; label: string }> = [
@@ -192,12 +192,6 @@ export const SITE_STATUS_OPTIONS: Array<{ value: SiteStatus; label: string }> = 
   { value: "ACTIVE", label: "Active" },
   { value: "SUSPENDED", label: "Suspended" },
   { value: "ARCHIVED", label: "Archived" },
-];
-
-export const ACTIVATION_OPTIONS: Array<{ value: ActivationState; label: string }> = [
-  { value: "ENABLED", label: "Enabled" },
-  { value: "DISABLED", label: "Disabled" },
-  { value: "NOT_ASSIGNED", label: "Not assigned" },
 ];
 
 export function implementationLabel(status: ImplementationStatus) {

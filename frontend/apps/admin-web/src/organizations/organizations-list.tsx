@@ -1,40 +1,19 @@
 "use client";
 
 /**
- * Organization list: discovery filters, pagination, and the approved
- * deactivate/archive lifecycle actions.
- *
- * Reads go through `listOrganizations` (a server action) so the access token
- * stays server-side; `useAsync` owns loading/empty/error rendering through the
- * shared states. Every lifecycle change is confirmed first, then executed
- * against the *current* strong ETag fetched immediately before the call, so a
- * stale row can never silently overwrite a newer one — a 412 is surfaced as a
- * concurrency message instead.
- *
- * The applied filters, page and sort live in the URL query string (see
- * ./list-query), so any view of the list is shareable and survives reload:
- * every Apply/Reset/page/sort change writes the URL, and the first render
- * hydrates its state from it. URL values that do not match the discovery
- * contract are dropped rather than sent — the backend rejects invalid
- * parameters with 400.
- *
- * The backend does not expose a reactivation endpoint: the lifecycle is
- * forward-only (ACTIVE -> INACTIVE -> ARCHIVED). The UI therefore never offers
- * an "activate" action, because offering one would present a control that no
- * API supports. Deactivate/archive on the root or on a unit with active
- * descendants are refused by the database rules and shown as errors.
+ * Organizations list: filters, pagination and the lifecycle actions.
+ * Filters, page and sort live in the URL. The lifecycle only moves forward
+ * (Active → Inactive → Archived); each change is confirmed and sent with a
+ * fresh ETag. The root organization can't be deactivated.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AddIcon from "@mui/icons-material/Add";
 import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
-import BusinessRoundedIcon from "@mui/icons-material/BusinessRounded";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
+import PauseCircleOutlineIcon from "@mui/icons-material/PauseCircleOutline";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
-import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
-import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -77,6 +56,7 @@ import {
   sortFromOrdering,
 } from "@/organizations/list-query";
 import { ApiError } from "@uog/api-client";
+import { DateCell, RowActions, RowMoreMenu, StatusChip, TitleCell } from "@/admin/list-table";
 import {
   ORGANIZATION_STATUS_OPTIONS,
   ORGANIZATION_TYPE_OPTIONS,
@@ -103,7 +83,6 @@ function sameQuery(
   );
 }
 
-/** Status chip colours, kept consistent across every admin screen. */
 function statusChip(status: OrganizationStatus) {
   switch (status) {
     case "ACTIVE":
@@ -269,8 +248,12 @@ export function OrganizationsList() {
   // read fails, only the roots filter degrades — the URL can still carry a
   // parent id, and the backend validates it either way.
   const parentTree = useAsync(async () => unwrap(await getOrganizationTree()), []);
+  const unitById = useMemo(
+    () => new Map((parentTree.data?.results ?? []).map((unit) => [unit.id, unit])),
+    [parentTree.data],
+  );
   const parentChoices = useMemo<FilterOption[]>(() => [
-    { value: "null", label: "Roots only" },
+    { value: "null", label: "Top level only" },
     ...(parentTree.data?.results ?? []).map((unit) => ({
       value: String(unit.id), label: `${unit.code} — ${unit.name}`,
     })),
@@ -285,11 +268,7 @@ export function OrganizationsList() {
     return parentChoices;
   }, [draft.parent, parentChoices]);
 
-  /**
-   * Which lifecycle controls a row may show. The root can never leave ACTIVE,
-   * and a unit only moves forward one step, so each status has at most one
-   * next transition. Nothing is offered where the API has no endpoint.
-   */
+  /** The next lifecycle step for a row; the root and archived units have none. */
   function availableAction(org: Organization): LifecycleAction | null {
     if (org.parent === null) return null; // root is protected
     if (org.status === "ACTIVE") return "deactivate";
@@ -304,8 +283,7 @@ export function OrganizationsList() {
     setPending(true);
     setConfirmError(null);
     try {
-      // Re-read the unit for a fresh strong ETag: the list rows carry none,
-      // and preconditioning on current state is what makes the write safe.
+      // List rows carry no ETag, so read the current one before writing.
       const detail = await getOrganization(organization.id);
       if (!detail.ok) {
         setConfirmError(deserializeApiError(detail.error));
@@ -318,7 +296,7 @@ export function OrganizationsList() {
             status: 428,
             code: "precondition_required",
             message:
-              "The server did not return a concurrency token for this organization.",
+              "This organization can't be changed right now. Reload the page and try again.",
             details: null,
             requestId: detail.data.requestId,
           }),
@@ -370,7 +348,7 @@ export function OrganizationsList() {
               error: {
                 status: 428,
                 code: "precondition_required",
-                message: "The server did not return a concurrency token for this organization.",
+                message: "This organization can't be changed right now. Reload the page and try again.",
                 details: null,
                 requestId: detail.data.requestId,
               },
@@ -402,32 +380,20 @@ export function OrganizationsList() {
 
   const columns = [
     {
-      field: "code",
-      header: "Code",
-      sortable: true,
-      render: (row: Organization) => (
-        <Typography variant="body2" sx={{ fontFamily: "monospace", fontWeight: 600 }}>
-          {row.code}
-        </Typography>
-      ),
-    },
-    {
       field: "name",
-      header: "Name",
+      header: "Organization",
       sortable: true,
+      wrap: true,
+      minWidth: 220,
       render: (row: Organization) => (
-        <Box component="span" sx={{ display: "flex", flexDirection: "column" }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            <Link href={`/organizations/${row.id}`} style={{ color: "inherit" }}>
-              {row.name}
-            </Link>
-          </Typography>
-          {row.short_name ? (
-            <Typography variant="caption" color="text.secondary">
-              {row.short_name}
-            </Typography>
-          ) : null}
-        </Box>
+        <TitleCell
+          title={row.name}
+          href={`/organizations/${row.id}`}
+          secondary={<>
+            <Box component="span" sx={{ fontFamily: "monospace" }}>{row.code}</Box>
+            {row.short_name && row.short_name !== row.code ? <span>{row.short_name}</span> : null}
+          </>}
+        />
       ),
     },
     {
@@ -440,29 +406,34 @@ export function OrganizationsList() {
     {
       field: "parent",
       header: "Parent",
-      render: (row: Organization) => (
-        <Typography variant="body2" color="text.secondary">
-          {row.parent === null ? "Root" : `Unit #${row.parent}`}
-        </Typography>
-      ),
+      wrap: true,
+      render: (row: Organization) => {
+        if (row.parent === null) {
+          return <Typography variant="body2" color="text.secondary">Top level</Typography>;
+        }
+        const parent = unitById.get(row.parent);
+        return parent ? (
+          <Typography component={Link} href={`/organizations/${parent.id}`} variant="body2" sx={{ color: "text.primary", textDecoration: "none", "&:hover": { textDecoration: "underline" } }}>
+            {parent.name}
+          </Typography>
+        ) : (
+          <Typography variant="body2" color="text.secondary">Unit #{row.parent}</Typography>
+        );
+      },
     },
     {
       field: "status",
       header: "Status",
       render: (row: Organization) => {
         const chip = statusChip(row.status);
-        return <Chip size="small" color={chip.color} label={chip.label} variant="outlined" />;
+        return <StatusChip label={chip.label} tone={chip.color} />;
       },
     },
     {
       field: "updated_at",
       header: "Updated",
       sortable: true,
-      render: (row: Organization) => (
-        <Typography variant="body2" color="text.secondary">
-          {new Date(row.updated_at).toLocaleDateString()}
-        </Typography>
-      ),
+      render: (row: Organization) => <DateCell value={row.updated_at} />,
     },
   ];
 
@@ -478,8 +449,6 @@ export function OrganizationsList() {
             gap: 1.5,
             px: { xs: 2, sm: 3 },
             py: 2,
-            background:
-              "linear-gradient(110deg, rgba(0,51,102,0.04), rgba(255,255,255,1) 70%)",
           }}
         >
           <Box>
@@ -524,14 +493,14 @@ export function OrganizationsList() {
               value={draft.search ?? ""}
               onChange={(value) => setDraft((prev) => ({ ...prev, search: value }))}
               placeholder="Name or code"
-              hint="Case-insensitive substring of name or code."
+              hint="Matches part of the name or code."
             />
             <TextFilter
               label="Name"
               value={draft.name}
               onChange={(value) => setDraft((prev) => ({ ...prev, name: value }))}
               placeholder="Organization name"
-              hint="Case-insensitive name substring."
+              hint="Part of the name."
             />
             <TextFilter
               label="Code"
@@ -541,7 +510,7 @@ export function OrganizationsList() {
               hint={
                 invalidCode
                   ? "Use 1-64 letters, digits, underscores or hyphens; start with a letter."
-                  : "Exact code; matching is case-insensitive."
+                  : "The full code."
               }
               invalid={invalidCode}
             />
@@ -612,57 +581,35 @@ export function OrganizationsList() {
             renderActions={(row) => {
               const action = availableAction(row);
               return (
-                <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end" }}>
-                  <Tooltip title={`View ${row.name}`}>
-                    <IconButton
-                      component={Link}
-                      href={`/organizations/${row.id}`}
-                      size="small"
-                      aria-label={`View ${row.name}`}
-                    >
-                      <BusinessRoundedIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title={`Edit ${row.name}`}>
-                    <IconButton
+                <RowActions
+                  title={row.name}
+                  primary={
+                    <Button
                       component={Link}
                       href={`/organizations/${row.id}/edit`}
                       size="small"
+                      variant="outlined"
                       aria-label={`Edit ${row.name}`}
                     >
-                      <EditOutlinedIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  {action ? (
-                    <Button
-                      size="small"
-                      color={action === "archive" ? "error" : "warning"}
-                      variant="outlined"
-                      onClick={() => {
-                        setConfirmError(null);
-                        setConfirmTarget({ organization: row, action });
-                      }}
-                    >
-                      {action === "deactivate" ? "Deactivate" : "Archive"}
+                      Edit
                     </Button>
-                  ) : row.status === "ARCHIVED" ? (
-                    <Typography
-                      variant="caption"
-                      color="text.disabled"
-                      sx={{ alignSelf: "center" }}
-                    >
-                      Archived
-                    </Typography>
-                  ) : row.parent === null ? (
-                    <Typography
-                      variant="caption"
-                      color="text.disabled"
-                      sx={{ alignSelf: "center" }}
-                    >
-                      Root
-                    </Typography>
-                  ) : null}
-                </Box>
+                  }
+                  secondary={
+                    <RowMoreMenu
+                      title={row.name}
+                      actions={action ? [{
+                        key: action,
+                        label: action === "deactivate" ? "Deactivate" : "Archive",
+                        icon: action === "deactivate" ? <PauseCircleOutlineIcon fontSize="small" /> : <ArchiveOutlinedIcon fontSize="small" />,
+                        color: action === "archive" ? "error" as const : undefined,
+                        onClick: () => {
+                          setConfirmError(null);
+                          setConfirmTarget({ organization: row, action });
+                        },
+                      }] : []}
+                    />
+                  }
+                />
               );
             }}
           />
@@ -690,8 +637,8 @@ export function OrganizationsList() {
         }
         description={
           confirmTarget?.action === "deactivate"
-            ? "This moves the unit from Active to Inactive. It stops being selectable as an active parent, and any active children must be deactivated first or the platform will refuse the change."
-            : "This moves the unit from Inactive to Archived — the final state. Archived units cannot be moved or retyped, and they cannot be brought back online."
+            ? "The organization becomes inactive and can't be chosen as a parent. Deactivate its active sub-organizations first."
+            : "Archiving is final. The organization can't be moved, changed or reactivated."
         }
         confirmColor={confirmTarget?.action === "archive" ? "error" : "primary"}
         confirmLabel={
@@ -717,7 +664,7 @@ export function OrganizationsList() {
       <ConfirmDialog
         open={bulkConfirmOpen}
         title="Delete selected organizations?"
-        description="Organization units cannot be purged. Delete deactivates active units and archives inactive units. The institutional root and already-archived units stay protected."
+        description="Active organizations are deactivated and inactive ones are archived. The top-level organization is never changed."
         confirmColor="error"
         confirmLabel="Delete selected"
         pending={pending}
@@ -733,7 +680,7 @@ export function OrganizationsList() {
         <Box component="ul" sx={{ m: 0, pl: 2 }}>
           {selectedOrganizations.map((organization) => (
             <Typography key={organization.id} component="li" variant="body2" sx={{ fontFamily: "monospace" }}>
-              {organization.code} — {organization.name} · {organization.status}
+              {organization.code} — {organization.name} · {statusChip(organization.status).label}
             </Typography>
           ))}
         </Box>

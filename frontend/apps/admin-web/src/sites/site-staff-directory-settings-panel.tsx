@@ -1,5 +1,6 @@
 "use client";
 
+import { STAFF_SECTION_SX } from "@/sites/staff-profile-utils";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -52,7 +53,7 @@ function StaffDirectorySettingsEditor({ siteId, siteName }: { siteId: number; si
       .then((settingsResult) => {
         if (!active) return;
         const settings = unwrap(settingsResult);
-        if (settings.data.site !== siteId) throw new Error("Staff Directory settings belong to another Site.");
+        if (settings.data.site !== siteId) throw new Error("These settings are managed by another site.");
         setLoaded(settings.data);
         setEtag(settings.etag);
         setValues(staffDirectorySettingsFrom(settings.data.settings));
@@ -76,7 +77,7 @@ function StaffDirectorySettingsEditor({ siteId, siteName }: { siteId: number; si
     setLoaded(result.data.data);
     setEtag(result.data.etag);
     setValues(staffDirectorySettingsFrom(result.data.data.settings));
-    setNotice("Directory settings saved for this Site.");
+    setNotice("Settings saved.");
   }
 
   const set = <K extends keyof SiteStaffDirectorySettings>(key: K, value: SiteStaffDirectorySettings[K]) =>
@@ -91,10 +92,10 @@ function StaffDirectorySettingsEditor({ siteId, siteName }: { siteId: number; si
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
       <FormErrorSummary errors={fields} />
-      {!loaded && !error ? <Typography role="status">Loading Directory settings…</Typography> : null}
+      {!loaded && !error ? <Typography role="status">Loading settings…</Typography> : null}
       {loaded ? (
-        <Box component="section" aria-labelledby="staff-directory-settings-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 560 }}>
-          <Typography id="staff-directory-settings-form" variant="h6" component="h2">Configuration</Typography>
+        <Box component="section" aria-labelledby="staff-directory-settings-form" sx={STAFF_SECTION_SX}>
+          <Typography id="staff-directory-settings-form" variant="h6" component="h2">Public directory</Typography>
           <TextField
             label="Page size"
             type="number"
@@ -149,7 +150,7 @@ function StaffDirectorySettingsEditor({ siteId, siteName }: { siteId: number; si
                 disabled={busy}
               />
             }
-            label="Eligible for University Main public aggregation"
+            label="Include in the University-wide staff directory"
           />
           <Box>
             <Button variant="contained" onClick={() => void saveSettings()} disabled={busy || !etag}>

@@ -565,8 +565,7 @@ export function OrganizationHierarchy({
           {selected ? (
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
               <Typography id="organization-move-description" variant="body2" color="text.secondary">
-                Move <strong>{selected.name}</strong> to a new parent. The API validates parent
-                existence, root rules, self-parenting and cycles.
+                Move <strong>{selected.name}</strong> under a new parent unit.
               </Typography>
               <FormControl fullWidth>
                 <InputLabel id="move-parent-label">New parent</InputLabel>
@@ -584,8 +583,7 @@ export function OrganizationHierarchy({
                   ))}
                 </Select>
                 <FormHelperText>
-                  The selected organization and archived units are not available as parents.
-                  Descendant choices remain subject to authoritative backend cycle validation.
+                  The unit itself, units below it and archived units can't be chosen.
                 </FormHelperText>
               </FormControl>
               <Alert severity="info">

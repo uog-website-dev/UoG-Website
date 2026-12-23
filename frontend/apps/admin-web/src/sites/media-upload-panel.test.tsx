@@ -49,8 +49,8 @@ describe("Media upload queue",()=>{
   updateSiteMedia.mockResolvedValueOnce({ok:false,error:{status:503,message:"Unavailable"}});
   render(<Harness/>);choose([new File(["image"],"first.png",{type:"image/png"})]);
   fireEvent.click(screen.getByRole("button",{name:"Upload 1 file"}));
-  await screen.findByText(/File uploaded, but metadata could not be saved/);
-  fireEvent.click(screen.getByRole("button",{name:"Retry metadata"}));
+  await screen.findByText(/File uploaded, but its details could not be saved/);
+  fireEvent.click(screen.getByRole("button",{name:"Retry saving details"}));
   await screen.findByText(/Upload finished/);
   expect(send).toHaveBeenCalledTimes(1);expect(updateSiteMedia).toHaveBeenCalledTimes(2);
  });

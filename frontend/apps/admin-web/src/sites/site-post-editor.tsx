@@ -26,7 +26,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { ApiError } from "@uog/api-client";
 import {
-  ArticleDocumentView, ArticleAssetImage, articlePlainText, normalizeArticleDocument, PublicPageView, useToast,
+  ArticleDocumentView, ArticleAssetImage, articlePlainText, normalizeArticleDocument, PublicPageView, useConfirmDialog, useToast,
 } from "@uog/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -150,7 +150,7 @@ function mediaReferenceError(value: string, siteId: number): string {
   const shared = parts.length >= 2 && parts[0] === "shared";
   const siteScoped = parts.length >= 3 && parts[0] === "sites" && parts[1] === String(siteId);
   if ((!shared && !siteScoped) || parts.some((part) => !/^[a-z0-9][a-z0-9._-]*$/.test(part))) {
-    return `Use a media reference under sites/${siteId}/ or shared/. External and other-Site media are not allowed.`;
+    return `Choose an image from this site's media library. Images from other sites or the web can't be used.`;
   }
   return "";
 }
@@ -198,7 +198,7 @@ function seoError(source: string, siteId: number): string {
     }
     return "";
   } catch (cause) {
-    return cause instanceof Error ? cause.message : "SEO metadata must be a JSON object.";
+    return cause instanceof Error ? cause.message : "Advanced search settings must be valid JSON.";
   }
 }
 
@@ -282,6 +282,7 @@ function SitePostEditorContent({
   postId?: string;
 }) {
   const toast = useToast();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const router = useRouter();
   const listHref = `/sites/${siteId}/admin/posts`;
   const canUseMedia = mediaEnabled && permissions.includes("content.media.view");
@@ -437,8 +438,14 @@ function SitePostEditorContent({
     } finally { if (isCurrentOperation()) setSaving(false); }
   }
 
-  function leaveEditor() {
-    if (saving || (dirty && !window.confirm("Discard unsaved article changes?"))) return;
+  async function leaveEditor() {
+    if (saving) return;
+    if (dirty && !await confirm({
+      title: "Discard unsaved changes?",
+      description: "Discard unsaved article changes?",
+      confirmLabel: "Discard",
+      confirmColor: "error",
+    })) return;
     router.push(listHref);
   }
 
@@ -548,7 +555,12 @@ function SitePostEditorContent({
 
   async function loadServerVersion() {
     if (!activePost || saving) return;
-    if (dirty && !window.confirm("Replace your unsaved article text with the latest saved revision?")) return;
+    if (dirty && !await confirm({
+      title: "Replace unsaved text?",
+      description: "Replace your unsaved article text with the latest saved revision?",
+      confirmLabel: "Replace",
+      confirmColor: "error",
+    })) return;
     setSaving(true);
     setDialogError("");
     setFieldErrors({});
@@ -664,7 +676,7 @@ function SitePostEditorContent({
         }}
       >
         <Box sx={{ minWidth: 0 }}>
-          <Typography id="post-editor-title" variant="h1" sx={{ fontSize: "1.35rem", fontWeight: 800 }}>
+          <Typography id="post-editor-title" variant="h4" component="h1">
             {titleLabel}
           </Typography>
           <Typography variant="body2" color="text.secondary" role="status">
@@ -672,7 +684,7 @@ function SitePostEditorContent({
           </Typography>
         </Box>
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-          <Button onClick={leaveEditor} disabled={saving}>Cancel</Button>
+          <Button onClick={() => void leaveEditor()} disabled={saving}>Cancel</Button>
           <Button variant="outlined" onClick={() => void savePost()} disabled={!settingsEnabled}>
             {saving ? "Saving…" : activePost?.status === "PUBLISHED" ? "Save" : "Save Draft"}
           </Button>
@@ -925,7 +937,7 @@ function SitePostEditorContent({
               <ArticleAssetImage key={form.featured_media} siteId={siteId} assetId={form.featured_media.split("/")[3]!} mediaBase={`${APP_BASE_PATH}/sites/${siteId}/media`} alt={form.featured_alt || "Selected featured image"} />
             ) : null}
             {form.featured_media && !/^sites\/\d+\/assets\/[0-9a-f-]{36}$/.test(form.featured_media) ? (
-              <Typography variant="body2">Legacy featured image. Choose a library image to replace it, or correct the reference below.</Typography>
+              <Typography variant="body2">This featured image was added the old way. Choose one from the media library to replace it, or correct it below.</Typography>
             ) : null}
             {!form.featured_media ? <Typography variant="body2" color="text.secondary">No featured image selected.</Typography> : null}
             <TextField
@@ -955,7 +967,7 @@ function SitePostEditorContent({
                   : (canUploadMedia ? "Choose or upload featured image" : "Choose featured image")}
               </Button>
             ) : (
-              <Typography variant="body2">Media access and the MEDIA module are required to select images.</Typography>
+              <Typography variant="body2">Choosing images needs the Media Library to be turned on and permission to use it.</Typography>
             )}
             <MediaPickerDialog
               open={featuredPicker && canUseMedia}
@@ -1034,7 +1046,7 @@ function SitePostEditorContent({
           <Paper variant="outlined" component="section" aria-label="SEO" sx={sidebarCardSx}>
             <Typography variant="subtitle2" component="h2" sx={{ fontWeight: 700 }}>SEO</Typography>
             <TextField
-              label="SEO metadata (JSON object)"
+              label="Advanced search settings (JSON)"
               value={form.seo}
               onChange={(event) => setForm((current) => ({ ...current, seo: event.target.value }))}
               multiline
@@ -1048,7 +1060,7 @@ function SitePostEditorContent({
               try { seo = parseObject(form.seo, "SEO metadata"); } catch { /* the field error above explains invalid JSON */ }
               const title = typeof seo.meta_title === "string" && seo.meta_title.trim() ? seo.meta_title.trim() : form.title || "Untitled Post";
               const description = typeof seo.meta_description === "string" && seo.meta_description.trim()
-                ? seo.meta_description.trim() : form.excerpt.trim() || "Site display name (fallback)";
+                ? seo.meta_description.trim() : form.excerpt.trim() || "Site name (default)";
               return <Alert severity="info" aria-label="Effective SEO preview">
                 Search preview: <strong>{title}</strong><br />Description: {description}
               </Alert>;
@@ -1081,6 +1093,7 @@ function SitePostEditorContent({
           <Button variant="contained" onClick={() => void saveTaxonomy()} disabled={taxonomySaving || !taxonomyName.trim() || !/^[A-Z][A-Z0-9_-]{0,63}$/.test(taxonomyCode)}>{taxonomySaving ? "Saving…" : "Create and assign"}</Button>
         </DialogActions>
       </Dialog>
+      {confirmDialog}
     </Box>
   );
 }

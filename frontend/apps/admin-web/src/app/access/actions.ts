@@ -3,17 +3,6 @@
 import {serverApiFetch} from "@/performance/server-fetch";
 
 import { ApiError, apiErrorFromResponse, createApiClient } from "@uog/api-client";
-import type {
-  AssignmentAuditEvent,
-  AssignmentCreateInput,
-  AssignmentListQuery,
-  CallerAccess,
-  EffectiveAccess,
-  PaginatedResponse,
-  PlatformUser,
-  UserAssignment,
-  UserSearchQuery,
-} from "@uog/types";
 
 import { getAccessToken } from "@/access-token";
 import { serializeApiError } from "@/organizations/contract";
@@ -47,6 +36,9 @@ export interface AssignmentDefinition {
   id: number;
   user: number;
   user_name: string;
+  user_email?: string;
+  user_first_name?: string;
+  user_last_name?: string;
   role: number;
   role_name: string;
   scope: "PLATFORM" | "ORGANIZATION" | "SITE";
@@ -118,21 +110,6 @@ function validationFailure(message: string): ApiErrorPayload {
     message,
     details: null,
     requestId: null,
-  };
-}
-
-function unsupported(action: string): ActionResult<never> {
-  return {
-    ok: false,
-    error: {
-      status: 501,
-      code: "not_implemented",
-      message:
-        `${action} is not provided by the authorization API. ` +
-        "Use the registered permission, role, and assignment endpoints on this page.",
-      details: null,
-      requestId: null,
-    },
   };
 }
 
@@ -374,41 +351,22 @@ export async function revokeRoleAssignment(id: number): Promise<ActionResult<Ass
   return request(`/v1/authorization/assignments/${id}/revoke/`, "POST", {});
 }
 
-/**
- * Names imported by the unmounted access screen. That screen describes a
- * user-lookup contract this API does not serve. These exports fail explicitly
- * so a missing route cannot be presented as an empty grant list.
- */
-export async function searchUsers(
-  _query: UserSearchQuery = {},
-): Promise<ActionResult<PaginatedResponse<PlatformUser>>> {
-  return unsupported("User search");
+export interface UserIdentity {
+  id: number;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
 }
 
-export async function getCallerAccess(): Promise<ActionResult<CallerAccess>> {
-  return unsupported("Caller access lookup");
-}
-
-export async function getEffectiveAccess(_userId: string): Promise<ActionResult<EffectiveAccess>> {
-  return unsupported("Subject effective-access lookup");
-}
-
-export async function listAssignments(
-  _query: AssignmentListQuery = {},
-): Promise<ActionResult<PaginatedResponse<UserAssignment>>> {
-  return unsupported("Subject assignment lookup");
-}
-
-export async function listAssignmentAudit(): Promise<ActionResult<PaginatedResponse<AssignmentAuditEvent>>> {
-  return unsupported("Assignment audit lookup");
-}
-
-export async function revokeAssignment(_id: number): Promise<ActionResult<void>> {
-  return unsupported("Subject assignment revocation");
-}
-
-export async function createAssignment(
-  _input: AssignmentCreateInput,
-): Promise<ActionResult<UserAssignment>> {
-  return unsupported("Subject assignment creation");
+/** Active accounts matching a name, email or username (at most 20). */
+export async function searchUsers(search: string): Promise<ActionResult<UserIdentity[]>> {
+  const term = search.trim();
+  if (term.length < 2) return { ok: true, data: [] };
+  const result = await send(`/v1/authorization/assignments/user-search/?search=${encodeURIComponent(term)}`);
+  if (!result.ok) return result;
+  if (!Array.isArray(result.data)) {
+    return { ok: false, error: invalidResponse("User search", result.requestId) };
+  }
+  return { ok: true, data: result.data as UserIdentity[] };
 }

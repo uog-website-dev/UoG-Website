@@ -1,10 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SiteEventRecord } from "@uog/types";
 
+const nav = vi.hoisted(() => ({ query: "tab=overview" }));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams("tab=overview"),
+  useSearchParams: () => new URLSearchParams(nav.query),
 }));
 
 vi.mock("@uog/ui", async () => {
@@ -65,6 +67,7 @@ const event: SiteEventRecord = {
 
 describe("PublicEventDetailPage", () => {
   beforeEach(() => {
+    nav.query = "tab=overview";
     vi.stubGlobal("fetch", vi.fn());
   });
 
@@ -135,5 +138,37 @@ describe("PublicEventDetailPage", () => {
     expect(screen.queryByLabelText("Event registration")).toBeNull();
     expect(screen.queryByRole("tab", { name: "Schedule & Sessions" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Speakers" })).toBeNull();
+  });
+
+  it("filters gallery photos by session and opens them in the photo viewer", async () => {
+    nav.query = "tab=gallery";
+    const photo = (id: string, caption: string, session: string | null) => ({
+      id, caption, alt_text: caption, session_title: session,
+      thumbnail_url: `/t/${id}.jpg`, display_url: `/d/${id}.jpg`, sort_order: 0,
+    });
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify([
+      photo("p1", "Opening crowd", "Opening plenary"),
+      photo("p2", "Panel speakers", "Panel discussion"),
+      photo("p3", "Campus view", null),
+    ]), { status: 200 }));
+    render(
+      <PublicEventDetailPage
+        slug={event.slug}
+        initialEvent={{ ...event, sections: { ...event.sections!, gallery: true } }}
+      />,
+    );
+    const photos = await screen.findByRole("list", { name: "Event photos" });
+    expect(within(photos).getAllByRole("button")).toHaveLength(3);
+    const filters = screen.getByRole("group", { name: "Filter photos" });
+    fireEvent.click(within(filters).getByRole("button", { name: "Panel discussion (1)" }));
+    expect(within(photos).getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(within(photos).getByRole("button", { name: /Open photo 1 of 1/ }));
+    const viewer = await screen.findByRole("dialog", { name: "Event photo viewer" });
+    expect(within(viewer).getByRole("img", { name: "Panel speakers" })).toBeTruthy();
+    expect(within(viewer).getByText(/1 \/ 1 · Panel discussion/)).toBeTruthy();
+    fireEvent.click(within(viewer).getByRole("button", { name: "Close photo viewer" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(within(filters).getByRole("button", { name: "All photos (3)" }));
+    expect(within(photos).getAllByRole("button")).toHaveLength(3);
   });
 });

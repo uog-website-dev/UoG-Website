@@ -117,13 +117,23 @@ describe("access control loading", () => {
     expect(api.getDetailed).not.toHaveBeenCalled();
   });
 
-  it("does not turn an unsupported lookup into an empty page", async () => {
-    const result = await searchUsers({ search: "devuser" });
+  it("searches accounts by name and skips the request for short terms", async () => {
+    api.getDetailed.mockResolvedValue(detail([{ id: 9, username: "abebe", email: "a@uog.edu.et", first_name: "Abebe", last_name: "Kebede" }]));
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe("not_implemented");
-      expect(result.error.message).toContain("not provided");
-    }
+    const result = await searchUsers("abe be");
+
+    expect(result).toEqual({ ok: true, data: [expect.objectContaining({ id: 9, username: "abebe" })] });
+    expect(api.getDetailed).toHaveBeenCalledWith("/v1/authorization/assignments/user-search/?search=abe%20be");
+    api.getDetailed.mockClear();
+    expect(await searchUsers(" a ")).toEqual({ ok: true, data: [] });
+    expect(api.getDetailed).not.toHaveBeenCalled();
+  });
+
+  it("reports an unreadable search response instead of an empty list", async () => {
+    api.getDetailed.mockResolvedValue(detail({ results: "nope" }, "req-bad"));
+
+    const result = await searchUsers("abebe");
+
+    expect(result).toEqual({ ok: false, error: expect.objectContaining({ code: "invalid_response", requestId: "req-bad" }) });
   });
 });

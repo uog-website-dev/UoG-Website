@@ -1,12 +1,12 @@
 "use client";
-import {SiteSection, useSiteAdmin} from "@/sites/site-admin-frame";
+import {SiteSection} from "@/sites/site-admin-frame";
+import {EventsAdminOnly} from "@/sites/site-events-admin-only";
 import {SiteEventsNew} from "@/sites/site-events-list";
 
 export default function NewEventPage() {
-  const {enabledModuleCodes} = useSiteAdmin();
   return (
     <SiteSection sectionKey="events">
-      {enabledModuleCodes.includes("EVENTS") ? <SiteEventsNew /> : null}
+      <EventsAdminOnly><SiteEventsNew /></EventsAdminOnly>
     </SiteSection>
   );
 }

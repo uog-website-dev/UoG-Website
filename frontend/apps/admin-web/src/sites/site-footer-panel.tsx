@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/page-header";
 import {useEffect,useState} from "react";
 import {Alert,Box,Button,CircularProgress,IconButton,MenuItem,Paper,TextField,Typography} from "@mui/material";
 import {ThemeProvider} from "@mui/material/styles";
@@ -8,7 +9,7 @@ import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import Link from "next/link";
 import {defaultSiteFooter,FOOTER_SOCIAL_PLATFORMS,footerSettingsFrom} from "@uog/types";
 import type {SiteFooterSettings,FooterSocialPlatform} from "@uog/types";
-import {EMPTY_SITE,PublicSiteFooter,FormErrorSummary,fieldErrorsFrom,publicThemeFor} from "@uog/ui";
+import {EMPTY_SITE,PublicSiteFooter,FormErrorSummary,fieldErrorsFrom,publicThemeFor,useConfirmDialog} from "@uog/ui";
 import {getSiteFooter,publishSiteFooter,restorePreviousSiteFooter,updateSiteFooter} from "@/app/sites/footer-actions";
 import type {LintWarning,SiteFooterEnvelope} from "@/app/sites/footer-actions";
 import {deserializeApiError,unwrap} from "@/organizations/contract";
@@ -22,6 +23,7 @@ const names:Record<FooterSocialPlatform,string>={x:"X",youtube:"YouTube",faceboo
 export function SiteFooterPanel(){const {site}=useSiteAdmin();return <FooterEditor key={site.id} siteId={site.id}/>;}
 function FooterEditor({siteId}:{siteId:number}) {
  const admin=useSiteAdmin();
+ const {confirm,dialog:confirmDialog}=useConfirmDialog();
  const [loaded,setLoaded]=useState<SiteFooterEnvelope|null>(null),[etag,setEtag]=useState<string|null>(null);
  const [values,setValues]=useState(defaultSiteFooter),[saved,setSaved]=useState<SiteFooterSettings|null>(null);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[attempt,setAttempt]=useState(0);
@@ -62,7 +64,7 @@ function FooterEditor({siteId}:{siteId:number}) {
  }
  async function restore(){
   if(!etag||restoring||saving||!loaded?.previous_available)return;
-  if(!window.confirm("Copy the previous published footer into this draft? Visitors keep seeing the current publication until you publish again."))return;
+  if(!await confirm({title:"Restore previous footer?",description:"Copy the previous published footer into this draft? Visitors keep seeing the current publication until you publish again.",confirmLabel:"Restore"}))return;
   setRestoring(true);setError("");setErrors({});setNotice("");
   try{
    const result=await restorePreviousSiteFooter(siteId,etag);
@@ -81,9 +83,25 @@ function FooterEditor({siteId}:{siteId:number}) {
  const site={...EMPTY_SITE,id:siteId,name:admin.site.name,displayName:loaded.branding.name,theme:loaded.branding.theme};
  const asset=logoAssetId(loaded.branding.logo_asset_id);
  return <Box sx={{display:"grid",gap:3}}>
-  <Box><Typography component="h1" variant="h4">Footer</Typography><Typography color="text.secondary">Contact information, social profiles and footer content for {admin.site.name}.</Typography></Box>
+  <PageHeader title="Footer" description={`Contact information, social profiles and footer content for ${admin.site.name}.`}/>
   <Paper component="form" noValidate onSubmit={save} variant="outlined" sx={{p:{xs:2,md:3},display:"grid",gap:3}}>
    {error?<Alert severity="error">{error}</Alert>:null}<FormErrorSummary errors={errors}/>{notice?<Alert severity="success" role="status">{notice}</Alert>:null}
+   <Box sx={{display:"grid",gap:2}}>
+    <Typography component="h2" variant="h6">Footer colour</Typography>
+    <Typography variant="body2" color="text.secondary">Optional background colour. Leave blank to use the Site theme’s dark colour.</Typography>
+    <Box component="label" sx={{display:"flex",alignItems:"center",gap:1.5,cursor:saving?"default":"pointer",width:"fit-content"}}>
+     <input type="color" aria-label="Footer background colour" disabled={saving}
+       value={values.background_color || loaded.branding.colors?.dark || "#00325A"}
+       style={{height:46,width:52,border:0,padding:0,background:"transparent",cursor:saving?"not-allowed":"pointer"}}
+       onChange={event=>set("background_color",event.target.value.toUpperCase())}/>
+     <Box>
+      <Typography variant="body2">Background</Typography>
+      <Typography variant="caption" color="text.secondary">{values.background_color || "Theme dark"}</Typography>
+      {values.background_color ? <Button type="button" size="small" disabled={saving} onClick={()=>set("background_color","")} sx={{display:"block",px:0,minWidth:0}}>Use theme</Button> : null}
+     </Box>
+    </Box>
+    {errors.background_color ? <Typography variant="caption" color="error">{errors.background_color}</Typography> : null}
+   </Box>
    <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr",md:"1fr 1fr"},gap:3}}>
     <Box sx={{display:"grid",gap:2,alignContent:"start"}}><Typography component="h2" variant="h6">About and copyright</Typography>
      {text("description","Short description",{multiline:true,max:600,helper:"Optional introduction beneath the Site logo. Plain text only."})}
@@ -95,7 +113,7 @@ function FooterEditor({siteId}:{siteId:number}) {
     </Box>
    </Box>
    <Box sx={{display:"grid",gap:2}}><Typography component="h2" variant="h6">Radio or featured link</Typography><Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr",md:"1fr 1fr"},gap:2}}>{text("highlight_label","Featured label",{max:80,helper:"Optional, for example your campus radio station."})}{text("highlight_url","Featured URL",{max:2048,helper:"Optional HTTP or HTTPS destination."})}</Box></Box>
-   <Box sx={{display:"grid",gap:2}}><Typography component="h2" variant="h6">Newsletter and support</Typography><Typography variant="body2">Use your approved hosted newsletter signup form and support/chat service. Links stay hidden until configured; this Site does not collect subscription addresses.</Typography>
+   <Box sx={{display:"grid",gap:2}}><Typography component="h2" variant="h6">Newsletter and support</Typography><Typography variant="body2">Use your approved hosted newsletter signup form and support/chat service. Links stay hidden until you add them. This site doesn't store subscriber addresses.</Typography>
     {text("newsletter_label","Newsletter link label",{max:120})}{text("newsletter_url","Newsletter signup URL",{max:2048,helper:"HTTPS hosted subscription form, for example your institution's Brevo form."})}
     {text("support_label","Support link label",{max:120})}{text("support_url","Support or chat URL",{max:2048,helper:"HTTPS institutional helpdesk or approved chat destination."})}
    </Box>
@@ -125,16 +143,16 @@ function FooterEditor({siteId}:{siteId:number}) {
       <TextField id={`footer-column-description-${index}`} label={`Column ${index+1} description`} value={column.description} disabled={saving||publishing} onChange={event=>setValues(previous=>({...previous,columns:previous.columns.map((item,position)=>position===index?{...item,description:event.target.value}:item)}))} error={Boolean(errors[`columns.${index}.description`])} helperText={errors[`columns.${index}.description`]??"Optional line beneath the heading."} slotProps={{htmlInput:{maxLength:300}}}/>
      </Box>;
     })}
-    {!values.columns.length?<Alert severity="info">No footer menu columns are assigned yet. Publish a Footer menu assignment in Menus to add a column here.</Alert>:null}
+    {!values.columns.length?<Alert severity="info">No footer menu columns yet. Place a menu in a footer location in Menus to add a column here.</Alert>:null}
    </Box>
-   <Alert severity="info">Footer settings save as a private draft. Publish footer to make them public; menu links follow the existing Menus publish workflow.</Alert>
+   <Alert severity="info">Footer settings are saved as a draft. Publish the footer to make them public. Menu links are published from Menus.</Alert>
    {loaded.published_at?<Typography variant="body2" color="text.secondary">Published {new Date(loaded.published_at).toLocaleString()}{loaded.has_unpublished_changes?" · a newer draft has not been published":""}</Typography>:<Typography variant="body2" color="text.secondary">This footer has not been published yet. Visitors see the default footer.</Typography>}
    {warnings.length?<Alert severity="warning" role="status"><Typography variant="subtitle2">Published with warnings</Typography>{warnings.map(warning=><Typography key={warning.path} variant="body2">{warning.path}: {warning.message}</Typography>)}</Alert>:null}
    <Box sx={{display:"flex",gap:2,flexWrap:"wrap"}}>
     <Button type="submit" variant="contained" disabled={saving||publishing||!dirty||!etag}>{saving?"Saving…":"Save draft"}</Button>
     <Button variant="contained" color="secondary" disabled={saving||publishing||restoring||dirty||!etag} onClick={()=>void publish()}>{publishing?"Publishing…":"Publish footer"}</Button>
     <Button disabled={saving||publishing||restoring||!etag||!loaded.previous_available} onClick={()=>void restore()}>{restoring?"Restoring…":"Restore previous published footer"}</Button>
-    <Button disabled={saving||publishing||restoring} onClick={()=>{if(!dirty||window.confirm("Discard unsaved footer settings and reload?"))setAttempt(value=>value+1);}}>Reload current settings</Button>
+    <Button disabled={saving||publishing||restoring} onClick={()=>{void (async()=>{if(!dirty||await confirm({title:"Discard unsaved changes?",description:"Discard unsaved footer settings and reload?",confirmLabel:"Reload",confirmColor:"error"}))setAttempt(value=>value+1);})();}}>Reload current settings</Button>
     {admin.enabledModuleCodes.includes("MENUS")?<Button component={Link} href={siteAdminHref(siteId,"menus")}>Manage footer menus</Button>:null}
    </Box>
    {dirty?<Typography variant="caption" color="text.secondary">Save the draft before publishing. Publish is disabled while unsaved edits exist.</Typography>:null}
@@ -142,5 +160,6 @@ function FooterEditor({siteId}:{siteId:number}) {
   <Box component="section" aria-label="Footer preview" sx={{minWidth:0}}><Typography component="h2" variant="h6" sx={{mb:1}}>Draft preview</Typography><Typography variant="body2" color="text.secondary">Your draft values with this Site’s currently published footer links. Visitors see the published footer, not this preview. Preview links open in a new tab.</Typography>
    <ThemeProvider theme={publicThemeFor(loaded.branding.theme,loaded.branding.colors)}><PublicSiteFooter site={site} items={loaded.menu_items} settings={values} preview siteOrigin={loaded.site_origin??undefined} previewLogo={asset?{assetId:asset,mediaBase:`${APP_BASE_PATH}/sites/${siteId}/media`}:undefined}/></ThemeProvider>
   </Box>
+  {confirmDialog}
  </Box>;
 }

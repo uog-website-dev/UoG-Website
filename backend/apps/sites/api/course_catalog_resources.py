@@ -3,6 +3,8 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -74,9 +76,13 @@ def _resource_queryset(site, owner, resource_model_class, owner_field) -> QueryS
     ).order_by("position", "created_at", "id")
 
 
+_RESOURCE_LIST = inline_serializer("CourseCatalogResourceList", {"results": serializers.ListField(child=serializers.JSONField())})
+
+
 class CourseCatalogAvailableDocuments(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(tags=["Course Catalog"], parameters=[OpenApiParameter("search", str)], responses={200: inline_serializer("CourseCatalogAvailableDocumentList", {"results": serializers.ListField(child=serializers.JSONField())})})
     def get(self, request, site_pk):
         site = _catalog_site(request, site_pk)
         search = (request.query_params.get("search") or "").strip()
@@ -90,6 +96,7 @@ class CourseCatalogAvailableDocuments(APIView):
 class CourseCatalogResources(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_resources_list", tags=["Course Catalog"], responses={200: _RESOURCE_LIST})
     def get(self, request, site_pk, owner_type, owner_id):
         site, owner, resource_model_class, owner_field = _authorized_owner(
             request, site_pk, owner_type, owner_id,
@@ -102,6 +109,7 @@ class CourseCatalogResources(APIView):
             ],
         }, headers={"Cache-Control": "private, no-store"})
 
+    @extend_schema(operation_id="v1_sites_course_catalog_resources_create", tags=["Course Catalog"], request=CourseCatalogResourceCreateSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request, site_pk, owner_type, owner_id):
         _site, owner, _resource_model_class, _owner_field = _authorized_owner(
             request, site_pk, owner_type, owner_id,
@@ -125,6 +133,7 @@ class CourseCatalogResources(APIView):
 class CourseCatalogResourceReorder(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(tags=["Course Catalog"], request=CourseCatalogResourceReorderSerializer, responses={200: _RESOURCE_LIST})
     def post(self, request, site_pk, owner_type, owner_id):
         _site, owner, _resource_model_class, _owner_field = _authorized_owner(
             request, site_pk, owner_type, owner_id,
@@ -153,6 +162,7 @@ class CourseCatalogResourceDetail(APIView):
         resource = get_object_or_404(queryset, pk=resource_id)
         return resource
 
+    @extend_schema(tags=["Course Catalog"], request=CourseCatalogResourceUpdateSerializer, responses={200: OpenApiTypes.OBJECT})
     def patch(self, request, site_pk, owner_type, owner_id, resource_id):
         serializer = CourseCatalogResourceUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -163,6 +173,7 @@ class CourseCatalogResourceDetail(APIView):
             headers={"Cache-Control": "private, no-store"},
         )
 
+    @extend_schema(tags=["Course Catalog"], responses={204: None})
     def delete(self, request, site_pk, owner_type, owner_id, resource_id):
         resource = self._get_resource(request, site_pk, owner_type, owner_id, resource_id)
         detach_resource(resource, actor=request.user)
@@ -174,6 +185,7 @@ class PublicCourseCatalogResourceFile(APIView):
     permission_classes = (AllowAny,)
     throttle_classes = (DocumentFileThrottle,)
 
+    @extend_schema(tags=["Public Course Catalog"], description="Download a public academic resource file.", responses={(200, "application/octet-stream"): OpenApiTypes.BINARY, 302: None})
     def get(self, request, site_pk, resource_id):
         site = get_object_or_404(Site, pk=site_pk)
         resolved_site = getattr(request, "site", None)
@@ -208,6 +220,7 @@ class PublicCourseCatalogResourceFile(APIView):
 class PublicSiteCourseCatalogResourceFile(PublicCourseCatalogResourceFile):
     """Resource download constrained to the Site resolved from the Host."""
 
+    @extend_schema(tags=["Public Course Catalog"], description="Download a public academic resource file for the Site resolved from the Host.", responses={(200, "application/octet-stream"): OpenApiTypes.BINARY, 302: None})
     def get(self, request, resource_id):
         resolved_site = getattr(request, "site", None)
         if resolved_site is None:

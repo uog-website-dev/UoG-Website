@@ -571,7 +571,7 @@ class SiteTemplateViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, Admi
 
 @extend_schema(tags=["Modules"])
 @extend_schema_view(
-    list=extend_schema(parameters=[*LIST_PARAMETERS, OpenApiParameter("status", str, enum=Module.Status.values), OpenApiParameter("is_enabled", bool)], description="Platform-admin only. Planned modules are listed and are not usable."),
+    list=extend_schema(parameters=[*LIST_PARAMETERS, OpenApiParameter("status", str, enum=Module.Status.values), OpenApiParameter("is_enabled", bool), OpenApiParameter("exclude_planned", bool, description="When true, omit planned registry rows. The default list already omits planned rows.")], description="Platform-admin only. The default list omits planned registry rows. Pass status=PLANNED to inspect any remaining planned rows. Planned modules are never usable."),
     retrieve=extend_schema(description="Platform-admin only."),
     create=extend_schema(description="Development admin only. Registers a capability. It does not implement one."),
     partial_update=extend_schema(parameters=[IF_MATCH], description="Platform admins may change is_enabled alone in production. Other registry edits require the development write gate. The row lock, If-Match check, validation and save commit in one transaction. Planned or unshipped modules cannot be globally enabled."),
@@ -579,6 +579,12 @@ class SiteTemplateViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, Admi
 class ModuleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, AdministrationViewSet):
     queryset = Module.objects.order_by("code")
     serializer_class = ModuleSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.action == "list" and self.request.query_params.get("status") != "PLANNED":
+            queryset = queryset.exclude(status=Module.Status.PLANNED)
+        return queryset
 
     def get_permissions(self):
         # The operational switch is available in production; catalogue/schema

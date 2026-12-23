@@ -2,23 +2,21 @@
 
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Typography from "@mui/material/Typography";
 import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { PageHeader } from "@/page-header";
 import { usePathname } from "next/navigation";
 
 import { STAFF_NAV_ITEMS, staffAdminHref } from "@/sites/site-admin";
 import { normalizeAdminPathname } from "@/navigation";
 import { useSiteAdmin } from "@/sites/site-admin-frame";
 
-export function SiteStaffDirectoryNav({ title, description }: { title: string; description?: string }) {
+export function SiteStaffDirectoryNav({ title, description, status }: { title: string; description?: string; status?: ReactNode }) {
   const { site } = useSiteAdmin();
   const path = normalizeAdminPathname(usePathname());
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-      <Box>
-        <Typography component="h1" variant="h4" sx={{ fontWeight: 700 }}>{title}</Typography>
-        {description ? <Typography color="text.secondary">{description}</Typography> : null}
-      </Box>
+    <PageHeader title={title} description={description} status={status}>
       <Box component="nav" aria-label="Staff Directory" sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
         {STAFF_NAV_ITEMS.map((item) => {
           const href = staffAdminHref(site.id, item.suffix);
@@ -31,6 +29,7 @@ export function SiteStaffDirectoryNav({ title, description }: { title: string; d
               component={Link}
               href={href}
               variant={active ? "contained" : "outlined"}
+              aria-current={active ? "page" : undefined}
               size="small"
             >
               {item.label}
@@ -38,6 +37,6 @@ export function SiteStaffDirectoryNav({ title, description }: { title: string; d
           );
         })}
       </Box>
-    </Box>
+    </PageHeader>
   );
 }

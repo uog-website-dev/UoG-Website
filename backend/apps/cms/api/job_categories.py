@@ -1,7 +1,8 @@
 """Authenticated Site-scoped Job Vacancy Category CRUD and safe reassignment APIs."""
 from __future__ import annotations
 
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -104,7 +105,13 @@ class SiteVacancyCategorySeedDefaults(_CategoryAdminView):
     @extend_schema(
         operation_id="v1_sites_vacancy_categories_seed_defaults",
         tags=["Site Job Vacancy Categories"],
-        responses={200: VacancyCategorySerializer(many=True)},
+        request=None,
+        responses={
+            200: inline_serializer(
+                "VacancyCategorySeedResult",
+                {"results": VacancyCategorySerializer(many=True)},
+            )
+        },
     )
     def post(self, request, site_pk: int):
         site = load_site(site_pk)
@@ -141,7 +148,7 @@ class SiteVacancyCategoryDetail(_CategoryAdminView):
         tags=["Site Job Vacancy Categories"],
         parameters=[OpenApiParameter("reassign_to", str, OpenApiParameter.QUERY)],
         request=VacancyCategoryDeleteSerializer,
-        responses={200: serializers.DictField(), 204: None},
+        responses={200: OpenApiTypes.OBJECT, 204: None},
     )
     def delete(self, request, site_pk: int, category_id):
         site = load_site(site_pk)

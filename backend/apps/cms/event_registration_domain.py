@@ -560,12 +560,62 @@ def _promote_waitlist(event: Event) -> EventRegistration | None:
     return candidate
 
 
+BADGE_ISSUED_STATUSES = frozenset({RegistrationStatus.CONFIRMED, RegistrationStatus.INVITED})
+_BADGE_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
+
+
+def badge_lookup_code(row: EventRegistration) -> str:
+    """Short code a participant types with their email to find their badge again.
+
+    Derived with the server secret from the registration's private management
+    token, so it needs no storage and cannot be guessed from the badge or QR.
+    """
+    from django.utils.crypto import salted_hmac
+
+    digest = salted_hmac("cms.event-badge-lookup", f"{row.pk}:{row.management_token}").digest()
+    number = int.from_bytes(digest[:8], "big")
+    chars = []
+    for _ in range(10):
+        number, index = divmod(number, len(_BADGE_CODE_ALPHABET))
+        chars.append(_BADGE_CODE_ALPHABET[index])
+    code = "".join(chars)
+    return f"{code[:5]}-{code[5:]}"
+
+
+def normalize_badge_code(value: str) -> str:
+    raw = re.sub(r"[^A-Za-z0-9]", "", value or "").upper()
+    return f"{raw[:5]}-{raw[5:]}" if len(raw) == 10 else raw
+
+
+def find_badge_registration(event: Event, *, email: str, code: str) -> EventRegistration:
+    """Registration for a badge lookup. Unknown pairs fail with one generic error."""
+    from django.utils.crypto import constant_time_compare
+
+    email_norm = (email or "").strip().lower()
+    wanted = normalize_badge_code(code)
+    not_found = RegistrationNotFound("We couldn't find a badge for that email and code.")
+    if not email_norm or len(wanted) != 11:
+        raise not_found
+    rows = _alive_qs(event.pk).filter(email_normalized=email_norm).exclude(
+        status=RegistrationStatus.CANCELLED,
+    )
+    for row in rows:
+        if constant_time_compare(badge_lookup_code(row), wanted):
+            if row.status not in BADGE_ISSUED_STATUSES:
+                raise RegistrationClosed(
+                    "Your place is on the waitlist. Your badge will be available once your place is confirmed."
+                )
+            return row
+    raise not_found
+
+
 def serialize_registration(row: EventRegistration, *, public: bool = False) -> dict[str, Any]:
     if public:
         return {
             "id": row.pk,
             "status": row.status,
             "management_token": row.management_token,
+            "badge_code": badge_lookup_code(row),
             "waitlist_position": row.waitlist_position,
             "notification_status": row.notification_status,
         }
@@ -598,7 +648,13 @@ def serialize_badge(event: Event, row: EventRegistration) -> dict[str, Any]:
         "event_title": event.title,
         "participant_name": row.participant_name,
         "display_category": row.display_category,
+        "organization": row.organization,
         "check_in_token": row.check_in_token,
+        "reference": str(row.pk).split("-")[0].upper(),
+        "event_starts_at": event.starts_at,
+        "event_ends_at": event.ends_at,
+        "event_timezone": event.timezone,
+        "event_venue": event.venue,
         "fields": list(BADGE_PUBLIC_FIELDS),
     }
 

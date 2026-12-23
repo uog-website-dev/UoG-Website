@@ -23,7 +23,7 @@ def test_shared_contract_cases(case):
 
 
 def test_exact_product_catalog():
-    assert len(REGISTRY) == len({entry["type"] for entry in REGISTRY}) == 46
+    assert len(REGISTRY) == len({entry["type"] for entry in REGISTRY}) == 49
 
 
 @pytest.mark.django_db
@@ -155,7 +155,7 @@ def test_showcase_inventories_background_and_only_existing_card_images():
     images = [dict(asset_id=f"00000000-0000-4000-8000-{i:012}", alt="Campus") for i in range(3)]
     layout = showcase(images)
     cards = next(node for row in layout["rows"] for col in row["columns"]
-                 for node in col["children"] if node["props"].get("presentation") == "showcase")
+                 for node in col["children"] if node["props"].get("design") == "image" and node["type"] == "features")
     cards["props"]["asset_id"] = images[0]["asset_id"]
     del cards["props"]["items"][0]["asset_id"]
     validate_layout(layout)
@@ -168,3 +168,51 @@ def test_showcase_inventories_background_and_only_existing_card_images():
     references = [block for block in blocks if block["id"] == cards["id"]]
     assert references[0]["asset_id"] == images[0]["asset_id"]
     assert [item["asset_id"] for item in references[1]["items"]] == [image["asset_id"] for image in images[1:]]
+
+
+def test_showcase_has_working_section_links_and_all_widgets():
+    from apps.cms.layout_contract import iter_nodes
+    from apps.cms.management.commands.seed_builder_showcase import showcase
+
+    images = [dict(asset_id=f"00000000-0000-4000-8000-{i:012}", alt="Campus") for i in range(3)]
+    nodes = [node for node, _ in iter_nodes(showcase(images))]
+    assert {entry["type"] for entry in REGISTRY if entry["type"] != "accordion"} <= {node["type"] for node in nodes}
+    assert all(node["type"] != "accordion" for node in nodes)
+    anchors = [node["props"]["anchor"] for node in nodes if node["type"] == "menu_anchor"]
+    assert len(set(anchors)) == len(anchors)
+    assert {"academics", "news", "overview", "media", "community"} <= set(anchors)
+
+    def check_links(value):
+        if isinstance(value, list):
+            for item in value:
+                check_links(item)
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                if key in {"href", "detail_href"} and item.startswith("#"):
+                    assert item[1:] in anchors
+                check_links(item)
+
+    check_links(nodes)
+
+
+@pytest.mark.django_db
+def test_video_poster_inventory_and_validation(monkeypatch):
+    from apps.cms.layout_contract import validate_layout_media
+
+    layout = copy.deepcopy(next(case["layout"] for case in FIXTURES if case["name"] == "catalog-video_showcase"))
+    props = layout["rows"][0]["columns"][0]["children"][0]["props"]
+    asset = "00000000-0000-4000-8000-000000000001"
+    calls = []
+    monkeypatch.setattr("apps.cms.blocks.check_image_ref", lambda ref, site_id: calls.append((ref, site_id)))
+
+    def inventory():
+        validate_layout_media(layout, site_id=17)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT media_effective_blocks(%s::jsonb)::text", [json.dumps({"metadata": {"visual_layout": layout}})])
+            return json.loads(cursor.fetchone()[0])
+
+    assert inventory() == []
+    assert not calls
+    props["asset_id"] = asset
+    assert [entry["asset_id"] for entry in inventory()] == [asset]
+    assert calls == [(f"sites/17/assets/{asset}", 17)]

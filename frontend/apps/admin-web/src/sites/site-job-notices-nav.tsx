@@ -2,8 +2,9 @@
 
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Typography from "@mui/material/Typography";
 import Link from "next/link";
+
+import { PageHeader } from "@/page-header";
 import { usePathname } from "next/navigation";
 
 import { JOB_NOTICE_NAV_ITEMS, jobNoticesAdminHref } from "@/sites/site-admin";
@@ -14,11 +15,7 @@ export function SiteJobNoticesNav({ title, description }: { title: string; descr
   const { site } = useSiteAdmin();
   const path = normalizeAdminPathname(usePathname());
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-      <Box>
-        <Typography component="h1" variant="h4" sx={{ fontWeight: 700 }}>{title}</Typography>
-        {description ? <Typography color="text.secondary">{description}</Typography> : null}
-      </Box>
+    <PageHeader title={title} description={description}>
       <Box component="nav" aria-label="Job Notices" sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
         {JOB_NOTICE_NAV_ITEMS.map((item) => {
           const href = jobNoticesAdminHref(site.id, item.suffix);
@@ -31,6 +28,7 @@ export function SiteJobNoticesNav({ title, description }: { title: string; descr
               component={Link}
               href={href}
               variant={active ? "contained" : "outlined"}
+              aria-current={active ? "page" : undefined}
               size="small"
             >
               {item.label}
@@ -38,6 +36,6 @@ export function SiteJobNoticesNav({ title, description }: { title: string; descr
           );
         })}
       </Box>
-    </Box>
+    </PageHeader>
   );
 }

@@ -66,13 +66,13 @@ body,
 .pf-v5-c-login__main-header {
   position: relative;
   margin-bottom: 1.75rem;
-  padding-top: 6.5rem;
+  padding-top: 7.25rem;
 }
 
 .login-pf-page .login-pf-header::before,
 .pf-v5-c-login__main-header::before {
   position: absolute;
-  top: 0;
+  top: 0.75rem;
   left: 50%;
   width: 8.5rem;
   height: 5.65rem;
@@ -230,7 +230,7 @@ body,
 
   .login-pf-page .login-pf-header,
   .pf-v5-c-login__main-header {
-    padding-top: 6rem;
+    padding-top: 6.75rem;
   }
 }
 

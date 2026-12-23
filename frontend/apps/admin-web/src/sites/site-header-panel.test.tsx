@@ -1,5 +1,6 @@
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,describe,expect,it,vi} from "vitest";
+import {defaultSiteHeader} from "@uog/types";
 import type {SiteHeaderEnvelope} from "@/app/sites/header-actions";
 
 const actions=vi.hoisted(()=>({getSiteHeader:vi.fn(),updateSiteHeader:vi.fn(),publishSiteHeader:vi.fn(),restorePreviousSiteHeader:vi.fn()}));
@@ -11,8 +12,8 @@ import {SiteHeaderPanel} from "./site-header-panel";
 
 const envelope:SiteHeaderEnvelope={
  site:4,version:1,
- settings:{brand_href:"/",search_enabled:true,sticky:false,brand_quote:"",cta_label:"",cta_url:"",language_switcher:false},
- published_settings:{brand_href:"/",search_enabled:true,sticky:false,brand_quote:"",cta_label:"",cta_url:"",language_switcher:false},
+ settings:defaultSiteHeader(),
+ published_settings:defaultSiteHeader(),
  has_unpublished_changes:false,published_at:null,previous_available:false,
  menus:{header:[{label:"About",href:"/about"}],utility:[]},
  menu_state:{header:{published:"Main",draft:"Main",is_published:true,has_changes:false},utility:{published:null,draft:null,is_published:false,has_changes:false}},
@@ -75,12 +76,12 @@ describe("SiteHeaderPanel",()=>{
  it("publishes saved values and restores the previous publication into the draft",async()=>{
   await open();
   actions.publishSiteHeader.mockResolvedValue({ok:true,data:{data:{...envelope,version:2,published_at:"2026-11-23T10:00:00Z",previous_available:true},etag:'"site-header-4-v2"'}});
-  vi.spyOn(window,"confirm").mockReturnValue(true);
   fireEvent.click(screen.getByRole("button",{name:"Publish header"}));
   await screen.findByText(/Header published\. Visitors now see these values/);
   expect(actions.publishSiteHeader).toHaveBeenCalledWith(4,'"site-header-4-v1"');
   actions.restorePreviousSiteHeader.mockResolvedValue({ok:true,data:{data:{...envelope,version:3,previous_available:true},etag:'"site-header-4-v3"'}});
   fireEvent.click(screen.getByRole("button",{name:"Restore previous published header"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Restore"}));
   await screen.findByText(/Previous published header restored into the draft/);
   expect(actions.restorePreviousSiteHeader).toHaveBeenCalledWith(4,'"site-header-4-v2"');
  });

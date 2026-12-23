@@ -645,7 +645,7 @@ export function SiteJobVacancyEditor({
                 error={Boolean(fieldErrors.organization)}
                 helperText={
                   fieldErrors.organization ??
-                  "Scoped to this Site's authorized Organization hierarchy."
+                  "Organizations this site can publish vacancies for."
                 }
                 fullWidth
               >
@@ -958,8 +958,8 @@ export function SiteJobVacancyEditor({
                 ))}
               </TextField>
               <TextField
-                label="Timezone override (optional)"
-                placeholder="Blank inherits Site timezone (e.g. Africa/Addis_Ababa)"
+                label="Time zone (optional)"
+                placeholder="Leave empty to use the site's time zone (e.g. Africa/Addis_Ababa)"
                 value={form.application_timezone}
                 onChange={(e) => setForm({ ...form, application_timezone: e.target.value })}
                 error={Boolean(fieldErrors.application_timezone)}
@@ -967,7 +967,7 @@ export function SiteJobVacancyEditor({
                   fieldErrors.application_timezone ??
                   (vacancy?.effective_timezone
                     ? `Effective timezone: ${vacancy.effective_timezone}`
-                    : "Leave blank to inherit the Site Job Notice Board timezone.")
+                    : "Leave empty to use the job board's time zone.")
                 }
                 fullWidth
               />
@@ -985,7 +985,7 @@ export function SiteJobVacancyEditor({
                     error={Boolean(fieldErrors.external_apply_url)}
                     helperText={
                       fieldErrors.external_apply_url ??
-                      "Must use https:// (unsafe protocols are rejected server-side)."
+                      "Must start with https://."
                     }
                     fullWidth
                   />
@@ -1031,7 +1031,7 @@ export function SiteJobVacancyEditor({
               error={Boolean(fieldErrors.application_instructions)}
               helperText={
                 fieldErrors.application_instructions ??
-                "Sanitized server-side; retained on the public page after closing for reference."
+                "Stays on the public page after the vacancy closes."
               }
               fullWidth
             />
@@ -1117,7 +1117,7 @@ export function SiteJobVacancyEditor({
               error={Boolean(fieldErrors.description)}
               helperText={
                 fieldErrors.description ??
-                "Sanitized server-side for safe preview and public rendering."
+                "Unsafe content is removed automatically."
               }
               fullWidth
             />

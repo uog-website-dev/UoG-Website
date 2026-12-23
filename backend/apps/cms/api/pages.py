@@ -179,7 +179,7 @@ class SitePageViewSet(
 
     def get_queryset(self):
         return Page.objects.filter(site_id=self.kwargs["site_pk"]).select_related(
-            "site", "parent",
+            "site", "parent", "created_by",
         )
 
     def _site(self):

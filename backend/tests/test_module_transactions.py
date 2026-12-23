@@ -77,8 +77,8 @@ def _registry():
             configuration_schema=empty_module_schema(),
         )
     Module.objects.create(
-        code="EVENTS", name="Events",
-        description="Registered events capability. It is not implemented and cannot be enabled for a Site.",
+        code="UNSHIPPED", name="Unshipped",
+        description="Registered but not implemented.",
         status=Module.Status.PLANNED, is_enabled=False,
         configuration_schema=empty_module_schema(),
     )
@@ -174,18 +174,18 @@ def test_platform_switch_works_in_production_without_opening_catalogue_edits(adm
     assert disabled.status_code == 200, disabled.content
     module.refresh_from_db()
     assert module.is_enabled is False
-    planned_path = f"{MODULES}{_module('EVENTS').pk}/"
+    planned_path = f"{MODULES}{_module('UNSHIPPED').pk}/"
     planned = admin.get(planned_path)
     rejected = admin.patch(planned_path, {"is_enabled": True}, content_type="application/json", HTTP_IF_MATCH=_etag(planned))
     assert rejected.status_code == 400, rejected.content
-    assert _module("EVENTS").is_enabled is False
+    assert _module("UNSHIPPED").is_enabled is False
 
 
 def test_global_and_site_module_changes_commit_and_isolate_sites(admin):
     assert transaction.get_autocommit() is True
     _registry()
     owner = _owner()
-    events = _module("EVENTS")
+    events = _module("UNSHIPPED")
     original_name = events.name
     detail = admin.get(f"{MODULES}{events.pk}/")
     rejected = admin.patch(

@@ -110,7 +110,7 @@ describe("SiteMenusPanel", () => {
 
   it("reorders the header with the keyboard-reachable move control and only for this Site", async () => {
     renderPanel(11);
-    expect(await screen.findByText("Navigation")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Menus" })).toBeTruthy();
     const moveDown = await screen.findByRole("button", { name: "Move About down" });
     expect(moveDown.tagName).toBe("BUTTON");
     moveDown.focus();
@@ -164,7 +164,7 @@ describe("SiteMenusPanel", () => {
       data: { menus: [headerState()] },
     });
     renderPanel(11);
-    expect(await screen.findByText(/no inheritance policy/)).toBeTruthy();
+    expect(await screen.findByText(/uses only its own menus/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Edit Header" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Inherited menu policy" })).toBeNull();
   });
@@ -180,13 +180,13 @@ describe("SiteMenusPanel", () => {
     renderPanel(11);
     expect(await screen.findByText(/copies Site 9's own local menu/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Edit Header" })).toBeTruthy();
-    expect(screen.queryByText(/no inheritance policy/)).toBeNull();
+    expect(screen.queryByText(/uses only its own menus/)).toBeNull();
   });
 
   it("states that an empty inheritance list adds no parent menu", async () => {
     loadSiteNavigation.mockResolvedValue({ ok: true, data: navigation({ inheritance: [] }) });
     renderPanel(11);
-    expect(await screen.findByText(/does not add a central fragment/)).toBeTruthy();
+    expect(await screen.findByText(/No shared or platform links are added/)).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Inherited menu policy" })).toBeNull();
   });
 
@@ -224,7 +224,7 @@ describe("SiteMenusPanel", () => {
     renderPanel(11);
     fireEvent.click(await screen.findByRole("button", { name: /University.*global-1/ }));
     expect(await screen.findByText(/The platform owns this menu/)).toBeTruthy();
-    expect(screen.getByText("Central")).toBeTruthy();
+    expect(screen.getByText("Platform")).toBeTruthy();
     expect(screen.getByText(/copies Site 4's own local menu/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Edit University" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Move University down" })).toBeNull();
@@ -255,7 +255,7 @@ describe("SiteMenusPanel", () => {
 
   it("blocks protected reads and changes when the MENUS module is off", async () => {
     renderPanel(11, false);
-    expect(screen.getByText(/public website does not serve navigation/)).toBeTruthy();
+    expect(screen.getByText(/public website doesn't show them/)).toBeTruthy();
     expect(loadSiteNavigation).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", {name: "Move About down"})).toBeNull();
     expect(reorderSiteMenu).not.toHaveBeenCalled();
@@ -284,7 +284,7 @@ it("selects and searches the directory without showing another Site's menu", asy
   expect(screen.getByRole("button",{name:"Edit Research"})).toBeTruthy();
   expect(screen.queryByRole("button",{name:"Edit Header"})).toBeNull();
   expect(screen.queryByText(/Foreign menu/)).toBeNull();
-  fireEvent.change(screen.getByRole("textbox",{name:"Search menu directory"}),{target:{value:"missing"}});
+  fireEvent.change(screen.getByRole("textbox",{name:"Search menus"}),{target:{value:"missing"}});
   expect(screen.getByText(/No menus match your search/)).toBeTruthy();
   expect(screen.queryByRole("button",{name:"Edit Research"})).toBeNull();
 });

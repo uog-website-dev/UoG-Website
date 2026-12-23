@@ -108,9 +108,10 @@ def test_templates_modules_and_independent_site_enablement(admin, owner):
     assert from_template.status_code == 201 and from_template.json()["template"] == college["id"]
 
     events = Module.objects.get(code="EVENTS")
-    assert admin.get(MODULES + "?status=PLANNED&code=EVENTS").json()["results"][0]["is_enabled"] is False
+    listed_events = admin.get(MODULES + "?code=EVENTS").json()["results"][0]
+    assert listed_events["status"] == "IMPLEMENTED"
     with connection.cursor() as cursor:
-        cursor.execute("INSERT INTO sites_module_implementation (code) VALUES ('EVENTS')")
+        cursor.execute("INSERT INTO sites_module_implementation (code) VALUES ('EVENTS') ON CONFLICT DO NOTHING")
     detail = admin.get(MODULES + f"{events.pk}/")
     enabled = admin.patch(detail["Location"] if "Location" in detail else MODULES + f"{events.pk}/", {
         "status": "IMPLEMENTED", "is_enabled": True,
@@ -127,9 +128,16 @@ def test_templates_modules_and_independent_site_enablement(admin, owner):
     assert turned_off.status_code == 200 and turned_off.json()["is_enabled"] is False
     assert SiteModule.objects.get(pk=first.json()["id"]).configuration == {}
     assert admin.get(f"{SITES}{other['id']}/modules/").json()["count"] == 0
-    cms = Module.objects.get(code="CMS")
-    blocked = admin.post(f"{SITES}{site.pk}/modules/", {"module": cms.pk, "configuration": {}}, content_type="application/json")
+    planned = Module.objects.create(code="UNSHIPPED", name="Unshipped", description="Registered but not implemented.")
+    blocked = admin.post(f"{SITES}{site.pk}/modules/", {"module": planned.pk, "configuration": {}}, content_type="application/json")
     assert blocked.status_code == 400
+    listed = admin.get(MODULES)
+    assert listed.status_code == 200
+    assert all(row["status"] != "PLANNED" for row in listed.json()["results"])
+    assert admin.get(MODULES + "?code=CMS").json()["count"] == 0
+    media = admin.get(MODULES + "?code=MEDIA").json()["results"][0]
+    assert media["status"] == "IMPLEMENTED"
+    assert admin.get(MODULES + "?status=PLANNED").json()["count"] >= 1
 
 
 def test_domain_api_audits_primary_switch_and_blocks_primary_deactivation(admin, owner):

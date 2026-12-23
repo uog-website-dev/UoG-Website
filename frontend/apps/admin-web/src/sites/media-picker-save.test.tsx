@@ -13,7 +13,6 @@ const updateSitePage = vi.fn();
 const transitionSitePage = vi.fn();
 const setSiteHomepage = vi.fn();
 const loadSitePageWorkflowHistory = vi.fn();
-const openWorkingDraft = vi.fn();
 
 const mediaMocks = vi.hoisted(() => ({
   listSiteMedia: vi.fn(),
@@ -32,7 +31,6 @@ vi.mock("@/app/sites/page-actions", () => ({
   updateSitePage: (...args: unknown[]) => updateSitePage(...args),
   transitionSitePage: (...args: unknown[]) => transitionSitePage(...args),
   loadSitePageWorkflowHistory: (...args: unknown[]) => loadSitePageWorkflowHistory(...args),
-  openWorkingDraft: (...args: unknown[]) => openWorkingDraft(...args),
   setSiteHomepage: (...args: unknown[]) => setSiteHomepage(...args),
 }));
 

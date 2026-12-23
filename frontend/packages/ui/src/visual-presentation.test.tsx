@@ -116,6 +116,9 @@ it("chooses readable ink for a light custom panel tone",()=>{
 it("renders two linked information cards over a hero without mutating their IDs",()=>{
  const items=[{id:"events",asset_id:image,alt:"Students",eyebrow:"Every campus",title:"Events and activities",text:"Join our community.",label:"View gallery",href:"/gallery"},{id:"sports",asset_id:image,alt:"Sport",title:"Sports festival",text:"Discover campus sport.",label:"Explore sport",href:"/sport"}];
  const view=render(<HeroView props={{asset_id:image,alt:"Campus",title:"Campus life",items,cards_label:"Explore campus",height:"tall"}} siteId={null} width={1280}/>);
+ expect(view.queryAllByRole("article")).toHaveLength(0);
+ fireEvent.click(view.getByRole("button",{name:"Show Events and activities"}));
+ fireEvent.click(view.getByRole("button",{name:"Show Sports festival"}));
  expect(view.getAllByRole("article")).toHaveLength(2);
  expect(view.getByRole("link",{name:"View gallery"}).getAttribute("href")).toBe("/gallery");
  expect(view.container.querySelector('[data-hero-info-card="sports"]')).toBeTruthy();
@@ -125,7 +128,10 @@ it("renders two linked information cards over a hero without mutating their IDs"
 it("closes and reopens one hero card by keyboard while preserving focus and the other card",async()=>{
  const items=[{id:"events",asset_id:image,alt:"Students",title:"Events",text:"Community",label:"Gallery",href:"/gallery"},{id:"sport",asset_id:image,alt:"Sport",title:"Sport",text:"Campus",label:"Sport",href:"/sport"}];
  const view=render(<HeroView props={{asset_id:image,alt:"Campus",title:"Life",items}} siteId={null} width={1280}/>);
- const user=userEvent.setup();const close=view.getByRole("button",{name:"Hide Events"});close.focus();await user.keyboard("{Enter}");
+ const user=userEvent.setup();
+ await user.click(view.getByRole("button",{name:"Show Events"}));
+ await user.click(view.getByRole("button",{name:"Show Sport"}));
+ const close=view.getByRole("button",{name:"Hide Events"});close.focus();await user.keyboard("{Enter}");
  expect(view.queryByRole("link",{name:"Gallery"})).toBeNull();expect(view.getByRole("link",{name:"Sport"})).toBeTruthy();
  const reopen=view.getByRole("button",{name:"Show Events"});expect(document.activeElement).toBe(reopen);expect(reopen.getAttribute("aria-expanded")).toBe("false");
  await user.keyboard(" ");expect(view.getByRole("link",{name:"Gallery"})).toBeTruthy();expect(view.getByRole("button",{name:"Hide Events"}).getAttribute("aria-expanded")).toBe("true");view.unmount();
@@ -138,6 +144,8 @@ it("supports icon-only and icon-with-title closed chips",async()=>{
  ];
  const user=userEvent.setup();
  const view=render(<HeroView props={{asset_id:image,alt:"Campus",title:"Life",items}} siteId={null} width={1280}/>);
+ await user.click(view.getByRole("button",{name:"Show Music Campus"}));
+ await user.click(view.getByRole("button",{name:"Show Sports"}));
  await user.click(view.getByRole("button",{name:"Hide Music Campus"}));
  await user.click(view.getByRole("button",{name:"Hide Sports"}));
  const musicChip=view.getByRole("button",{name:"Show Music Campus"});
@@ -146,5 +154,22 @@ it("supports icon-only and icon-with-title closed chips",async()=>{
  expect(sportChip.textContent).toContain("Sports");
  expect(view.container.querySelector('[data-hero-chip-style="icon"][data-hero-chip-icon="music"]')).toBeTruthy();
  expect(view.container.querySelector('[data-hero-chip-style="icon_title"][data-hero-chip-icon="sports"]')).toBeTruthy();
+ view.unmount();
+});
+
+it("applies catalog hero designs used by layout sliders",()=>{
+ for(const design of ["rounded_panel","oval_panel","circle_panel","diagonal_panel","circle_dark","overlay_circle"] as const){
+  const view=render(<HeroView props={{asset_id:image,alt:"Campus",title:"Design "+design,layout:"split",mask:"none",design,height:"compact"}} siteId={null} width={1280}/>);
+  const frame=view.container.querySelector("[data-hero-frame]") as HTMLElement;
+  expect(frame.getAttribute("data-hero-design")).toBe(design);
+  expect(frame.getAttribute("data-hero-mask")).not.toBe("none");
+  expect(view.getByRole("heading",{name:"Design "+design})).toBeTruthy();
+  view.unmount();
+ }
+});
+
+it("clips a circle mask when custom design is selected",()=>{
+ const view=render(<HeroView props={{asset_id:image,alt:"Campus",title:"Circle crop",layout:"split",design:"custom",mask:"circle",media_inset:"lg",panel_tone:"dark"}} siteId={null} width={1280}/>);
+ expect(view.container.querySelector('[data-hero-mask="circle"]')).toBeTruthy();
  view.unmount();
 });

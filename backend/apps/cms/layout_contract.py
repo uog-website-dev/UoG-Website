@@ -136,7 +136,7 @@ def validate_layout_media(layout, *, site_id):
     for node, node_path in iter_nodes(layout):
         props = node.get("props", {})
         references = []
-        if node["type"] in {"image", "hero_image"} or (node["type"] == "features" and "asset_id" in props):
+        if node["type"] in {"image", "hero_image"} or (node["type"] in {"features", "video_showcase"} and "asset_id" in props):
             references = [(props["asset_id"], node_path + ".props.asset_id")]
             if node["type"] == "hero_image":
                 references += [(item["asset_id"], f"{node_path}.props.items[{i}].asset_id") for i,item in enumerate(props.get("items", []))]

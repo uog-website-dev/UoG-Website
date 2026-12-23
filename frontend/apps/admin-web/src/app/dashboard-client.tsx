@@ -15,7 +15,7 @@ import NextLink from "next/link";
 
 import {useWorkspace, refreshWorkspace} from "@/workspace";
 import Button from "@mui/material/Button";
-import { Breadcrumb } from "@/breadcrumb";
+import { PageHeader } from "@/page-header";
 import { hasPlatformWorkspace } from "@/navigation";
 
 const sections = [
@@ -49,33 +49,26 @@ export default function AdminDashboard() {
     {state.signedOut ? "Your session has expired. Sign in again." : "Workspace could not be loaded."}
   </Alert>;
   const platformPermissions = state.data.platformPermissions;
-  if (!hasPlatformWorkspace(platformPermissions)) return <Box>
-    <Typography variant="h4" component="h1">Your Site workspaces</Typography>
-    <Typography>Use Workspace in the navigation to search and choose a Site.</Typography>
-  </Box>;
+  if (!hasPlatformWorkspace(platformPermissions)) return (
+    <PageHeader title="Your Site workspaces" description="Use Workspace in the navigation to search and choose a Site." />
+  );
   const visibleSections = sections.filter((section) =>
     section.requiresAny.some((code) => platformPermissions.includes(code)),
   );
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <Box>
-        <Breadcrumb
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Dashboard" },
-          ]}
-        />
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
-          Dashboard
-        </Typography>
-      </Box>
+      <PageHeader
+        breadcrumb={[{ label: "Home", href: "/" }, { label: "Dashboard" }]}
+        title="Dashboard"
+        description="Manage the university structure, its websites and their features."
+      />
 
       <Box
         component="section"
         aria-labelledby="admin-sections-heading"
         sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}
       >
-        <Typography id="admin-sections-heading" variant="h6" sx={{ fontWeight: 700 }}>
+        <Typography id="admin-sections-heading" variant="h6" component="h2">
           Management sections
         </Typography>
         <Box

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@/test/render";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider } from "@uog/ui";
+import { ConfirmHost, ToastProvider } from "@uog/ui";
 import layoutFixtures from "../../../../packages/types/src/layout/fixtures.json";
 
 import type { SitePageRecord, SitePageStatus } from "@/app/sites/page-actions";
@@ -19,7 +19,6 @@ const setSiteHomepage = vi.fn();
 const loadSitePageWorkflowHistory = vi.fn();
 const loadSitePageRevisions = vi.fn();
 const restoreSitePageRevision = vi.fn();
-const openWorkingDraft = vi.fn();
 const deleteSitePage = vi.fn();
 
 vi.mock("@/app/sites/page-actions", () => ({
@@ -34,7 +33,6 @@ vi.mock("@/app/sites/page-actions", () => ({
   loadSitePageWorkflowHistory: (...args: unknown[]) => loadSitePageWorkflowHistory(...args),
   loadSitePageRevisions: (...args: unknown[]) => loadSitePageRevisions(...args),
   restoreSitePageRevision: (...args: unknown[]) => restoreSitePageRevision(...args),
-  openWorkingDraft: (...args: unknown[]) => openWorkingDraft(...args),
   setSiteHomepage: (...args: unknown[]) => setSiteHomepage(...args),
 }));
 
@@ -136,6 +134,7 @@ function renderEditor(
 ) {
   return render(
     <ToastProvider>
+      <ConfirmHost />
       <SitePageEditor
         siteId={options.siteId ?? 11}
         pagesEnabled={options.pagesEnabled ?? true}
@@ -175,7 +174,6 @@ beforeEach(() => {
   loadSitePageWorkflowHistory.mockResolvedValue({ ok: true, data: [] });
   loadSitePageRevisions.mockResolvedValue({ ok: true, data: { count: 0, next: null, previous: null, results: [], etag: '"cms-content-page-1-r1"' } });
   restoreSitePageRevision.mockResolvedValue({ ok: true, data: { revision_number: 9, restored_from_revision: 1 } });
-  openWorkingDraft.mockResolvedValue({ ok: true, data: draft() });
   deleteSitePage.mockResolvedValue({ ok: true, data: null });
   setSiteHomepage.mockResolvedValue({ ok: true, data: draft({ is_homepage: true }) });
   updateSitePage.mockResolvedValue({ ok: true, data: draft({ title: "Admissions updated" }) });
@@ -207,9 +205,12 @@ describe("SitePagesPanel", () => {
       draft({id:"page-2",title:"Private draft",can_set_homepage:false}),
     ]));
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", {name:"Set Admissions as homepage"}));
+    fireEvent.click(await screen.findByRole("button", {name:"More actions for Admissions"}));
+    fireEvent.click(await screen.findByRole("menuitem", {name:"Set as homepage"}));
     await waitFor(() => expect(setSiteHomepage).toHaveBeenCalledWith(11,"page-1"));
-    expect(screen.queryByRole("button", {name:"Set Private draft as homepage"})).toBeNull();
+    fireEvent.click(await screen.findByRole("button", {name:"More actions for Private draft"}));
+    expect(screen.queryByRole("menuitem", {name:"Set as homepage"})).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), {key:"Escape"});
   });
 
   it("renders a site-scoped accessible table and status dashboard", async () => {
@@ -223,7 +224,7 @@ describe("SitePagesPanel", () => {
     await waitFor(() => expect(document.querySelector('[data-perf-section="pages"]')?.getAttribute("data-perf-pending")).toBe("false"));
     expect(within(table).getByText("Admissions")).toBeTruthy();
     expect(within(table).getByText("/admissions")).toBeTruthy();
-    expect(within(table).getByText("User 7")).toBeTruthy();
+    expect(await within(table).findByText("page-author")).toBeTruthy();
     expect(within(table).queryByText("Hospital")).toBeNull();
     expect(screen.getByRole("region", { name: "Page status dashboard" })).toBeTruthy();
     expect(screen.getByText("Total").parentElement?.textContent).toContain("1");
@@ -352,7 +353,8 @@ describe("SitePagesPanel", () => {
       comment: "Please add sources.", created_at: "2026-03-20T10:00:00Z",
     }] });
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Workflow history for Admissions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Admissions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Workflow history" }));
     expect(await screen.findByRole("dialog", { name: "Workflow history: Admissions" })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Page status timeline" }).textContent).toContain("Please add sources.");
     expect(loadSitePageWorkflowHistory).toHaveBeenCalledWith(11, "page-1");
@@ -365,7 +367,8 @@ describe("SitePagesPanel", () => {
       { id: 1, revision_number: 1, editor: "7", status: "DRAFT", changed_fields: ["title"], content_hash: "older", restored_from_revision: null, created_at: "2026-03-20T10:00:00Z" },
     ] } });
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Revisions for Admissions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Admissions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Revisions" }));
     fireEvent.click(await screen.findByRole("button", { name: "Restore as draft" }));
     expect(screen.getByText(/copied into a new editable draft/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Confirm restore" }));
@@ -535,7 +538,7 @@ describe("SitePagesPanel", () => {
     expect(screen.getByRole("textbox", { name: "SEO title" }).getAttribute("maxlength")).toBe("120");
     expect(screen.getByRole("textbox", { name: "Meta description" }).getAttribute("maxlength")).toBe("300");
     expect(screen.getByRole("textbox", { name: "Social sharing image reference" }).getAttribute("maxlength")).toBe("512");
-    expect(screen.getByRole("alert", { name: "Effective SEO preview" }).textContent).toContain("Site display name (fallback)");
+    expect(screen.getByRole("alert", { name: "Effective SEO preview" }).textContent).toContain("Site name (default)");
   });
 
   it("saves Page SEO fields and reloads them in the editor", async () => {
@@ -573,7 +576,7 @@ describe("SitePagesPanel", () => {
     renderEditor("create");
     await screen.findByRole("heading", { name: "Create Page" });
     fireEvent.click(screen.getByRole("button", {name:"Advanced"}));
-    const field=screen.getByRole("textbox", {name:"Metadata (JSON object)"});
+    const field=screen.getByRole("textbox", {name:"Advanced page data (JSON)"});
     fireEvent.change(field,{target:{value:JSON.stringify({visual_layout:layoutFixtures[0]!.layout})}});
     fireEvent.click(screen.getByRole("button",{name:"Preview draft"}));
     expect(screen.getByRole("region",{name:"Image slider"})).toBeTruthy();
@@ -584,31 +587,34 @@ describe("SitePagesPanel", () => {
   });
 
   it("uses the Page editor dirty state for Site switches even outside a form element", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderEditor("create");
     const title = await screen.findByRole("textbox", {name: "Title"});
-    expect(confirmSiteSwitch(22)).toBe(true);
+    expect(await confirmSiteSwitch(22)).toBe(true);
     fireEvent.change(title, {target: {value: "Private unsaved page"}});
-    expect(confirmSiteSwitch(22)).toBe(false);
+    const cancelled = confirmSiteSwitch(22);
+    fireEvent.click(within(await screen.findByRole("dialog", {name: "Discard unsaved changes?"})).getByRole("button", {name: "Cancel"}));
+    expect(await cancelled).toBe(false);
     expect(title).toHaveProperty("value", "Private unsaved page");
-    confirm.mockReturnValue(true); expect(confirmSiteSwitch(22)).toBe(true);
+    const accepted = confirmSiteSwitch(22);
+    fireEvent.click(await screen.findByRole("button", {name: "Discard and switch"}));
+    expect(await accepted).toBe(true);
   });
 
   it("asks before discarding unsaved editor changes", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderEditor("create");
     await screen.findByRole("heading", { name: "Create Page" });
     fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
       target: { value: "Changed title" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(confirm).toHaveBeenCalledWith("Discard your unsaved Page changes?");
+    const dialog = await screen.findByRole("dialog", {name: "Discard unsaved changes?"});
+    expect(within(dialog).getByText("Discard your unsaved Page changes?")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", {name: "Cancel"}));
     expect(screen.getByRole("heading", { name: "Create Page" })).toBeTruthy();
 
-    confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(await screen.findByRole("dialog", {name: "Discard unsaved changes?"})).getByRole("button", {name: "Discard"}));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/sites/11/admin/pages"));
-    confirm.mockRestore();
   });
 
   it("blocks management and protected reads when the PAGES module is off", async () => {
@@ -698,7 +704,6 @@ describe("SitePagesPanel", () => {
 
     const edit = await screen.findByRole("link", { name: "Edit Admissions" });
     expect(edit.getAttribute("href")).toBe("/sites/11/admin/pages/live-1/edit");
-    expect(openWorkingDraft).not.toHaveBeenCalled();
 
     renderEditor("edit", { pageId: "live-1" });
     await screen.findByRole("heading", { name: "Edit Page" });
@@ -733,7 +738,8 @@ describe("SitePagesPanel", () => {
     });
     renderPanel();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Delete Archive me" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Archive me" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const single = await screen.findByRole("dialog", { name: "Delete page?" });
     fireEvent.click(within(single).getByRole("button", { name: "Delete page" }));
     await waitFor(() => expect(transitionSitePage).toHaveBeenCalledWith(

@@ -16,6 +16,7 @@ from uuid import UUID
 from django.db.models import Count, Exists, F, OuterRef, Q
 from django.db.models.functions import Lower
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -465,7 +466,7 @@ class PublicSiteJobNoticeCategories(APIView):
     @extend_schema(
         operation_id="v1_site_context_jobs_categories_list",
         tags=["Public Job Notice Board"],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def get(self, request):
         site = getattr(request, "site", None)

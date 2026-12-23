@@ -1241,7 +1241,9 @@ from apps.cms.event_registration_models import (  # noqa: E402,F401
 from apps.cms.event_attendance_models import (  # noqa: E402,F401
     AttendanceMethod,
     EventAttendance,
+    EventSessionAttendance,
 )
+from apps.cms.event_manager_models import EventManagerAssignment  # noqa: E402,F401
 from apps.cms.event_resource_models import (  # noqa: E402,F401
     EventResource,
     ResourceCategory,
@@ -1253,6 +1255,11 @@ from apps.cms.event_update_models import (  # noqa: E402,F401
     EventUpdate,
     UpdateSeverity,
     UpdateStatus,
+)
+from apps.cms.assistant_models import (  # noqa: E402,F401
+    AssistantProviderSettings,
+    KnowledgeArticle,
+    KnowledgeCategory,
 )
 from apps.cms.staff_profile_models import (  # noqa: E402,F401
     StaffProfile,

@@ -1,554 +1,657 @@
 "use client";
 
+/**
+ * Access control: who holds which role, where, and what each role allows.
+ * Every change goes through the authorization API, which re-checks the
+ * caller's own authority; the buttons shown here only reflect it.
+ */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AddIcon from "@mui/icons-material/Add";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import PersonAddAlt1OutlinedIcon from "@mui/icons-material/PersonAddAlt1Outlined";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
-import FormControl from "@mui/material/FormControl";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
-import Select from "@mui/material/Select";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import TextField from "@mui/material/TextField";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import { ConfirmDialog, DataTable, Pagination, SelectFilter, TextFilter } from "@uog/ui";
+import type { Organization, Site } from "@uog/types";
+import { ApiError } from "@uog/api-client";
+
+import { getAccessControlData, revokeRoleAssignment } from "@/app/access/actions";
+import type { AccessControlData, AssignmentDefinition, PermissionDefinition, RoleDefinition, UserIdentity } from "@/app/access/actions";
+import { getOrganizationTree } from "@/app/organizations/actions";
+import { listAllSites } from "@/app/sites/actions";
+import { DateCell, RowActions, StatusChip, TitleCell } from "@/admin/list-table";
+import { SiteUserCreate } from "@/sites/site-user-create";
 
 import {
-  assignRole,
-  createRole,
-  getAccessControlData,
-  getUserEffectivePermissions,
-  replaceRolePermissions,
-  revokeRoleAssignment,
-  updateRole,
-} from "@/app/access/actions";
-import type {
-  AccessControlData,
-  AccessScopeSelection,
-  AccessSection,
-  AssignmentDefinition,
-  EffectiveGrant,
-} from "@/app/access/actions";
-import type { ApiErrorPayload } from "@/organizations/contract";
+  areaLabel,
+  assignmentPerson,
+  failureText,
+  isActiveAssignment,
+  placeLabel,
+  riskTone,
+} from "./access-shared";
+import type { PlaceNames } from "./access-shared";
+import { AssignRoleDialog } from "./assign-role-dialog";
+import { RoleDialog } from "./role-dialog";
 
-const CONTENT_ROLES = ["editor", "reviewer", "viewer"] as const;
-const SITE_MEMBERSHIP_ROLE_CODES = new Set([
-  "site-administrator",
-  "editor",
-  "publisher",
-  "reviewer",
-  "viewer",
-]);
+const PAGE_SIZE = 25;
 
-function Field(props: React.ComponentProps<typeof TextField>) {
-  return <TextField size="small" fullWidth {...props} />;
+type TabKey = "people" | "roles" | "permissions";
+
+interface Person {
+  id: number;
+  name: string;
+  username: string;
+  email: string;
+  assignments: AssignmentDefinition[];
+  since: string;
 }
 
-function detailText(details: unknown): string | null {
-  if (typeof details === "string" && details.trim()) return details.trim();
-  if (!details || typeof details !== "object" || Array.isArray(details)) return null;
-  const detail = (details as { detail?: unknown }).detail;
-  if (typeof detail === "string" && detail.trim()) return detail.trim();
-  const sentences = Object.entries(details as Record<string, unknown>)
-    .flatMap(([field, value]) => {
-      const items = Array.isArray(value) ? value : [value];
-      return items
-        .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-        .map((item) => `${field}: ${item.trim()}`);
-    });
-  return sentences.length ? sentences.join(" ") : null;
-}
-
-function failureText(error: ApiErrorPayload): string {
-  const specific = detailText(error.details);
-  const message = specific && specific !== error.message ? `${error.message} ${specific}` : error.message;
-  return error.requestId ? `${message} Reference ${error.requestId}.` : message;
-}
-
-function SectionFailure({ error }: { error: ApiErrorPayload }) {
+function PanelHeader({ title, summary, actions }: { title: string; summary: string; actions?: React.ReactNode }) {
   return (
-    <Typography color="error" role="alert">
-      {failureText(error)}
-    </Typography>
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5, px: { xs: 2, sm: 3 }, py: 2 }}>
+      <Box>
+        <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>{title}</Typography>
+        <Typography variant="body2" color="text.secondary" aria-live="polite">{summary}</Typography>
+      </Box>
+      {actions ? <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", justifyContent: "flex-end" }}>{actions}</Box> : null}
+    </Box>
   );
 }
 
-function emptySection<T>(section: AccessSection<T> | null, empty: string, render: (data: T) => React.ReactNode) {
-  if (!section) return <Typography color="text.secondary">Loading registered access data…</Typography>;
-  if (section.status === "error") return <SectionFailure error={section.error} />;
-  const data = section.data;
-  const isEmpty = Array.isArray(data) ? data.length === 0 : false;
-  if (isEmpty) return <Typography color="text.secondary">{empty}</Typography>;
-  return render(data);
+function Filters({ children }: { children: React.ReactNode }) {
+  return (
+    <Box sx={{ borderTop: 1, borderColor: "divider", p: { xs: 1.5, sm: 2.5 }, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: "2fr 1fr 1fr" }, alignItems: "start" }}>
+      {children}
+    </Box>
+  );
+}
+
+function plural(count: number, word: string) {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 export function AccessControlManager() {
   const [data, setData] = useState<AccessControlData | null>(null);
+  const [tab, setTab] = useState<TabKey>("people");
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
-  const [pending, setPending] = useState(false);
-  const [selectedCode, setSelectedCode] = useState("");
-  const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
-  const [roleName, setRoleName] = useState("");
-  const [roleDescription, setRoleDescription] = useState("");
-  const [roleActive, setRoleActive] = useState(false);
-  const [newRole, setNewRole] = useState({ code: "", name: "", description: "" });
-  const [userId, setUserId] = useState("");
-  const [roleId, setRoleId] = useState("");
-  const [scope, setScope] = useState<"PLATFORM" | "ORGANIZATION" | "SITE">("SITE");
-  const [organizationId, setOrganizationId] = useState("");
-  const [siteId, setSiteId] = useState("");
-  const [expiresAt, setExpiresAt] = useState("");
-  const [inspection, setInspection] = useState<AccessScopeSelection>({ scope: "PLATFORM" });
-  const [draftScope, setDraftScope] = useState<"PLATFORM" | "ORGANIZATION" | "SITE">("PLATFORM");
-  const [draftOrganization, setDraftOrganization] = useState("");
-  const [draftSite, setDraftSite] = useState("");
-  const [inspected, setInspected] = useState<AccessSection<EffectiveGrant> | null>(null);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [sites, setSites] = useState<Site[]>([]);
 
-  const refresh = useCallback(async (scopeSelection?: AccessScopeSelection) => {
-    const next = await getAccessControlData(scopeSelection ?? inspection);
-    setData(next);
-    return next;
-  }, [inspection]);
+  const refresh = useCallback(async () => {
+    setData(await getAccessControlData({ scope: "PLATFORM" }));
+  }, []);
 
   useEffect(() => {
     void refresh();
+    // Names for organizations and sites. Without view access these stay empty
+    // and places fall back to their numbers; nothing else depends on them.
+    void getOrganizationTree().then((result) => { if (result.ok) setOrganizations(result.data.results); });
+    void listAllSites().then((result) => { if (result.ok) setSites(result.data); });
   }, [refresh]);
 
-  const permissions = data?.permissions.status === "ready" ? data.permissions.data : [];
-  const roles = data?.roles.status === "ready" ? data.roles.data : [];
-  const assignments = data?.assignments.status === "ready" ? data.assignments.data : [];
-  const effective = data?.effective.status === "ready" ? data.effective.data : [];
-  const selectedRole = roles.find((role) => role.code === selectedCode) ?? null;
-  const activeRoles = useMemo(() => {
-    const active = roles.filter((role) => role.is_active);
-    if (scope === "SITE") return active.filter((role) => SITE_MEMBERSHIP_ROLE_CODES.has(role.code));
-    return active;
-  }, [roles, scope]);
-  useEffect(() => {
-    if (roleId && !activeRoles.some((role) => String(role.id) === roleId)) setRoleId("");
-  }, [activeRoles, roleId]);
-  const permissionsReady = data?.effective.status === "ready";
-  const canCreateRoles = permissionsReady && effective.includes("platform.roles.create");
-  const canUpdateRoles = permissionsReady && effective.includes("platform.roles.update");
-  const canAssignPermissions = permissionsReady && effective.includes("platform.roles.assign_permissions");
-  const canAssignRoles = permissionsReady && effective.includes("platform.users.assign_roles");
-  const visibleAssignments = assignments.filter((assignment) => {
-    if (inspection.scope === "PLATFORM") return assignment.scope === "PLATFORM";
-    if (inspection.scope === "ORGANIZATION") {
-      return assignment.scope === "ORGANIZATION" && assignment.organization === inspection.organization;
-    }
-    return assignment.scope === "SITE" && assignment.site === inspection.site;
-  });
+  const roles = useMemo(() => (data?.roles.status === "ready" ? data.roles.data : []), [data]);
+  const permissions = useMemo(() => (data?.permissions.status === "ready" ? data.permissions.data : []), [data]);
+  const assignments = useMemo(() => (data?.assignments.status === "ready" ? data.assignments.data : []), [data]);
+  const effective = useMemo(() => (data?.effective.status === "ready" ? data.effective.data : []), [data]);
+  const callerUserId = data?.callerUserId ?? null;
 
-  useEffect(() => {
-    if (selectedRole) {
-      setSelectedPermissions(selectedRole.permissions);
-      setRoleName(selectedRole.name);
-      setRoleDescription(selectedRole.description);
-      setRoleActive(selectedRole.is_active);
-    } else {
-      setSelectedPermissions([]);
-      setRoleName("");
-      setRoleDescription("");
-      setRoleActive(false);
+  // What the signed-in administrator may attempt: a platform-wide grant, or a
+  // role they hold anywhere. The API decides whether the exact change is allowed.
+  const can = useMemo(() => {
+    const held = new Set<string>(effective);
+    const roleById = new Map(roles.map((role) => [role.id, role]));
+    for (const assignment of assignments) {
+      if (assignment.user !== callerUserId || !isActiveAssignment(assignment)) continue;
+      for (const code of roleById.get(assignment.role)?.permissions ?? []) held.add(code);
     }
-  }, [selectedRole]);
+    return (code: string) => held.has(code);
+  }, [effective, roles, assignments, callerUserId]);
+  const canAssign = can("platform.users.assign_roles");
+  const canAssignPlatform = effective.includes("platform.users.assign_roles");
 
-  async function mutate(
-    operation: () => Promise<{ ok: boolean; error?: ApiErrorPayload }>,
-    success: string,
-    nextScope?: AccessScopeSelection,
-  ) {
-    setPending(true);
-    setNotice(null);
-    try {
-      const result = await operation();
-      if (!result.ok) {
-        setNotice({
-          tone: "error",
-          text: result.error ? failureText(result.error) : "The change was rejected.",
-        });
-        return false;
-      }
-      setNotice({ tone: "success", text: success });
-      if (nextScope) setInspection(nextScope);
-      await refresh(nextScope);
-      return true;
-    } catch {
-      setNotice({ tone: "error", text: "The request could not be completed. Please try again." });
-      return false;
-    } finally {
-      setPending(false);
-    }
+  const names: PlaceNames = useMemo(() => ({
+    organizations: new Map(organizations.map((item) => [item.id, item])),
+    sites: new Map(sites.map((item) => [item.id, item])),
+  }), [organizations, sites]);
+
+  const [assigning, setAssigning] = useState<{ person: UserIdentity | null } | null>(null);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [editingRole, setEditingRole] = useState<RoleDefinition | "new" | null>(null);
+
+  function done(message: string) {
+    setNotice({ tone: "success", text: message });
+    void refresh();
   }
 
-  function selectionFromDraft(): AccessScopeSelection | null {
-    const organization = draftOrganization ? Number(draftOrganization) : undefined;
-    const site = draftSite ? Number(draftSite) : undefined;
-    if (draftScope === "ORGANIZATION" && (!organization || !Number.isSafeInteger(organization) || organization < 1)) {
-      setNotice({ tone: "error", text: "Enter the organization to inspect." });
-      return null;
-    }
-    if (draftScope === "SITE" && (!site || !Number.isSafeInteger(site) || site < 1)) {
-      setNotice({ tone: "error", text: "Enter the site to inspect." });
-      return null;
-    }
-    return {
-      scope: draftScope,
-      ...(draftScope !== "PLATFORM" && organization ? { organization } : {}),
-      ...(draftScope === "SITE" && site ? { site } : {}),
-    };
-  }
-
-  async function applyScope(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const next = selectionFromDraft();
-    if (!next) return;
-    setInspection(next);
-    setInspected(null);
-    setNotice(null);
-    await refresh(next);
-  }
-
-  async function inspectUser(targetUser: number, targetScope: AccessScopeSelection) {
-    const result = await getUserEffectivePermissions(targetUser, targetScope);
-    setInspected(result.ok ? { status: "ready", data: result.data } : { status: "error", error: result.error });
-  }
-
-  async function revokeAndRefresh(assignment: AssignmentDefinition) {
-    const revokedScope: AccessScopeSelection = {
-      scope: assignment.scope,
-      ...(assignment.organization ? { organization: assignment.organization } : {}),
-      ...(assignment.site ? { site: assignment.site } : {}),
-    };
-    const revoked = await mutate(
-      () => revokeRoleAssignment(assignment.id),
-      "Role assignment revoked.",
-      revokedScope,
-    );
-    if (revoked) await inspectUser(assignment.user, revokedScope);
-  }
-
-  async function submitRole(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const code = newRole.code.trim().toLowerCase();
-    const created = await mutate(
-      () => createRole({ ...newRole, code }),
-      "Custom role created.",
-    );
-    if (created) {
-      setNewRole({ code: "", name: "", description: "" });
-      setSelectedCode(code);
-    }
-  }
-
-  async function saveRoleDetails(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedRole || selectedRole.is_system) return;
-    await mutate(
-      () => updateRole(selectedRole.code, {
-        name: roleName.trim(),
-        description: roleDescription.trim(),
-        is_active: roleActive,
-      }),
-      "Role details saved.",
-    );
-  }
-
-  async function savePermissions() {
-    if (!selectedRole || selectedRole.is_system) return;
-    await mutate(
-      () => replaceRolePermissions(selectedRole.code, selectedPermissions),
-      "Role permissions saved.",
-    );
-  }
-
-  async function submitAssignment(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const user = Number(userId);
-    const role = Number(roleId);
-    if (!Number.isSafeInteger(user) || user < 1 || !Number.isSafeInteger(role) || role < 1) {
-      setNotice({ tone: "error", text: "Enter a valid existing user ID and select a role." });
-      return;
-    }
-    const organization = organizationId ? Number(organizationId) : undefined;
-    const site = siteId ? Number(siteId) : undefined;
-    if (scope !== "PLATFORM" && (!organization || !Number.isSafeInteger(organization))) {
-      setNotice({ tone: "error", text: "Enter a valid organization ID for this assignment scope." });
-      return;
-    }
-    if (scope === "SITE" && (!site || !Number.isSafeInteger(site))) {
-      setNotice({ tone: "error", text: "Enter a valid site ID for a site-scoped assignment." });
-      return;
-    }
-    const assignedScope: AccessScopeSelection = {
-      scope,
-      ...(scope !== "PLATFORM" && organization ? { organization } : {}),
-      ...(scope === "SITE" && site ? { site } : {}),
-    };
-    const result = await mutate(
-      () => assignRole({
-        user,
-        role,
-        scope,
-        ...(scope !== "PLATFORM" ? { organization } : {}),
-        ...(scope === "SITE" ? { site } : {}),
-        ...(expiresAt ? { expires_at: new Date(expiresAt).toISOString() } : {}),
-      }),
-      "Role assigned.",
-      assignedScope,
-    );
-    if (result) {
-      setDraftScope(scope);
-      setDraftOrganization(organization ? String(organization) : "");
-      setDraftSite(site ? String(site) : "");
-      await inspectUser(user, assignedScope);
-      setUserId("");
-      setRoleId("");
-      setExpiresAt("");
-    }
-  }
+  const header = (
+    <Tabs
+      value={tab}
+      onChange={(_, value: TabKey) => setTab(value)}
+      aria-label="Access control sections"
+      sx={{ px: { xs: 1, sm: 2 }, borderBottom: 1, borderColor: "divider" }}
+    >
+      <Tab value="people" label="People" />
+      <Tab value="roles" label="Roles" />
+      <Tab value="permissions" label="Permissions" />
+    </Tabs>
+  );
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      {notice && (
-        <Paper variant="outlined" role={notice.tone === "error" ? "alert" : "status"} sx={{ p: 1.5, borderColor: notice.tone === "error" ? "error.main" : "divider" }}>
-          <Typography>{notice.text}</Typography>
-        </Paper>
-      )}
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+      {notice ? (
+        <Alert severity={notice.tone} onClose={() => setNotice(null)} role={notice.tone === "error" ? "alert" : "status"}>
+          {notice.text}
+        </Alert>
+      ) : null}
+      {data?.effective.status === "error" ? (
+        <Alert severity="warning">Your own access could not be checked, so changes are hidden. {failureText(data.effective.error)}</Alert>
+      ) : null}
 
-      <Paper variant="outlined" sx={{ p: 2.5 }}>
-        <Typography variant="h6" sx={{ mb: 1 }}>Scope</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Effective permissions and the assignment list below follow this scope. Platform is the signed-in administrator’s platform grant.
-        </Typography>
-        <Box component="form" onSubmit={applyScope} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(4, 1fr)" }, gap: 1.5, alignItems: "center" }}>
-          <FormControl size="small" fullWidth>
-            <InputLabel id="inspection-scope-label">Scope</InputLabel>
-            <Select labelId="inspection-scope-label" label="Scope" value={draftScope} onChange={(event) => setDraftScope(event.target.value as typeof draftScope)}>
-              <MenuItem value="PLATFORM">Platform</MenuItem>
-              <MenuItem value="ORGANIZATION">Organization</MenuItem>
-              <MenuItem value="SITE">Site</MenuItem>
-            </Select>
-          </FormControl>
-          {draftScope !== "PLATFORM" && (
-            <Field label="Organization ID" type="number" value={draftOrganization} onChange={(event) => setDraftOrganization(event.target.value)} inputProps={{ min: 1 }} />
-          )}
-          {draftScope === "SITE" && (
-            <Field label="Site ID" type="number" value={draftSite} onChange={(event) => setDraftSite(event.target.value)} inputProps={{ min: 1 }} required />
-          )}
-          <Button type="submit" variant="outlined" disabled={pending}>Show this scope</Button>
-        </Box>
+      <Paper variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
+        {header}
+        {tab === "people" ? (
+          <PeoplePanel
+            data={data}
+            roles={roles}
+            assignments={assignments}
+            names={names}
+            callerUserId={callerUserId}
+            canAssign={canAssign}
+            onGive={(person) => setAssigning({ person })}
+            onCreateUser={() => setCreatingUser(true)}
+            onChanged={done}
+          />
+        ) : null}
+        {tab === "roles" ? (
+          <RolesPanel
+            data={data}
+            roles={roles}
+            assignments={assignments}
+            canCreate={can("platform.roles.create")}
+            onOpen={(role) => setEditingRole(role)}
+            onCreate={() => setEditingRole("new")}
+            canEdit={can("platform.roles.update") || can("platform.roles.assign_permissions")}
+          />
+        ) : null}
+        {tab === "permissions" ? <PermissionsPanel data={data} permissions={permissions} roles={roles} /> : null}
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: 2.5 }}>
-        <Typography variant="h6" sx={{ mb: 1.5 }}>Your effective permissions</Typography>
-        {emptySection(
-          data?.effective ?? null,
-          "No effective permissions are granted for this scope.",
-          (codes: string[]) => (
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-              {[...codes].sort().map((code) => <Chip key={code} label={code} size="small" color="primary" variant="outlined" />)}
+      {assigning ? (
+        <AssignRoleDialog
+          roles={roles}
+          assignments={assignments}
+          organizations={organizations}
+          sites={sites}
+          person={assigning.person}
+          canAssignPlatform={canAssignPlatform}
+          callerUserId={callerUserId}
+          onClose={() => setAssigning(null)}
+          onAssigned={(message) => { setAssigning(null); done(message); }}
+        />
+      ) : null}
+      {creatingUser ? (
+        <SiteUserCreate
+          sites={sites}
+          onClose={() => setCreatingUser(false)}
+          onCreated={(username, siteName) => { setCreatingUser(false); done(`Created ${username} with access to ${siteName}.`); }}
+        />
+      ) : null}
+      {editingRole ? (
+        <RoleDialog
+          role={editingRole === "new" ? null : editingRole}
+          permissions={permissions}
+          canCreate={can("platform.roles.create")}
+          canUpdate={can("platform.roles.update")}
+          canSetPermissions={can("platform.roles.assign_permissions")}
+          onClose={() => setEditingRole(null)}
+          onSaved={(message) => { setEditingRole(null); done(message); }}
+        />
+      ) : null}
+    </Box>
+  );
+}
+
+function sectionError(section: { status: string; error?: Parameters<typeof failureText>[0] } | undefined) {
+  return section?.status === "error" && section.error ? (
+    <Box sx={{ borderTop: 1, borderColor: "divider", p: { xs: 2, sm: 3 } }}>
+      <Alert severity="error">{failureText(section.error)}</Alert>
+    </Box>
+  ) : null;
+}
+
+function PeoplePanel({
+  data,
+  roles,
+  assignments,
+  names,
+  callerUserId,
+  canAssign,
+  onGive,
+  onCreateUser,
+  onChanged,
+}: {
+  data: AccessControlData | null;
+  roles: RoleDefinition[];
+  assignments: AssignmentDefinition[];
+  names: PlaceNames;
+  callerUserId: number | null;
+  canAssign: boolean;
+  onGive: (person: UserIdentity | null) => void;
+  onCreateUser: () => void;
+  onChanged: (message: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [placeFilter, setPlaceFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [removing, setRemoving] = useState<AssignmentDefinition | null>(null);
+  const [removeError, setRemoveError] = useState<ApiError | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+
+  const people = useMemo(() => {
+    const byUser = new Map<number, Person>();
+    for (const assignment of assignments) {
+      if (!isActiveAssignment(assignment)) continue;
+      const person = byUser.get(assignment.user) ?? {
+        id: assignment.user,
+        name: assignmentPerson(assignment),
+        username: assignment.user_name,
+        email: assignment.user_email ?? "",
+        assignments: [],
+        since: assignment.assigned_at,
+      };
+      person.assignments.push(assignment);
+      if (assignment.assigned_at < person.since) person.since = assignment.assigned_at;
+      byUser.set(assignment.user, person);
+    }
+    return [...byUser.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [assignments]);
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return people.filter((person) => {
+      if (term && ![person.name, person.username, person.email].some((value) => value.toLowerCase().includes(term))) return false;
+      if (roleFilter && !person.assignments.some((item) => String(item.role) === roleFilter)) return false;
+      if (placeFilter && !person.assignments.some((item) => item.scope === placeFilter)) return false;
+      return true;
+    });
+  }, [people, search, roleFilter, placeFilter]);
+  useEffect(() => setPage(1), [search, roleFilter, placeFilter]);
+  const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  async function remove() {
+    if (!removing) return;
+    setRemoveBusy(true);
+    setRemoveError(null);
+    try {
+      const result = await revokeRoleAssignment(removing.id);
+      if (!result.ok) { setRemoveError(new ApiError(failureText(result.error), result.error.status)); return; }
+      const message = `${assignmentPerson(removing)} no longer has ${removing.role_name} on ${placeLabel(removing, names)}.`;
+      setRemoving(null);
+      onChanged(message);
+    } catch {
+      setRemoveError(new ApiError("Could not confirm the change. Refresh the page before trying again.", 0));
+    } finally {
+      setRemoveBusy(false);
+    }
+  }
+
+  const loading = data === null;
+  const summary = loading ? "Loading people…" : `${filtered.length} ${filtered.length === 1 ? "person" : "people"} with access`;
+
+  return (
+    <>
+      <PanelHeader
+        title="People with access"
+        summary={summary}
+        actions={canAssign ? (
+          <>
+            <Button variant="outlined" startIcon={<PersonAddAlt1OutlinedIcon />} onClick={onCreateUser}>Create user</Button>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => onGive(null)}>Give access</Button>
+          </>
+        ) : undefined}
+      />
+      <Filters>
+        <TextFilter label="Search" value={search} onChange={setSearch} placeholder="Name, email or username" />
+        <SelectFilter
+          label="Role"
+          value={roleFilter}
+          onChange={setRoleFilter}
+          allLabel="Any role"
+          options={roles.map((role) => ({ value: String(role.id), label: role.name }))}
+        />
+        <SelectFilter
+          label="Where"
+          value={placeFilter}
+          onChange={setPlaceFilter}
+          allLabel="Anywhere"
+          options={[
+            { value: "PLATFORM", label: "Whole platform" },
+            { value: "ORGANIZATION", label: "Organizations" },
+            { value: "SITE", label: "Sites" },
+          ]}
+        />
+      </Filters>
+      {sectionError(data?.assignments)}
+      {data?.assignments.status === "error" ? null : (
+        <Box sx={{ borderTop: 1, borderColor: "divider", overflowX: "auto" }}>
+          <DataTable<Person>
+            caption="People with access"
+            loading={loading}
+            rows={rows}
+            getRowKey={(row) => row.id}
+            emptyState={
+              <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
+                {people.length === 0 ? "No one has been given access yet." : "No one matches these filters."}
+              </Typography>
+            }
+            columns={[
+              {
+                field: "name",
+                header: "Person",
+                wrap: true,
+                minWidth: 220,
+                render: (row) => (
+                  <TitleCell
+                    title={row.name}
+                    secondary={<span>{[row.email, row.username !== row.name ? row.username : null].filter(Boolean).join(" · ")}</span>}
+                    badges={row.id === callerUserId ? <Chip size="small" label="You" variant="outlined" /> : null}
+                  />
+                ),
+              },
+              {
+                field: "access",
+                header: "Roles",
+                wrap: true,
+                minWidth: 300,
+                render: (row) => (
+                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                    {row.assignments.map((assignment) => {
+                      const place = placeLabel(assignment, names);
+                      const removable = canAssign && row.id !== callerUserId;
+                      const label = `${assignment.role_name} · ${place}`;
+                      return (
+                        <Tooltip key={assignment.id} title={assignment.expires_at ? `Ends ${new Date(assignment.expires_at).toLocaleDateString()}` : ""}>
+                          <Chip
+                            size="small"
+                            label={label}
+                            color={assignment.scope === "PLATFORM" ? "primary" : "default"}
+                            variant={assignment.scope === "PLATFORM" ? "filled" : "outlined"}
+                            onDelete={removable ? () => { setRemoveError(null); setRemoving(assignment); } : undefined}
+                            aria-label={removable ? `${label}. Remove` : label}
+                          />
+                        </Tooltip>
+                      );
+                    })}
+                  </Box>
+                ),
+              },
+              {
+                field: "since",
+                header: "Since",
+                render: (row) => <DateCell value={row.since} />,
+              },
+            ]}
+            renderActions={canAssign ? (row) => (
+              <RowActions
+                title={row.name}
+                primary={
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<AddIcon />}
+                    disabled={row.id === callerUserId}
+                    onClick={() => onGive({
+                      id: row.id,
+                      username: row.username,
+                      email: row.email,
+                      first_name: row.assignments[0]?.user_first_name ?? "",
+                      last_name: row.assignments[0]?.user_last_name ?? "",
+                    })}
+                  >
+                    Add role
+                  </Button>
+                }
+                secondary={null}
+              />
+            ) : undefined}
+          />
+          {filtered.length > PAGE_SIZE ? (
+            <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: "divider" }}>
+              <Pagination page={page} count={filtered.length} pageSize={PAGE_SIZE} onPageChange={setPage} label="People pages" />
             </Box>
-          ),
-        )}
-      </Paper>
-
-      {canCreateRoles && (
-        <Paper variant="outlined" sx={{ p: 2.5 }}>
-          <Typography variant="h6" sx={{ mb: 1 }}>Create custom role</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Only registered application permissions can be assigned; system role templates are read-only.</Typography>
-          <Box component="form" onSubmit={submitRole} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 2fr auto" }, gap: 1.5, alignItems: "center" }}>
-            <Field label="Stable role code" value={newRole.code} onChange={(event) => setNewRole((value) => ({ ...value, code: event.target.value }))} required inputProps={{ pattern: "[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*" }} />
-            <Field label="Role name" value={newRole.name} onChange={(event) => setNewRole((value) => ({ ...value, name: event.target.value }))} required />
-            <Field label="Description" value={newRole.description} onChange={(event) => setNewRole((value) => ({ ...value, description: event.target.value }))} />
-            <Button type="submit" variant="contained" startIcon={<AddIcon />} disabled={pending}>Create role</Button>
-          </Box>
-        </Paper>
-      )}
-
-      <Paper variant="outlined" sx={{ p: 2.5, overflowX: "auto" }}>
-        <Typography variant="h6" sx={{ mb: 1.5 }}>Roles and registered permissions</Typography>
-        <Table size="small" aria-label="Roles and permissions">
-          <TableHead><TableRow><TableCell>Role</TableCell><TableCell>Kind</TableCell><TableCell>State</TableCell><TableCell>Permissions</TableCell></TableRow></TableHead>
-          <TableBody>
-            {data?.roles.status === "error" && (
-              <TableRow><TableCell colSpan={4}><SectionFailure error={data.roles.error} /></TableCell></TableRow>
-            )}
-            {data?.roles.status === "ready" && roles.map((role) => (
-              <TableRow key={role.code} hover selected={role.code === selectedCode} onClick={() => setSelectedCode(role.code)} sx={{ cursor: "pointer" }}>
-                <TableCell><strong>{role.name}</strong><br /><Typography variant="caption" color="text.secondary">{role.code}</Typography></TableCell>
-                <TableCell>{role.is_system ? "Standard template" : "Custom"}</TableCell>
-                <TableCell>{role.is_active ? "Active" : "Disabled"}</TableCell>
-                <TableCell>{role.permissions.length ? role.permissions.join(", ") : "None"}</TableCell>
-              </TableRow>
-            ))}
-            {data?.roles.status === "ready" && roles.length === 0 && <TableRow><TableCell colSpan={4}><Typography color="text.secondary">No roles are visible to this account.</Typography></TableCell></TableRow>}
-            {!data && <TableRow><TableCell colSpan={4}><Typography color="text.secondary">Loading registered access data…</Typography></TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </Paper>
-
-      {selectedRole && (
-        <Paper variant="outlined" sx={{ p: 2.5 }}>
-          <Typography variant="h6" sx={{ mb: 2 }}>Manage {selectedRole.name}</Typography>
-          {selectedRole.is_system ? (
-            <Typography color="text.secondary">Standard role templates are managed through reviewed configuration. Create a custom role to customize its permissions.</Typography>
-          ) : (
-            <>
-              {canUpdateRoles && <Box component="form" onSubmit={saveRoleDetails} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 2fr auto auto" }, gap: 1.5, alignItems: "center", mb: 2 }}>
-                <Field name="role-name" label="Role name" value={roleName} onChange={(event) => setRoleName(event.target.value)} required />
-                <Field name="role-description" label="Description" value={roleDescription} onChange={(event) => setRoleDescription(event.target.value)} />
-                <FormControlLabel control={<Checkbox checked={roleActive} onChange={(event) => setRoleActive(event.target.checked)} />} label="Active" />
-                <Button type="submit" variant="outlined" disabled={pending}>Save details</Button>
-              </Box>}
-              {canAssignPermissions && <>
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>Permission assignments</Typography>
-                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "1fr 1fr 1fr" }, gap: 0.5, mb: 2 }}>
-                  {permissions.filter((permission) => permission.is_active).map((permission) => (
-                    <FormControlLabel
-                      key={permission.code}
-                      control={<Checkbox checked={selectedPermissions.includes(permission.code)} onChange={(event) => setSelectedPermissions((current) => event.target.checked ? [...current, permission.code] : current.filter((code) => code !== permission.code))} />}
-                      label={<Box><Typography variant="body2">{permission.code}</Typography><Typography variant="caption" color="text.secondary">{permission.name} · {permission.risk}</Typography></Box>}
-                    />
-                  ))}
-                </Box>
-                <Button variant="contained" onClick={savePermissions} disabled={pending}>Save permissions</Button>
-              </>}
-              {!canUpdateRoles && !canAssignPermissions && <Typography color="text.secondary">Your current permissions allow viewing but not changing this role.</Typography>}
-            </>
-          )}
-        </Paper>
-      )}
-
-      {canAssignRoles && <Paper variant="outlined" sx={{ p: 2.5 }}>
-        <Typography variant="h6" sx={{ mb: 1 }}>Assign a role</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Use the existing platform user ID and explicit scope identifiers. The API verifies delegation authority and scope ownership.</Typography>
-        <Box component="form" onSubmit={submitAssignment} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" }, gap: 1.5 }}>
-          <Field label="User ID" type="number" value={userId} onChange={(event) => setUserId(event.target.value)} inputProps={{ min: 1 }} required />
-          <FormControl size="small" fullWidth required>
-            <InputLabel id="role-assignment-label">Role</InputLabel>
-            <Select labelId="role-assignment-label" label="Role" value={roleId} onChange={(event) => setRoleId(event.target.value)}>
-              {activeRoles.map((role) => <MenuItem key={role.id} value={String(role.id)}>{role.name} ({role.code})</MenuItem>)}
-            </Select>
-          </FormControl>
-          <FormControl size="small" fullWidth required>
-            <InputLabel id="assignment-scope-label">Scope</InputLabel>
-            <Select labelId="assignment-scope-label" label="Scope" value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
-              <MenuItem value="PLATFORM">Platform</MenuItem><MenuItem value="ORGANIZATION">Organization</MenuItem><MenuItem value="SITE">Site</MenuItem>
-            </Select>
-          </FormControl>
-          {scope !== "PLATFORM" && <Field label="Organization ID" type="number" value={organizationId} onChange={(event) => setOrganizationId(event.target.value)} inputProps={{ min: 1 }} required />}
-          {scope === "SITE" && <Field label="Site ID" type="number" value={siteId} onChange={(event) => setSiteId(event.target.value)} inputProps={{ min: 1 }} required />}
-          <Field label="Expires at (optional)" type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} InputLabelProps={{ shrink: true }} />
-          <Button type="submit" variant="contained" disabled={pending || activeRoles.length === 0}>Assign role</Button>
+          ) : null}
         </Box>
-      </Paper>}
-
-      <Paper variant="outlined" sx={{ p: 2.5 }}>
-        <Typography variant="h6" sx={{ mb: 1.5 }}>Editor, Reviewer and Viewer</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          These rows use the permission codes returned for the registered role templates.
-        </Typography>
-        {data?.roles.status === "error" && <SectionFailure error={data.roles.error} />}
-        {data?.roles.status === "ready" && (
-          <Table size="small" aria-label="Editor reviewer and viewer permissions">
-            <TableHead><TableRow><TableCell>Role</TableCell><TableCell>Registered permissions</TableCell></TableRow></TableHead>
-            <TableBody>
-              {CONTENT_ROLES.map((code) => {
-                const role = roles.find((item) => item.code === code);
-                return (
-                  <TableRow key={code}>
-                    <TableCell>{role?.name ?? code}</TableCell>
-                    <TableCell>{role ? (role.permissions.length ? role.permissions.join(", ") : "None") : "This role was not returned."}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
-        {!data && <Typography color="text.secondary">Loading registered access data…</Typography>}
-      </Paper>
-
-      {inspected && (
-        <Paper variant="outlined" sx={{ p: 2.5 }}>
-          <Typography variant="h6" sx={{ mb: 1.5 }}>Effective permissions after the assignment change</Typography>
-          {inspected.status === "error"
-            ? <SectionFailure error={inspected.error} />
-            : inspected.data.permissions.length
-              ? (
-                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }} aria-label="Inspected effective permissions">
-                  {[...inspected.data.permissions].sort().map((code) => <Chip key={code} label={code} size="small" />)}
-                </Box>
-              )
-              : <Typography color="text.secondary">No effective permissions are granted to this user for the selected scope.</Typography>}
-        </Paper>
       )}
+      <ConfirmDialog
+        open={removing !== null}
+        title="Remove this role?"
+        description={removing ? `${assignmentPerson(removing)} will lose ${removing.role_name} on ${placeLabel(removing, names)}. Their account and other roles stay as they are.` : ""}
+        confirmLabel="Remove role"
+        confirmColor="error"
+        pending={removeBusy}
+        error={removeError}
+        onConfirm={() => void remove()}
+        onCancel={() => setRemoving(null)}
+      />
+    </>
+  );
+}
 
-      <Paper variant="outlined" sx={{ p: 2.5, overflowX: "auto" }}>
-        <Typography variant="h6" sx={{ mb: 1.5 }}>User role assignments</Typography>
-        {data?.assignments.status === "error" && <SectionFailure error={data.assignments.error} />}
-        {data?.assignments.status === "ready" && (
-          <Table size="small" aria-label="User role assignments">
-            <TableHead><TableRow><TableCell>User</TableCell><TableCell>Role</TableCell><TableCell>Scope</TableCell><TableCell>Expires</TableCell><TableCell>Status</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
-            <TableBody>
-              {visibleAssignments.map((assignment) => (
-                <TableRow key={assignment.id}>
-                  <TableCell>{assignment.user_name} <Typography component="span" variant="caption" color="text.secondary">(#{assignment.user})</Typography></TableCell>
-                  <TableCell>{assignment.role_name}</TableCell>
-                  <TableCell>{assignment.scope}{assignment.organization ? ` · org ${assignment.organization}` : ""}{assignment.site ? ` · site ${assignment.site}` : ""}</TableCell>
-                  <TableCell>{assignment.expires_at ? new Date(assignment.expires_at).toLocaleString() : "Never"}</TableCell>
-                  <TableCell>{assignment.revoked_at ? "Revoked" : "Active"}</TableCell>
-                  <TableCell align="right">{canAssignRoles && !assignment.revoked_at && (
+interface RoleRow extends RoleDefinition {
+  holders: number;
+}
+
+function RolesPanel({
+  data,
+  roles,
+  assignments,
+  canCreate,
+  canEdit,
+  onOpen,
+  onCreate,
+}: {
+  data: AccessControlData | null;
+  roles: RoleDefinition[];
+  assignments: AssignmentDefinition[];
+  canCreate: boolean;
+  canEdit: boolean;
+  onOpen: (role: RoleDefinition) => void;
+  onCreate: () => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("");
+  const [status, setStatus] = useState("");
+
+  const rows: RoleRow[] = useMemo(() => {
+    const holders = new Map<number, Set<number>>();
+    for (const assignment of assignments) {
+      if (!isActiveAssignment(assignment)) continue;
+      const set = holders.get(assignment.role) ?? new Set<number>();
+      set.add(assignment.user);
+      holders.set(assignment.role, set);
+    }
+    const term = search.trim().toLowerCase();
+    return roles
+      .filter((role) => !term || role.name.toLowerCase().includes(term) || role.description.toLowerCase().includes(term))
+      .filter((role) => !kind || (kind === "builtin" ? role.is_system : !role.is_system))
+      .filter((role) => !status || (status === "active" ? role.is_active : !role.is_active))
+      .map((role) => ({ ...role, holders: holders.get(role.id)?.size ?? 0 }));
+  }, [roles, assignments, search, kind, status]);
+
+  return (
+    <>
+      <PanelHeader
+        title="Roles"
+        summary={data === null ? "Loading roles…" : `${plural(rows.length, "role")}. A role is a named set of permissions.`}
+        actions={canCreate ? <Button variant="contained" startIcon={<AddIcon />} onClick={onCreate}>New role</Button> : undefined}
+      />
+      <Filters>
+        <TextFilter label="Search" value={search} onChange={setSearch} placeholder="Role name or description" />
+        <SelectFilter label="Type" value={kind} onChange={setKind} allLabel="Any type" options={[{ value: "builtin", label: "Built-in" }, { value: "custom", label: "Custom" }]} />
+        <SelectFilter label="Status" value={status} onChange={setStatus} allLabel="Any status" options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} />
+      </Filters>
+      {sectionError(data?.roles)}
+      {data?.roles.status === "error" ? null : (
+        <Box sx={{ borderTop: 1, borderColor: "divider", overflowX: "auto" }}>
+          <DataTable<RoleRow>
+            caption="Roles"
+            loading={data === null}
+            rows={rows}
+            getRowKey={(row) => row.id}
+            emptyState={<Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>No roles match these filters.</Typography>}
+            columns={[
+              {
+                field: "name",
+                header: "Role",
+                wrap: true,
+                minWidth: 260,
+                render: (row) => <TitleCell title={row.name} secondary={row.description || undefined} />,
+              },
+              {
+                field: "type",
+                header: "Type",
+                render: (row) => <Typography variant="body2">{row.is_system ? "Built-in" : "Custom"}</Typography>,
+              },
+              {
+                field: "status",
+                header: "Status",
+                render: (row) => <StatusChip label={row.is_active ? "Active" : "Inactive"} tone={row.is_active ? "success" : "default"} />,
+              },
+              {
+                field: "permissions",
+                header: "Permissions",
+                align: "right",
+                render: (row) => <Typography variant="body2">{row.permissions.length}</Typography>,
+              },
+              {
+                field: "holders",
+                header: "People",
+                align: "right",
+                render: (row) => <Typography variant="body2">{row.holders}</Typography>,
+              },
+            ]}
+            renderActions={(row) => {
+              const editable = !row.is_system && canEdit;
+              return (
+                <RowActions
+                  title={row.name}
+                  primary={
                     <Button
                       size="small"
-                      color="error"
-                      disabled={pending}
-                      onClick={() => void revokeAndRefresh(assignment)}
+                      variant="outlined"
+                      startIcon={editable ? <EditOutlinedIcon /> : <VisibilityOutlinedIcon />}
+                      onClick={() => onOpen(row)}
                     >
-                      Revoke
+                      {editable ? "Edit" : "View"}
                     </Button>
-                  )}</TableCell>
-                </TableRow>
-              ))}
-              {visibleAssignments.length === 0 && <TableRow><TableCell colSpan={6}><Typography color="text.secondary">No assignments are visible in the selected scope.</Typography></TableCell></TableRow>}
-            </TableBody>
-          </Table>
-        )}
-        {!data && <Typography color="text.secondary">Loading registered access data…</Typography>}
-      </Paper>
+                  }
+                  secondary={null}
+                />
+              );
+            }}
+          />
+        </Box>
+      )}
+    </>
+  );
+}
 
-      <Paper variant="outlined" sx={{ p: 2.5, overflowX: "auto" }}>
-        <Typography variant="h6" sx={{ mb: 1.5 }}>Registered permission catalog</Typography>
-        <Table size="small" aria-label="Registered permission catalog">
-          <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name and action</TableCell><TableCell>Module / resource</TableCell><TableCell>Risk</TableCell><TableCell>Delegable</TableCell></TableRow></TableHead>
-          <TableBody>
-            {data?.permissions.status === "error" && (
-              <TableRow><TableCell colSpan={5}><SectionFailure error={data.permissions.error} /></TableCell></TableRow>
-            )}
-            {data?.permissions.status === "ready" && permissions.map((permission) => (
-              <TableRow key={permission.code}>
-                <TableCell><code>{permission.code}</code></TableCell>
-                <TableCell><strong>{permission.name}</strong><br /><Typography variant="caption" color="text.secondary">{permission.description}</Typography></TableCell>
-                <TableCell>{permission.module} / {permission.resource_type} · {permission.action}</TableCell>
-                <TableCell>{permission.risk}</TableCell>
-                <TableCell>{permission.delegable ? "Yes" : "No"}</TableCell>
-              </TableRow>
-            ))}
-            {data?.permissions.status === "ready" && permissions.length === 0 && (
-              <TableRow><TableCell colSpan={5}><Typography color="text.secondary">No permissions are registered.</Typography></TableCell></TableRow>
-            )}
-            {!data && <TableRow><TableCell colSpan={5}><Typography color="text.secondary">Loading registered access data…</Typography></TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </Paper>
-    </Box>
+function PermissionsPanel({ data, permissions, roles }: { data: AccessControlData | null; permissions: PermissionDefinition[]; roles: RoleDefinition[] }) {
+  const [search, setSearch] = useState("");
+  const [area, setArea] = useState("");
+  const [risk, setRisk] = useState("");
+  const [page, setPage] = useState(1);
+
+  const holders = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const role of roles) for (const code of role.permissions) map.set(code, [...(map.get(code) ?? []), role.name]);
+    return map;
+  }, [roles]);
+  const areas = useMemo(
+    () => [...new Set(permissions.map((permission) => permission.module))].sort().map((value) => ({ value, label: areaLabel(value) })),
+    [permissions],
+  );
+  const risks = useMemo(
+    () => [...new Set(permissions.map((permission) => permission.risk))].map((value) => ({ value, label: value.charAt(0) + value.slice(1).toLowerCase() })),
+    [permissions],
+  );
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return permissions
+      .filter((permission) => permission.is_active)
+      .filter((permission) => !term || permission.name.toLowerCase().includes(term) || permission.description.toLowerCase().includes(term))
+      .filter((permission) => !area || permission.module === area)
+      .filter((permission) => !risk || permission.risk === risk)
+      .sort((a, b) => areaLabel(a.module).localeCompare(areaLabel(b.module)) || a.name.localeCompare(b.name));
+  }, [permissions, search, area, risk]);
+  useEffect(() => setPage(1), [search, area, risk]);
+  const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  return (
+    <>
+      <PanelHeader
+        title="Permissions"
+        summary={data === null ? "Loading permissions…" : `${plural(filtered.length, "permission")}. Permissions are fixed; group them into roles to give them to people.`}
+      />
+      <Filters>
+        <TextFilter label="Search" value={search} onChange={setSearch} placeholder="What the permission allows" />
+        <SelectFilter label="Area" value={area} onChange={setArea} allLabel="Any area" options={areas} />
+        <SelectFilter label="Risk" value={risk} onChange={setRisk} allLabel="Any risk" options={risks} />
+      </Filters>
+      {sectionError(data?.permissions)}
+      {data?.permissions.status === "error" ? null : (
+        <Box sx={{ borderTop: 1, borderColor: "divider", overflowX: "auto" }}>
+          <DataTable<PermissionDefinition>
+            caption="Permissions"
+            loading={data === null}
+            rows={rows}
+            getRowKey={(row) => row.code}
+            emptyState={<Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>No permissions match these filters.</Typography>}
+            columns={[
+              {
+                field: "name",
+                header: "Permission",
+                wrap: true,
+                minWidth: 280,
+                render: (row) => <TitleCell title={row.name} secondary={row.description || undefined} />,
+              },
+              { field: "area", header: "Area", render: (row) => <Typography variant="body2">{areaLabel(row.module)}</Typography> },
+              {
+                field: "risk",
+                header: "Risk",
+                render: (row) => <StatusChip label={row.risk.charAt(0) + row.risk.slice(1).toLowerCase()} tone={riskTone(row.risk)} />,
+              },
+              {
+                field: "roles",
+                header: "Included in",
+                wrap: true,
+                minWidth: 200,
+                render: (row) => {
+                  const names = holders.get(row.code) ?? [];
+                  return names.length
+                    ? <Typography variant="body2">{names.join(", ")}</Typography>
+                    : <Typography variant="body2" color="text.secondary">No role yet</Typography>;
+                },
+              },
+            ]}
+          />
+          {filtered.length > PAGE_SIZE ? (
+            <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: "divider" }}>
+              <Pagination page={page} count={filtered.length} pageSize={PAGE_SIZE} onPageChange={setPage} label="Permission pages" />
+            </Box>
+          ) : null}
+        </Box>
+      )}
+    </>
   );
 }

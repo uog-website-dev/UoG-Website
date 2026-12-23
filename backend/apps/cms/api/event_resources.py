@@ -216,6 +216,7 @@ class SiteEventResourceDetail(APIView):
         operation_id="v1_sites_events_resources_destroy",
         tags=["Event Resources"],
         description="Remove the Event association only. Canonical Document/File is retained.",
+        responses={204: None},
     )
     def delete(self, request, site_pk, event_id, resource_id):
         _site, event = admin_event(request, site_pk, event_id)

@@ -7,7 +7,7 @@ export default function SitePostsAdminPage() {
   const { site, permissions, enabledModuleCodes } = useSiteAdmin();
   return (
     <SiteSection sectionKey="posts">
-      <SitePostsPanel mediaEnabled={enabledModuleCodes.includes("MEDIA")} siteId={site.id} postsEnabled permissions={permissions} />
+      <SitePostsPanel asPage mediaEnabled={enabledModuleCodes.includes("MEDIA")} siteId={site.id} postsEnabled permissions={permissions} />
     </SiteSection>
   );
 }

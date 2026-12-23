@@ -369,7 +369,9 @@ def test_page_review_to_publication_is_site_scoped_and_keeps_live_snapshot_immut
         f"{page_url}{page_id}/", {"title": "Silent overwrite"},
         content_type="application/json", HTTP_IF_MATCH=etag, **auth(author, "1"),
     )
-    assert live_edit.status_code == 400
+    # Published Pages are edited in place (apps.cms.services.published_edits),
+    # but the recorded publication snapshot is never rewritten.
+    assert live_edit.status_code == 200, live_edit.content
     assert page.publication_snapshots.get(version=1).payload["title"] == "Workflow E2E"
 
 

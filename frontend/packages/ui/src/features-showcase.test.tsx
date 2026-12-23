@@ -143,3 +143,81 @@ describe("Feature / Content Showcase", () => {
     expect(getByRole("heading", { level: 3, name: "Library" })).toBeTruthy();
   });
 });
+
+it("renders the campuses coverflow with active caption and portrait cards", () => {
+  const campuses: WidgetPropsMap["features"] = {
+    presentation: "showcase",
+    design: "campuses",
+    heading: "Explore our Campuses",
+    preset: "navy",
+    background_color: "#00325A",
+    label_color: "#FFFFFF",
+    show_arrows: true,
+    loop: true,
+    items: [
+      { id: "c1", title: "Sidist Kilo Campus", text: "Main campus overview.", asset_id: "11111111-1111-1111-1111-111111111111", alt: "Sidist", enabled: true, label: "Explore this campus", href: "https://aau.edu.et/campuses" },
+      { id: "c2", title: "FBE Campus", text: "Business and economics.", asset_id: "22222222-2222-2222-2222-222222222222", alt: "FBE", enabled: true },
+      { id: "c3", title: "Science Campus", text: "Science faculties.", asset_id: "33333333-3333-3333-3333-333333333333", alt: "Science", enabled: true },
+    ],
+  };
+  const { container, getByRole, getByText } = render(
+    <FeaturesShowcase config={campuses} siteId={1} width={1200} />,
+  );
+  expect(container.querySelector('[data-features-design="campuses"]')).toBeTruthy();
+  expect(getByRole("button", { name: "Previous campus" })).toBeTruthy();
+  expect(getByRole("button", { name: "Next campus" })).toBeTruthy();
+  expect(getByRole("heading", { level: 3, name: "Sidist Kilo Campus" })).toBeTruthy();
+  expect(getByText("Main campus overview.")).toBeTruthy();
+});
+
+it("renders the partners focus carousel with centre caption and view-all", () => {
+  const partners: WidgetPropsMap["features"] = {
+    presentation: "showcase",
+    design: "partners",
+    heading: "FEATURED PARTNERS",
+    subtitle: "If you are interested in becoming a partner, please feel free to contact us.",
+    section_label: "View all",
+    section_href: "https://aau.edu.et/partners",
+    preset: "mist",
+    background_color: "#E9EDF2",
+    show_arrows: true,
+    loop: true,
+    items: [
+      { id: "p1", title: "Partner One", text: "First partner description.", asset_id: "11111111-1111-1111-1111-111111111111", alt: "One", enabled: true },
+      { id: "p2", title: "Ethio-Telecom", text: "TeleBirr partnership description.", asset_id: "22222222-2222-2222-2222-222222222222", alt: "Ethio", enabled: true },
+      { id: "p3", title: "Partner Three", text: "Third partner description.", asset_id: "33333333-3333-3333-3333-333333333333", alt: "Three", enabled: true },
+    ],
+  };
+  const { container, getByRole, getByText } = render(
+    <FeaturesShowcase config={partners} siteId={1} width={1200} />,
+  );
+  expect(container.querySelector('[data-features-design="partners"]')).toBeTruthy();
+  expect(getByRole("button", { name: "Previous partner" })).toBeTruthy();
+  expect(getByRole("button", { name: "Next partner" })).toBeTruthy();
+  expect(getByRole("heading", { level: 3, name: "Ethio-Telecom" })).toBeTruthy();
+  expect(getByText("TeleBirr partnership description.")).toBeTruthy();
+  expect(getByRole("link", { name: "View all" }).getAttribute("href")).toBe("https://aau.edu.et/partners");
+});
+
+it("mixes icon, image and combined media without dropping sibling icons", () => {
+  for (const design of ["image", "icon", "strip"] as const) {
+    const view = render(
+      <FeaturesShowcase
+        siteId={11}
+        width={1440}
+        config={{
+          ...iconShowcase,
+          design,
+          items: [
+            { id: "photo", title: "Library", asset_id: image, alt: "Books" },
+            { id: "icon", title: "Students", icon: "people" },
+            { id: "both", title: "Research", icon: "research", asset_id: image, alt: "Lab", media_mode: "both" },
+          ],
+        }}
+      />,
+    );
+    expect(view.container.querySelectorAll("[data-features-image]")).toHaveLength(2);
+    expect(view.container.querySelectorAll("[data-features-icon]")).toHaveLength(2);
+    view.unmount();
+  }
+});

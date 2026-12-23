@@ -1,11 +1,12 @@
 "use client";
+import { PageHeader } from "@/page-header";
 import {useEffect,useState} from "react";
 import Link from "next/link";
 import {Alert,Box,Button,CircularProgress,FormControlLabel,MenuItem,Paper,Switch,TextField,Typography} from "@mui/material";
 import {ThemeProvider} from "@mui/material/styles";
 import {defaultSiteHeader,headerSettingsFrom} from "@uog/types";
 import type {SiteHeaderSettings} from "@uog/types";
-import {EMPTY_SITE,PublicSiteHeader,FormErrorSummary,fieldErrorsFrom,publicThemeFor} from "@uog/ui";
+import {EMPTY_SITE,PublicSiteHeader,FormErrorSummary,fieldErrorsFrom,publicThemeFor,useConfirmDialog} from "@uog/ui";
 import {getSiteHeader,publishSiteHeader,restorePreviousSiteHeader,updateSiteHeader} from "@/app/sites/header-actions";
 import type {LintWarning,SiteHeaderEnvelope} from "@/app/sites/header-actions";
 import {deserializeApiError,unwrap} from "@/organizations/contract";
@@ -22,6 +23,7 @@ export function SiteHeaderPanel(){const {site}=useSiteAdmin();return <HeaderEdit
 
 function HeaderEditor({siteId}:{siteId:number}) {
  const admin=useSiteAdmin();
+ const {confirm,dialog:confirmDialog}=useConfirmDialog();
  const [loaded,setLoaded]=useState<SiteHeaderEnvelope|null>(null),[etag,setEtag]=useState<string|null>(null);
  const [values,setValues]=useState<SiteHeaderSettings>(defaultSiteHeader),[saved,setSaved]=useState<SiteHeaderSettings|null>(null);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[attempt,setAttempt]=useState(0);
@@ -58,7 +60,7 @@ function HeaderEditor({siteId}:{siteId:number}) {
  }
  async function restore(){
   if(!etag||restoring||saving||!loaded?.previous_available)return;
-  if(!window.confirm("Copy the previous published header into this draft? Visitors keep seeing the current publication until you publish again."))return;
+  if(!await confirm({title:"Restore previous header?",description:"Copy the previous published header into this draft? Visitors keep seeing the current publication until you publish again.",confirmLabel:"Restore"}))return;
   setRestoring(true);setError("");setErrors({});setNotice("");
   try{
    const result=await restorePreviousSiteHeader(siteId,etag);
@@ -74,7 +76,7 @@ function HeaderEditor({siteId}:{siteId:number}) {
   modules:{pages:loaded.modules.includes("PAGES"),posts:loaded.modules.includes("POSTS"),menus:loaded.modules.includes("MENUS"),documents:loaded.modules.includes("DOCUMENTS"),events:loaded.modules.includes("EVENTS"),staffDirectory:loaded.modules.includes("STAFF_DIRECTORY")},header:values};
  const menuState=loaded.menu_state;
  return <Box sx={{display:"grid",gap:3}}>
-  <Box><Typography component="h1" variant="h4">Header</Typography><Typography color="text.secondary">Branding destination, navigation, search and the call to action for {admin.site.name}.</Typography></Box>
+  <PageHeader title="Header" description={`Logo link, navigation, search and call-to-action button for ${admin.site.name}.`}/>
   <Paper component="form" noValidate onSubmit={save} variant="outlined" sx={{p:{xs:2,md:3},display:"grid",gap:3}}>
    {error?<Alert severity="error">{error}</Alert>:null}<FormErrorSummary errors={errors}/>{notice?<Alert severity="success" role="status">{notice}</Alert>:null}
    <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr",md:"1fr 1fr"},gap:3}}>
@@ -87,6 +89,55 @@ function HeaderEditor({siteId}:{siteId:number}) {
       <MenuItem value="standard">Standard</MenuItem>
       <MenuItem value="centered">Centered</MenuItem>
       <MenuItem value="compact">Compact</MenuItem>
+     </TextField>
+     <Typography component="h3" variant="subtitle1" sx={{fontWeight:700}}>Header colours</Typography>
+     <Typography variant="body2" color="text.secondary">Optional. Leave blank to use the Site theme colours.</Typography>
+     <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr",sm:"1fr 1fr"},gap:2}}>
+      <Box component="label" sx={{display:"flex",alignItems:"center",gap:1.5,cursor:saving?"default":"pointer"}}>
+       <input type="color" aria-label="Header background colour" disabled={saving}
+         value={values.background_color || loaded.branding.colors?.dark || "#00325A"}
+         style={{height:46,width:52,border:0,padding:0,background:"transparent",cursor:saving?"not-allowed":"pointer"}}
+         onChange={event=>set("background_color",event.target.value.toUpperCase())}/>
+       <Box sx={{minWidth:0}}>
+        <Typography variant="body2">Background</Typography>
+        <Typography variant="caption" color="text.secondary">{values.background_color || "Theme dark"}</Typography>
+        {values.background_color ? <Button type="button" size="small" disabled={saving} onClick={()=>set("background_color","")} sx={{display:"block",px:0,minWidth:0}}>Use theme</Button> : null}
+       </Box>
+      </Box>
+      <Box component="label" sx={{display:"flex",alignItems:"center",gap:1.5,cursor:saving?"default":"pointer"}}>
+       <input type="color" aria-label="Header underline colour" disabled={saving}
+         value={values.accent_color || loaded.branding.colors?.accent || "#E57373"}
+         style={{height:46,width:52,border:0,padding:0,background:"transparent",cursor:saving?"not-allowed":"pointer"}}
+         onChange={event=>set("accent_color",event.target.value.toUpperCase())}/>
+       <Box sx={{minWidth:0}}>
+        <Typography variant="body2">Underline colour</Typography>
+        <Typography variant="caption" color="text.secondary">{values.accent_color || "Theme accent"}</Typography>
+        {values.accent_color ? <Button type="button" size="small" disabled={saving} onClick={()=>set("accent_color","")} sx={{display:"block",px:0,minWidth:0}}>Use theme</Button> : null}
+       </Box>
+      </Box>
+     </Box>
+     {errors.background_color || errors.accent_color ? <Typography variant="caption" color="error">{errors.background_color || errors.accent_color}</Typography> : null}
+     <Typography component="h3" variant="subtitle1" sx={{fontWeight:700,mt:1}}>Underline decorator</Typography>
+     <Typography variant="body2" color="text.secondary">Professional accent rule under the header bar.</Typography>
+     <TextField select id="header-underline" label="Underline weight" value={values.accent_underline ?? "medium"} disabled={saving} fullWidth
+       onChange={event=>set("accent_underline",event.target.value as SiteHeaderSettings["accent_underline"])}
+       helperText={errors.accent_underline ?? "None hides the rule. Medium matches the default institutional header."}
+       error={Boolean(errors.accent_underline)}
+     >
+      <MenuItem value="none">None</MenuItem>
+      <MenuItem value="thin">Thin</MenuItem>
+      <MenuItem value="medium">Medium</MenuItem>
+      <MenuItem value="thick">Thick</MenuItem>
+      <MenuItem value="bar">Bar</MenuItem>
+     </TextField>
+     <TextField select id="header-underline-style" label="Underline style" value={values.accent_underline_style ?? "solid"} disabled={saving || values.accent_underline === "none"} fullWidth
+       onChange={event=>set("accent_underline_style",event.target.value as SiteHeaderSettings["accent_underline_style"])}
+       helperText={errors.accent_underline_style ?? "Solid for a crisp rule, double for a formal rule, gradient for a soft fade."}
+       error={Boolean(errors.accent_underline_style)}
+     >
+      <MenuItem value="solid">Solid</MenuItem>
+      <MenuItem value="double">Double</MenuItem>
+      <MenuItem value="gradient">Gradient fade</MenuItem>
      </TextField>
      <Typography component="h2" variant="h6">Branding</Typography>
      <TextField id="header-brand-href" label="Logo and Site name link" value={values.brand_href} disabled={saving} fullWidth required
@@ -108,7 +159,7 @@ function HeaderEditor({siteId}:{siteId:number}) {
    </Box>
    <Box sx={{display:"grid",gap:1}}>
     <Typography component="h2" variant="h6">Behaviour</Typography>
-    <FormControlLabel control={<Switch checked={values.search_enabled} disabled={saving} onChange={event=>set("search_enabled",event.target.checked)}/>} label="Show Site search (also requires PAGES or POSTS)"/>
+    <FormControlLabel control={<Switch checked={values.search_enabled} disabled={saving} onChange={event=>set("search_enabled",event.target.checked)}/>} label="Show Site search (available when Pages or Posts is turned on)"/>
     <FormControlLabel control={<Switch checked={values.sticky} disabled={saving} onChange={event=>set("sticky",event.target.checked)}/>} label="Keep the header visible while scrolling"/>
     <FormControlLabel control={<Switch checked={values.language_switcher} disabled={saving} onChange={event=>set("language_switcher",event.target.checked)}/>} label="Show a language switcher when the public Site publishes more than one language"/>
    </Box>
@@ -116,17 +167,17 @@ function HeaderEditor({siteId}:{siteId:number}) {
     <Typography component="h2" variant="h6">Navigation</Typography>
     <Typography variant="body2">Header menu: <strong>{menuState.header.published??"Unassigned"}</strong>{menuState.header.has_changes?" — a newer assignment is awaiting publication":""}</Typography>
     <Typography variant="body2">Utility menu: <strong>{menuState.utility.published??"Unassigned"}</strong>{menuState.utility.has_changes?" — a newer assignment is awaiting publication":""}</Typography>
-    <Typography variant="body2" color="text.secondary">Header and utility menus use the existing Menus draft/publish workflow. This preview shows published menus only.</Typography>
+    <Typography variant="body2" color="text.secondary">Assign one or more header menus under Menus → Menu locations. This preview shows published menus only.</Typography>
     {admin.enabledModuleCodes.includes("MENUS")?<Box sx={{display:"flex",gap:1,flexWrap:"wrap"}}><Button component={Link} href={siteAdminHref(siteId,"menus")}>Manage header and utility menus</Button></Box>:null}
    </Box>
-   <Alert severity="info">Header settings save as a private draft. Publish header to make them public; header and utility menus follow the existing Menus publish workflow.</Alert>
+   <Alert severity="info">Header settings are saved as a draft. Publish the header to make them public. Menu links are published from Menus.</Alert>
    {loaded.published_at?<Typography variant="body2" color="text.secondary">Published {new Date(loaded.published_at).toLocaleString()}{loaded.has_unpublished_changes?" · a newer draft has not been published":""}</Typography>:<Typography variant="body2" color="text.secondary">This header has not been published yet. Visitors see the default header.</Typography>}
    {warnings.length?<Alert severity="warning" role="status"><Typography variant="subtitle2">Published with warnings</Typography>{warnings.map(warning=><Typography key={warning.path} variant="body2">{warning.path}: {warning.message}</Typography>)}</Alert>:null}
    <Box sx={{display:"flex",gap:2,flexWrap:"wrap"}}>
     <Button type="submit" variant="contained" disabled={saving||publishing||!dirty||!etag}>{saving?"Saving…":"Save draft"}</Button>
     <Button variant="contained" color="secondary" disabled={saving||publishing||restoring||dirty||!etag} onClick={()=>void publish()}>{publishing?"Publishing…":"Publish header"}</Button>
     <Button disabled={saving||publishing||restoring||!etag||!loaded.previous_available} onClick={()=>void restore()}>{restoring?"Restoring…":"Restore previous published header"}</Button>
-    <Button disabled={saving||publishing||restoring} onClick={()=>{if(!dirty||window.confirm("Discard unsaved header settings and reload?"))setAttempt(value=>value+1);}}>Reload current settings</Button>
+    <Button disabled={saving||publishing||restoring} onClick={()=>{void (async()=>{if(!dirty||await confirm({title:"Discard unsaved changes?",description:"Discard unsaved header settings and reload?",confirmLabel:"Reload",confirmColor:"error"}))setAttempt(value=>value+1);})();}}>Reload current settings</Button>
    </Box>
    {dirty?<Typography variant="caption" color="text.secondary">Save the draft before publishing. Publish is disabled while unsaved edits exist.</Typography>:null}
   </Paper>
@@ -146,5 +197,6 @@ function HeaderEditor({siteId}:{siteId:number}) {
     </Box>
    </ThemeProvider>
   </Box>
+  {confirmDialog}
  </Box>;
 }

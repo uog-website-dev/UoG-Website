@@ -8,6 +8,9 @@ import {
   sectionDecision,
   isSiteSectionActive,
   siteSwitchHref,
+  groupedVisibleSiteSections,
+  SITE_SECTION_GROUPS,
+  SITE_SECTIONS,
   visibleSiteSections,
 } from "./site-admin";
 
@@ -34,6 +37,24 @@ describe("site administration matrix", () => {
       "pages",
       "menus",
     ]);
+  });
+
+  it("places every Site section in one standard menu group", () => {
+    const grouped = SITE_SECTION_GROUPS.flatMap((group) => group.keys);
+    expect(grouped).toEqual(SITE_SECTIONS.map((section) => section.key));
+    expect(new Set(grouped).size).toBe(SITE_SECTIONS.length);
+  });
+
+  it("groups visible Site sections and omits empty groups", () => {
+    expect(groupedVisibleSiteSections(editor).map((group) => [group.label, group.sections.map((section) => section.key)])).toEqual([
+      ["Overview", ["dashboard"]],
+      ["CMS", ["pages"]],
+      ["Appearance", ["menus"]],
+    ]);
+    expect(groupedVisibleSiteSections({
+      enabledModuleCodes: ["PAGES", "POSTS", "DOCUMENTS", "MEDIA", "VISUAL_BUILDER", "MENUS", "EVENTS", "STAFF_DIRECTORY", "COURSE_CATALOG", "JOB_NOTICE_BOARD"],
+      permissions: ["content.pages.view", "content.pages.update", "content.posts.view", "content.documents.view", "content.media.view", "sites.update", "menu.read", "platform.users.view"],
+    }).map((group) => group.label)).toEqual(["Overview", "CMS", "Appearance", "Modules", "Administration"]);
   });
 
   it("shows Homepage Settings for Site administrators when PAGES is enabled", () => {

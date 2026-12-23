@@ -1187,6 +1187,418 @@
     }
   },
   {
+    "name": "weighted-4-columns",
+    "valid": true,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "section-1",
+          "type": "section",
+          "ratios": [
+            2,
+            1,
+            1,
+            1
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "heading-1",
+                  "type": "headline",
+                  "props": {
+                    "text": "Our university",
+                    "level": 2
+                  }
+                }
+              ]
+            },
+            {
+              "id": "column-2",
+              "type": "column",
+              "children": [
+                {
+                  "id": "slider-1",
+                  "type": "image_slider",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "slide-1",
+                        "asset_id": "00000000-0000-4000-8000-000000000001",
+                        "alt": "Campus",
+                        "caption": "Campus life"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "column-3",
+              "type": "column",
+              "children": [
+                {
+                  "id": "text-1",
+                  "type": "editor",
+                  "props": {
+                    "html": "<p>Study and research</p>"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "extra-0",
+              "type": "column",
+              "style": {
+                "vertical_align": "center",
+                "min_height": 120
+              },
+              "children": []
+            }
+          ],
+          "style": {
+            "gap": "md"
+          },
+          "responsive": {
+            "mobile": {
+              "gap": "lg"
+            },
+            "tablet": {
+              "stack": true
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "weighted-5-columns",
+    "valid": true,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "section-1",
+          "type": "section",
+          "ratios": [
+            2,
+            1,
+            1,
+            1,
+            1
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "heading-1",
+                  "type": "headline",
+                  "props": {
+                    "text": "Our university",
+                    "level": 2
+                  }
+                }
+              ]
+            },
+            {
+              "id": "column-2",
+              "type": "column",
+              "children": [
+                {
+                  "id": "slider-1",
+                  "type": "image_slider",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "slide-1",
+                        "asset_id": "00000000-0000-4000-8000-000000000001",
+                        "alt": "Campus",
+                        "caption": "Campus life"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "column-3",
+              "type": "column",
+              "children": [
+                {
+                  "id": "text-1",
+                  "type": "editor",
+                  "props": {
+                    "html": "<p>Study and research</p>"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "extra-0",
+              "type": "column",
+              "style": {
+                "vertical_align": "center",
+                "min_height": 120
+              },
+              "children": []
+            },
+            {
+              "id": "extra-1",
+              "type": "column",
+              "style": {
+                "vertical_align": "center",
+                "min_height": 120
+              },
+              "children": []
+            }
+          ],
+          "style": {
+            "gap": "md"
+          },
+          "responsive": {
+            "mobile": {
+              "gap": "lg"
+            },
+            "tablet": {
+              "stack": true
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "weighted-6-columns",
+    "valid": true,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "section-1",
+          "type": "section",
+          "ratios": [
+            2,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "heading-1",
+                  "type": "headline",
+                  "props": {
+                    "text": "Our university",
+                    "level": 2
+                  }
+                }
+              ]
+            },
+            {
+              "id": "column-2",
+              "type": "column",
+              "children": [
+                {
+                  "id": "slider-1",
+                  "type": "image_slider",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "slide-1",
+                        "asset_id": "00000000-0000-4000-8000-000000000001",
+                        "alt": "Campus",
+                        "caption": "Campus life"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "column-3",
+              "type": "column",
+              "children": [
+                {
+                  "id": "text-1",
+                  "type": "editor",
+                  "props": {
+                    "html": "<p>Study and research</p>"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "extra-0",
+              "type": "column",
+              "style": {
+                "vertical_align": "center",
+                "min_height": 120
+              },
+              "children": []
+            },
+            {
+              "id": "extra-1",
+              "type": "column",
+              "style": {
+                "vertical_align": "center",
+                "min_height": 120
+              },
+              "children": []
+            },
+            {
+              "id": "extra-2",
+              "type": "column",
+              "style": {
+                "vertical_align": "center",
+                "min_height": 120
+              },
+              "children": []
+            }
+          ],
+          "style": {
+            "gap": "md"
+          },
+          "responsive": {
+            "mobile": {
+              "gap": "lg"
+            },
+            "tablet": {
+              "stack": true
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "weighted-7-columns",
+    "valid": false,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "section-1",
+          "type": "section",
+          "ratios": [
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "heading-1",
+                  "type": "headline",
+                  "props": {
+                    "text": "Our university",
+                    "level": 2
+                  }
+                }
+              ]
+            },
+            {
+              "id": "column-2",
+              "type": "column",
+              "children": [
+                {
+                  "id": "slider-1",
+                  "type": "image_slider",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "slide-1",
+                        "asset_id": "00000000-0000-4000-8000-000000000001",
+                        "alt": "Campus",
+                        "caption": "Campus life"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "column-3",
+              "type": "column",
+              "children": [
+                {
+                  "id": "text-1",
+                  "type": "editor",
+                  "props": {
+                    "html": "<p>Study and research</p>"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "extra-0",
+              "type": "column",
+              "style": {
+                "vertical_align": "center",
+                "min_height": 120
+              },
+              "children": []
+            },
+            {
+              "id": "extra-1",
+              "type": "column",
+              "style": {
+                "vertical_align": "center",
+                "min_height": 120
+              },
+              "children": []
+            },
+            {
+              "id": "extra-2",
+              "type": "column",
+              "style": {
+                "vertical_align": "center",
+                "min_height": 120
+              },
+              "children": []
+            },
+            {
+              "id": "extra-3",
+              "type": "column",
+              "style": {
+                "vertical_align": "center",
+                "min_height": 120
+              },
+              "children": []
+            }
+          ],
+          "style": {
+            "gap": "md"
+          },
+          "responsive": {
+            "mobile": {
+              "gap": "lg"
+            },
+            "tablet": {
+              "stack": true
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
     "name": "responsive-spacing-stack",
     "valid": true,
     "layout": {
@@ -2952,6 +3364,266 @@
                         "name": "example"
                       }
                     ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "catalog-collapsible",
+    "valid": true,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "collapsible",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "item-example",
+                        "title": "example",
+                        "text": "example"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "catalog-faq",
+    "valid": true,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "faq",
+                  "props": {
+                    "items": [
+                      {
+                        "id": "item-example",
+                        "title": "example",
+                        "text": "example"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "catalog-video_showcase",
+    "valid": true,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "video_showcase",
+                  "props": {
+                    "provider": "youtube",
+                    "video_id": "example",
+                    "title": "example"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "mixed-card-strip",
+    "valid": true,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "features",
+                  "props": {
+                    "presentation": "showcase",
+                    "design": "strip",
+                    "items": [
+                      {
+                        "id": "students",
+                        "title": "Students",
+                        "icon": "people",
+                        "media_mode": "icon"
+                      },
+                      {
+                        "id": "library",
+                        "title": "Library",
+                        "asset_id": "00000000-0000-4000-8000-000000000001",
+                        "icon": "book",
+                        "media_mode": "both"
+                      }
+                    ]
+                  },
+                  "style": {
+                    "width_percent": 85,
+                    "overlap": 72
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid-overlap",
+    "valid": false,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "features",
+                  "props": {
+                    "presentation": "showcase",
+                    "design": "strip",
+                    "items": [
+                      {
+                        "id": "students",
+                        "title": "Students",
+                        "icon": "people",
+                        "media_mode": "icon"
+                      },
+                      {
+                        "id": "library",
+                        "title": "Library",
+                        "asset_id": "00000000-0000-4000-8000-000000000001",
+                        "icon": "book",
+                        "media_mode": "both"
+                      }
+                    ]
+                  },
+                  "style": {
+                    "width_percent": 85,
+                    "overlap": 201
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid-width_percent",
+    "valid": false,
+    "layout": {
+      "schema_version": 1,
+      "rows": [
+        {
+          "id": "row-1",
+          "type": "section",
+          "ratios": [
+            100
+          ],
+          "columns": [
+            {
+              "id": "column-1",
+              "type": "column",
+              "children": [
+                {
+                  "id": "widget-1",
+                  "type": "features",
+                  "props": {
+                    "presentation": "showcase",
+                    "design": "strip",
+                    "items": [
+                      {
+                        "id": "students",
+                        "title": "Students",
+                        "icon": "people",
+                        "media_mode": "icon"
+                      },
+                      {
+                        "id": "library",
+                        "title": "Library",
+                        "asset_id": "00000000-0000-4000-8000-000000000001",
+                        "icon": "book",
+                        "media_mode": "both"
+                      }
+                    ]
+                  },
+                  "style": {
+                    "width_percent": 0,
+                    "overlap": 72
                   }
                 }
               ]

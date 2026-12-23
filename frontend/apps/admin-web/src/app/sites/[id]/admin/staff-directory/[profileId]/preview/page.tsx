@@ -1,16 +1,14 @@
-"use client";
-import {useParams} from "next/navigation";
-import {SiteSection, useSiteAdmin} from "@/sites/site-admin-frame";
-import {SiteStaffProfileEditorPage} from "@/sites/site-staff-profile-editor";
+import {notFound} from "next/navigation";
+import {previewSiteStaffProfile} from "@/app/sites/staff-profile-actions";
+import {StaffProfilePreviewClient} from "./preview-client";
 
-export default function PreviewStaffProfilePage() {
-  const {enabledModuleCodes, site} = useSiteAdmin();
-  const params = useParams<{profileId: string}>();
-  return (
-    <SiteSection sectionKey="staff-directory">
-      {enabledModuleCodes.includes("STAFF_DIRECTORY") ? (
-        <SiteStaffProfileEditorPage siteId={site.id} mode="preview" profileId={params.profileId} />
-      ) : null}
-    </SiteSection>
-  );
+export default async function PreviewStaffProfilePage({
+  params,
+}: {
+  params: Promise<{id: string; profileId: string}>;
+}) {
+  const {id, profileId} = await params;
+  if (!/^[1-9]\d*$/.test(id) || !profileId) notFound();
+  const initial = await previewSiteStaffProfile(Number(id), profileId);
+  return <StaffProfilePreviewClient profileId={profileId} initial={initial} />;
 }

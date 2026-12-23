@@ -155,6 +155,7 @@ class PostSerializer(StrictContentFields, serializers.ModelSerializer):
     last_publication_at = serializers.SerializerMethodField()
     featured_alt = serializers.CharField(required=False, allow_blank=True, max_length=1000, help_text="Alternative text for the selected featured asset.")
     available_actions = serializers.SerializerMethodField()
+    author_name = serializers.SerializerMethodField(help_text="Username of the author account, for display. Null when unknown.")
     categories = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(), many=True, required=False,
     )
@@ -167,7 +168,7 @@ class PostSerializer(StrictContentFields, serializers.ModelSerializer):
         model = Post
         fields = (
             "id", "site", "title", "slug", "excerpt", "content", "editor_document", "excerpt_html",
-            "author", "featured_media", "featured_alt", "draft_of", "publication_slug", "publication_status", "last_publication_at", "seo", "categories", "tags", "locale",
+            "author", "author_name", "featured_media", "featured_alt", "draft_of", "publication_slug", "publication_status", "last_publication_at", "seo", "categories", "tags", "locale",
             "status", "published_at", "blocks", "blocks_version",
             "revision_number", "created_by", "updated_by", "submitted_by",
             "reviewed_by", "review_comment", "metadata", "created_at",
@@ -178,6 +179,10 @@ class PostSerializer(StrictContentFields, serializers.ModelSerializer):
             "revision_number", "created_by", "updated_by", "submitted_by",
             "reviewed_by", "review_comment", "draft_of", "publication_slug", "created_at", "updated_at",
         )
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_author_name(self, post):
+        return post.author.get_username() if post.author_id else None
 
     @extend_schema_field(serializers.CharField())
     def get_publication_status(self, post):

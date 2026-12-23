@@ -598,7 +598,7 @@ function ItemForm({
         </TextField>
       ) : null}
       {kind === "custom" ? (
-        <TextField size="small" label="Same-site path" placeholder="/academics/programs, /academics/courses, or a Program URL" helperText="Use the Site's published catalog route, such as /academics/programs/{stable-id}." value={target} disabled={!enabled} onChange={(event) => setTarget(event.target.value)} required />
+        <TextField size="small" label="Path" placeholder="/about" helperText="A page on this Site, such as /about or /academics/programs." value={target} disabled={!enabled} onChange={(event) => setTarget(event.target.value)} required />
       ) : null}
       {kind === "external" ? (
         <TextField size="small" label="External URL" value={target} disabled={!enabled} onChange={(event) => setTarget(event.target.value)} required />
@@ -612,11 +612,11 @@ function ItemForm({
       <TextField
         select
         size="small"
-        label="Mega presentation"
+        label="Mega menu style"
         value={presentation}
         disabled={!enabled}
         onChange={(event) => setPresentation(event.target.value as MenuItemPresentation)}
-        helperText="Best on column items (children of a top-level mega item). Auto only upgrades leaves without nested links."
+        helperText="Applies to items inside a mega menu. Auto picks a style from the item's content."
         slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
         sx={{ gridColumn: "1 / -1" }}
       >
@@ -645,7 +645,7 @@ function ItemForm({
           disabled={!enabled}
           value={{ assetId: imageId, alt: label.trim() || "Menu image" }}
           onChange={(next) => setImageId(next.assetId)}
-          helperText="Choose from the Media Library or upload a new image. Used by featured cards (and Auto when an image is attached)."
+          helperText="Shown on featured image cards."
         />
       </Box>
       <Button type="submit" variant="contained" disabled={!enabled || !label.trim() || Boolean(problem)} sx={{ justifySelf: "start" }}>

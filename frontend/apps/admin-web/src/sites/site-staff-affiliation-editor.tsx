@@ -1,5 +1,6 @@
 "use client";
 
+import { STAFF_SECTION_SX } from "@/sites/staff-profile-utils";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -28,7 +29,7 @@ function unwrap<T>(result: { ok: true; data: T } | { ok: false; error: unknown }
   return result.data;
 }
 
-const TYPES: { value: StaffAffiliationType; label: string }[] = [
+export const STAFF_AFFILIATION_TYPES: { value: StaffAffiliationType; label: string }[] = [
   { value: "PRIMARY_APPOINTMENT", label: "Primary appointment" },
   { value: "JOINT", label: "Joint" },
   { value: "SECONDARY", label: "Secondary" },
@@ -54,12 +55,19 @@ export function SiteStaffAffiliationEditor({
   siteId,
   profileId,
   readOnly = false,
+  drafts,
+  onDraftsChange,
+  onPendingChange,
 }: {
   siteId: number;
-  profileId: string;
+  profileId?: string;
   readOnly?: boolean;
+  drafts?: StaffAffiliationInput[];
+  onDraftsChange?: (rows: StaffAffiliationInput[]) => void;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const toast = useToast();
+  const drafting = !profileId && Boolean(onDraftsChange);
   const [rows, setRows] = useState<StaffAffiliation[]>([]);
   const [etags, setEtags] = useState<Record<string, string>>({});
   const [orgs, setOrgs] = useState<Organization[]>([]);
@@ -74,8 +82,14 @@ export function SiteStaffAffiliationEditor({
     () => orgs.filter((row) => scopeIds.includes(row.id)).sort((a, b) => a.name.localeCompare(b.name)),
     [orgs, scopeIds],
   );
+  const draftRows = drafts ?? [];
+
+  useEffect(() => {
+    onPendingChange?.(Boolean(draft.organization));
+  }, [draft.organization, onPendingChange]);
 
   async function reload() {
+    if (!profileId) return;
     const listed = unwrap(await listStaffAffiliations(siteId, profileId));
     setRows(listed.results);
     const next: Record<string, string> = {};
@@ -99,7 +113,7 @@ export function SiteStaffAffiliationEditor({
         setOrgs(unwrap(tree).results);
         const envelope = unwrap(settings).data;
         setScopeIds(envelope.scope.organization_ids ?? []);
-        await reload();
+        if (profileId) await reload();
       } catch (cause) {
         if (!cancelled) setError(cause);
       }
@@ -112,6 +126,20 @@ export function SiteStaffAffiliationEditor({
   }, [siteId, profileId]);
 
   async function addAffiliation() {
+    if (drafting) {
+      const next = [
+        ...draftRows,
+        {
+          ...draft,
+          is_primary: draftRows.length === 0 ? true : Boolean(draft.is_primary),
+          sort_order: draftRows.length,
+        },
+      ];
+      onDraftsChange?.(draft.is_primary ? next.map((row, index) => ({ ...row, is_primary: index === next.length - 1 })) : next);
+      setDraft(emptyDraft());
+      return;
+    }
+    if (!profileId) return;
     setBusy(true);
     setError(null);
     try {
@@ -127,7 +155,12 @@ export function SiteStaffAffiliationEditor({
     }
   }
 
-  async function endAffiliation(row: StaffAffiliation) {
+  async function endAffiliation(row: StaffAffiliation, index: number) {
+    if (drafting) {
+      onDraftsChange?.(draftRows.filter((_, position) => position !== index));
+      return;
+    }
+    if (!profileId) return;
     const etag = etags[row.id];
     if (!etag) return;
     setBusy(true);
@@ -135,7 +168,7 @@ export function SiteStaffAffiliationEditor({
     try {
       unwrap(await deleteStaffAffiliation(siteId, profileId, row.id, etag));
       await reload();
-      toast.success("Affiliation removed. The Staff profile was kept.");
+      toast.success("Affiliation removed.");
     } catch (cause) {
       setError(cause);
     } finally {
@@ -143,7 +176,16 @@ export function SiteStaffAffiliationEditor({
     }
   }
 
-  async function togglePrimary(row: StaffAffiliation) {
+  async function togglePrimary(row: StaffAffiliation, index: number) {
+    if (drafting) {
+      const makePrimary = !draftRows[index]?.is_primary;
+      onDraftsChange?.(draftRows.map((item, position) => ({
+        ...item,
+        is_primary: position === index ? makePrimary : makePrimary ? false : item.is_primary,
+      })));
+      return;
+    }
+    if (!profileId) return;
     const etag = etags[row.id];
     if (!etag) return;
     setBusy(true);
@@ -161,8 +203,25 @@ export function SiteStaffAffiliationEditor({
     }
   }
 
+  const visibleRows: StaffAffiliation[] = drafting
+    ? draftRows.map((row, index) => ({
+        id: `draft-${index}`,
+        staff_profile: "",
+        organization: row.organization ?? 0,
+        organization_name: scopedOrgs.find((org) => org.id === row.organization)?.name,
+        is_primary: Boolean(row.is_primary),
+        position: row.position ?? "",
+        rank: row.rank ?? "",
+        affiliation_type: row.affiliation_type ?? "OTHER",
+        starts_on: row.starts_on ?? null,
+        ends_on: row.ends_on ?? null,
+        visibility: row.visibility ?? "PUBLIC",
+        sort_order: row.sort_order ?? index,
+      }))
+    : rows;
+
   return (
-    <Box component="section" aria-labelledby="staff-affiliation-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 640 }}>
+    <Box component="section" aria-labelledby="staff-affiliation-form" sx={STAFF_SECTION_SX}>
       <Typography id="staff-affiliation-form" variant="h6" component="h2">
         Organization affiliations
       </Typography>
@@ -172,11 +231,11 @@ export function SiteStaffAffiliationEditor({
       </Typography>
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
       <FormErrorSummary errors={fields} />
-      {rows.length === 0 ? (
-        <Alert severity="info">No affiliations yet. Public Sites only list staff with an active public affiliation.</Alert>
+      {visibleRows.length === 0 ? (
+        <Alert severity="info">No affiliations yet. Add at least one public affiliation so this person can appear in the public directory.</Alert>
       ) : (
         <Stack spacing={1.5} component="ul" sx={{ m: 0, pl: 0, listStyle: "none" }}>
-          {rows.map((row) => (
+          {visibleRows.map((row, index) => (
             <Box key={row.id} component="li" sx={{ borderBottom: "1px solid", borderColor: "divider", pb: 1 }}>
               <Typography fontWeight={600}>
                 {row.organization_name || `Organization #${row.organization}`}
@@ -188,10 +247,10 @@ export function SiteStaffAffiliationEditor({
               </Typography>
               {!readOnly && row.can_manage !== false ? (
                 <Box sx={{ display: "flex", gap: 1, mt: 1 }}>
-                  <Button size="small" disabled={busy} onClick={() => void togglePrimary(row)}>
+                  <Button size="small" disabled={busy} onClick={() => void togglePrimary(row, index)}>
                     {row.is_primary ? "Clear primary" : "Make primary"}
                   </Button>
-                  <Button size="small" color="warning" disabled={busy} onClick={() => void endAffiliation(row)}>
+                  <Button size="small" color="warning" disabled={busy} onClick={() => void endAffiliation(row, index)}>
                     Remove
                   </Button>
                 </Box>
@@ -208,7 +267,7 @@ export function SiteStaffAffiliationEditor({
             value={draft.organization ?? ""}
             onChange={(e) => setDraft((prev) => ({ ...prev, organization: Number(e.target.value) }))}
             error={Boolean(fields.organization)}
-            helperText={fields.organization ?? "Only Organizations in this Site scope are listed."}
+            helperText={fields.organization ?? "Only organizations this site covers are listed."}
             disabled={busy}
             fullWidth
             required
@@ -227,7 +286,7 @@ export function SiteStaffAffiliationEditor({
             disabled={busy}
             fullWidth
           >
-            {TYPES.map((row) => (
+            {STAFF_AFFILIATION_TYPES.map((row) => (
               <MenuItem key={row.value} value={row.value}>
                 {row.label}
               </MenuItem>
@@ -267,7 +326,7 @@ export function SiteStaffAffiliationEditor({
                 disabled={busy}
               />
             }
-            label="Public on eligible Sites"
+            label="Show on the public website"
           />
           <Button
             variant="outlined"

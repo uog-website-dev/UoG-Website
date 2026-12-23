@@ -53,6 +53,10 @@ def _celery_app():
             "task": "core.scheduled_heartbeat",
             "schedule": 60.0,
         },
+        "assistant-embedding-rebuild": {
+            "task": "cms.rebuild_assistant_embeddings",
+            "schedule": 3600.0,
+        },
     }
     return app
 

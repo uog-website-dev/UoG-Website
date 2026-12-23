@@ -17,6 +17,18 @@ class HeaderSettingsSerializer(StrictFields, serializers.Serializer):
     cta_label = serializers.CharField(max_length=120, allow_blank=True, required=False)
     cta_url = serializers.CharField(max_length=2048, allow_blank=True, required=False)
     language_switcher = serializers.BooleanField(required=False)
+    background_color = serializers.RegexField(
+        regex=r"^$|^#[0-9A-Fa-f]{6}$", max_length=7, allow_blank=True, required=False,
+    )
+    accent_color = serializers.RegexField(
+        regex=r"^$|^#[0-9A-Fa-f]{6}$", max_length=7, allow_blank=True, required=False,
+    )
+    accent_underline = serializers.ChoiceField(
+        choices=("none", "thin", "medium", "thick", "bar"), required=False,
+    )
+    accent_underline_style = serializers.ChoiceField(
+        choices=("solid", "double", "gradient"), required=False,
+    )
 
 
 class HeaderBrandingSerializer(serializers.Serializer):
@@ -72,6 +84,22 @@ def _menu_state(site_id):
         row = rows.get(location)
         draft = row.draft_menu.name if row and row.draft_menu else None
         published = row.published_menu.name if row and row.published_menu else None
+        draft_menus = list(row.draft_menus or []) if row else []
+        published_menus = list(row.published_menus or []) if row and row.is_published else []
+        if draft_menus or published_menus:
+            from apps.cms.menu_models import Menu
+            names = {
+                str(menu.pk): menu.name
+                for menu in Menu.objects.filter(
+                    site_id=site_id,
+                    pk__in=[*draft_menus, *published_menus],
+                    is_global=False,
+                )
+            }
+            if draft_menus:
+                draft = ", ".join(names.get(menu_id, "Unavailable menu") for menu_id in draft_menus)
+            if published_menus:
+                published = ", ".join(names.get(menu_id, "Unavailable menu") for menu_id in published_menus)
         return {
             "published": published,
             "draft": draft,

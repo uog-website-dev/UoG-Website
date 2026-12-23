@@ -17,7 +17,7 @@ import { SiteStaffDirectoryNav } from "./site-staff-directory-nav";
 import { sectionDecision, sectionByKey, visibleSiteSections } from "./site-admin";
 
 describe("Staff Directory navigation", () => {
-  it("exposes All Staff, Add New and Directory Settings links", () => {
+  it("exposes All Staff, Add Staff Profile and Directory Settings links", () => {
     render(
       <SiteStaffDirectoryNav title="Directory Settings" />,
     );
@@ -25,7 +25,7 @@ describe("Staff Directory navigation", () => {
     expect(screen.getByRole("link", { name: "All Staff" }).getAttribute("href")).toBe(
       "/sites/11/admin/staff-directory",
     );
-    expect(screen.getByRole("link", { name: "Add New" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Add Staff Profile" }).getAttribute("href")).toBe(
       "/sites/11/admin/staff-directory/new",
     );
     expect(screen.getByRole("link", { name: "Directory Settings" }).getAttribute("href")).toBe(

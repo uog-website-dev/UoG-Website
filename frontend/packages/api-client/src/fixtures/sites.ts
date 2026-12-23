@@ -168,44 +168,32 @@ export const siteDomainFixtures: SiteDomain[] = [
 ];
 
 /**
- * The platform module registry, mirroring the seeded rows: every capability
- * is PLANNED and globally disabled, because registering a row does not
- * implement a feature (see docs/api/sites.md). Consequently no site has any
- * enabled module, and the console says so rather than inventing features.
+ * The platform module registry, mirroring shipped rows. MEDIA is implemented.
+ * Planned capabilities are not listed. Site assignments stay empty until a
+ * shipped module is also switched on platform-wide.
  */
 export const moduleFixtures: PlatformModule[] = [
   {
     id: 1,
-    code: "CMS",
-    name: "Content management",
-    description: "Page authoring and publishing.",
-    status: "PLANNED",
-    is_enabled: false,
-    configuration_schema: {},
-    created_at: "2026-10-24T09:53:38.200000Z",
-    updated_at: "2026-10-24T09:53:38.200000Z",
-  },
-  {
-    id: 2,
     code: "MEDIA",
-    name: "Media library",
-    description: "Shared asset storage for sites.",
-    status: "PLANNED",
+    name: "Media",
+    description: "Site-owned asset metadata and Page revision placement references.",
+    status: "IMPLEMENTED",
     is_enabled: false,
     configuration_schema: {},
     created_at: "2026-10-24T09:53:38.210000Z",
     updated_at: "2026-10-24T09:53:38.210000Z",
   },
   {
-    id: 3,
-    code: "ANALYTICS",
-    name: "Analytics",
-    description: "Usage measurement.",
-    status: "PLANNED",
-    is_enabled: false,
+    id: 2,
+    code: "PAGES",
+    name: "Pages",
+    description: "Site-scoped page authoring and published-only public delivery APIs.",
+    status: "IMPLEMENTED",
+    is_enabled: true,
     configuration_schema: {},
-    created_at: "2026-10-24T09:53:38.220000Z",
-    updated_at: "2026-10-24T09:53:38.220000Z",
+    created_at: "2026-10-24T09:53:38.200000Z",
+    updated_at: "2026-10-24T09:53:38.200000Z",
   },
 ];
 

@@ -77,6 +77,15 @@ function page(results: Site[], count = results.length): PaginatedResponse<Site> 
   return { count, next: null, previous: null, results };
 }
 
+/** Open a row's "More actions" menu and choose an item. */
+async function chooseRowAction(name: string, rowTitle?: string) {
+  const triggers = await screen.findAllByRole("button", {
+    name: rowTitle ? `More actions for ${rowTitle}` : /^More actions for /,
+  });
+  fireEvent.click(triggers[0]);
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+}
+
 function renderList() {
   return render(
     <ToastProvider>
@@ -265,7 +274,7 @@ describe("SitesList — owner and topology", () => {
     await screen.findByText("UOG_MAIN");
     expect(screen.getByText("Unit #2")).toBeTruthy();
     expect(screen.getByText("Relation unknown")).toBeTruthy();
-    expect(screen.getByText("Type unknown")).toBeTruthy();
+    expect(screen.getByText(/Type unknown/)).toBeTruthy();
   });
 });
 
@@ -363,19 +372,17 @@ describe("SitesList — lifecycle", () => {
     const draftRow = screen.getByText("UOG_MAIN").closest("tr");
     const archivedRow = screen.getByText("OLD_SITE").closest("tr");
 
-    // DRAFT: activate + archive. ACTIVE: suspend + archive (rows are keyed by
-    // the buttons rendered inside them).
-    for (const label of ["Activate", "Archive"]) {
-      expect(
-        within(draftRow as HTMLElement).queryByRole("button", { name: label }),
-      ).toBeTruthy();
-    }
-    expect(
-      within(archivedRow as HTMLElement).queryByRole("button", { name: "Activate" }),
-    ).toBeNull();
-    expect(
-      within(archivedRow as HTMLElement).queryByRole("button", { name: "Archive" }),
-    ).toBeNull();
+    // DRAFT: Activate is a row button and Archive is in the row menu.
+    expect(within(draftRow as HTMLElement).getByRole("button", { name: "Activate" })).toBeTruthy();
+    fireEvent.click(within(draftRow as HTMLElement).getByRole("button", { name: /^More actions for/ }));
+    expect(await screen.findByRole("menuitem", { name: "Archive" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Suspend" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    // ARCHIVED is final: no lifecycle step and editing is disabled.
+    expect(within(archivedRow as HTMLElement).queryByRole("button", { name: "Activate" })).toBeNull();
+    fireEvent.click(within(archivedRow as HTMLElement).getByRole("button", { name: /^More actions for/ }));
+    await screen.findByRole("menuitem", { name: "Modules" });
+    expect(screen.queryByRole("menuitem", { name: "Archive" })).toBeNull();
   });
 
   it("confirms before archiving and refreshes on success", async () => {
@@ -389,7 +396,7 @@ describe("SitesList — lifecycle", () => {
     });
 
     renderList();
-    fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+    await chooseRowAction("Archive");
 
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/final/i)).toBeTruthy();
@@ -443,7 +450,7 @@ describe("SitesList — lifecycle", () => {
     });
 
     renderList();
-    fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+    await chooseRowAction("Archive");
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
 

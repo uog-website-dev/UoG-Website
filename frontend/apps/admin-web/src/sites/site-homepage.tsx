@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/page-header";
 
 /**
  * Homepage Settings: assign an eligible published Page as the Site root.
@@ -170,32 +171,28 @@ export function SiteHomepagePanel() {
   if (loading && pages.length === 0 && !assignedPage) {
     return (
       <Paper role="status" sx={{ p: 4, display: "flex", alignItems: "center", gap: 2 }}>
-        <CircularProgress size={22} /> Loading Homepage Settings for {admin.site.name}…
+        <CircularProgress size={22} /> Loading homepage settings for {admin.site.name}…
       </Paper>
     );
   }
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }} aria-label="Homepage Settings">
-      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3, display: "grid", gap: 1.5 }}>
-        <Typography variant="overline" color="text.secondary">Site root assignment</Typography>
-        <Typography variant="h5" component="h2" sx={{ fontWeight: 800 }}>Homepage Settings</Typography>
-        <Typography variant="body2" color="text.secondary">
-          {admin.site.name} · {admin.site.code}
-          {admin.site.primaryDomain?.hostname ? ` · ${admin.site.primaryDomain.hostname}` : " · no primary domain"}
-        </Typography>
-        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-          <Button component={Link} href={siteAdminHref(siteId)} size="small">Dashboard</Button>
-          <Button component={Link} href={siteAdminHref(siteId, "pages")} size="small">Pages</Button>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }} aria-label="Homepage Settings">
+      <PageHeader
+        title="Homepage Settings"
+        description={`Choose the Page visitors see first on ${admin.site.primaryDomain?.hostname ?? admin.site.name}.`}
+        actions={<>
+          <Button component={Link} href={siteAdminHref(siteId)}>Dashboard</Button>
+          <Button component={Link} href={siteAdminHref(siteId, "pages")}>Pages</Button>
           <ViewPublicSite
             siteName={admin.site.name}
             siteStatus={admin.site.status}
             primaryDomain={admin.site.primaryDomain}
             compact
-            label="Public Preview"
+            label="Public preview"
           />
-        </Box>
-      </Paper>
+        </>}
+      />
 
       <HomepageTemplateCatalogue siteId={siteId} canEdit={admin.permissions.includes("content.pages.update")} onApplied={(page)=>router.push(`/sites/${siteId}/admin/pages/${page.id}/builder`)} />
       {error ? <Alert severity="error" role="alert">{error}</Alert> : null}
@@ -206,17 +203,16 @@ export function SiteHomepagePanel() {
         {assignedId && assignedPage ? (
           <>
             <Typography>
-              <strong>{assignedPage.title}</strong> · {assignedPage.path} · {assignedPage.status}
-              {assignedPage.is_homepage ? " · marked homepage" : ""}
+              <strong>{assignedPage.title}</strong> · {assignedPage.path} · {assignedPage.status.charAt(0) + assignedPage.status.slice(1).toLowerCase()}
             </Typography>
             {assignedLostEligibility ? (
               <Alert severity="warning" role="status">
-                This assignment is retained, but the Page is no longer eligible for public root delivery.
-                Publish and restore eligibility, or choose another published Page. Public Preview may show the empty-root fallback.
+                This Page is still assigned, but it is no longer published, so visitors can't see it as the homepage.
+                Publish it again or choose another published Page.
               </Alert>
             ) : (
               <Alert severity="info" role="status">
-                Eligible published Page. Public Preview for this Site serves this root when the Site and domain are active.
+                Visitors see this Page first when the Site and its web address are active.
               </Alert>
             )}
             <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
@@ -259,7 +255,7 @@ export function SiteHomepagePanel() {
       <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3, display: "grid", gap: 2 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Assign published Page</Typography>
         <Typography variant="body2" color="text.secondary">
-          Only same-Site published Pages the API marks as eligible appear here. Draft, hidden and foreign Pages are excluded.
+          Only published Pages of this Site can be the homepage.
         </Typography>
         {candidates.length === 0 ? (
           <Alert severity="info">
@@ -271,7 +267,7 @@ export function SiteHomepagePanel() {
             label="Eligible Page"
             value={selectionIntact ? selection : ""}
             disabled={saving}
-            helperText={selectionIntact ? "Confirmed selection stays selected if assignment fails." : "Choose an eligible Page."}
+            helperText={selectionIntact ? "The page shown when visitors open the site." : "Choose an eligible Page."}
             onChange={(event) => setSelection(event.target.value)}
           >
             {candidates.map((page) => (

@@ -27,11 +27,11 @@ export function MenuPreviewScreen({menuId}:{menuId?:string}){
    <Button onClick={state.reload} disabled={!enabled||!allowed}>Refresh saved draft</Button>
   </Box>
   <Box sx={{p:2,display:'grid',gap:2}}>
-   <Alert severity="info">This private preview uses saved menu items and assignment drafts. Save open forms before refreshing. Links open public destinations in a new tab; anonymous navigation is unchanged.</Alert>
+   <Alert severity="info">This private preview shows your saved menu drafts. Save any open forms before refreshing. Links open in a new tab, and visitors still see the published menus.</Alert>
    <TextField label="Preview current path" size="small" value={path} onChange={event=>setPath(event.target.value)} error={!current} helperText="Use a same-Site path such as /about to check the active link."/>
-   {!enabled?<Alert severity="warning">The MENUS module is disabled for this Site.</Alert>:!allowed?<Alert severity="error">Menu editing permission is required to preview drafts.</Alert>:state.loading?<Typography role="status">Loading draft navigation...</Typography>:null}
+   {!enabled?<Alert severity="warning">Menus are turned off for this Site.</Alert>:!allowed?<Alert severity="error">Menu editing permission is required to preview drafts.</Alert>:state.loading?<Typography role="status">Loading draft navigation…</Typography>:null}
    {state.error?<Alert severity="error">{state.error.message}</Alert>:null}
-   {data&&!origin?<Alert severity="warning">No active primary hostname is configured. Relative links are disabled in this preview.</Alert>:null}
+   {data&&!origin?<Alert severity="warning">This site has no active main domain yet, so links within the site are disabled in this preview.</Alert>:null}
    {data?<Box aria-label="Draft navigation canvas" sx={{bgcolor:'background.paper',border:1,borderColor:'divider',borderRadius:2,minWidth:0,overflowWrap:'anywhere'}}>
     <PublicMenuFrame header={available(parsed.header)} footer={available(parsed.footer)} utility={available(parsed.utility??[])} siteOrigin={origin} currentPath={current} openLinksInNewTab>
      <Box sx={{p:3,display:'grid',gap:3,gridTemplateColumns:{xs:'minmax(0,1fr)',md:sidebar.length?'minmax(0,1fr) 3fr':'minmax(0,1fr)'}}}>

@@ -25,6 +25,30 @@ class SiteHeader(models.Model):
     cta_label = models.CharField(max_length=120, blank=True, default="")
     cta_url = models.CharField(max_length=2048, blank=True, default="")
     language_switcher = models.BooleanField(default=False)
+    # Optional chrome colours; blank inherits the Site theme (primary.dark / secondary).
+    background_color = models.CharField(max_length=7, blank=True, default="")
+    accent_color = models.CharField(max_length=7, blank=True, default="")
+    # Underline decorator under the header bar (professional solid accents).
+    accent_underline = models.CharField(
+        max_length=16,
+        choices=(
+            ("none", "None"),
+            ("thin", "Thin"),
+            ("medium", "Medium"),
+            ("thick", "Thick"),
+            ("bar", "Bar"),
+        ),
+        default="medium",
+    )
+    accent_underline_style = models.CharField(
+        max_length=16,
+        choices=(
+            ("solid", "Solid"),
+            ("double", "Double"),
+            ("gradient", "Gradient fade"),
+        ),
+        default="solid",
+    )
     # Draft values above publish separately; visitors read this snapshot only.
     published_settings = models.JSONField(null=True, blank=True)
     previous_published_settings = models.JSONField(null=True, blank=True)
@@ -69,5 +93,6 @@ class SiteHeader(models.Model):
 
 HEADER_FIELDS = (
     "brand_href", "variant", "search_enabled", "sticky", "brand_quote", "cta_label", "cta_url",
-    "language_switcher",
+    "language_switcher", "background_color", "accent_color",
+    "accent_underline", "accent_underline_style",
 )

@@ -7,6 +7,12 @@ from django.urls import include, path
 from apps.core import views as core_views
 from apps.core.documentation import RedocView, SchemaView, SwaggerView
 from apps.sites.api.workspace import WorkspaceBootstrap, WorkspaceSites
+from apps.cms.api.assistant import (
+    AssistantAgentActivateView,
+    AssistantAgentDetailView,
+    AssistantAgentListView,
+    AssistantProviderSettingsView,
+)
 from apps.core.dashboard import DashboardSummary, DashboardActivity
 
 urlpatterns = [
@@ -30,6 +36,10 @@ urlpatterns = [
     path("api/v1/site-templates/", include("apps.sites.api.template_urls")),
     path("api/v1/modules/", include("apps.sites.api.module_urls")),
     path("api/v1/site-modules/", include("apps.sites.api.site_module_urls")),
+    path("api/v1/assistant/settings/", AssistantProviderSettingsView.as_view(), name="assistant-provider-settings"),
+    path("api/v1/assistant/agents/", AssistantAgentListView.as_view(), name="assistant-agent-list"),
+    path("api/v1/assistant/agents/<uuid:agent_id>/", AssistantAgentDetailView.as_view(), name="assistant-agent-detail"),
+    path("api/v1/assistant/agents/<uuid:agent_id>/activate/", AssistantAgentActivateView.as_view(), name="assistant-agent-activate"),
     # Health endpoints (documented in docs/development/health.md)
     path("health/", include("apps.core.urls")),
     # Legacy liveness URL kept for backward compatibility

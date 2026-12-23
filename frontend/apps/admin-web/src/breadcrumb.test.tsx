@@ -7,7 +7,7 @@ vi.mock("next/link", () => ({
     children,
     ...props
   }: React.ComponentProps<"a"> & { href: string }) => (
-    <a href={href} {...props}>
+    <a href={href} data-next-link="" {...props}>
       {children}
     </a>
   ),
@@ -41,6 +41,8 @@ describe("Breadcrumb", () => {
 
     const home = screen.getByRole("link", { name: "Home" });
     expect(home.getAttribute("href")).toBe("/");
+    // Client-side routing applies the /admin basePath and keeps the shell mounted.
+    expect(home.hasAttribute("data-next-link")).toBe(true);
 
     const current = screen.getByText("Organizations");
     expect(current.closest("[aria-current='page']")).toBeTruthy();
