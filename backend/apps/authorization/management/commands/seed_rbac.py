@@ -7,7 +7,7 @@ from apps.authorization.models import Permission, Role, RolePermission
 
 
 class Command(BaseCommand):
-    help = "Seed the registered permission catalog and seven standard role templates."
+    help = "Seed the registered permission catalog and standard role templates."
 
     @transaction.atomic
     def handle(self, *args, **options):

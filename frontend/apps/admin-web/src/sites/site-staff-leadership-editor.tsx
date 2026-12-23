@@ -1,5 +1,6 @@
 "use client";
 
+import { STAFF_SECTION_SX } from "@/sites/staff-profile-utils";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -50,16 +51,25 @@ const emptyDraft = (): StaffLeadershipInput => ({
   sort_order: 0,
 });
 
+export const STAFF_LEADERSHIP_ROLES = ROLES;
+
 export function SiteStaffLeadershipEditor({
   siteId,
   profileId,
   readOnly = false,
+  drafts,
+  onDraftsChange,
+  onPendingChange,
 }: {
   siteId: number;
-  profileId: string;
+  profileId?: string;
   readOnly?: boolean;
+  drafts?: StaffLeadershipInput[];
+  onDraftsChange?: (rows: StaffLeadershipInput[]) => void;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const toast = useToast();
+  const drafting = !profileId && Boolean(onDraftsChange);
   const [rows, setRows] = useState<StaffLeadershipAssignment[]>([]);
   const [etags, setEtags] = useState<Record<string, string>>({});
   const [orgs, setOrgs] = useState<Organization[]>([]);
@@ -74,8 +84,14 @@ export function SiteStaffLeadershipEditor({
     () => orgs.filter((row) => scopeIds.includes(row.id)).sort((a, b) => a.name.localeCompare(b.name)),
     [orgs, scopeIds],
   );
+  const draftRows = drafts ?? [];
+
+  useEffect(() => {
+    onPendingChange?.(Boolean(draft.organization));
+  }, [draft.organization, onPendingChange]);
 
   async function reload() {
+    if (!profileId) return;
     const listed = unwrap(await listStaffLeadership(siteId, profileId));
     setRows(listed.results);
     const next: Record<string, string> = {};
@@ -99,7 +115,7 @@ export function SiteStaffLeadershipEditor({
         setOrgs(unwrap(tree).results);
         const envelope = unwrap(settings).data;
         setScopeIds(envelope.scope.organization_ids ?? []);
-        await reload();
+        if (profileId) await reload();
       } catch (cause) {
         if (!cancelled) setError(cause);
       }
@@ -112,6 +128,12 @@ export function SiteStaffLeadershipEditor({
   }, [siteId, profileId]);
 
   async function addAssignment() {
+    if (drafting) {
+      onDraftsChange?.([...draftRows, { ...draft, sort_order: draftRows.length }]);
+      setDraft(emptyDraft());
+      return;
+    }
+    if (!profileId) return;
     setBusy(true);
     setError(null);
     try {
@@ -127,7 +149,12 @@ export function SiteStaffLeadershipEditor({
     }
   }
 
-  async function removeAssignment(row: StaffLeadershipAssignment) {
+  async function removeAssignment(row: StaffLeadershipAssignment, index: number) {
+    if (drafting) {
+      onDraftsChange?.(draftRows.filter((_, position) => position !== index));
+      return;
+    }
+    if (!profileId) return;
     const etag = etags[row.id];
     if (!etag) return;
     setBusy(true);
@@ -143,8 +170,24 @@ export function SiteStaffLeadershipEditor({
     }
   }
 
+  const visibleRows: StaffLeadershipAssignment[] = drafting
+    ? draftRows.map((row, index) => ({
+        id: `draft-${index}`,
+        staff_profile: "",
+        organization: row.organization ?? 0,
+        organization_name: scopedOrgs.find((org) => org.id === row.organization)?.name,
+        role: row.role ?? "OTHER",
+        role_title: row.role_title ?? "",
+        starts_on: row.starts_on ?? null,
+        ends_on: row.ends_on ?? null,
+        is_public: row.is_public ?? true,
+        is_exclusive: row.is_exclusive ?? false,
+        sort_order: row.sort_order ?? index,
+      }))
+    : rows;
+
   return (
-    <Box component="section" aria-labelledby="staff-leadership-form" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 640 }}>
+    <Box component="section" aria-labelledby="staff-leadership-form" sx={STAFF_SECTION_SX}>
       <Typography id="staff-leadership-form" variant="h6" component="h2">
         Leadership positions
       </Typography>
@@ -154,11 +197,11 @@ export function SiteStaffLeadershipEditor({
       </Typography>
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
       <FormErrorSummary errors={fields} />
-      {rows.length === 0 ? (
+      {visibleRows.length === 0 ? (
         <Alert severity="info">No leadership assignments yet.</Alert>
       ) : (
         <Stack spacing={1.5} component="ul" sx={{ m: 0, pl: 0, listStyle: "none" }}>
-          {rows.map((row) => (
+          {visibleRows.map((row, index) => (
             <Box key={row.id} component="li" sx={{ borderBottom: "1px solid", borderColor: "divider", pb: 1 }}>
               <Typography fontWeight={600}>
                 {row.role_title || row.role}
@@ -177,7 +220,7 @@ export function SiteStaffLeadershipEditor({
               </Typography>
               {!readOnly && row.can_manage !== false ? (
                 <Box sx={{ display: "flex", gap: 1, mt: 1 }}>
-                  <Button size="small" color="warning" disabled={busy} onClick={() => void removeAssignment(row)}>
+                  <Button size="small" color="warning" disabled={busy} onClick={() => void removeAssignment(row, index)}>
                     Remove
                   </Button>
                 </Box>
@@ -194,7 +237,7 @@ export function SiteStaffLeadershipEditor({
             value={draft.organization ?? ""}
             onChange={(e) => setDraft((prev) => ({ ...prev, organization: Number(e.target.value) }))}
             error={Boolean(fields.organization)}
-            helperText={fields.organization ?? "Only Organizations in this Site scope are listed."}
+            helperText={fields.organization ?? "Only organizations this site covers are listed."}
             disabled={busy}
             fullWidth
             required
@@ -233,7 +276,7 @@ export function SiteStaffLeadershipEditor({
             label="Display title"
             value={draft.role_title ?? ""}
             onChange={(e) => setDraft((prev) => ({ ...prev, role_title: e.target.value }))}
-            helperText="Optional. Defaults to the role label."
+            helperText="Optional. Leave blank to use the role name."
             disabled={busy}
             fullWidth
           />
@@ -275,7 +318,7 @@ export function SiteStaffLeadershipEditor({
                 disabled={busy}
               />
             }
-            label="Exclusive position (reject overlapping appointments)"
+            label="Only one person can hold this role at a time"
           />
           <Button
             variant="outlined"

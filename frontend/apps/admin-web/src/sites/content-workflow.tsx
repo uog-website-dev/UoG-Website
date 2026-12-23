@@ -122,7 +122,7 @@ export function ContentWorkflowDialog({
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "8px !important" }}>
         {error ? <Alert severity="error" role="alert">{error}</Alert> : null}
         <Typography>
-          {action ? `Confirm ${action} for “${title}”. The workflow status will change for this Site.` : ""}
+          {action ? `Confirm ${action} for “${title}”. Its status will change.` : ""}
         </Typography>
         {children}
         {commentKind ? (
@@ -175,10 +175,10 @@ export function ContentWorkflowHistory({
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="content-workflow-history-title">
       <DialogTitle id="content-workflow-history-title">Workflow history: {title}</DialogTitle>
       <DialogContent dividers>
-        {loading ? <Typography role="status">Loading workflow history…</Typography> : null}
+        {loading ? <Typography role="status">Loading history…</Typography> : null}
         {error ? <Alert severity="error" role="alert">{error}</Alert> : null}
         {!loading && !error && transitions.length === 0 ? (
-          <Typography color="text.secondary">No workflow transitions have been recorded.</Typography>
+          <Typography color="text.secondary">No history yet.</Typography>
         ) : null}
         <Box component="ol" aria-label="Post status timeline" sx={{ m: 0, pl: 3 }}>
           {transitions.map((transition) => (

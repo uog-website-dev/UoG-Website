@@ -19,8 +19,8 @@ export const registry = widgetRegistry.map(entry => ({
     : entry.label,
 }));
 export const categories: {label:string; shortLabel:string; types:WidgetType[]}[] = [
-  {label:"Media & sliders",shortLabel:"MEDIA",types:["hero_image","image_slider","image_grid","layout_slider","simple_masonry","anything_carousel","lottie_player","video_player","image"]},
-  {label:"Interactive",shortLabel:"INTERACTIVE",types:["button","button_grid","contact_form","tabs","accordion","call_to_action"]},
+  {label:"Media & sliders",shortLabel:"MEDIA",types:["hero_image","image_slider","image_grid","layout_slider","simple_masonry","anything_carousel","lottie_player","video_player","video_showcase","image"]},
+  {label:"Interactive",shortLabel:"INTERACTIVE",types:["button","button_grid","contact_form","tabs","collapsible","faq","call_to_action"]},
   {label:"Content",shortLabel:"CONTENT",types:["headline","editor","shape","people","blog","recent_posts","post_carousel","testimonials","author_box","features"]},
   {label:"Information",shortLabel:"INFORMATION",types:["taxonomy","icon","price_table","google_maps","social_media_buttons"]},
   {label:"Page & navigation",shortLabel:"PAGE NAV",types:["page_title","breadcrumbs"]},
@@ -36,7 +36,16 @@ export const uid = () => crypto.randomUUID();
 export const LEGACY_CHROME_TYPES = ["site_logo","site_title","menu"] as const;
 const isLegacyChromeType = (type:string) => (LEGACY_CHROME_TYPES as readonly string[]).includes(type);
 /** The only registry both palette surfaces may offer; legacy chrome stays renderable. */
-export const paletteRegistry = registry.filter(entry=>!isLegacyChromeType(entry.type));
+export const paletteRegistry = registry.filter(entry=>!isLegacyChromeType(entry.type) && entry.type !== "accordion");
+
+// Upgrade only the editable copy. Published snapshots and history stay untouched.
+export function upgradeAccordions(layout:VisualLayout):VisualLayout {
+  return {...layout, rows:layout.rows.map(row=>({...row,columns:row.columns.map(column=>({
+    ...column, children:column.children.map((node):WidgetNode=>node.type==="accordion"
+      ? {...node,type:"collapsible",props:{...node.props,open_first:true,expand_mode:"multiple"}}
+      : node),
+  }))}))};
+}
 /** Chrome widgets already stored in a layout; the builder warns instead of rewriting. */
 export function chromeWidgetsIn(layout:VisualLayout):{id:string;type:string;label:string}[] {
   return outline(layout).filter(entry=>entry.kind==="widget" && isLegacyChromeType((entry.node as WidgetNode).type))
@@ -47,9 +56,9 @@ export const schemaFor = (type:WidgetType) => {
   const schema=leaves.find(schema=>schema.properties?.type?.const===type)!.properties!.props!;
   // Restrict authoring choices without invalidating legacy stored animation codes.
   if(type==="simple_masonry")return {...schema,properties:{items:schema.properties!.items!}};
-  const descriptions:Record<string,string>={cards_label:"Optional section label above information cards. Add up to two cards in Items; cards use an image-overlay hero and stack on mobile.",height:"One consistent slide height for every image. Images crop to fill; long text remains scrollable.",navigation:"Choose clean arrows and dots, overlaid controls, or image thumbnails.",autoplay_seconds:"Automatic rotation pauses on hover, keyboard focus and hidden tabs; reduced motion turns it off. A pause control is available on keyboard focus.",curve_border:"Curved image edge accent. Applies to split heroes with a curve mask.",curve_border_width:"Accent width in pixels.",heading_level:"Semantic heading H1?H4; use one H1 per Page.",heading_size:"Visual size independent of semantic heading level.",heading_color:"Approved heading colour; check contrast against your panel tone.",heading_weight:"Heading emphasis.",heading_case:"Normal or uppercase heading.",text_align:"Alignment of heading, body and actions.",body_size:"Paragraph text size.",pattern:"Approved decorative pattern behind the hero text; no uploaded CSS or scripts.",panel_tone:"Background and accessible text colors for the text/action panel.",media_ratio:"Image share of the split hero width. Mobile always stacks image and text.",display:"Grid keeps a static list. Slider adds a horizontal, swipeable card track.",columns:"Visible cards across on desktop. Narrow screens reduce the column count.",image_hover:"Zoom stays inside the image frame and respects reduced-motion preferences.",image_animation:"Motion for the hero image. Zoom in/out loops slowly; Hover zooms when the pointer moves over the image. Reduced motion turns animation off.",mask:"Shape of the hero image edge.",layout:"How image and text are arranged.",image_position:"Focal point used when the image is cropped."};
+  const descriptions:Record<string,string>={cards_label:"Optional section label above information cards. Add up to two cards in Items; cards use an image-overlay hero and stack on mobile.",height:"One consistent slide height for every image. Images crop to fill; long text remains scrollable.",navigation:"Choose clean arrows and dots, overlaid controls, or image thumbnails.",autoplay_seconds:"Automatic rotation pauses on hover, keyboard focus and hidden tabs; reduced motion turns it off. A pause control is available on keyboard focus.",curve_border:"Curved image edge accent. Applies to split heroes with a curve mask.",curve_border_width:"Accent width in pixels.",heading_level:"Semantic heading H1?H4; use one H1 per Page.",heading_size:"Visual size independent of semantic heading level.",heading_color:"Approved heading colour; check contrast against your panel tone.",heading_weight:"Heading emphasis.",heading_case:"Normal or uppercase heading.",text_align:"Alignment of heading, body and actions.",body_size:"Paragraph text size.",pattern:"Approved decorative pattern behind the hero text; no uploaded CSS or scripts.",panel_tone:"Background and accessible text colors for the text/action panel.",media_ratio:"Image share of the split hero width. Mobile always stacks image and text.",display:"Grid keeps a static list. Slider adds a horizontal, swipeable card track.",columns:"Visible cards across on desktop. Narrow screens reduce the column count.",image_hover:"Zoom stays inside the image frame and respects reduced-motion preferences.",image_animation:"Motion for the hero image. Zoom in/out loops slowly; Hover zooms when the pointer moves over the image. Reduced motion turns animation off.",mask:"Shape of the hero image edge.",layout:"How image and text are arranged.",image_position:"Focal point used when the image is cropped.",design:"Ready-made hero looks for sliders: rounded, oval, circle, diagonal, and dark circle panels. Custom keeps the layout, mask and inset below.",media_inset:"Padding around shaped images so circle, oval and rounded photos sit inside the panel."};
   if(["hero_image","layout_slider","anything_carousel","loop_grid","blog","recent_posts"].includes(type)){
-    const next={...schema,properties:Object.fromEntries(Object.entries(schema.properties??{}).map(([key,value])=>[key,{...value,description:descriptions[key],...(key==="autoplay_seconds"?{enumLabels:{0:"Off",5:"Every 5 seconds",8:"Every 8 seconds",10:"Every 10 seconds"}}:{}),...(key==="media_ratio"?{enumLabels:{40:"40% image / 60% text",50:"Equal image and text",60:"60% image / 40% text"}}:{}),...(key==="image_animation"?{enumLabels:{none:"None",zoom_in:"Zoom in",zoom_out:"Zoom out",hover:"Hover zoom"}}:{})}]))};
+    const next={...schema,properties:Object.fromEntries(Object.entries(schema.properties??{}).map(([key,value])=>[key,{...value,description:descriptions[key],...(key==="autoplay_seconds"?{enumLabels:{0:"Off",5:"Every 5 seconds",8:"Every 8 seconds",10:"Every 10 seconds"}}:{}),...(key==="media_ratio"?{enumLabels:{40:"40% image / 60% text",50:"Equal image and text",60:"60% image / 40% text"}}:{}),...(key==="image_animation"?{enumLabels:{none:"None",zoom_in:"Zoom in",zoom_out:"Zoom out",hover:"Hover zoom"}}:{}),...(key==="design"?{enumLabels:{custom:"Custom",classic:"Classic split",rounded_panel:"Rounded panel",oval_panel:"Oval panel",circle_panel:"Circle panel",diagonal_panel:"Diagonal panel",circle_dark:"Circle on dark",rounded_dark:"Rounded on dark",overlay_circle:"Circle overlay"}}:{}),...(key==="mask"?{enumLabels:{none:"Square",curve:"Curve",rounded:"Rounded",soft:"Soft rounded",circle:"Circle",oval:"Oval",diagonal:"Diagonal"}}:{}),...(key==="media_inset"?{enumLabels:{none:"None",sm:"Small",md:"Medium",lg:"Large"}}:{})}]))};
     if(type==="hero_image" && next.properties?.items?.items?.properties){
       const itemProps=next.properties.items.items.properties;
       next.properties.items={
@@ -91,7 +100,7 @@ export const schemaFor = (type:WidgetType) => {
   }
   if(type==="shape")return {...schema,properties:{
     ...schema.properties,
-    kind:{...schema.properties!.kind,enumLabels:{line:"Underline",bar:"Bar",rule:"Full rule",circle:"Circle",square:"Square"},description:"Choose an underline for headings, a thicker bar, a full-width rule, or a small mark."},
+    kind:{...schema.properties!.kind,enumLabels:{line:"Underline",bar:"Bar",rule:"Full rule",circle:"Circle",square:"Square",spacer:"Vertical spacer"},description:"Choose an underline for headings, a thicker bar, a full-width rule, or a small mark."},
     width:{...schema.properties!.width,enumLabels:{xs:"Extra short",sm:"Short",md:"Medium",lg:"Wide",full:"Full width"},description:"How long the line or mark is relative to the column."},
     thickness:{...schema.properties!.thickness,enumLabels:{thin:"Thin",regular:"Regular",thick:"Thick",heavy:"Heavy"},description:"Line weight. Circle and square use width for size instead."},
     color:{...schema.properties!.color,description:"Theme accent (gold), brand, or any custom colour."},
@@ -100,7 +109,7 @@ export const schemaFor = (type:WidgetType) => {
     const labels:Record<string,Record<string,string>>={
       layout:{horizontal:"Horizontal profile",vertical:"Vertical cards",circular:"Circular portrait",compact:"Compact directory",featured:"Featured profile"},
       display:{grid:"Standard grid",list:"Horizontal list",carousel:"Carousel / slider"},
-      image_shape:{square:"Square",rounded:"Rounded",circle:"Circle"},
+      image_shape:{square:"Square",spacer:"Vertical spacer",rounded:"Rounded",circle:"Circle"},
       image_ratio:{"1:1":"1:1", "3:4":"3:4", "4:3":"4:3", "16:9":"16:9", original:"Original"},
       image_fit:{cover:"Cover",contain:"Contain"},
       image_size:{sm:"Small",md:"Medium",lg:"Large",xl:"Extra large"},
@@ -139,9 +148,12 @@ export const schemaFor = (type:WidgetType) => {
     }]))};
   }
   if(type==="features"){
+    // Keep inspector tokens aligned with layout-v1 even if a stale bundle
+    // briefly lags behind schema JSON (partners / campuses focus designs).
+    const designEnum=["icon","image","horizontal","vertical","minimal","strip","partners","campuses"] as const;
     const labels:Record<string,Record<string,string>>={
       presentation:{showcase:"Feature showcase",plain:"Plain cards (legacy)",statistics:"Statistics / Numbers"},
-      design:{icon:"Icon features",image:"Image cards",horizontal:"Horizontal cards",vertical:"Vertical cards",minimal:"Minimal list"},
+      design:{strip:"Quick links strip",icon:"Icon features",image:"Image cards",horizontal:"Horizontal cards",vertical:"Vertical cards",minimal:"Minimal list",partners:"Featured partners focus",campuses:"Campus coverflow focus"},
       display:{grid:"Grid",list:"List",carousel:"Carousel"},
       preset:{light:"Light",mist:"Mist",forest:"Forest",navy:"Navy",gold:"Gold",dark:"Dark"},
       heading_align:{left:"Left",center:"Center",right:"Right"},
@@ -176,8 +188,8 @@ export const schemaFor = (type:WidgetType) => {
     };
     const help:Record<string,string>={
       presentation:"Feature showcase for icon/image cards. Statistics / Numbers for animated metrics.",
-      design:"Card layout preset. Icon and Image match common university section designs.",
-      display:"Grid, stacked list, or horizontal carousel. Works with every design preset.",
+      design:"Choose a layout. Campus coverflow fans portrait campus cards with an active caption. Partners focus uses circular logos with a larger centre item. For a compact overlay strip, use zero section padding and a small gap.",
+      display:"Grid, stacked list, or horizontal carousel. Campus coverflow and partners focus manage their own carousels; display is ignored for those designs.",
       heading:"Section title shown above the cards.",
       subtitle:"Supporting text under the title.",
       intro:"Optional short introductory sentence.",
@@ -245,8 +257,11 @@ export const schemaFor = (type:WidgetType) => {
     const next={...schema,properties:Object.fromEntries(Object.entries(schema.properties??{}).map(([key,value])=>{
       const enriched={
         ...value,
-        description:help[key],
+        description:help[key] ?? (key==="design"
+          ? "Choose a layout. Campus coverflow fans portrait campus cards; partners focus uses circular logos with a larger centre item."
+          : undefined),
         ...(labels[key]?{enumLabels:labels[key]}:{}),
+        ...(key==="design"?{enum:[...designEnum]}:{}),
       };
       if(key==="items" && value.items?.properties){
         enriched.items={
@@ -276,13 +291,112 @@ export const schemaFor = (type:WidgetType) => {
     }))};
     return next;
   }
+  if(type==="video_showcase"){
+    const labels:Record<string,Record<string,string>>={
+      provider:{youtube:"YouTube",vimeo:"Vimeo"},
+      text_position:{bottom_left:"Bottom left",bottom_center:"Bottom centre",center:"Centre",bottom_right:"Bottom right"},
+      height:{compact:"Compact",medium:"Medium",tall:"Tall",cinematic:"Cinematic",screen:"Near full screen"},
+      title_size:{sm:"Small",md:"Medium",lg:"Large",xl:"Extra large",display:"Display"},
+      radius:{none:"None",sm:"Small",md:"Medium",lg:"Large"},
+    };
+    const help:Record<string,string>={
+      provider:"Fallback host when you enter an id only. Full YouTube/Vimeo links set the host automatically.",
+      video_id:"Paste a YouTube or Vimeo link (watch, share, or embed) or just the video id — no media upload required.",
+      title:"Large overlay title shown over the footage.",
+      subtitle:"Optional supporting line under the title.",
+      href:"Optional link when visitors click the title.",
+      asset_id:"Optional poster from the Site media library (shown before play).",
+      poster_url:"Optional external https poster image URL when the image is not in Site media.",
+      alt:"Alternative text for the poster image.",
+      autoplay:"Start playing automatically when the page loads (respects reduced motion).",
+      muted:"Mute audio. Required for most browsers when autoplay is on.",
+      loop:"Replay the clip continuously.",
+      show_controls:"Show player controls. Visitors can always stop playback.",
+      show_captions:"Request captions when playback begins, where available.",
+      overlay_opacity:"Darken the footage so overlay text stays readable (0–90).",
+      overlay_color:"Overlay wash colour.",
+      text_position:"Where the title and play control sit on the frame.",
+      height:"Vertical size of the showcase.",
+      title_size:"Overlay title size.",
+      title_weight:"Overlay title weight.",
+      radius:"Corner rounding for the frame.",
+      play_label:"Accessible name for the play control.",
+    };
+    return {...schema,properties:Object.fromEntries(Object.entries(schema.properties??{}).map(([key,value])=>[key,{
+      ...value,
+      description:help[key],
+      ...(key==="video_id"?{maxLength:2000}:{}),
+      ...(labels[key]?{enumLabels:labels[key]}:{}),
+    }]))};
+  }
+  if(type==="collapsible"||type==="faq"){
+    const faq=type==="faq";
+    const labels:Record<string,Record<string,string>>={
+      expand_mode:{single:"One panel open",multiple:"Multiple panels open"},
+      icon_position:{left:"Icon left",right:"Icon right"},
+      icon_style:{chevron:"Chevron",plus:"Plus / minus",caret:"Caret"},
+      title_size:{sm:"Small",md:"Medium",lg:"Large"},
+      body_size:{sm:"Small",md:"Medium",lg:"Large"},
+      border_style:{none:"None",divider:"Underline dividers",boxed:"Boxed rows",card:"Elevated cards"},
+      preset:{light:"Light",mist:"Mist",navy:"Navy",forest:"Forest",gold:"Gold",dark:"Dark"},
+      columns:{"1":"1 column","2":"2 columns"},
+    };
+    const help:Record<string,string>={
+      heading:faq?"Optional FAQ section title.":"Optional section title above the panels.",
+      subtitle:"Supporting text under the title.",
+      expand_mode:"Allow one open panel at a time, or several at once.",
+      open_first:"Open the first item when the section loads.",
+      icon_position:"Where the expand/collapse icon appears on each row.",
+      icon_style:"Chevron, plus/minus, or caret indicator.",
+      title_size:faq?"Question text size.":"Panel title size.",
+      title_weight:"Title emphasis.",
+      body_size:faq?"Answer text size.":"Panel body text size.",
+      border_style:"Visual separation between items.",
+      gap:"Space between panels.",
+      padding:"Inner padding for each panel.",
+      radius:"Corner radius for boxed and card styles.",
+      preset:"Ready-made colour theme. Custom colours override when set.",
+      background_color:"Section background colour.",
+      title_color:"Title / question colour.",
+      body_color:"Body / answer colour.",
+      border_color:"Divider or panel border colour.",
+      icon_color:"Expand/collapse icon colour.",
+      columns:"FAQ layout columns on desktop.",
+      search:faq?"Show a search field above the questions.":"Show a search field above the panels.",
+      category_filter:"Show category chips when items have categories.",
+      items:faq?"Add questions and answers. Categories are optional.":"Add collapsible panels. Mark Default open to expand a panel by default.",
+    };
+    return {...schema,properties:Object.fromEntries(Object.entries(schema.properties??{}).map(([key,value])=>{
+      const enriched={
+        ...value,
+        description:help[key],
+        ...(labels[key]?{enumLabels:labels[key]}:{}),
+      };
+      if(key==="items" && value.items?.properties){
+        enriched.items={
+          ...value.items,
+          properties:Object.fromEntries(Object.entries(value.items.properties).map(([itemKey,itemValue])=>[itemKey,{
+            ...itemValue,
+            description:({
+              title:faq?"Question":"Panel title",
+              text:faq?"Answer":"Panel content",
+              item_icon:"Optional decorative icon beside the panel title.",
+              default_open:"In single mode the first marked item takes priority over Open first.",
+              category:"Optional category for filtering.",
+            } as Record<string,string>)[itemKey],
+          }])),
+        };
+      }
+      return [key,enriched];
+    }))};
+  }
   return type==="lottie_player"?{...schema,properties:{...schema.properties,animation_code:{...schema.properties!.animation_code,enum:["campus","research","community","item-example","example"]}}}:schema;
 };
 const CONTENT_WIDTH_LABELS={compact:"Compact · 960px",standard:"Standard · 1120px",wide:"Wide · 1280px",extra_wide:"Extra Wide · 1440px",full:"Full Width · 100%"};
 const CONTENT_WIDTH_CHOICES=["compact","standard","wide","extra_wide","full"];
 export const presentationSchema = {
   ...(layoutSchema.properties.rows.items.properties.style as PropertySchema),
-  properties:Object.fromEntries(Object.entries((layoutSchema.properties.rows.items.properties.style as PropertySchema).properties??{}).map(([key,value])=>[key,key==="content_width"?{...value,enum:CONTENT_WIDTH_CHOICES,enumLabels:CONTENT_WIDTH_LABELS,description:"Optional max width for this section. Leave default to follow the Page content width."}:value])),
+  properties:Object.fromEntries(Object.entries((layoutSchema.properties.rows.items.properties.style as PropertySchema).properties??{}).map(([key,value])=>[key,key==="width_percent"?{...value,description:"10 to 100% of the parent, centred. Mobile uses full width. Content width sets the maximum."}:key==="overlap"?{...value,description:"Lift over the previous widget or section by 0 to 200 px. Disabled below 768 px. Keep slider controls visible."}:key==="content_width"?{...value,enum:CONTENT_WIDTH_CHOICES,enumLabels:CONTENT_WIDTH_LABELS,description:"Optional max width for this section. Leave default to follow the Page content width."}:value])),
 } as PropertySchema;
 export const emptyLayout = ():VisualLayout => ({schema_version:1,rows:[]});
 
@@ -352,8 +466,87 @@ export function newWidget(type:WidgetType, asset?:{assetId:string;altText:string
       ["Global outlook","Partnerships and programmes beyond campus.","globe","Read More","/global"],
     ].map(([title,text,icon,label,href])=>({id:uid(),title,text,icon,label,href,enabled:true})),
   });
-  if(type==="hero_image")Object.assign(props,{layout:"split",height:"medium",mask:"none"});
+  if(type==="hero_image")Object.assign(props,{layout:"split",height:"medium",mask:"none",design:"custom"});
+  if(type==="video_showcase")Object.assign(props,{
+    provider:"youtube",
+    video_id:"g6_titbqeFg",
+    title:"Scenes from campus life",
+    subtitle:"Watch highlights from teaching, research and community across the university.",
+    autoplay:false,
+    muted:true,
+    loop:true,
+    show_controls:true,
+    show_captions:true,
+    overlay_opacity:45,
+    text_position:"bottom_left",
+    height:"cinematic",
+    title_size:"xl",
+    title_weight:700,
+    radius:"none",
+    play_label:"Play campus footage",
+    ...(asset?{asset_id:asset.assetId,alt:asset.altText}:{}),
+  });
   if(type==="shape")Object.assign(props,{kind:"line",width:"md",thickness:"regular",color:"gold"});
+  // Readable starter copy so a freshly added widget looks like content, not field names.
+  const starter:Partial<Record<WidgetType,Record<string,unknown>>>={
+    call_to_action:{title:"Ready to take the next step?",text:"Tell visitors what to do next.",label:"Learn more",href:"/"},
+    author_box:{title:"Author name",text:"A short introduction to the author."},
+    testimonials:{text:"Add a quote from a student, graduate or partner.",attribution:"Name, role"},
+    price_table:{title:"Programme or service",price:"Free",label:"Learn more",href:"/"},
+    alert:{text:"Add an important notice for visitors."},
+    countdown:{label:"Countdown to the event"},
+    icon:{label:"Add a short label"},
+    table_of_contents:{title:"On this page"},
+    video_player:{title:"Video title"},
+    google_maps:{title:"Location"},
+  };
+  const allowed=schemaFor(type).properties??{};
+  for(const [key,value] of Object.entries(starter[type]??{}))if(key in allowed)props[key]=value;
+  if(type==="collapsible")Object.assign(props,{
+    heading:"Collapsible content",
+    subtitle:"Expand a panel to read more.",
+    expand_mode:"multiple",
+    open_first:false,
+    icon_position:"right",
+    icon_style:"chevron",
+    title_size:"md",
+    title_weight:700,
+    body_size:"md",
+    border_style:"card",
+    gap:16,
+    padding:24,
+    radius:4,
+    preset:"light",
+    items:[
+      {id:uid(),item_icon:"school",title:"Admissions overview",text:"Find entry requirements, deadlines and how to apply.",default_open:false},
+      {id:uid(),item_icon:"group",title:"Student support",text:"Academic advising, counselling and campus services.",default_open:false},
+      {id:uid(),item_icon:"library",title:"Campus facilities",text:"Libraries, laboratories and learning spaces across campus.",default_open:false},
+    ],
+  });
+  if(type==="faq")Object.assign(props,{
+    heading:"Frequently asked questions",
+    subtitle:"Answers to common questions from applicants and visitors.",
+    expand_mode:"single",
+    open_first:true,
+    icon_position:"right",
+    icon_style:"plus",
+    title_size:"md",
+    title_weight:700,
+    body_size:"md",
+    border_style:"divider",
+    gap:0,
+    padding:16,
+    radius:0,
+    preset:"light",
+    columns:1,
+    search:true,
+    category_filter:false,
+    items:[
+      {id:uid(),title:"How do I apply?",text:"Create an account in the admissions portal, choose a programme, and submit the required documents before the deadline.",default_open:false,category:"Admissions"},
+      {id:uid(),title:"When do classes start?",text:"The academic calendar publishes term start dates each year. Check the current calendar for exact dates.",default_open:false,category:"Academics"},
+      {id:uid(),title:"Who can I contact for help?",text:"Use the Contact us page for admissions, registry and student support enquiries.",default_open:false,category:"Support"},
+    ],
+  });
   if(type==="people")Object.assign(props,{
     heading:"Our people",
     layout:"vertical",
@@ -400,21 +593,23 @@ export function newWidget(type:WidgetType, asset?:{assetId:string;altText:string
 export function nestedItems(widget:WidgetNode):{id:string;children:WidgetNode[]}[] {
   return widget.type==="layout_slider" || widget.type==="anything_carousel" || widget.type==="simple_masonry" ? widget.props.items : [];
 }
-/** Resolve the props JSON path for a selected widget so inspector fields can map client/server errors. */
-export function widgetPropsPath(layout: VisualLayout, widgetId: string): string | null {
+/** Resolve the JSON path for any selected node so inspector fields can map client/server errors. */
+export function layoutNodePath(layout: VisualLayout, widgetId: string): string | null {
   for (let i = 0; i < layout.rows.length; i++) {
     const row = layout.rows[i]!;
+    if (row.id === widgetId) return `metadata.visual_layout.rows[${i}]`;
     for (let j = 0; j < row.columns.length; j++) {
       const column = row.columns[j]!;
+      if (column.id === widgetId) return `metadata.visual_layout.rows[${i}].columns[${j}]`;
       for (let k = 0; k < column.children.length; k++) {
         const widget = column.children[k]!;
         const base = `metadata.visual_layout.rows[${i}].columns[${j}].children[${k}]`;
-        if (widget.id === widgetId) return `${base}.props`;
+        if (widget.id === widgetId) return base;
         for (let itemIndex = 0; itemIndex < nestedItems(widget).length; itemIndex++) {
           const item = nestedItems(widget)[itemIndex]!;
           for (let childIndex = 0; childIndex < item.children.length; childIndex++) {
             if (item.children[childIndex]!.id === widgetId) {
-              return `${base}.props.items[${itemIndex}].children[${childIndex}].props`;
+              return `${base}.props.items[${itemIndex}].children[${childIndex}]`;
             }
           }
         }
@@ -422,6 +617,10 @@ export function widgetPropsPath(layout: VisualLayout, widgetId: string): string 
     }
   }
   return null;
+}
+export function widgetPropsPath(layout: VisualLayout, widgetId: string): string | null {
+  const path = layoutNodePath(layout, widgetId);
+  return path ? `${path}.props` : null;
 }
 export interface TreeEntry {id:string;kind:"row"|"column"|"widget";label:string;depth:number;node:LayoutSection|LayoutColumn|WidgetNode;columnId:string;itemId?:string}
 export function outline(layout:VisualLayout):TreeEntry[] {
@@ -551,18 +750,23 @@ export function moveWidget(
   return commit(next, widgetId, "Widget moved.");
 }
 
+function siblings(source: NonNullable<ReturnType<typeof locateWidget>>): WidgetNode[] {
+  if (!source.parent) return source.column.children;
+  return nestedItems(source.parent).find(item=>item.id===source.itemId)!.children;
+}
+
 export function shiftWidget(layout: VisualLayout, widgetId: string, direction: -1 | 1): CompositionResult {
   const next = structuredClone(layout);
   const source = locateWidget(next, widgetId);
-  if (!source || source.parent) {
+  if (!source) {
     return { ok: false, layout, announcement: "That widget cannot move here." };
   }
   const target = source.index + direction;
-  if (target < 0 || target >= source.column.children.length) {
+  if (target < 0 || target >= siblings(source).length) {
     return { ok: false, layout, announcement: "That widget cannot move further." };
   }
-  const [widget] = source.column.children.splice(source.index, 1);
-  source.column.children.splice(target, 0, widget!);
+  const [widget] = siblings(source).splice(source.index, 1);
+  siblings(source).splice(target, 0, widget!);
   return commit(next, widgetId, "Widget moved.");
 }
 
@@ -597,7 +801,7 @@ export function removeNode(layout: VisualLayout, nodeId: string): CompositionRes
   return commit(next, focusId, `Removed ${entry.label}.`);
 }
 
-function remapIds<T>(value: T): T {
+export function remapIds<T>(value: T): T {
   if (Array.isArray(value)) return value.map((entry) => remapIds(entry)) as T;
   if (!value || typeof value !== "object") return value;
   const next: Record<string, unknown> = {};
@@ -618,16 +822,35 @@ export function duplicateSection(layout: VisualLayout, rowId: string): Compositi
   return commit(next, clone.id, "Section duplicated with new component IDs.");
 }
 
-/** Duplicate a top-level column widget with fresh descendant IDs. */
+/** Duplicate a widget in its current container with fresh descendant IDs. */
 export function duplicateWidget(layout: VisualLayout, widgetId: string): CompositionResult {
   const next = structuredClone(layout);
   const source = locateWidget(next, widgetId);
-  if (!source || source.parent) {
+  if (!source) {
     return { ok: false, layout, announcement: "That widget cannot be duplicated here." };
   }
-  const clone = remapIds(structuredClone(source.column.children[source.index]!));
-  source.column.children.splice(source.index + 1, 0, clone);
+  const clone = remapIds(structuredClone(siblings(source)[source.index]!));
+  siblings(source).splice(source.index + 1, 0, clone);
   return commit(next, clone.id, `${labelFor(clone.type)} duplicated with new component IDs.`);
+}
+
+/** Clipboard is held by the keyed editor, never persisted or shared across Sites. */
+export function pasteNode(layout: VisualLayout, copied: LayoutSection | WidgetNode, target: TreeEntry): CompositionResult {
+  const next = structuredClone(layout);
+  const rowIndex = next.rows.findIndex(row => row.columns.some(column => column.id === target.columnId));
+  const column = findColumn(next, target.columnId);
+  if (rowIndex < 0 || !column) return {ok:false,layout,announcement:"Choose a destination first."};
+  const clone = remapIds(copied);
+  if (clone.type === "section") {
+    next.rows.splice(rowIndex+1,0,clone);
+  } else if (target.kind === "widget") {
+    const source = locateWidget(next,target.id);
+    if (!source) return {ok:false,layout,announcement:"Select a current widget."};
+    siblings(source).splice(source.index+1,0,clone);
+  } else {
+    column.children.push(clone);
+  }
+  return commit(next,clone.id,"Pasted with new component IDs.");
 }
 
 export function resizeColumns(
@@ -641,12 +864,11 @@ export function resizeColumns(
   if (ratios.length < section.columns.length) {
     const occupied = section.columns
       .slice(ratios.length)
-      .filter((column) => column.children.length > 0)
       .map((column, offset) => ({
         id: column.id,
         label: `Column ${ratios.length + offset + 1}`,
         count: column.children.length,
-      }));
+      })).filter(column => column.count > 0);
     if (occupied.length) {
       return {
         ok: false,

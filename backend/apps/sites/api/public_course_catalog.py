@@ -8,7 +8,8 @@ import unicodedata
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils.text import capfirst
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
@@ -232,7 +233,7 @@ class PublicSiteCourseCatalog(APIView):
             OpenApiParameter("page", int),
             OpenApiParameter("page_size", int),
         ],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
         description=(
             "Host-resolved public Program directory. College scope is the mapped "
             "Organization subtree; University Main includes only opted-in public "
@@ -420,6 +421,16 @@ class PublicSiteCourseCatalogCurricula(APIView):
     authentication_classes = ()
     permission_classes = ()
 
+    @extend_schema(
+        operation_id="v1_site_context_course_catalog_programs_curricula_list",
+        tags=["Public Course Catalog"],
+        auth=[],
+        responses={200: inline_serializer("PublicSiteCurriculumList", {
+            "program": serializers.CharField(),
+            "current_version": serializers.CharField(),
+            "results": serializers.ListField(child=serializers.JSONField()),
+        })},
+    )
     def get(self, request, stable_id, version_id=None):
         site, settings_payload = _public_site_and_settings(request)
         programs, _ = _public_program_queryset(site, settings_payload)
@@ -450,11 +461,21 @@ class PublicSiteCourseCatalogCurricula(APIView):
         })
 
 
+
+class PublicSiteCourseCatalogCurriculum(PublicSiteCourseCatalogCurricula):
+    """One published curriculum version of a Program visible on the resolved Site."""
+
+    @extend_schema(tags=["Public Course Catalog"], auth=[], responses={200: OpenApiTypes.OBJECT})
+    def get(self, request, stable_id, version_id):
+        return super().get(request, stable_id, version_id)
+
+
 class PublicSiteCourseCatalogCourse(APIView):
     """Course detail constrained to the resolved Site's catalog scope."""
     authentication_classes = ()
     permission_classes = ()
 
+    @extend_schema(tags=["Public Course Catalog"], auth=[], responses={200: OpenApiTypes.OBJECT})
     def get(self, request, slug):
         site, settings_payload = _public_site_and_settings(request)
         courses, _programs, associations, _owned_ids, _owners = _public_course_directory_data(
@@ -652,7 +673,7 @@ class PublicSiteCourseCatalogCourses(APIView):
             OpenApiParameter("sort", str, enum=list(COURSE_DIRECTORY_SORTS)),
             OpenApiParameter("page", int), OpenApiParameter("page_size", int),
         ],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
         description=(
             "Host-resolved Course directory. Courses must be published and either "
             "owned within the visible Organization scope or assigned in an eligible "

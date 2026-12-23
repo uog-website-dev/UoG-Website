@@ -45,12 +45,12 @@ def organization_tree():
     return root, college
 
 
-def test_seed_is_idempotent_and_matches_all_seven_reviewed_templates():
+def test_seed_is_idempotent_and_matches_all_reviewed_templates():
     call_command("seed_rbac", verbosity=0)
     initial = (Permission.objects.count(), Role.objects.count(), RolePermission.objects.count())
     call_command("seed_rbac", verbosity=0)
     assert (Permission.objects.count(), Role.objects.count(), RolePermission.objects.count()) == initial
-    assert Role.objects.filter(is_system=True).count() == 7
+    assert Role.objects.filter(is_system=True).count() == len(STANDARD_ROLES)
     for code, _name, _description, expected in STANDARD_ROLES:
         assert set(RolePermission.objects.filter(role__code=code).values_list("permission__code", flat=True)) == set(expected)
     assert Permission.objects.count() == len(CAPABILITIES)
@@ -110,6 +110,7 @@ def test_api_rejects_keycloak_role_claims_and_requires_database_roles(actor):
     )
     assert token_with_claim.status_code == 403
     assert not user.is_staff
+    assert client.get("/api/v1/authorization/assignments/user-search/?search=ab").status_code == 403
 
 
 def test_page_writes_need_rbac_and_editor_cannot_publish(actor):
@@ -190,6 +191,76 @@ def test_role_administrator_cannot_modify_system_templates_or_grant_self(actor):
     assert self_assignment.status_code == 403
 
 
+def test_site_user_directory_filters_apply_to_platform_administrators(actor):
+    """Unrestricted (platform-scope) readers used to bypass search and role filters."""
+    client, admin = actor
+    call_command("seed_rbac", verbosity=0)
+    _root, college = organization_tree()
+    site = Site.objects.create(code="IAM-FILTER", name="Filter Site", organization_unit=college)
+    grant(admin, Role.objects.get(code="platform-administrator"))
+    reviewer = Role.objects.get(code="reviewer")
+    editor = Role.objects.get(code="editor")
+    alpha = User.objects.create_user(username="alpha-member", email="alpha@uog.edu.et", first_name="Alpha", last_name="Member")
+    beta = User.objects.create_user(username="beta-member", email="beta@uog.edu.et", first_name="Beta", last_name="Member")
+    grant(alpha, reviewer, UserRoleAssignment.Scope.SITE, organization=college, site=site)
+    grant(beta, editor, UserRoleAssignment.Scope.SITE, organization=college, site=site)
+    base = f"/api/v1/authorization/assignments/site-users/?site={site.pk}"
+
+    everyone = client.get(base)
+    assert everyone.status_code == 200, everyone.content
+    assert {row["user"] for row in everyone.json()["results"]} == {alpha.pk, beta.pk}
+    searched = client.get(f"{base}&search=alpha")
+    assert [row["user"] for row in searched.json()["results"]] == [alpha.pk]
+    assert client.get(f"{base}&search=no-such-person").json()["results"] == []
+    by_role = client.get(f"{base}&role={editor.pk}")
+    assert [row["user"] for row in by_role.json()["results"]] == [beta.pk]
+
+
+def test_site_user_directory_paginates_members_in_sql(actor):
+    """Pages hold distinct members in a stable order; cost does not grow with the Site's size."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    from apps.accounts.models import AccountProfile
+
+    client, admin = actor
+    call_command("seed_rbac", verbosity=0)
+    _root, college = organization_tree()
+    site = Site.objects.create(code="IAM-PAGES", name="Paged Site", organization_unit=college)
+    grant(admin, Role.objects.get(code="platform-administrator"))
+    reviewer, editor = Role.objects.get(code="reviewer"), Role.objects.get(code="editor")
+    members = []
+    for index in range(23):
+        user = User.objects.create_user(username=f"member-{index:02d}", email=f"m{index}@uog.edu.et", first_name="Member", last_name=f"L{index:02d}")
+        grant(user, reviewer, UserRoleAssignment.Scope.SITE, organization=college, site=site)
+        members.append(user)
+    # One member holds two roles: still one row, carrying both assignments.
+    grant(members[5], editor, UserRoleAssignment.Scope.SITE, organization=college, site=site)
+    AccountProfile.objects.create(user=members[0], state="ACTIVE", picture=b"\xff\xd8jpeg")
+    base = f"/api/v1/authorization/assignments/site-users/?site={site.pk}"
+
+    first = client.get(base).json()
+    second = client.get(f"{base}&page=2").json()
+    assert first["count"] == 23
+    assert [row["user"] for row in first["results"]] == [user.pk for user in members[:20]]
+    assert [row["user"] for row in second["results"]] == [user.pk for user in members[20:]]
+    row5 = next(row for row in first["results"] if row["user"] == members[5].pk)
+    assert sorted(item["role_name"] for item in row5["assignments"]) == ["Editor", "Reviewer"]
+    assert first["results"][0]["profile_picture"].startswith("data:image/jpeg;base64,")
+    descending = client.get(f"{base}&ordering=-name").json()["results"]
+    assert descending[0]["user"] == members[22].pk
+    newest = client.get(f"{base}&ordering=-assigned_at").json()["results"]
+    assert newest[0]["user"] == members[5].pk  # its Editor grant is the latest assignment
+
+    with CaptureQueriesContext(connection) as small:
+        client.get(f"{base}&page=2")
+    for index in range(23, 60):
+        user = User.objects.create_user(username=f"member-{index:02d}", email=f"m{index}@uog.edu.et", last_name=f"L{index:02d}")
+        grant(user, reviewer, UserRoleAssignment.Scope.SITE, organization=college, site=site)
+    with CaptureQueriesContext(connection) as large:
+        client.get(f"{base}&page=2")
+    assert len(large.captured_queries) == len(small.captured_queries)
+
+
 def test_site_user_directory_and_identity_search_are_site_scoped(actor):
     client, admin = actor
     call_command("seed_rbac", verbosity=0)
@@ -213,6 +284,11 @@ def test_site_user_directory_and_identity_search_are_site_scoped(actor):
     search = client.get(f"/api/v1/authorization/assignments/site-user-search/?site={site.pk}&search=other-target")
     assert search.status_code == 200
     assert [row["id"] for row in search.json()] == [other_target.pk]
+    platform_search = client.get("/api/v1/authorization/assignments/user-search/?search=target")
+    assert platform_search.status_code == 200, platform_search.content
+    assert {row["id"] for row in platform_search.json()} == {target.pk, other_target.pk}
+    assert "assigned_role_ids" not in platform_search.json()[0]
+    assert client.get("/api/v1/authorization/assignments/user-search/?search=t").status_code == 400
     existing_search = client.get(f"/api/v1/authorization/assignments/site-user-search/?site={site.pk}&search=site-target")
     assert existing_search.json()[0]["assigned_role_ids"] == [Role.objects.get(code="reviewer").pk]
     assert client.get(f"/api/v1/authorization/assignments/site-users/?site={other_site.pk}").status_code == 403
@@ -224,6 +300,7 @@ def test_site_user_directory_and_identity_search_are_site_scoped(actor):
         "editor",
         "publisher",
         "reviewer",
+        "event-manager",
         "viewer",
     }
     assert "platform-administrator" not in role_options

@@ -78,17 +78,22 @@ def compose_with_local(
             inherit_from_id, location, draft=False,
         )
         if parent_ids:
-            items.extend(
-                _retag_source(
-                    footer_columns(inherit_from_id, parent_ids, draft=False),
-                    "inherited",
-                )
+            parent_nodes = (
+                footer_columns(inherit_from_id, parent_ids, draft=False)
+                if location == "footer"
+                else concatenated_menus(inherit_from_id, parent_ids, draft=False)
             )
+            items.extend(_retag_source(parent_nodes, "inherited"))
         elif parent_menu is not None:
             items.extend(_project(parent_menu, "inherited", draft=False))
 
     if local_menu_ids:
-        items.extend(footer_columns(site_id, local_menu_ids, draft=draft))
+        if location == "footer":
+            items.extend(footer_columns(site_id, local_menu_ids, draft=draft))
+        else:
+            # Header (and any future multi-menu slot): concatenate each menu's
+            # roots so top-level nav links stay visitor-facing items, not menu names.
+            items.extend(concatenated_menus(site_id, local_menu_ids, draft=draft))
     elif local_menu is not None and (draft or local_menu.is_active):
         items.extend(_project(local_menu, "local", draft=draft))
     return items
@@ -99,10 +104,11 @@ def resolve_local_menu(site_id, location, *, draft=False):
 
     Published/draft assignments win over legacy location-matched menus.
     An explicit published or draft unassignment yields ``(None, None)`` and
-    does not fall back to a legacy menu. Footer multi-menu assignments return
-    ``(None, ids)``.
+    does not fall back to a legacy menu. Multi-menu assignments (header/footer)
+    return ``(None, ids)``.
     """
     from ..menu_assignment_models import MenuLocationAssignment
+    from ..menu_location_limits import MULTI_MENU_LOCATIONS
 
     assigned = (
         MenuLocationAssignment.objects
@@ -112,7 +118,7 @@ def resolve_local_menu(site_id, location, *, draft=False):
     )
     if draft:
         if assigned is not None:
-            if location == "footer" and assigned.draft_menus:
+            if location in MULTI_MENU_LOCATIONS and assigned.draft_menus:
                 return None, list(assigned.draft_menus)
             menu = assigned.draft_menu
             if (
@@ -123,7 +129,7 @@ def resolve_local_menu(site_id, location, *, draft=False):
                 return menu, None
             return None, None
     elif assigned is not None and assigned.is_published:
-        if location == "footer" and assigned.published_menus:
+        if location in MULTI_MENU_LOCATIONS and assigned.published_menus:
             return None, list(assigned.published_menus)
         menu = assigned.published_menu
         if (
@@ -219,6 +225,18 @@ def _project(menu, source, *, draft=False):
         return rendered
 
     return branch(None)
+
+
+def concatenated_menus(site_id, ids, *, draft=False):
+    """Ordered roots from each assigned menu, concatenated for header nav."""
+    menus = {str(m.pk): m for m in Menu.objects.filter(site_id=site_id, pk__in=ids, is_global=False)}
+    result = []
+    for identifier in ids:
+        menu = menus.get(identifier)
+        if menu is None or (not draft and not menu.is_active):
+            continue
+        result.extend(_project(menu, "local", draft=draft))
+    return result
 
 
 def footer_columns(site_id, ids, *, draft=False):

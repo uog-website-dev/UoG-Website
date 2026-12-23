@@ -176,51 +176,41 @@ export function PublicDirectorySearch({
       role="search"
       aria-label={label}
       onSubmit={handleSubmit}
-      sx={{
-        display: "grid",
-        gap: 1.5,
-        gridTemplateColumns: {
-          xs: "1fr",
-          md: children ? "minmax(0, 1.6fr) repeat(auto-fit, minmax(150px, 1fr))" : "minmax(0, 1fr) auto",
-        },
-        alignItems: "end",
-        py: 1.5,
-        borderBottom: 1,
-        borderColor: "divider",
-      }}
+      sx={{ display: "grid", gap: 1.5, py: 1.5, borderBottom: 1, borderColor: "divider" }}
     >
-      <TextField
-        label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        size="small"
-        fullWidth
-        placeholder={placeholder}
-      />
-      {children}
-      <Box
-        sx={{
-          display: "flex",
-          gap: 1,
-          flexWrap: "wrap",
-          gridColumn: { xs: "1", md: children ? "1 / -1" : "auto" },
-        }}
-      >
-        <Button
-          type="submit"
-          variant="contained"
-          color="inherit"
-          disableElevation
-          sx={{ bgcolor: "grey.900", color: "common.white", "&:hover": { bgcolor: "grey.800" } }}
-        >
-          {submitLabel}
-        </Button>
-        {clearEnabled && onClear ? (
-          <Button type="button" variant="text" color="inherit" onClick={onClear}>
-            Clear
+      {/* The keyword search keeps a full row so it never shrinks behind filters. */}
+      <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: { xs: "wrap", sm: "nowrap" } }}>
+        <TextField
+          label={label}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          size="small"
+          fullWidth
+          placeholder={placeholder}
+          sx={{ flex: "1 1 260px" }}
+        />
+        <Box sx={{ display: "flex", gap: 1, flexShrink: 0 }}>
+          <Button
+            type="submit"
+            variant="contained"
+            color="inherit"
+            disableElevation
+            sx={{ bgcolor: "grey.900", color: "common.white", "&:hover": { bgcolor: "grey.800" }, minHeight: 40 }}
+          >
+            {submitLabel}
           </Button>
-        ) : null}
+          {clearEnabled && onClear ? (
+            <Button type="button" variant="text" color="inherit" onClick={onClear} sx={{ minHeight: 40 }}>
+              Clear
+            </Button>
+          ) : null}
+        </Box>
       </Box>
+      {children ? (
+        <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "repeat(auto-fill, minmax(180px, 1fr))" } }}>
+          {children}
+        </Box>
+      ) : null}
     </Box>
   );
 }

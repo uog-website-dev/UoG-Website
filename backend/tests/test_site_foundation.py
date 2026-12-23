@@ -122,7 +122,7 @@ def test_representative_foundation_resolves_each_site_from_data(admin):
     ).status_code == 404
     blocked = admin.post(
         f"{SITES}{by_code['INFORMATICS']['id']}/modules/",
-        {"module": Module.objects.get(code="CMS").pk, "configuration": {}},
+        {"module": Module.objects.create(code="UNSHIPPED", name="Unshipped", description="Registered but not implemented.").pk, "configuration": {}},
         content_type="application/json",
     )
     assert blocked.status_code == 400

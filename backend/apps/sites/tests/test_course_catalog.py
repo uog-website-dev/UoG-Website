@@ -956,3 +956,71 @@ def test_curriculum_editor_enforces_program_scope(hierarchy, monkeypatch):
         format="json",
     )
     assert publish_response.status_code == 403
+
+
+def test_course_api_saves_and_returns_contact_hours(hierarchy, monkeypatch):
+    """The course form sends contact_hours on create and edit; it must be stored."""
+    from apps.sites.api import course_catalog as curriculum_api
+
+    root, college, department = hierarchy
+    site = Site.objects.create(code="HOURS_API_TEST", name="Hours API", organization_unit=college)
+    actor = get_user_model().objects.create_user(username="contact-hours-editor")
+    client = APIClient()
+    client.force_authenticate(actor)
+    monkeypatch.setattr(curriculum_api, "_catalog_site", lambda request, site_pk: site)
+    monkeypatch.setattr(curriculum_api, "_authorized_program_org_ids", lambda request, scoped_site: {college.pk})
+    monkeypatch.setattr(curriculum_api, "record_event", lambda **kwargs: None)
+    base = f"/api/v1/sites/{site.pk}/course-catalog/courses/"
+
+    created = client.post(base, {
+        "organization_unit": college.pk, "code": "HRS101", "slug": "hrs-101",
+        "title": "Hours", "status": "DRAFT",
+        "contact_hours": {"lecture": 3, "lab": 2, "tutorial": 0, "practical": 1, "other": 0},
+    }, format="json")
+    assert created.status_code == 201, created.json()
+    assert created.json()["contact_hours"] == {"lecture": 3, "lab": 2, "tutorial": 0, "practical": 1, "other": 0}
+    course = CourseCatalogCourse.objects.get(code="HRS101")
+    assert course.contact_hours["lecture"] == 3
+
+    # Missing keys read back as 0; edits replace the stored hours.
+    updated = client.patch(f"{base}{course.pk}/", {"contact_hours": {"lecture": 4.5}}, format="json")
+    assert updated.status_code == 200, updated.json()
+    assert updated.json()["contact_hours"] == {"lecture": 4.5, "lab": 0, "tutorial": 0, "practical": 0, "other": 0}
+
+    for bad in ({"lecture": -1}, {"lecture": "three"}, {"lecture": True}, {"seminar": 2}, [3]):
+        rejected = client.patch(f"{base}{course.pk}/", {"contact_hours": bad}, format="json")
+        assert rejected.status_code == 400, bad
+        assert "contact_hours" in rejected.json() or "contact_hours" in str(rejected.json())
+    course.refresh_from_db()
+    assert course.contact_hours["lecture"] == 4.5
+
+    # A course saved without contact_hours still reads back every key.
+    other = client.post(base, {
+        "organization_unit": college.pk, "code": "HRS102", "slug": "hrs-102",
+        "title": "No hours", "status": "DRAFT",
+    }, format="json")
+    assert other.status_code == 201, other.json()
+    assert other.json()["contact_hours"] == {"lecture": 0, "lab": 0, "tutorial": 0, "practical": 0, "other": 0}
+
+
+def test_program_api_create_succeeds(hierarchy, monkeypatch):
+    """Creating a Program through the API stores it under the chosen Organization."""
+    from apps.sites.api import course_catalog as curriculum_api
+
+    root, college, department = hierarchy
+    site = Site.objects.create(code="PROGRAM_API_TEST", name="Program API", organization_unit=college)
+    actor = get_user_model().objects.create_user(username="program-creator")
+    client = APIClient()
+    client.force_authenticate(actor)
+    monkeypatch.setattr(curriculum_api, "_catalog_site", lambda request, site_pk: site)
+    monkeypatch.setattr(curriculum_api, "_authorized_program_org_ids", lambda request, scoped_site: {college.pk})
+    monkeypatch.setattr(curriculum_api, "record_decision", lambda **kwargs: None)
+
+    response = client.post(f"/api/v1/sites/{site.pk}/course-catalog/programs/", {
+        "organization_unit": college.pk, "code": "BSCCS", "slug": "bsc-cs",
+        "title": "BSc Computer Science", "academic_level": "UNDERGRADUATE", "status": "DRAFT",
+    }, format="json")
+    assert response.status_code == 201, response.json()
+    program = CourseCatalogProgram.objects.get(code="BSCCS")
+    assert program.organization_unit_id == college.pk
+    assert program.created_by_id == actor.pk

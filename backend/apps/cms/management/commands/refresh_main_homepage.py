@@ -1,4 +1,4 @@
-"""Refresh the MAIN Site homepage into a professional university layout."""
+"""Refresh the MAIN Site homepage into an AAU-like layout with UoG content."""
 
 from itertools import count
 
@@ -13,14 +13,12 @@ from apps.cms.services.working_drafts import content_etag, save_visual_draft
 from apps.cms.services.workflow import transition_content
 from apps.sites.models import Site
 
-# Stable media already imported for the management demo.
+# Media imported for the University of Gondar management demo.
 IMG = {
     "campus": ("f9b5c790-00da-4347-a04d-68633517f200", "University of Gondar campus surrounded by hills"),
     "research": ("6e40d75b-5c8d-4482-b5e8-98045836d4d5", "University representatives at a research meeting"),
     "president": ("59bb8dc1-5506-4ff7-9921-dded708793d4", "Dr. Yechale Kebede"),
-    "amharic1": ("03156e3a-15d9-439c-b4b1-836b462249ed", "University readiness for autonomy"),
-    "amharic2": ("95d6e233-a319-42cd-971a-ac448d597535", "University ranking among Ethiopian institutions"),
-    "amharic3": ("e10abbff-6eeb-4dfe-824e-da2814a470d2", "Student arts performance"),
+    "life": ("e10abbff-6eeb-4dfe-824e-da2814a470d2", "Student arts and campus life"),
     "partner1": ("50907337-25d7-4818-8fcf-e73a886675c6", "Mastercard Foundation Scholars Program"),
     "partner2": ("e765f483-8441-4011-b4f5-c5d0e1af9b2d", "The Ohio State University"),
     "partner3": ("c6d6d198-dee6-4ea1-93c6-2e79ea56fef7", "Leipzig University"),
@@ -28,6 +26,7 @@ IMG = {
     "partner5": ("b3ffeb20-58b8-42c8-b081-e939da492016", "Queen’s University"),
     "campus2": ("95f20a17-0812-4194-bb3c-29288c11e31b", "Campus life at the University of Gondar"),
     "campus3": ("9ea1551c-3594-4fd5-8713-943140cc3322", "University of Gondar academic facilities"),
+    "campus4": ("76181429-6c48-4cf8-a390-82e7f8567d22", "University of Gondar learning spaces"),
 }
 
 
@@ -37,25 +36,29 @@ def asset(key):
 
 
 def build_homepage():
+    """AAU.edu.et section order, filled with uog.edu.et content and widgets."""
     ids = count(1)
 
     def uid(prefix="home"):
         return f"uog-{prefix}-{next(ids):03d}"
 
-    def widget(kind, /, **props):
-        return dict(id=uid(kind[:8]), type=kind, props=props)
+    def widget(kind, /, style=None, **props):
+        node = dict(id=uid(kind[:8]), type=kind, props=props)
+        if style:
+            node["style"] = style
+        return node
 
     def link(label, href):
         return dict(id=uid("link"), label=label, href=href)
 
-    def row(*groups, content_width="wide", padding="md", gap="md", ratios=None):
+    def row(*groups, content_width="wide", padding="md", gap="md", ratios=None, **style_extra):
         if ratios is None:
             ratios = [100] if len(groups) == 1 else [50, 50]
         return dict(
             id=uid("row"),
             type="section",
             ratios=ratios,
-            style=dict(content_width=content_width, padding=padding, gap=gap),
+            style=dict(content_width=content_width, padding=padding, gap=gap, **style_extra),
             columns=[dict(id=uid("col"), type="column", children=list(nodes)) for nodes in groups],
             responsive=dict(mobile=dict(stack=True, gap="md")),
         )
@@ -63,35 +66,73 @@ def build_homepage():
     def heading(text, level=2):
         return widget("headline", text=text, level=level)
 
-    colleges = [
-        ("College of Medicine & Health Sciences", "https://cmhs.uog.edu.et", "school"),
-        ("College of Natural & Computational Sciences", "https://cncs.uog.edu.et", "book"),
-        ("College of Informatics", "https://coi.uog.edu.et", "research"),
-        ("College of Business & Economics", "https://cbe.uog.edu.et/", "building"),
-        ("College of Social Sciences & Humanities", "https://cssh.uog.edu.et/", "people"),
-        ("College of Veterinary Medicine & Animal Sciences", "https://cvmas.uog.edu.et", "info"),
-        ("College of Agriculture and Environmental Sciences", "https://caes.uog.edu.et", "globe"),
-        ("College of Education", "https://coe.uog.edu.et", "school"),
-        ("Institute of Public Health", "https://iph.uog.edu.et/", "people"),
-        ("Institute of Technology", "https://iot.uog.edu.et", "building"),
-        ("Institute of Biotechnology", "https://iob.uog.edu.et", "research"),
-        ("School of Law", "https://sol.uog.edu.et", "book"),
-    ]
+    def info_card(title, text, img_key, *, eyebrow, label, href, chip_icon, chip_style="icon_title"):
+        return dict(
+            id=uid("card"),
+            **asset(img_key),
+            eyebrow=eyebrow,
+            title=title,
+            text=text,
+            label=label,
+            href=href,
+            chip_icon=chip_icon,
+            chip_style=chip_style,
+        )
 
-    # Official homepage figures from uog.edu.et (snapshot — confirm before external release).
+    def hero(
+        key,
+        title,
+        text,
+        actions,
+        *,
+        mode="overlay",
+        background="navy",
+        height="tall",
+        heading_level=2,
+        cards=None,
+        cards_label="Explore",
+        heading_size="xl",
+        text_align="left",
+    ):
+        props = dict(
+            **asset(key),
+            title=title,
+            text=text,
+            layout=mode,
+            height=height,
+            mask="curve" if mode in {"split", "split_reverse"} else "none",
+            heading_level=heading_level,
+            heading_size=heading_size,
+            heading_weight="heavy" if heading_level == 1 else "bold",
+            text_align=text_align,
+            body_size="md",
+            actions=actions,
+        )
+        if cards:
+            props["cards_label"] = cards_label
+            props["items"] = cards
+        return widget(
+            "hero_image",
+            style={
+                "background": background,
+                "text_color": "inverse" if background == "navy" or mode == "overlay" else "default",
+            },
+            **props,
+        )
+
+    def slide(child):
+        return dict(id=uid("slide"), children=[child])
+
+    # Snapshot figures from uog.edu.et — confirm before external presentation.
     numbers = [
         ("Academic units", "11", "school"),
         ("Staff", "8,300", "people"),
-        ("Undergraduate programs", "87", "book"),
-        ("Campuses", "5", "building"),
-        ("PhD programs", "29", "research"),
-        ("Graduate programs", "138", "book"),
         ("Students", "45,000", "people"),
-        ("Directorates", "29", "building"),
+        ("Campuses", "5", "building"),
     ]
 
     rows = [
-        # 1. Brand-first hero
+        # 1. Full-bleed hero slider with floating info cards
         row(
             [
                 widget(
@@ -100,364 +141,130 @@ def build_homepage():
                     height="tall",
                     autoplay_seconds=8,
                     items=[
-                        dict(
-                            id=uid("slide"),
-                            children=[
-                                dict(
-                                    id=uid("hero"),
-                                    type="hero_image",
-                                    props=dict(
-                                        **asset("campus"),
-                                        title="University of Gondar",
-                                        text="Higher education in Gondar since 1954. Teaching, research and community service across five campuses.",
-                                        layout="overlay",
-                                        height="tall",
-                                        mask="none",
-                                        heading_level=1,
-                                        heading_size="display",
-                                        heading_weight="heavy",
-                                        text_align="center",
-                                        actions=[link("Discover our history", "/our-history")],
+                        slide(
+                            hero(
+                                "campus",
+                                "University of Gondar",
+                                "Higher education in Gondar since 1954. Teaching, research and community service across five campuses.",
+                                [link("Discover our history", "/our-history"), link("Academic programs", "/academic-vice-president")],
+                                mode="overlay",
+                                background="navy",
+                                height="tall",
+                                heading_level=1,
+                                heading_size="display",
+                                text_align="center",
+                                cards_label="Campus highlights",
+                                cards=[
+                                    info_card(
+                                        "Academic life",
+                                        "Colleges, institutes and programmes across disciplines.",
+                                        "campus3",
+                                        eyebrow="Academics",
+                                        label="Browse colleges",
+                                        href="/colleges",
+                                        chip_icon="school",
+                                        chip_style="icon_title",
                                     ),
-                                    style=dict(background="navy", text_color="inverse"),
-                                )
-                            ],
+                                    info_card(
+                                        "Student life",
+                                        "Societies, sport and spaces that make campus home.",
+                                        "life",
+                                        eyebrow="Campus",
+                                        label="Campus locations",
+                                        href="/uog-campus-and-locations",
+                                        chip_icon="people",
+                                        chip_style="icon",
+                                    ),
+                                ],
+                            )
                         ),
-                        dict(
-                            id=uid("slide"),
-                            children=[
-                                dict(
-                                    id=uid("hero"),
-                                    type="hero_image",
-                                    props=dict(
-                                        **asset("research"),
-                                        title="Research that serves society",
-                                        text="Centres, partnerships and journals connecting Gondar with communities in Ethiopia and beyond.",
-                                        layout="overlay",
-                                        height="tall",
-                                        mask="none",
-                                        heading_size="xl",
-                                        heading_weight="bold",
-                                        text_align="left",
-                                        actions=[link("Explore research", "/research-directory")],
+                        slide(
+                            hero(
+                                "research",
+                                "Research that serves society",
+                                "Centres, partnerships and journals connecting Gondar with communities in Ethiopia and beyond.",
+                                [link("Explore research", "/research-directory"), link("Browse journals", "https://journal.uog.edu.et/")],
+                                mode="overlay",
+                                background="navy",
+                                height="tall",
+                                heading_size="xl",
+                                text_align="left",
+                                cards_label="Research",
+                                cards=[
+                                    info_card(
+                                        "Research centres",
+                                        "Teams working on health, agriculture and society.",
+                                        "campus4",
+                                        eyebrow="Centres",
+                                        label="Meet the centres",
+                                        href="/research-centers-directory",
+                                        chip_icon="research",
+                                        chip_style="icon_title",
                                     ),
-                                    style=dict(background="navy", text_color="inverse"),
-                                )
-                            ],
+                                    info_card(
+                                        "Global partners",
+                                        "Partnerships that widen access and impact.",
+                                        "partner1",
+                                        eyebrow="Partners",
+                                        label="Scholars Program",
+                                        href="https://uogqueensmcf.com/",
+                                        chip_icon="globe",
+                                        chip_style="icon",
+                                    ),
+                                ],
+                            )
+                        ),
+                        slide(
+                            hero(
+                                "president",
+                                "A message from the President",
+                                "Yechale Kebede, PhD · President, University of Gondar",
+                                [link("Read the message", "/presidents-message"), link("Leadership", "/uog-board-members")],
+                                mode="overlay",
+                                background="navy",
+                                height="tall",
+                                heading_size="xl",
+                                text_align="left",
+                                cards_label="Leadership",
+                                cards=[
+                                    info_card(
+                                        "President’s office",
+                                        "Welcome and priorities for the university community.",
+                                        "president",
+                                        eyebrow="Office",
+                                        label="Read more",
+                                        href="/presidents-message",
+                                        chip_icon="people",
+                                        chip_style="icon_title",
+                                    ),
+                                    info_card(
+                                        "Our history",
+                                        "A public university rooted in Gondar since 1954.",
+                                        "campus",
+                                        eyebrow="About",
+                                        label="Discover history",
+                                        href="/our-history",
+                                        chip_icon="book",
+                                        chip_style="icon",
+                                    ),
+                                ],
+                            )
                         ),
                     ],
                 )
             ],
             content_width="full",
             padding="none",
-            gap="none",
         ),
-        # 2. Essential quick links
+        # 2. Impact in numbers
         row(
             [
-                widget(
-                    "button_grid",
-                    items=[
-                        link("Students", "https://student.uog.edu.et/"),
-                        link("Registrar", "https://registrar.uog.edu.et/"),
-                        link("Library", "https://library.uog.edu.et/"),
-                        link("Academic programs", "/academic-vice-president"),
-                        link("Campuses", "/uog-campus-and-locations"),
-                    ],
-                )
-            ],
-            padding="sm",
-        ),
-        # 3. President's message
-        row(
-            [
-                dict(
-                    id=uid("hero"),
-                    type="hero_image",
-                    props=dict(
-                        **asset("president"),
-                        title="A message from the President",
-                        text="Yechale Kebede, PhD · President, University of Gondar",
-                        layout="split",
-                        height="medium",
-                        mask="curve",
-                        actions=[link("Read the message", "/presidents-message")],
-                    ),
-                    style=dict(background="navy", text_color="inverse"),
-                )
-            ],
-            padding="md",
-        ),
-        # 4. University news
-        row(
-            [
-                heading("University news"),
-                widget(
-                    "editor",
-                    html="<p>Latest news, pictures and special events from across the university.</p>",
-                ),
-                widget(
-                    "loop_grid",
-                    source="posts",
-                    category="university-news",
-                    limit=5,
-                    presentation="featured",
-                    image_hover="zoom",
-                ),
-                widget("button_grid", items=[link("All university news", "/posts/categories/university-news")]),
-            ]
-        ),
-        # 5. Amharic news
-        row(
-            [
-                widget(
-                    "features",
-                    presentation="showcase",
-                    design="image",
-                    display="grid",
-                    preset="light",
-                    columns=3,
-                    tablet_columns=2,
-                    mobile_columns=1,
-                    heading="አማርኛ ዜና",
-                    subtitle="የዩኒቨርሲቲያችን ወቅታዊ ጉዳዮች እና ክንውኖችን ይከታተሉ።",
-                    heading_align="center",
-                    underline=True,
-                    underline_color="gold",
-                    image_ratio="4:3",
-                    image_shape="rounded",
-                    image_hover="zoom",
-                    show_cta=True,
-                    cta_style="outline",
-                    spacing=24,
-                    padding=32,
-                    items=[
-                        dict(
-                            id=uid("item"),
-                            title="ዩኒቨርሲቲው ወደ ራስ ገዝነት ለመሸጋገር ያደረገው ዝግጅት",
-                            text="ወደ ራስ ገዝነት ለመሸጋገር የሚያደርገውን ዝግጁነት የሚገመግም የባለሙያዎች ቡድን ስራውን ጀመረ።",
-                            **asset("amharic1"),
-                            label="ዜናውን ያንብቡ",
-                            href="/posts/university-2026-05-18-0",
-                            enabled=True,
-                        ),
-                        dict(
-                            id=uid("item"),
-                            title="የጎንደር ዩኒቨርሲቲ በኢትዮጵያ የከፍተኛ ትምህርት ተቋማት ደረጃ አሰጣጥ",
-                            text="ከሚገኙ የመንግስት ከፍተኛ ትምህርት ተቋማት የሁለተኛ ደረጃን አገኘ።",
-                            **asset("amharic2"),
-                            label="ዜናውን ያንብቡ",
-                            href="https://uog.edu.et/%e1%8b%a8%e1%8c%8e%e1%8a%95%e1%8b%b0%e1%88%ad-%e1%8b%a9%e1%8a%92%e1%89%a8%e1%88%ad%e1%88%b2%e1%89%b2-%e1%8a%a2%e1%89%b5%e1%8b%ae%e1%8c%b5%e1%8b%ab-%e1%8b%8d%e1%88%b5%e1%8c%a5-%e1%8a%a8%e1%88%9a/",
-                            enabled=True,
-                        ),
-                        dict(
-                            id=uid("item"),
-                            title="የተማሪዎች የኪነ ጥበብ ዝግጅት",
-                            text="ባለ ተሰጥኦ አካል ጉዳተኛ ተማሪዎች የኪነጥበብ ዝግጅታቸውን አቀረቡ።",
-                            **asset("amharic3"),
-                            label="ዜናውን ያንብቡ",
-                            href="https://uog.edu.et/%e1%8b%a8%e1%8c%8e%e1%8a%95%e1%8b%b0%e1%88%ad-%e1%8b%a9%e1%8a%92%e1%89%a8%e1%88%ad%e1%88%b2%e1%89%b2-%e1%89%a3%e1%88%88-%e1%89%b0%e1%88%b0%e1%8c%a5%e1%8a%a6-%e1%8a%a0%e1%8a%ab%e1%88%8d-%e1%8c%89/",
-                            enabled=True,
-                        ),
-                    ],
-                )
-            ]
-        ),
-        # 6. Research
-        row(
-            [
-                widget(
-                    "features",
-                    presentation="showcase",
-                    design="icon",
-                    display="grid",
-                    preset="mist",
-                    columns=3,
-                    tablet_columns=2,
-                    mobile_columns=1,
-                    heading="Research",
-                    subtitle="Explore thematic areas, research centres and university journals.",
-                    heading_align="center",
-                    underline=True,
-                    underline_color="gold",
-                    icon_shape="circle",
-                    icon_size="lg",
-                    show_cta=True,
-                    cta_style="outline",
-                    spacing=24,
-                    padding=32,
-                    items=[
-                        dict(
-                            id=uid("item"),
-                            title="Research themes",
-                            text="Twenty thematic areas guide research that addresses community needs.",
-                            icon="research",
-                            label="Thematic areas",
-                            href="/research-thematic-areas",
-                            enabled=True,
-                        ),
-                        dict(
-                            id=uid("item"),
-                            title="Research centres",
-                            text="Centres advancing health, agriculture, technology and society.",
-                            icon="building",
-                            label="Meet the centres",
-                            href="/research-centers-directory",
-                            enabled=True,
-                        ),
-                        dict(
-                            id=uid("item"),
-                            title="University journals",
-                            text="Scholarly journals including titles with international indexing.",
-                            icon="book",
-                            label="Browse journals",
-                            href="https://journal.uog.edu.et/",
-                            enabled=True,
-                        ),
-                    ],
-                )
-            ]
-        ),
-        # 7. Academics
-        row(
-            [
-                widget(
-                    "features",
-                    presentation="showcase",
-                    design="icon",
-                    display="grid",
-                    preset="light",
-                    columns=3,
-                    tablet_columns=2,
-                    mobile_columns=1,
-                    heading="Academics",
-                    subtitle="Undergraduate and postgraduate programmes across colleges, institutes and the School of Law.",
-                    heading_align="center",
-                    underline=True,
-                    underline_color="gold",
-                    icon_shape="rounded",
-                    icon_size="md",
-                    show_cta=True,
-                    cta_style="text",
-                    initial_count=6,
-                    search=True,
-                    spacing=24,
-                    padding=32,
-                    items=[
-                        dict(
-                            id=uid("item"),
-                            title=name,
-                            text="Visit the academic unit website.",
-                            icon=icon,
-                            label="Visit website",
-                            href=href,
-                            enabled=True,
-                            new_tab=True,
-                        )
-                        for name, href, icon in colleges
-                    ],
-                )
-            ]
-        ),
-        row(
-            [
-                widget(
-                    "button_grid",
-                    items=[
-                        link("Colleges", "/colleges"),
-                        link("Institutes and School", "/institutes-and-school"),
-                        link("Postgraduate study", "/postgraduate-directorate"),
-                        link("Distance education", "/continuing-and-distance-education"),
-                    ],
-                )
-            ],
-            padding="sm",
-        ),
-        # 8. Initiatives
-        row(
-            [
-                widget(
-                    "features",
-                    presentation="showcase",
-                    design="image",
-                    display="grid",
-                    preset="mist",
-                    columns=3,
-                    tablet_columns=2,
-                    mobile_columns=1,
-                    heading="Unique initiatives and partnerships",
-                    subtitle="Programmes that improve learning outcomes and community development.",
-                    heading_align="center",
-                    underline=True,
-                    underline_color="brand",
-                    image_ratio="4:3",
-                    image_shape="rounded",
-                    image_hover="zoom",
-                    show_cta=True,
-                    cta_style="outline",
-                    spacing=24,
-                    padding=32,
-                    items=[
-                        dict(
-                            id=uid("item"),
-                            title="Gondar Family Project",
-                            text="Local families welcome first-year students as they settle into life in Gondar.",
-                            **asset("campus2"),
-                            label="Explore the project",
-                            href="/gondar-family-project",
-                            enabled=True,
-                        ),
-                        dict(
-                            id=uid("item"),
-                            title="Community-based rehabilitation",
-                            text="One of the country’s longest-running CBR programmes supporting people with disabilities.",
-                            **asset("campus3"),
-                            label="Explore rehabilitation",
-                            href="https://uog.edu.et/cbr/",
-                            enabled=True,
-                        ),
-                        dict(
-                            id=uid("item"),
-                            title="Mastercard Foundation",
-                            text="A ten-year partnership with Queen’s University for inclusive higher education.",
-                            **asset("partner1"),
-                            label="Scholars Program",
-                            href="https://uogqueensmcf.com/",
-                            enabled=True,
-                        ),
-                    ],
-                )
-            ]
-        ),
-        # 9. Events
-        row(
-            [
-                heading("Events"),
-                widget(
-                    "editor",
-                    html="<p>Campus gatherings, public lectures and opportunities to take part in university life.</p>",
-                ),
-                widget(
-                    "button_grid",
-                    items=[
-                        link("University calendar", "https://uog.edu.et/all-events/"),
-                        link("Announcements", "https://uog.edu.et/announcements/"),
-                    ],
-                ),
-            ],
-            padding="sm",
-        ),
-        # 10. Numbers
-        row(
-            [
+                heading("Our Impact in Numbers"),
                 widget(
                     "features",
                     presentation="statistics",
                     preset="navy",
                     asset_id=IMG["campus"][0],
-                    heading="UoG in Numbers",
-                    subtitle="Key figures from the University of Gondar.",
-                    heading_align="center",
                     columns=4,
                     tablet_columns=2,
                     mobile_columns=2,
@@ -465,7 +272,7 @@ def build_homepage():
                     spacing=16,
                     padding=32,
                     radius=16,
-                    number_size=44,
+                    number_size=52,
                     number_weight=800,
                     pattern="dots",
                     overlay_opacity=88,
@@ -475,94 +282,299 @@ def build_homepage():
                     easing="ease-out",
                     dividers=True,
                     items=[
-                        dict(
-                            id=uid("item"),
-                            title=label,
-                            value=value,
-                            icon=icon,
-                            href="/academic-units",
-                        )
+                        dict(id=uid("item"), title=label, value=value, icon=icon, href="/academic-units")
                         for label, value, icon in numbers
+                    ],
+                ),
+                widget("button", label="Explore academic units", href="/academic-units", variant="solid"),
+            ],
+        ),
+        # 3. What's New
+        row(
+            [
+                heading("What's New"),
+                widget(
+                    "editor",
+                    html="<p>Latest news, pictures and special events from the University of Gondar.</p>",
+                ),
+                widget(
+                    "loop_grid",
+                    source="posts",
+                    category="university-news",
+                    limit=4,
+                    presentation="featured",
+                    image_hover="zoom",
+                ),
+                widget("button", label="View more news", href="/posts/categories/university-news", variant="solid"),
+            ]
+        ),
+        # 4. Quick links
+        row(
+            [
+                widget(
+                    "button_grid",
+                    items=[
+                        link("Library", "https://library.uog.edu.et/"),
+                        link("Student portal", "https://student.uog.edu.et/"),
+                        link("Registrar", "https://registrar.uog.edu.et/"),
+                        link("Alumni", "https://alumni.uog.edu.et/"),
+                        link("Staff profiles", "https://uog.edu.et/staff-profile/"),
+                    ],
+                )
+            ],
+            padding="sm",
+        ),
+        # 5. Campus life overlay
+        row(
+            [
+                widget("menu_anchor", anchor="campus-life"),
+                widget(
+                    "layout_slider",
+                    navigation="overlay",
+                    height="medium",
+                    autoplay_seconds=0,
+                    items=[
+                        slide(
+                            hero(
+                                "campus3",
+                                "Campus life",
+                                "Student activities, societies and spaces that make Gondar home.",
+                                [link("Explore campus life", "/uog-campus-and-locations")],
+                                mode="overlay",
+                                background="navy",
+                                height="medium",
+                                heading_size="lg",
+                                cards_label="Life on campus",
+                                cards=[
+                                    info_card(
+                                        "Events",
+                                        "Talks, festivals and open days.",
+                                        "life",
+                                        eyebrow="Calendar",
+                                        label="University calendar",
+                                        href="https://uog.edu.et/all-events/",
+                                        chip_icon="calendar",
+                                        chip_style="icon_title",
+                                    ),
+                                    info_card(
+                                        "Libraries",
+                                        "Study spaces and digital collections.",
+                                        "campus4",
+                                        eyebrow="Facilities",
+                                        label="Library",
+                                        href="https://library.uog.edu.et/",
+                                        chip_icon="book",
+                                        chip_style="icon",
+                                    ),
+                                ],
+                            )
+                        ),
+                        slide(
+                            hero(
+                                "campus4",
+                                "Learning and discovery",
+                                "Libraries, labs and facilities for teaching and collaboration.",
+                                [link("Explore the library", "https://library.uog.edu.et/")],
+                                mode="overlay",
+                                background="navy",
+                                height="medium",
+                                heading_size="lg",
+                            )
+                        ),
+                    ],
+                ),
+            ],
+            content_width="full",
+            padding="none",
+        ),
+        # 6. Campus photo grid
+        row(
+            [
+                widget(
+                    "image_grid",
+                    items=[
+                        dict(id=uid("img"), **asset("life"), caption="Student events and activities"),
+                        dict(id=uid("img"), **asset("campus2"), caption="Campus community"),
+                        dict(id=uid("img"), **asset("campus4"), caption="Learning facilities"),
                     ],
                 )
             ]
         ),
-        # 11. Partners
+        # 7. Academic community carousel
         row(
             [
+                heading("Explore our academic community"),
+                widget(
+                    "layout_slider",
+                    navigation="overlay",
+                    height="medium",
+                    autoplay_seconds=0,
+                    items=[
+                        slide(
+                            hero(
+                                "campus",
+                                "Five campuses",
+                                "Find colleges, institutes and the School of Law across the University of Gondar.",
+                                [link("Explore campuses", "/uog-campus-and-locations")],
+                                mode="split_reverse",
+                                background="navy",
+                                height="medium",
+                                heading_size="lg",
+                                cards=[
+                                    info_card(
+                                        "Colleges",
+                                        "Undergraduate and postgraduate study pathways.",
+                                        "campus2",
+                                        eyebrow="Academics",
+                                        label="Browse colleges",
+                                        href="/colleges",
+                                        chip_icon="school",
+                                        chip_style="icon_title",
+                                    ),
+                                    info_card(
+                                        "Institutes",
+                                        "Specialist institutes and the School of Law.",
+                                        "campus3",
+                                        eyebrow="Units",
+                                        label="Institutes",
+                                        href="/institutes-and-school",
+                                        chip_icon="building",
+                                        chip_style="icon",
+                                    ),
+                                ],
+                            )
+                        ),
+                        slide(
+                            hero(
+                                "research",
+                                "Research centres",
+                                "Teams working on health, agriculture, technology and society.",
+                                [link("Meet the centres", "/research-centers-directory")],
+                                mode="split_reverse",
+                                background="navy",
+                                height="medium",
+                                heading_size="lg",
+                            )
+                        ),
+                    ],
+                ),
+            ],
+            content_width="full",
+            padding="lg",
+            background="navy",
+            text_color="inverse",
+        ),
+        # 8. Featured partners
+        row(
+            [
+                heading("Featured partners"),
+                widget(
+                    "anything_carousel",
+                    navigation="thumbnails",
+                    autoplay_seconds=0,
+                    items=[
+                        dict(
+                            id=uid("partner"),
+                            children=[
+                                widget("image", **asset(key), style=dict(image_fit="contain", image_height="compact")),
+                                heading(title),
+                                widget("editor", html=f"<p>{blurb}</p>"),
+                                widget("button", label=label, href=href, variant="outline"),
+                            ],
+                        )
+                        for key, title, blurb, label, href in [
+                            (
+                                "partner1",
+                                "Mastercard Foundation",
+                                "A ten-year partnership with Queen’s University for inclusive higher education.",
+                                "Scholars Program",
+                                "https://uogqueensmcf.com/",
+                            ),
+                            (
+                                "partner2",
+                                "The Ohio State University",
+                                "Academic collaboration featured in the University of Gondar partner network.",
+                                "Visit Ohio State",
+                                "https://www.osu.edu/",
+                            ),
+                            (
+                                "partner5",
+                                "Queen’s University",
+                                "Partner in disability-inclusive higher education and the Scholars Program.",
+                                "Visit Queen’s",
+                                "https://www.queensu.ca/",
+                            ),
+                            (
+                                "partner4",
+                                "University of Maryland",
+                                "International partnership supporting teaching and research exchange.",
+                                "Visit Maryland",
+                                "https://www.umd.edu/",
+                            ),
+                            (
+                                "partner3",
+                                "Leipzig University",
+                                "European partnership supporting academic exchange and research.",
+                                "Visit Leipzig",
+                                "https://www.uni-leipzig.de/",
+                            ),
+                        ]
+                    ],
+                ),
+            ],
+            background="mist",
+        ),
+        # 9. Unique initiatives
+        row(
+            [
+                heading("Unique initiatives"),
                 widget(
                     "features",
                     presentation="showcase",
-                    design="image",
+                    design="icon",
                     display="grid",
-                    preset="light",
-                    columns=5,
-                    tablet_columns=3,
-                    mobile_columns=2,
-                    heading="Our partners",
-                    subtitle="Institutions we work with to share learning, skills and capacity.",
-                    heading_align="center",
-                    underline=True,
-                    underline_color="gold",
-                    image_ratio="1:1",
-                    image_shape="rounded",
-                    image_fit="contain",
-                    image_hover="none",
+                    preset="mist",
+                    columns=3,
+                    tablet_columns=2,
+                    mobile_columns=1,
                     show_cta=True,
-                    cta_style="text",
-                    spacing=16,
-                    padding=32,
+                    cta_style="outline",
+                    icon_shape="circle",
+                    spacing=24,
+                    padding=24,
                     items=[
                         dict(
                             id=uid("item"),
+                            title="Gondar Family Project",
+                            text="Local families welcome first-year students as they settle into life in Gondar.",
+                            icon="people",
+                            label="Explore the project",
+                            href="/gondar-family-project",
+                            enabled=True,
+                        ),
+                        dict(
+                            id=uid("item"),
+                            title="Community-based rehabilitation",
+                            text="One of the country’s longest-running CBR programmes.",
+                            icon="info",
+                            label="Explore rehabilitation",
+                            href="https://uog.edu.et/cbr/",
+                            enabled=True,
+                        ),
+                        dict(
+                            id=uid("item"),
                             title="Mastercard Foundation",
-                            text="",
-                            **asset("partner1"),
+                            text="Inclusive higher education with Queen’s University.",
+                            icon="globe",
                             label="Scholars Program",
                             href="https://uogqueensmcf.com/",
                             enabled=True,
                         ),
-                        dict(
-                            id=uid("item"),
-                            title="Ohio State University",
-                            text="",
-                            **asset("partner2"),
-                            label="Ohio State",
-                            href="https://www.osu.edu/",
-                            enabled=True,
-                        ),
-                        dict(
-                            id=uid("item"),
-                            title="Leipzig University",
-                            text="",
-                            **asset("partner3"),
-                            label="Leipzig",
-                            href="https://www.uni-leipzig.de/",
-                            enabled=True,
-                        ),
-                        dict(
-                            id=uid("item"),
-                            title="University of Maryland",
-                            text="",
-                            **asset("partner4"),
-                            label="Maryland",
-                            href="https://www.umd.edu/",
-                            enabled=True,
-                        ),
-                        dict(
-                            id=uid("item"),
-                            title="Queen’s University",
-                            text="",
-                            **asset("partner5"),
-                            label="Queen’s",
-                            href="https://www.queensu.ca/",
-                            enabled=True,
-                        ),
                     ],
-                )
+                ),
             ]
         ),
-        # 12. Single resources strip
+        # 10. Resources
         row(
             [
                 heading("University resources"),
@@ -574,9 +586,9 @@ def build_homepage():
                         link("Administration", "/administration"),
                         link("Contact us", "/contact-us"),
                         link("Documents", "/documents"),
-                        link("Staff profiles", "https://uog.edu.et/staff-profile/"),
-                        link("Alumni", "https://alumni.uog.edu.et/"),
-                        link("Service desk", "https://servicedesk.uog.edu.et/"),
+                        link("Journals", "https://journal.uog.edu.et/"),
+                        link("Events", "https://uog.edu.et/all-events/"),
+                        link("Announcements", "https://uog.edu.et/announcements/"),
                     ],
                 ),
             ],
@@ -594,7 +606,7 @@ def build_homepage():
 
 
 class Command(BaseCommand):
-    help = "Replace the MAIN homepage visual layout with a professional UoG-aligned structure."
+    help = "Replace the MAIN homepage with an AAU-like layout using UoG content."
 
     def add_arguments(self, parser):
         parser.add_argument("--actor", required=True)
@@ -624,7 +636,7 @@ class Command(BaseCommand):
             action="publish",
             actor=actor,
             expected_revision=page.revision_number,
-            comment="Professional homepage refresh aligned with uog.edu.et",
+            comment="Homepage polish: What's New as third row after impact",
         )
         self.stdout.write(f"MAIN homepage {page.pk} rev={page.revision_number} rows={len(layout['rows'])}")
         if not options["apply"]:

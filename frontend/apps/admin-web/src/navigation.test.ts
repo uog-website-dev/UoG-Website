@@ -55,6 +55,7 @@ describe("adminNavItems", () => {
       "/sites",
       "/domains",
       "/modules",
+      "/assistant",
       "/access",
     ]);
     expect(adminNavItems.at(-1)?.requiresAny).toContain("platform.roles.view");

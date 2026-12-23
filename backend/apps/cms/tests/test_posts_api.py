@@ -394,7 +394,9 @@ def test_article_title_sanitization_and_legacy_compatibility(site_editor,sites):
     created=site_editor.post(url,{"title":"Safe","slug":"safe","editor_document":unsafe},content_type="application/json")
     assert created.status_code==201,created.content
     html=created.json()["editor_document"]["html"]
-    for forbidden in ["script","onclick","javascript:","onerror","style=","<img"]: assert forbidden not in html
+    for forbidden in ["script","onclick","javascript:","onerror","<img"]: assert forbidden not in html
+    # Inline style survives only as allow-listed declarations (rich-text colour).
+    assert 'style="color: red"' in html and html.count("style=") == 1
     legacy=site_editor.patch(created["Location"],{"content":"Old client edit","blocks":[]},content_type="application/json",HTTP_IF_MATCH=created["ETag"])
     assert legacy.status_code==200,legacy.content
     assert legacy.json()["editor_document"] is None
@@ -485,7 +487,9 @@ def test_reserved_slug_and_inactive_taxonomy_are_rejected_without_overwrite(site
     assert Post.objects.filter(slug="keep-me").count() == 2
 
 
-def test_published_post_metadata_stays_locked_until_workflow_unlock(site_editor, sites, author):
+def test_published_post_metadata_is_edited_in_place_and_stays_published(site_editor, sites, author):
+    # Published content is edited in place (apps.cms.services.published_edits);
+    # the change goes live without leaving the PUBLISHED state.
     from apps.cms.tests.support import transition_with_site_role
 
     site, _other = sites
@@ -509,17 +513,24 @@ def test_published_post_metadata_stays_locked_until_workflow_unlock(site_editor,
         post.refresh_from_db()
     assert post.status == ContentStatus.PUBLISHED
     etag = f'"cms-content-{post.pk}-r{post.revision_number}"'
-    locked = site_editor.patch(
+    edited = site_editor.patch(
         created["Location"],
         {"title": "Changed live", "slug": "changed-live", "excerpt": "New summary"},
         content_type="application/json",
         HTTP_IF_MATCH=etag,
     )
-    assert locked.status_code == 400, locked.content
+    assert edited.status_code == 200, edited.content
     post.refresh_from_db()
-    assert post.title == "Live campus"
-    assert post.slug == "live-campus"
-    assert post.excerpt == "Published summary"
+    assert post.status == ContentStatus.PUBLISHED
+    assert post.title == "Changed live"
+    assert post.slug == "changed-live"
+    assert post.excerpt == "New summary"
+    # A stale ETag is still rejected.
+    stale = site_editor.patch(
+        created["Location"], {"title": "Lost update"},
+        content_type="application/json", HTTP_IF_MATCH=etag,
+    )
+    assert stale.status_code == 409, stale.content
 
 
 @pytest.mark.parametrize("fields,field", [

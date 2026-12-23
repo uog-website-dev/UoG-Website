@@ -1,35 +1,18 @@
 "use client";
 
 /**
- * Site list: discovery filters, pagination and the approved lifecycle
- * actions (activate / suspend / archive).
- *
- * Reads go through `listSites` (a server action) so the access token stays
- * server-side; `useAsync` owns loading/empty/error rendering through the
- * shared states. Every lifecycle change is confirmed first, then executed
- * against a *fresh* strong ETag fetched inside the action, so a stale row can
- * never silently overwrite a newer one — a 412 is surfaced as a concurrency
- * message instead.
- *
- * The applied filters, page and sort live in the URL query string (see
- * ./list-query), so any view of the list is shareable and survives reload.
- * URL values that do not match the documented contract are dropped rather
- * than sent — the backend rejects invalid parameters with 400.
- *
- * Lifecycle controls follow the backend matrix exactly (DRAFT -> ACTIVE or
- * ARCHIVED, ACTIVE -> SUSPENDED or ARCHIVED, SUSPENDED -> ACTIVE or ARCHIVED,
- * ARCHIVED terminal), and activation is offered even when the owner rule may
- * refuse it: the refusal arrives as a structured 400 and is shown, because
- * the owner's state is the server's call, not the client's guess.
+ * Sites list: filters, pagination and the lifecycle actions (activate,
+ * suspend, archive). Filters, page and sort live in the URL so a view can be
+ * shared and survives reload. Each lifecycle change is confirmed first and
+ * sent with a fresh ETag, so a stale row never overwrites newer data.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AddIcon from "@mui/icons-material/Add";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import LanguageRoundedIcon from "@mui/icons-material/LanguageRounded";
+import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
+import PauseCircleOutlineIcon from "@mui/icons-material/PauseCircleOutline";
+import ViewModuleOutlinedIcon from "@mui/icons-material/ViewModuleOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
-import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
@@ -66,6 +49,7 @@ import {
   summarizeBulkLifecycle,
 } from "@/admin/bulk-lifecycle";
 import { deserializeApiError, unwrap } from "@/organizations/contract";
+import { DateCell, RowActions, RowMoreMenu, StatusChip, TitleCell } from "@/admin/list-table";
 import { ownerInfoFor, relationLabel } from "@/sites/owner";
 import { ViewPublicSite } from "@/sites/view-public-site";
 import { ApiError } from "@uog/api-client";
@@ -98,7 +82,7 @@ function sameQuery(left: SiteListQuery, right: SiteListQuery): boolean {
   );
 }
 
-/** Next lifecycle steps per state — mirrors the backend transition matrix. */
+/** Next lifecycle steps per state, matching the backend transition rules. */
 function availableActions(status: SiteStatus): LifecycleAction[] {
   switch (status) {
     case "DRAFT":
@@ -118,13 +102,7 @@ const ACTION_LABELS: Record<LifecycleAction, string> = {
   archive: "Archive",
 };
 
-/**
- * Primary hostname for one row's site.
- *
- * Current Site responses include the primary-domain summary in the list
- * query. Older API responses fall back to the per-Site endpoint; failed
- * reads remain distinct from a Site that genuinely has no primary domain.
- */
+/** Primary hostname for a row; older API responses are read per Site. */
 function PrimaryDomainCell({ siteId, primaryDomain }: { siteId: number; primaryDomain: Site["primary_domain"] }) {
   if (primaryDomain !== undefined) {
     return primaryDomain ? <PrimaryDomainLabel primary={primaryDomain} /> : <Typography variant="body2" color="text.secondary">No primary domain</Typography>;
@@ -193,17 +171,17 @@ const CONFIRM_COPY: Record<
   activate: {
     title: "Activate site?",
     description:
-      "The site becomes publicly servable. The platform requires the owning organization unit to be active — if it is not, the server refuses the change and this dialog shows why.",
+      "The site goes live on its domains. Its owning organization must be active.",
   },
   suspend: {
     title: "Suspend site?",
     description:
-      "The site stops being served but keeps its row, configuration and owner link. It can be activated again later.",
+      "The site goes offline but keeps its content and settings. You can activate it again later.",
   },
   archive: {
     title: "Archive site?",
     description:
-      "Archiving is final: the site can never be activated, suspended, re-owned or re-marked as main again. The row and its configuration are retained as history.",
+      "Archiving is final: the site can't be activated again. Its content is kept as history.",
   },
 };
 
@@ -380,8 +358,6 @@ export function SitesList() {
             : await archiveSite(site.id);
 
       if (!result.ok) {
-        // 403 (writes disabled), 400 (owner/lifecycle rule), 412 (stale) and
-        // 409 (conflict) all render here verbatim — nothing is masked.
         setConfirmError(deserializeApiError(result.error));
         return;
       }
@@ -434,67 +410,46 @@ export function SitesList() {
 
   const columns = [
     {
-      field: "code",
-      header: "Code",
-      sortable: true,
-      render: (row: Site) => (
-        <Typography variant="body2" sx={{ fontFamily: "monospace", fontWeight: 600 }}>
-          {row.code}
-        </Typography>
-      ),
-    },
-    {
       field: "name",
-      header: "Name",
+      header: "Site",
       sortable: true,
+      wrap: true,
+      minWidth: 220,
       render: (row: Site) => (
-        <Box component="span" sx={{ display: "flex", flexDirection: "column" }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            <Link href={`/sites/${row.id}`} style={{ color: "inherit" }}>
-              {row.name}
-            </Link>
-          </Typography>
-          {row.short_name ? (
-            <Typography variant="caption" color="text.secondary">
-              {row.short_name}
-            </Typography>
-          ) : null}
-        </Box>
+        <TitleCell
+          title={row.name}
+          href={`/sites/${row.id}`}
+          secondary={<>
+            <Box component="span" sx={{ fontFamily: "monospace" }}>{row.code}</Box>
+            {row.short_name && row.short_name !== row.code ? <span>{row.short_name}</span> : null}
+          </>}
+        />
       ),
     },
     {
       field: "organization_unit",
       header: "Owner",
+      wrap: true,
+      minWidth: 180,
       render: (row: Site) => {
         const owner = ownerInfoFor(row, units);
-        const relationColor =
-          owner.relation === "root"
-            ? ("primary" as const)
-            : owner.relation === "unknown"
-              ? ("warning" as const)
-              : ("default" as const);
         return (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, minWidth: 0 }}>
+          <Box sx={{ display: "grid", gap: 0.25, minWidth: 0 }}>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
               {owner.name ?? `Unit #${owner.unitId}`}
             </Typography>
             <Typography variant="caption" color="text.secondary">
               {owner.code ? `${owner.code} · ` : ""}
               {owner.typeLabel ?? "Type unknown"}
+              {" · "}
+              <Box
+                component="span"
+                title={owner.relation === "child" && owner.rootName ? `Under ${owner.rootName}` : undefined}
+                sx={{ color: owner.relation === "unknown" ? "warning.main" : undefined }}
+              >
+                {relationLabel(owner.relation)}
+              </Box>
             </Typography>
-            <Box>
-              <Chip
-                size="small"
-                variant="outlined"
-                color={relationColor}
-                label={relationLabel(owner.relation)}
-                title={
-                  owner.relation === "child" && owner.rootName
-                    ? `Under ${owner.rootName}`
-                    : undefined
-                }
-              />
-            </Box>
           </Box>
         );
       },
@@ -510,18 +465,14 @@ export function SitesList() {
       sortable: true,
       render: (row: Site) => {
         const chip = siteStatusChip(row.status);
-        return <Chip size="small" color={chip.color} label={chip.label} variant="outlined" />;
+        return <StatusChip label={chip.label} tone={chip.color} />;
       },
     },
     {
       field: "updated_at",
       header: "Updated",
       sortable: true,
-      render: (row: Site) => (
-        <Typography variant="body2" color="text.secondary">
-          {new Date(row.updated_at).toLocaleDateString()}
-        </Typography>
-      ),
+      render: (row: Site) => <DateCell value={row.updated_at} />,
     },
   ];
 
@@ -537,8 +488,6 @@ export function SitesList() {
             gap: 1.5,
             px: { xs: 2, sm: 3 },
             py: 2,
-            background:
-              "linear-gradient(110deg, rgba(0,51,102,0.04), rgba(255,255,255,1) 70%)",
           }}
         >
           <Box>
@@ -573,7 +522,7 @@ export function SitesList() {
               value={draft.search ?? ""}
               onChange={(value) => setDraft((prev) => ({ ...prev, search: value }))}
               placeholder="Name or code"
-              hint="Case-insensitive substring of name or code."
+              hint="Matches part of the name or code."
             />
             <TextFilter
               label="Code"
@@ -583,7 +532,7 @@ export function SitesList() {
               hint={
                 invalidCode
                   ? "Use 1-64 letters, digits, underscores or hyphens; start with a letter."
-                  : "Exact code; matching is case-insensitive."
+                  : "The full code."
               }
               invalid={invalidCode}
             />
@@ -649,50 +598,42 @@ export function SitesList() {
             }
             renderActions={(row) => {
               const actions = availableActions(row.status);
+              const openConfirm = (action: LifecycleAction) => {
+                setConfirmError(null);
+                setConfirmTarget({ site: row, action });
+              };
               return (
-                <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end", alignItems: "center" }}>
-                  <ViewPublicSite siteName={row.name} siteStatus={row.status} primaryDomain={row.primary_domain} compact />
-                  <Tooltip title={`View ${row.name}`}>
-                    <IconButton
-                      component={Link}
-                      href={`/sites/${row.id}`}
-                      size="small"
-                      aria-label={`View ${row.name}`}
-                    >
-                      <LanguageRoundedIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title={`Edit ${row.name}`}>
-                    <IconButton
+                <RowActions
+                  title={row.name}
+                  primary={<>
+                    <Button
                       component={Link}
                       href={`/sites/${row.id}/edit`}
                       size="small"
+                      variant="outlined"
                       aria-label={`Edit ${row.name}`}
                       disabled={row.status === "ARCHIVED"}
                     >
-                      <EditOutlinedIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  {actions.map((action) => (
-                    <Button
-                      key={action}
-                      size="small"
-                      color={action === "archive" ? "error" : action === "suspend" ? "warning" : "primary"}
-                      variant="outlined"
-                      onClick={() => {
-                        setConfirmError(null);
-                        setConfirmTarget({ site: row, action });
-                      }}
-                    >
-                      {ACTION_LABELS[action]}
+                      Edit
                     </Button>
-                  ))}
-                  {row.status === "ARCHIVED" ? (
-                    <Typography variant="caption" color="text.disabled" sx={{ alignSelf: "center" }}>
-                      Archived
-                    </Typography>
-                  ) : null}
-                </Box>
+                    {actions.includes("activate") ? (
+                      <Button size="small" variant="outlined" color="success" onClick={() => openConfirm("activate")}>
+                        Activate
+                      </Button>
+                    ) : null}
+                  </>}
+                  secondary={<>
+                    <ViewPublicSite siteName={row.name} siteStatus={row.status} primaryDomain={row.primary_domain} compact />
+                    <RowMoreMenu
+                      title={row.name}
+                      actions={[
+                        { key: "modules", label: "Modules", icon: <ViewModuleOutlinedIcon fontSize="small" />, onClick: () => router.push(`/sites/${row.id}/modules`) },
+                        ...(actions.includes("suspend") ? [{ key: "suspend", label: "Suspend", icon: <PauseCircleOutlineIcon fontSize="small" />, onClick: () => openConfirm("suspend") }] : []),
+                        ...(actions.includes("archive") ? [{ key: "archive", label: "Archive", icon: <ArchiveOutlinedIcon fontSize="small" />, color: "error" as const, onClick: () => openConfirm("archive") }] : []),
+                      ]}
+                    />
+                  </>}
+                />
               );
             }}
           />
@@ -742,7 +683,7 @@ export function SitesList() {
       <ConfirmDialog
         open={bulkConfirmOpen}
         title="Delete selected sites?"
-        description="Sites cannot be purged. Delete archives each selected Site so it leaves public service permanently while historical references remain."
+        description="Each selected site is archived: it goes offline permanently and its content is kept as history."
         confirmColor="error"
         confirmLabel="Delete selected"
         pending={pending}

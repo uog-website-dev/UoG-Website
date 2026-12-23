@@ -60,7 +60,7 @@ import type {
   WidgetResponsive,
   WidgetType,
 } from "@uog/types";
-import { PublicPageView, pageFromResponse, resolvePageHeading, PAGE_HEADING_ERROR_PATH, PAGE_CONTENT_WIDTH_OPTIONS, resolvePageWidth } from "@uog/ui";
+import { PublicPageView, pageFromResponse, resolvePageHeading, PAGE_HEADING_ERROR_PATH, PAGE_CONTENT_WIDTH_OPTIONS, resolvePageWidth, useConfirmDialog } from "@uog/ui";
 import type { PageWidthToken } from "@uog/ui";
 import { SitePublicTheme } from "./site-public-theme";
 import {
@@ -77,10 +77,10 @@ import type { MediaPickerResult } from "@/sites/media-picker";
 import { ContentWorkflowButtons, ContentWorkflowDialog } from "@/sites/content-workflow";
 import type { WorkflowAction } from "@/sites/content-workflow";
 import {
-  categories, chromeWidgetsIn, duplicateSection, duplicateWidget, emptyLayout, insertWidget, labelFor, paletteRegistry,
+  categories, chromeWidgetsIn, duplicateSection, duplicateWidget, emptyLayout, insertWidget, labelFor, paletteRegistry, upgradeAccordions,
   moveRow, moveWidget, nestedItems, newRow, newWidget, outline,
-  removeNode, reorderRowsByIds, resizeColumns, schemaFor, shiftWidget, starterLayout,
-  widgetPropsPath, presentationSchema,
+  pasteNode, removeNode, reorderRowsByIds, resizeColumns, schemaFor, shiftWidget, starterLayout,
+  widgetPropsPath, layoutNodePath, presentationSchema,
 } from "./visual-builder-model";
 import type { InsertionContext, TreeEntry } from "./visual-builder-model";
 import { WidgetIcon } from "./visual-builder-icons";
@@ -112,18 +112,32 @@ const InspectorFields = dynamic(
 export interface VisualBuilderProps {
   siteId:number;siteName:string;pageId:string;builderEnabled:boolean|null;permissions:readonly string[];defaultLanguage?:string;
 }
-const ratios:LayoutSection["ratios"][]=[[100],[50,50],[60,40],[40,60],[70,30],[30,70],[75,25],[25,75],[1,1,1]];
+const ratios:LayoutSection["ratios"][]=[[100],[50,50],[60,40],[40,60],[70,30],[30,70],[75,25],[25,75],[1,1,1],[1,2,1],[1,1,1,1],[1,1,1,1,1],[1,1,1,1,1,1]];
+
+function ColumnWeights({row,apply,disabled}:{row:LayoutSection;apply:(weights:number[])=>void;disabled:boolean}) {
+  const [value,setValue]=useState(row.ratios.join(" / "));
+  const parts=value.split("/").map(part=>part.trim());
+  const valid=parts.length===row.columns.length && parts.every(part=>/^(?:[1-9][0-9]?|100)$/.test(part));
+  return <Box sx={{my:2}}>
+    <TextField fullWidth size="small" label="Column proportions" value={value} disabled={disabled}
+      onChange={event=>setValue(event.target.value)} error={!valid}
+      helperText={`Enter ${row.columns.length} weights from 1 to 100, separated by / (for example ${row.columns.map((_,i)=>i===0?2:1).join(" / ")}).`}/>
+    <Button size="small" disabled={!valid||disabled} onClick={()=>apply(parts.map(Number))}>Apply proportions</Button>
+  </Box>;
+}
 const human=(key:string)=>key.replaceAll("_"," ").replace(/^./,value=>value.toUpperCase());
 
 /** A keyed workspace drops all old Page/Site state before rendering the next context. */
 function matchesWidget(entry: {label: string; type: string}, query: string) {
-  const aliases = entry.type === "features" ? "statistics numbers metrics counters showcase feature icon cards content" : "";
+  const aliases = entry.type === "collapsible" ? "accordion expandable panels"
+    : entry.type === "faq" ? "frequently asked questions answers"
+    : entry.type === "features" ? "statistics numbers metrics counters showcase feature icon cards content" : entry.type==="shape" ? "spacer divider separator" : "";
   return [entry.label, entry.type, aliases].join(" ").toLowerCase().includes(query.toLowerCase().trim());
 }
 
 export function VisualBuilder(props:VisualBuilderProps) {
   if(props.builderEnabled===null) return <Alert severity="info" role="status">Loading Visual Builder module availability…</Alert>;
-  if(!props.builderEnabled) return <Alert severity="warning">Visual Builder is disabled. Enable the VISUAL_BUILDER module for this Site to continue.</Alert>;
+  if(!props.builderEnabled) return <Alert severity="warning">Visual Builder is turned off for this Site. Ask a platform administrator to turn it on.</Alert>;
   if(!props.permissions.includes("content.pages.update")) return <Alert severity="warning">You do not have access to edit visual Pages in this Site.</Alert>;
   if(!Number.isSafeInteger(props.siteId) || props.siteId<1 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(props.pageId)) return <Alert severity="error">This Page route is invalid.</Alert>;
   return <RenderProbe id="visual-builder"><BuilderWorkspace key={`${props.siteId}:${props.pageId}`} {...props}/></RenderProbe>;
@@ -131,6 +145,7 @@ export function VisualBuilder(props:VisualBuilderProps) {
 
 function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="en"}:VisualBuilderProps) {
   const router=useRouter();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const widgetLabel=(type:string)=>type==="document_list"?documentsCopy(defaultLanguage).widgetName:labelFor(type);
   const [page,setPage]=useState<SitePageRecord|null>(null);
   const [documentCategories,setDocumentCategories]=useState<Array<{id:string;name:string}>>([]);
@@ -140,6 +155,8 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
   const dragId=useRef<VisualDragPayload|null>(null);
   const suppressPaletteClick=useRef(false);
   useEffect(()=>{let active=true;void getSiteDocumentCategories(siteId).then(result=>{if(active&&result.ok)setDocumentCategories(result.data.filter(row=>row.is_active).map(({id,name})=>({id,name})));});return()=>{active=false;};},[siteId]);
+  const [copied,setCopied]=useState<LayoutSection|WidgetNode|null>(null);
+  const [dropEdge,setDropEdge]=useState<{id:string;edge:"top"|"bottom"}|null>(null);
   const [dropHoverColumn,setDropHoverColumn]=useState<string|null>(null);
   function startDrag(event: { dataTransfer: DataTransfer | null; stopPropagation: () => void }, payload: VisualDragPayload) {
     dragId.current = payload;
@@ -199,6 +216,10 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
     if (typeof event.clientX === "number" && typeof event.clientY === "number") {
       const context = resolveCanvasDropContext(event.clientX, event.clientY);
       setDropHoverColumn(context?.columnId ?? null);
+      const children=layout.rows.flatMap(row=>row.columns).find(col=>col.id===context?.columnId)?.children;
+      const before=children?.[context?.index??-1];
+      const last=children?.at(-1);
+      setDropEdge(before?{id:before.id,edge:"top"}:last?{id:last.id,edge:"bottom"}:null);
     }
     return true;
   }
@@ -280,12 +301,15 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
       if(!result.ok){setForbidden([401,403,404].includes(result.error.status));throw new Error(result.error.message);}
       if(result.data.site!==siteId || result.data.id!==pageId)throw new Error("The Page does not belong to this editing context.");
       const record=result.data;
-      if(!record.etag)throw new Error("The Page did not return a revision token. Reload before editing.");
+      if(!record.etag)throw new Error("Could not confirm the latest version of this page. Reload before editing.");
       const saved=record.metadata?.visual_layout;
-      const initial=saved===undefined ? adaptLegacyBlocks((record.blocks??[]).map(block=>({...block}))) : saved;
+      const initial=saved==null ? adaptLegacyBlocks((record.blocks??[]).map(block=>({...block}))) : saved;
       const checked=validateVisualLayout(initial);
-      if(!checked.ok)throw new Error("This Page uses an unsupported or invalid layout. Its saved content has not been changed.");
-      setPage(record);setLayout(checked.value);setSelected(null);setDirty(false);setUndo([]);setRedo([]);coalesce.current=null;setServerFields({});setConflict(false);
+      if(!checked.ok){
+        const detail=Object.entries(checked.errors).slice(0,8).map(([path,messages])=>`${path}: ${messages.join("; ")}`).join(" · ");
+        throw new Error(`This Page uses an unsupported or invalid layout. Its saved content has not been changed.${detail?` ${detail}`:""}`);
+      }
+      setPage(record);setLayout(upgradeAccordions(checked.value));setSelected(null);setDirty(false);setUndo([]);setRedo([]);coalesce.current=null;setServerFields({});setConflict(false);
     }).catch(cause=>{if(current)setError(cause instanceof Error?cause.message:"The Page could not be loaded.");})
       .finally(()=>{if(current){setLoading(false);}});
     return ()=>{current=false;};
@@ -310,7 +334,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
   useEffect(()=>()=>{workflowSequence.current++;},[]);
 
   function change(next:VisualLayout, options?: { selection?: string|null; coalesceKey?: string }) {
-    if(saving)return;
+    if(saving || workflowBusy)return;
     const now=Date.now();
     const canCoalesce=Boolean(
       options?.coalesceKey
@@ -353,9 +377,14 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
     if(action==="undo") undoEdit();
     else redoEdit();
   }
-  function leaveBuilder() {
+  async function leaveBuilder() {
     if(saving || workflowBusy)return;
-    if(!dirty || window.confirm("Discard unsaved visual draft changes?")) router.push(backHref);
+    if(!dirty || await confirm({
+      title: "Discard unsaved changes?",
+      description: "Discard unsaved visual draft changes?",
+      confirmLabel: "Discard",
+      confirmColor: "error",
+    })) router.push(backHref);
   }
   function applyComposition(result: ReturnType<typeof moveRow>, options?: { restoreFocus?: boolean }) {
     setAnnouncement(result.announcement);
@@ -461,9 +490,16 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
       setAnnouncement(`${widgetLabel(type)} added.`);
     }catch(cause){setError(cause instanceof Error?cause.message:"The widget could not be inserted.");}
   }
-  function removeSelected() {
+  async function removeSelected() {
     if(!entry)return;
-    applyComposition(removeNode(layout, entry.id));
+    if (await confirm({
+      title: `Remove ${entry.label}?`,
+      description: `Remove ${entry.label} and its contents? You can undo this change.`,
+      confirmLabel: "Remove",
+      confirmColor: "error",
+    })) {
+      applyComposition(removeNode(layout, entry.id));
+    }
   }
   function duplicateSelected() {
     if(!entry)return;
@@ -518,8 +554,8 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
       }
       if(result.data.site!==siteId || result.data.id!==pageId) throw new Error("The insert returned a different Page context.");
       const canonical=validateVisualLayout(result.data.metadata?.visual_layout);
-      if(!result.data.etag || !canonical.ok) throw new Error("The server did not return a complete layout after insert.");
-      setPage(result.data);setLayout(canonical.value);setDirty(false);setUndo([]);setRedo([]);coalesce.current=null;setServerFields({});
+      if(!result.data.etag || !canonical.ok) throw new Error("The section could not be added completely. Reload the page and try again.");
+      setPage(result.data);setLayout(upgradeAccordions(canonical.value));setDirty(false);setUndo([]);setRedo([]);coalesce.current=null;setServerFields({});
       const inserted=canonical.value.rows.at(-1);
       setSelected(inserted?.id??null);
       setMessage("Section template inserted with new component IDs. The source template is unchanged.");
@@ -528,7 +564,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
     finally{if(alive.current)setSaving(false);}
   }
   async function save() {
-    if(!page?.etag || !checked.ok || !headingPlan.ok || saving)return;
+    if(!page?.etag || !checked.ok || !headingPlan.ok || saving || workflowBusy)return;
     setSaving(true);setError(null);setMessage("");setConflict(false);
     try {
       const result=await saveSiteVisualDraft(siteId,pageId,page.etag,checked.value);
@@ -539,23 +575,45 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
         setServerFields(details?.fields??{});
         if(result.error.status===409){
           setConflict(true);
-          throw new Error("A newer draft was saved elsewhere. Your local layout is preserved. Reload the server draft to refresh the revision token, or adopt the server version.");
+          throw new Error("Someone saved a newer draft. Your changes are still here. Reload the saved draft to compare, or switch to the saved version.");
         }
         throw new Error(result.error.message);
       }
       if(result.data.site!==siteId || result.data.id!==pageId)throw new Error("The save returned a different Page context.");
       const canonical=validateVisualLayout(result.data.metadata?.visual_layout);
-      if(!result.data.etag || !canonical.ok)throw new Error("The server did not return a complete saved draft. Reopen this Page to verify the result before saving again.");
-      setPage(result.data);setLayout(canonical.value);setDirty(false);setServerFields({});setConflict(false);setMessage("Visual draft saved. The public revision is unchanged.");
+      if(!result.data.etag || !canonical.ok)throw new Error("The save could not be confirmed. Reopen this page to check it before saving again.");
+      setPage(result.data);setLayout(upgradeAccordions(canonical.value));setDirty(false);setServerFields({});setConflict(false);setMessage(result.data.status==="PUBLISHED"?"Published Page updated.":"Visual draft saved. The public revision is unchanged.");
       return result.data;
     }catch(cause){if(alive.current)setError(cause instanceof Error?cause.message:"The draft could not be saved.");}
     finally{if(alive.current)setSaving(false);}
   }
+  const pendingPreviews=useRef(new Set<()=>void>());
+  useEffect(()=>()=>{pendingPreviews.current.forEach(close=>close());},[]);
   async function openPreview() {
     if(!page || saving || workflowBusy || !checked.ok || !headingPlan.ok)return;
     const target=window.open("about:blank","_blank");
     if(!target){setError("Allow pop-ups for this Site to open the Page preview.");return;}
     target.opener=null;
+    // A save on a published Page immediately changes the public snapshot.
+    if (dirty && page.status==="PUBLISHED") {
+      try {
+        const token=crypto.randomUUID();
+        const channel=new BroadcastChannel(`visual-preview:${siteId}:${pageId}:${page.revision_number}:${token}`);
+        const close=()=>{clearTimeout(timeout);channel.close();pendingPreviews.current.delete(close);};
+        const timeout=setTimeout(close,120000);
+        pendingPreviews.current.add(close);
+        channel.onmessage=event=>{
+          if(event.data!=="ready")return;
+          channel.postMessage(checked.value);
+          close();
+        };
+        target.location.replace(`${APP_BASE_PATH}/sites/${siteId}/admin/pages/${page.id}/preview?revision=${page.revision_number}&local=${token}`);
+      } catch {
+        target.close();
+        setError("Local preview is unavailable in this browser. Your changes are still unsaved.");
+      }
+      return;
+    }
     const saved=dirty ? await save() : page;
     if(!saved){target.close();return;}
     target.location.replace(`${APP_BASE_PATH}/sites/${siteId}/admin/pages/${saved.id}/preview?revision=${saved.revision_number}`);
@@ -569,7 +627,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
       if(!result.ok)throw new Error(result.error.message);
       if(result.data.site!==siteId || result.data.id!==pageId || !result.data.etag)throw new Error("The Page revision is unavailable. Keep your local edits and try again.");
       setPage(result.data);setConflict(false);
-      setMessage("Server draft reloaded. Your local layout is still here — Save draft to overwrite with your version, or Adopt server draft to discard local edits.");
+      setMessage("Saved draft reloaded. Your changes are still here — Save draft to keep your version, or Use saved version to discard your changes.");
     }catch(cause){if(alive.current)setError(cause instanceof Error?cause.message:"The latest draft could not be loaded.");}
     finally{if(alive.current)setSaving(false);}
   }
@@ -584,16 +642,16 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
       const saved=result.data.metadata?.visual_layout;
       const initial=saved===undefined ? adaptLegacyBlocks((result.data.blocks??[]).map(block=>({...block}))) : saved;
       const checkedLayout=validateVisualLayout(initial);
-      if(!checkedLayout.ok)throw new Error("The server draft uses an unsupported layout and was not adopted.");
+      if(!checkedLayout.ok)throw new Error("The saved draft uses a layout this editor can't open, so it was not loaded.");
       setPage(result.data);setLayout(checkedLayout.value);setDirty(false);setUndo([]);setRedo([]);coalesce.current=null;setServerFields({});setConflict(false);
-      setMessage("Adopted the server draft. Local unsaved edits were discarded.");
-    }catch(cause){if(alive.current)setError(cause instanceof Error?cause.message:"The server draft could not be adopted.");}
+      setMessage("Now showing the saved draft. Your unsaved changes were discarded.");
+    }catch(cause){if(alive.current)setError(cause instanceof Error?cause.message:"The saved draft could not be loaded.");}
     finally{if(alive.current)setSaving(false);}
   }
   async function queueWorkflow(action:WorkflowAction) {
     if(!page?.etag)return;
     if(!headingPlan.ok){setError(headingPlan.message);return;}
-    if(dirty){setError("Save your draft before using CMS workflow actions.");return;}
+    if(dirty){setError("Save your draft before submitting or publishing.");return;}
     const sequence=++workflowSequence.current;
     setWorkflowComment("");setWorkflowError("");setWorkflowPreview(null);
     setPendingWorkflow({action,etag:page.etag});
@@ -621,19 +679,19 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
       if(!alive.current)return;
       if(!result.ok){
         if(result.error.status===409){
-          setWorkflowError("The Page workflow changed before this action completed. Your local draft is unchanged. Reload or return to Pages to reconcile.");
+          setWorkflowError("Someone changed this page's status first. Your draft is unchanged. Reload to see the latest status.");
         } else {
           setWorkflowError(result.error.message);
         }
         return;
       }
-      if(result.data.site!==siteId || result.data.id!==pageId)throw new Error("The workflow returned a different Page context.");
+      if(result.data.site!==siteId || result.data.id!==pageId)throw new Error("The response was for a different page. Reload and try again.");
       if(pendingWorkflow.action==="publish" && result.data.draft_of) {
         router.replace(`/sites/${siteId}/admin/pages/${result.data.draft_of}/builder`);
         return;
       }
       setPage(result.data);setPendingWorkflow(null);setWorkflowPreview(null);
-      setMessage(`Workflow ${pendingWorkflow.action} completed. Status is now ${result.data.status}.`);
+      setMessage(`Done. The page is now ${result.data.status.replace(/_/g, " ").toLowerCase()}.`);
       if(!["DRAFT","UNPUBLISHED"].includes(result.data.status)){setDirty(false);}
     }catch(cause){if(alive.current)setWorkflowError(cause instanceof Error?cause.message:"The workflow action could not be completed.");}
     finally{if(alive.current)setWorkflowBusy(false);}
@@ -673,30 +731,30 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
           </Button>
         ))}
       </Box>
-      <Chip size="small" label={page.status==="PUBLISHED"?"Published revision":editable?(dirty?"Unsaved changes":"Saved draft"):"Review revision"} color={dirty?"warning":"default"}/>
-      <Button onClick={leaveBuilder} disabled={saving || workflowBusy}>Back to Pages</Button>
+      <Chip size="small" label={page.status==="PUBLISHED"?"Published revision":editable?(dirty?"Unsaved changes":"Saved draft"):"Review revision"} color={dirty?"warning":"default"} sx={dirty?undefined:{color:"#dbe6f2",bgcolor:"rgba(255,255,255,.1)"}}/>
+      <Button onClick={() => void leaveBuilder()} disabled={saving || workflowBusy}>Back to Pages</Button>
       <Button size="small" disabled={!checked.ok || !headingPlan.ok || saving || workflowBusy} onClick={()=>void openPreview()}>Preview in new tab</Button>
       <Button size="small" onClick={()=>setSelected(null)}>Page settings</Button>
       <ContentWorkflowButtons title={page.title} available={page.available_actions??[]} disabled={saving || workflowBusy || dirty || !page.etag || !headingPlan.ok} onAction={(action)=>void queueWorkflow(action)}/>
       {editable?<>
         <Button aria-expanded={showHomepageTemplates} disabled={saving || workflowBusy} onClick={()=>setShowHomepageTemplates(value=>!value)}>Homepage templates</Button>
         <Button ref={focusButton} startIcon={focusMode?<FullscreenExit/>:<Fullscreen/>} aria-pressed={focusMode} onClick={()=>setFocusMode(value=>!value)}>{focusMode?"Exit focus mode":"Focus mode"}</Button>
-        <Button variant="contained" startIcon={saving?<CircularProgress size={16} color="inherit"/>:<SaveOutlined/>} disabled={!dirty || saving || !checked.ok || !headingPlan.ok} onClick={()=>void save()}>{saving?"Saving…":page.status==="PUBLISHED"?"Save":"Save draft"}</Button>
+        <Button variant="contained" startIcon={saving?<CircularProgress size={16} color="inherit"/>:<SaveOutlined/>} disabled={!dirty || saving || !checked.ok || !headingPlan.ok} onClick={()=>void save()}>{saving?"Saving…":page.status==="PUBLISHED"?"Update live Page":"Save draft"}</Button>
       </>:null}
     </Paper>
     {editable && showHomepageTemplates?<Box sx={{p:2,overflow:"auto",maxHeight:"70vh",flexShrink:0}}><HomepageTemplateCatalogue siteId={siteId} canEdit onChoose={(value,name)=>{change(value,{selection:null});setShowHomepageTemplates(false);setMessage(page.status==="PUBLISHED"?`${name} loaded. Save to update the live Page.`:`${name} loaded into the unsaved draft. Save to retain it.`);}}/></Box>:null}
     {error?<Alert severity={conflict?"warning":"error"} role="alert" action={conflict?<Box sx={{display:"flex",gap:1,flexWrap:"wrap"}}>
-      <Button color="inherit" size="small" disabled={saving} onClick={()=>void reloadServerDraft()}>Reload server draft</Button>
-      <Button color="inherit" size="small" disabled={saving} onClick={()=>void adoptServerDraft()}>Adopt server draft</Button>
+      <Button color="inherit" size="small" disabled={saving} onClick={()=>void reloadServerDraft()}>Reload saved draft</Button>
+      <Button color="inherit" size="small" disabled={saving} onClick={()=>void adoptServerDraft()}>Use saved version</Button>
     </Box>:undefined}>{error}</Alert>:null}
     {message?<Alert severity="success" role="status" sx={{py:0}}>{message}</Alert>:null}
     {editable && !headingPlan.ok?<Alert severity="warning" role="alert">{headingPlan.message}</Alert>:null}
-    {chromeWidgets.length?<Alert severity="warning" role="alert">Legacy Site chrome was found in this Page: {chromeWidgets.map(widget=>widget.label).join(", ")}. It still renders and nothing was removed or rewritten. The Site header already supplies branding and navigation, so remove these widgets from the Page when you can to avoid repeating them.</Alert>:null}
-    <Typography component="div" aria-live="polite" sx={{position:"absolute",width:1,height:1,overflow:"hidden",clip:"rect(0 0 0 0)"}}>{announcement}</Typography>
+    {chromeWidgets.length?<Alert severity="warning" role="alert">This Page contains its own header or navigation widgets: {chromeWidgets.map(widget=>widget.label).join(", ")}. The Site header already shows the logo and navigation, so remove these widgets to avoid showing them twice.</Alert>:null}
+    <Typography component="div" aria-live="polite" sx={{position:"absolute",width:"1px",height:"1px",overflow:"hidden",clip:"rect(0 0 0 0)"}}>{announcement}</Typography>
     {!editable?<Alert severity="info">
       This Page is locked for review. Return to Pages to follow its CMS workflow.
     </Alert>:<>
-      {!page.metadata?.visual_layout && (page.blocks?.length??0)>0?<Alert severity="info" sx={{mb:2}} action={<Button onClick={()=>change(structuredClone(layout))}>Convert legacy draft</Button>}>
+      {!page.metadata?.visual_layout && (page.blocks?.length??0)>0?<Alert severity="info" sx={{mb:2}} action={<Button onClick={()=>change(structuredClone(layout))}>Convert to visual layout</Button>}>
         Legacy blocks are shown through the compatibility adapter. Saving converts this draft to a visual layout; revision history and the public snapshot stay intact.
       </Alert>:null}
       <Box sx={{display:{xs:"flex",md:"grid"},flexDirection:"column",flex:1,minHeight:0,overflow:"auto",gridTemplateColumns:focusMode?"minmax(0,1fr)":{md:"240px minmax(0,1fr) 280px",xl:"276px minmax(0,1fr) 312px"},gap:0,alignItems:"stretch"}}>
@@ -806,7 +864,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
             </Box>
           </Box>:<Box id="builder-panel-templates" role="tabpanel" aria-labelledby="builder-tab-templates" sx={{p:1.5,overflow:"auto",minHeight:0}}>
             <Typography variant="overline" color="text.secondary">SITE TEMPLATES</Typography>
-            <Typography variant="caption" component="p" sx={{mb:1.5}}>Insert clones with new IDs. Save a selected row from the inspector.</Typography>
+            <Typography variant="caption" component="p" sx={{mb:1.5}}>Inserting adds a copy. To save a section here, select a row and use the panel on the right.</Typography>
             {templatesLoading?<Box sx={{display:"flex",justifyContent:"center",py:3}}><CircularProgress size={20}/></Box>:null}
             {!templatesLoading && templates.length===0?<Typography variant="body2" color="text.secondary">No active section templates for this Site yet.</Typography>:null}
             <Box sx={{display:"grid",gap:1}}>
@@ -892,7 +950,8 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
                     applyComposition(resizeColumns(layout,row.id,next));
                   }}
                   sx={{minWidth:150,"& .MuiInputBase-root":{color:"#edf3ff"},"& .MuiInputLabel-root":{color:"#b3c4da"},"& .MuiOutlinedInput-notchedOutline":{borderColor:"#68788d"},"& .MuiSvgIcon-root":{color:"#b3c4da"}}}>
-                  {ratios.map(value=><MenuItem key={JSON.stringify(value)} value={JSON.stringify(value)}>{value.length===1?"1 column":value.length===3?"3 equal columns":`${value[0]} / ${value[1]}`}</MenuItem>)}
+                  {!ratios.some(r=>r.join()===row.ratios.join())?<MenuItem value={JSON.stringify(row.ratios)}>{row.ratios.join(" / ")}</MenuItem>:null}
+                  {ratios.map(value=><MenuItem key={JSON.stringify(value)} value={JSON.stringify(value)}>{value.length===1?"1 column":value.length>2 && value.every(v=>v===1)?`${value.length} equal columns`:value.join(" / ")}</MenuItem>)}
                 </TextField>
               </Box>
               <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr",sm:row.ratios.map(value=>`minmax(0,${value}fr)`).join(" ")},gap:1}}>
@@ -992,6 +1051,9 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
                   borderRadius:1.5,
                   boxShadow:"0 8px 40px rgba(32,51,73,.12)",
                   overflowWrap:"anywhere",
+                  ...(dropHoverColumn && dropEdge ? {[`& [data-node-id="${dropEdge.id}"]`]:{
+                    boxShadow:`inset 0 ${dropEdge.edge==="top"?"3px":"-3px"} 0 #1976d2`
+                  }}:{}),
                   outline:dropHoverColumn && dropHoverColumn!=="__empty__"?"2px dashed":undefined,
                   outlineColor:dropHoverColumn && dropHoverColumn!=="__empty__"?"primary.main":undefined,
                   outlineOffset:4,
@@ -1001,7 +1063,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
               >
                 <SitePublicTheme siteId={siteId}>
                   <Box data-builder-public-theme sx={{bgcolor:"background.default",color:"text.primary"}}>
-                    {checked.ok && preview?<PublicPageView page={preview} privateMediaBase={`${APP_BASE_PATH}/sites/${siteId}/media`} viewportWidth={canvasWidth}/>:<Alert severity="warning">Complete the highlighted inspector fields to preview this layout.</Alert>}
+                    {checked.ok && preview?<PublicPageView key={layout.rows.map(row=>row.id).join("|")} page={preview} privateMediaBase={`${APP_BASE_PATH}/sites/${siteId}/media`} viewportWidth={canvasWidth}/>:<Alert severity="warning">Complete the highlighted inspector fields to preview this layout.</Alert>}
                   </Box>
                 </SitePublicTheme>
                 {selectionBox && entry && entry.kind!=="column"?<Box
@@ -1046,7 +1108,26 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
           <Typography variant="overline" color="text.secondary">Properties</Typography>
           {entry?<>
             <Typography variant="h6" sx={{mb:1}}>{entry.label}</Typography>
+            {entry.node.style?.hidden?<Alert severity="info">Hidden on the canvas and public Page. Turn off Hidden under Presentation to show it again.</Alert>:null}
             <Typography variant="caption" color="text.secondary">{entry.kind==="widget"?categories.find(group=>group.types.includes((entry.node as WidgetNode).type))?.label:"Layout"}</Typography>
+            <Box sx={{display:"flex",flexWrap:"wrap",gap:0.5,my:1}}>
+              {entry.node.type!=="column"?<Button size="small" disabled={saving} onClick={()=>{
+                if(entry.node.type==="column")return;
+                setCopied(structuredClone(entry.node));
+                setAnnouncement(`Copied ${entry.label}.`);
+              }}>Copy {entry.kind==="row"?"section":"widget"}</Button>:null}
+              {copied?<Button size="small" disabled={saving} onClick={()=>applyComposition(pasteNode(layout,copied,entry))}>
+                {copied.type==="section"?"Paste after section":entry.kind==="widget"?"Paste after widget":"Paste into column"}
+              </Button>:null}
+            </Box>
+            {entry.node.type==="section" && entry.node.columns.length>1?<ColumnWeights key={entry.id+":"+entry.node.ratios.join()} row={entry.node} disabled={saving}
+              apply={weights=>applyComposition(resizeColumns(layout,entry.id,weights))}/>:null}
+            {entry.node.type==="features"?<Box sx={{display:"grid",gap:2,my:2}}>
+              <Typography variant="subtitle2">Width and overlap</Typography>
+              <InspectorFields path={`${layoutNodePath(layout, entry.id)}.style`} errors={errors} schema={{type:"object",properties:Object.fromEntries(Object.entries(presentationSchema.properties??{}).filter(([key])=>["width_percent","overlap","content_width"].includes(key)))}}
+                value={entry.node.style??{}} disabled={saving}
+                onChange={value=>updateNode(entry.id,node=>{node.style=value as LayoutStyle;})}/>
+            </Box>:null}
             {entry.kind==="widget"?<Box key={entry.id} sx={{mt:2}}>
               <InspectorFields
                 schema={schemaFor((entry.node as WidgetNode).type)}
@@ -1064,9 +1145,12 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
               />
               {nestedItems(entry.node as WidgetNode).map((item,index)=><Button key={item.id} size="small" disabled={saving} onClick={event=>openPicker({columnId:entry.columnId,widgetId:entry.id,itemId:item.id},event.currentTarget)}>Add content to item {index+1}</Button>)}
             </Box>:<Typography variant="body2" sx={{my:2}}>Use the row controls to choose columns and insert content. Sections cannot be nested.</Typography>}
-            {entry.kind!=="column"?<Box sx={{display:"grid",gap:2,mt:2}}><Typography variant="subtitle2">Presentation</Typography>
-              <InspectorFields schema={presentationSchema} value={(entry.node as WidgetNode|LayoutSection).style??{}} disabled={saving}
-                onChange={value=>updateNode(entry.id,node=>{if(node.type!=="column")node.style=value as LayoutStyle;})}/>
+            <Box sx={{display:"grid",gap:2,mt:2}}><Typography variant="subtitle2">Presentation</Typography>
+              <InspectorFields path={`${layoutNodePath(layout, entry.id)}.style`} errors={errors} schema={{...presentationSchema,properties:Object.fromEntries(Object.entries(presentationSchema.properties??{}).filter(([key])=>
+                  (entry.node.type!=="features" || !["width_percent","overlap","content_width"].includes(key)) && (key!=="overlap" || entry.kind!=="column") && (key!=="vertical_align" || entry.kind!=="widget") && (entry.kind!=="column" || !["image_fit","image_height","image_position"].includes(key))
+                ))}} value={entry.node.style??{}} disabled={saving}
+                onChange={value=>updateNode(entry.id,node=>{node.style=value as LayoutStyle;})}/>
+              {entry.kind!=="column" && !entry.itemId?<>
               <Typography variant="subtitle2">Breakpoint overrides</Typography>
               <Typography variant="caption" color="text.secondary">Desktop uses Presentation above. Tablet and Mobile may override spacing{entry.kind==="row"?" and column stacking":""}. Inherit restores the wider value.</Typography>
               {LAYOUT_OVERRIDE_BREAKPOINTS.map((breakpoint) => {
@@ -1115,7 +1199,8 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
                   </TextField>:null}
                 </Box>;
               })}
-            </Box>:null}
+            </>:null}
+            </Box>
             {entry.kind==="row"?<>
               <Button size="small" disabled={saving} sx={{mt:1}} onClick={()=>applyComposition(duplicateSection(layout,entry.id))}>Duplicate section</Button>
               <Button size="small" disabled={saving} sx={{mt:1}} onClick={()=>{setTemplateName("");setTemplateDialog(true);}}>Save as template</Button>
@@ -1148,10 +1233,10 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
               onChange={event=>change({...layout,settings:{...layout.settings,content_width:event.target.value as PageWidthToken}})}>
               {PAGE_CONTENT_WIDTH_OPTIONS.map((option)=><MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
             </TextField>
-            <FormControlLabel sx={{mt:2,alignItems:"flex-start",ml:0,gap:1}} control={<Switch size="small" checked={widthPlan.bleed} disabled={saving} inputProps={{"aria-describedby":"page-bleed-help"}} onChange={event=>change({...layout,settings:{...layout.settings,bleed:event.target.checked}})}/>}
-              label={<Box><Typography variant="body2">Edge-to-edge bleed</Typography><Typography id="page-bleed-help" variant="caption" color="text.secondary" component="p">Off by default. Turning it on lets this Page reach the viewport edge instead of keeping its safe gutter.</Typography></Box>}/>
+            <FormControlLabel sx={{mt:2,alignItems:"flex-start",ml:0,gap:1}} control={<Switch size="small" checked={widthPlan.bleed} disabled={saving} inputProps={{role:"switch","aria-label":"Edge-to-edge bleed","aria-describedby":"page-bleed-help"}} onChange={event=>change({...layout,settings:{...layout.settings,bleed:event.target.checked}})}/>}
+              label={<Box><Typography variant="body2">Edge-to-edge bleed</Typography><Typography id="page-bleed-help" variant="caption" color="text.secondary" component="p">Off by default. Turning it on lets this Page stretch to the edges of the screen instead of keeping side margins.</Typography></Box>}/>
             {widthPlan.bleed?<Alert severity="warning" role="alert" sx={{mt:1}}>{widthPlan.warning}</Alert>:null}
-            <FormControlLabel sx={{mt:2,alignItems:"flex-start",ml:0,gap:1}} control={<Switch size="small" checked={layout.settings?.chrome==="none"} disabled={saving} inputProps={{"aria-describedby":"page-chrome-help"}} onChange={event=>{if(event.target.checked)setChromeDialog(true);else change({...layout,settings:{...layout.settings,chrome:"global"}});}}/>}
+            <FormControlLabel sx={{mt:2,alignItems:"flex-start",ml:0,gap:1}} control={<Switch size="small" checked={layout.settings?.chrome==="none"} disabled={saving} inputProps={{role:"switch","aria-label":"Hide the global header and footer","aria-describedby":"page-chrome-help"}} onChange={event=>{if(event.target.checked)setChromeDialog(true);else change({...layout,settings:{...layout.settings,chrome:"global"}});}}/>}
               label={<Box><Typography variant="body2">Hide the global header and footer</Typography><Typography id="page-chrome-help" variant="caption" color="text.secondary" component="p">Off by default. Turning it on removes the Site header and footer from this Page and adds a small “Site home” navigation bar above the content. Homepage templates never use this mode.</Typography></Box>}/>
             {layout.settings?.chrome==="none"?<Alert severity="warning" role="alert" sx={{mt:1}}>Global header and footer are hidden on this Page. Preview shows the in-page navigation bar. Nothing else on the Site changes.</Alert>:null}
           </Box>}
@@ -1173,7 +1258,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
     <Dialog open={templateDialog} onClose={()=>{if(!saving)setTemplateDialog(false);}} fullWidth maxWidth="xs">
       <DialogTitle>Save section as template</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" color="text.secondary" sx={{mb:2}}>Stores this Site-owned section (columns, widgets and repeater order). Inserts later clone new node IDs and re-check media.</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{mb:2}}>Saves this section (its columns, widgets and order) so you can insert copies of it on other Pages of this Site.</Typography>
         <TextField autoFocus fullWidth label="Template name" value={templateName} onChange={event=>setTemplateName(event.target.value)} inputProps={{maxLength:120}}/>
       </DialogContent>
       <DialogActions>
@@ -1204,13 +1289,14 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
         </Box>
       ) : null}
     </ContentWorkflowDialog>
+    {confirmDialog}
   </Box>;
 }
 
 function WidgetPicker({open,context,nested,language="en",onChoose,onClose,returnFocus}:{open:boolean;context:string;nested:boolean;language?:string;onChoose:(type:WidgetType)=>void;onClose:()=>void;returnFocus:()=>void}) {
   const [query,setQuery]=useState("");const [category,setCategory]=useState("All");
   useEffect(()=>{if(open){setQuery("");setCategory("All");}},[open]);
-  const matching=paletteRegistry.map(value=>({...value,label:value.type==="document_list"?documentsCopy(language).widgetName:value.label})).filter(value=>(!nested || ["hero_image","headline","editor","image","button"].includes(value.type)) && matchesWidget(value, query));
+  const matching=paletteRegistry.map(value=>({...value,label:value.type==="document_list"?documentsCopy(language).widgetName:value.label})).filter(value=>(!nested || ["hero_image","headline","editor","image","button","shape"].includes(value.type)) && matchesWidget(value, query));
   const visible=matching.filter(value=>category==="All" || categories.find(item=>item.label===category)?.types.includes(value.type));
   function arrow(event:KeyboardEvent<HTMLDivElement>) {
     if(!(event.target as HTMLElement).hasAttribute("data-widget-card"))return;

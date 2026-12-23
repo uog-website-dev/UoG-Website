@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/page-header";
 
 /**
  * Site Dashboard: content summaries for the active Site, read from the
@@ -58,12 +59,20 @@ function metrics(kind: SummarySectionKey, section: DashboardSection | undefined)
   return [{label:kind === "media" ? "Assets" : "Active members",value:count.total!}];
 }
 function Freshness({data}: {data: DashboardSummary}) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer);}, []);
+  // One timer for the moment the snapshot expires, instead of re-rendering every second.
+  const due = Date.parse(data.expires_at);
+  const [overdue, setOverdue] = useState(() => Date.now() >= due);
+  useEffect(() => {
+    const wait = due - Date.now();
+    setOverdue(wait <= 0);
+    if (wait <= 0 || !Number.isFinite(wait)) return;
+    const timer = setTimeout(() => setOverdue(true), wait);
+    return () => clearTimeout(timer);
+  }, [due]);
   return <Typography variant="caption" color="text.secondary">
     <time dateTime={data.generated_at}>Updated {new Date(data.generated_at).toLocaleTimeString()}</time>
     {data.cache.hit ? " | Cached snapshot" : " | Snapshot"}{!data.cache.available ? " | Cache unavailable" : ""}
-    {now >= Date.parse(data.expires_at) ? " | Refresh due" : ""}
+    {overdue ? " | Refresh due" : ""}
   </Typography>;
 }
 function RecentActivity({siteId, allowed}: {siteId: number; allowed: string[]}) {
@@ -210,11 +219,7 @@ function DashboardContent() {
 
   return (
     <Box data-perf-section="dashboard" data-dashboard-summary-refreshing={summary.refreshing ? "true" : "false"} sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      {/* The frame banner used to own the page heading; the dashboard keeps
-          its own H1 so the section still has one top-level title. */}
-      <Typography component="h1" variant="h4" sx={{ fontWeight: 700 }}>
-        Dashboard
-      </Typography>
+      <PageHeader title="Dashboard" description={`Content, activity and shortcuts for ${admin.site.name}.`} />
       {canCreatePage || canManageMenus || canManageHomepage || canOpenBuilder ? (
         <Box component="section" aria-labelledby="site-quick-actions" sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
           <Typography id="site-quick-actions" variant="h6" component="h2" sx={{ fontWeight: 700 }}>

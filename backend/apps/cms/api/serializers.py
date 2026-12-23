@@ -108,6 +108,7 @@ class PageSerializer(
     is_homepage = serializers.SerializerMethodField()
     can_set_homepage = serializers.SerializerMethodField()
     draft_of = serializers.PrimaryKeyRelatedField(read_only=True)
+    created_by_name = serializers.SerializerMethodField(help_text="Username of the creating account, for display. Null when unknown.")
 
     immutable_on_update = ("id", "site", "locale", "created_by", "created_at")
 
@@ -118,7 +119,7 @@ class PageSerializer(
             "layout", "sidebar", "sidebar_snapshot", "seo", "visibility", "position", "is_homepage",
             "status", "published_at", "blocks", "blocks_version",
             "revision_number", "draft_of",
-            "created_by", "updated_by", "submitted_by", "reviewed_by",
+            "created_by", "created_by_name", "updated_by", "submitted_by", "reviewed_by",
             "review_comment", "metadata", "created_at", "updated_at",
             "available_actions",
             "can_set_homepage",
@@ -129,6 +130,10 @@ class PageSerializer(
             "revision_number", "draft_of", "reviewed_by", "review_comment",
             "created_at", "updated_at",
         )
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_created_by_name(self, page):
+        return page.created_by.get_username() if page.created_by_id else None
 
     def get_fields(self):
         fields = super().get_fields()

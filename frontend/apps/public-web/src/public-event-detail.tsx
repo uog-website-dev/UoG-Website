@@ -6,9 +6,7 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
-import Dialog from "@mui/material/Dialog";
-import DialogContent from "@mui/material/DialogContent";
-import IconButton from "@mui/material/IconButton";
+import { EventPhotoViewer, type PublicGalleryImage } from "./event-photo-viewer";
 import Link from "@mui/material/Link";
 import Skeleton from "@mui/material/Skeleton";
 import Tab from "@mui/material/Tab";
@@ -19,6 +17,8 @@ import { publicFetchInit, usePublicSiteBranding } from "@uog/ui";
 import type { EventLifecycle, PublicEventSections, SiteEventRecord } from "@uog/types";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
 import { PublicEventRegistrationForm } from "@/public-event-registration";
+import { EventMetadata } from "./public-event-hero";
+import { EventCountdown, SessionTimingChip } from "@/public-event-countdown";
 
 type DetailTab = "overview" | "schedule" | "speakers" | "gallery" | "resources" | "updates";
 
@@ -31,15 +31,6 @@ interface PublicUpdateNotice {
   published_at: string | null;
 }
 
-interface PublicGalleryImage {
-  id: string;
-  caption: string;
-  alt_text: string;
-  session_title?: string | null;
-  thumbnail_url: string;
-  display_url: string;
-  sort_order: number;
-}
 
 interface PublicResource {
   id: string;
@@ -98,6 +89,8 @@ interface PublicSpeaker {
   roles?: Array<{ role: string; session_id: string; session_title: string; day_date: string | null }>;
 }
 
+const GENERAL_PHOTOS = "General";
+
 const TAB_LABELS: Record<DetailTab, string> = {
   overview: "Overview",
   schedule: "Schedule & Sessions",
@@ -127,58 +120,60 @@ function formatWhen(event: SiteEventRecord) {
   if (!event.starts_at) return "Schedule to be announced";
   const start = new Date(event.starts_at);
   const end = event.ends_at ? new Date(event.ends_at) : null;
-  const dateLabel = start.toLocaleString(undefined, {
+  // Fixed locale and the Event's own timezone so server and browser render the
+  // same text (no hydration mismatch) and the day boundary is the venue's.
+  const timeZone = event.timezone || "UTC";
+  const zoneLabel = event.timezone ? ` (${event.timezone})` : "";
+  const dateLabel = start.toLocaleString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
     year: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    timeZone: event.timezone || undefined,
+    timeZone,
   });
-  if (!end) return `${dateLabel} (${event.timezone})`;
-  const sameDay = start.toDateString() === end.toDateString();
-  if (sameDay) {
-    return `${dateLabel} – ${end.toLocaleTimeString(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: event.timezone || undefined,
-    })} (${event.timezone})`;
+  if (!end) return `${dateLabel}${zoneLabel}`;
+  const dayKey = (value: Date) => value.toLocaleDateString("en-CA", { timeZone });
+  if (dayKey(start) === dayKey(end)) {
+    return `${dateLabel} – ${end.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone })}${zoneLabel}`;
   }
-  return `${dateLabel} – ${end.toLocaleString(undefined, {
+  return `${dateLabel} – ${end.toLocaleString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    timeZone: event.timezone || undefined,
-  })} (${event.timezone})`;
+    timeZone,
+  })}${zoneLabel}`;
 }
 
 function formatSessionTime(session: AgendaSession, timeZone?: string) {
   const start = new Date(session.starts_at);
   const end = new Date(session.ends_at);
-  const startLabel = start.toLocaleTimeString(undefined, {
+  const startLabel = start.toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
-    timeZone: timeZone || undefined,
+    timeZone: timeZone || "UTC",
   });
-  const endLabel = end.toLocaleTimeString(undefined, {
+  const endLabel = end.toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
-    timeZone: timeZone || undefined,
+    timeZone: timeZone || "UTC",
   });
   return `${startLabel} – ${endLabel}`;
 }
 
 function formatDayHeading(date: string) {
-  const parsed = new Date(`${date}T12:00:00`);
+  // A calendar date: format it in UTC so server and browser agree.
+  const parsed = new Date(`${date}T12:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return date;
-  return parsed.toLocaleDateString(undefined, {
+  return parsed.toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
     day: "numeric",
     year: "numeric",
+    timeZone: "UTC",
   });
 }
 
@@ -189,7 +184,7 @@ function registrationLabel(event: SiteEventRecord) {
   return "Registration closed";
 }
 
-function isSafePublicEvent(value: unknown): value is SiteEventRecord {
+export function isSafePublicEvent(value: unknown): value is SiteEventRecord {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const row = value as Record<string, unknown>;
   if (typeof row.id !== "string" || typeof row.title !== "string" || typeof row.slug !== "string") return false;
@@ -243,6 +238,7 @@ export function PublicEventDetailPage({
   const [gallery, setGallery] = useState<PublicGalleryImage[] | null>(null);
   const [updates, setUpdates] = useState<PublicUpdateNotice[] | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [galleryFilter, setGalleryFilter] = useState<string>("all");
   const [sectionError, setSectionError] = useState("");
   const [entitlement, setEntitlement] = useState({ email: "", token: "", resourceId: "", message: "" });
   const focusRef = useRef<HTMLElement | null>(null);
@@ -473,7 +469,7 @@ export function PublicEventDetailPage({
   if (phase === "error") return <Alert severity="error">{message}</Alert>;
   if (phase === "loading" || !event) {
     return (
-      <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      <Box data-page-bleed="true" sx={{ display: "flex", flexDirection: "column", gap: 2, px: { xs: 2, sm: 4 }, py: 4 }}>
         <Typography role="status">Loading Event…</Typography>
         <Skeleton variant="rounded" height={220} />
         <Skeleton variant="text" height={48} />
@@ -489,25 +485,34 @@ export function PublicEventDetailPage({
       : "OFF");
   const showRegistrationCta = event.registration_required && registrationState !== "OFF";
   const notices = Array.isArray(event.notices) ? event.notices : [];
+  const galleryGroups = gallery
+    ? Array.from(new Set(gallery.map((image) => image.session_title || GENERAL_PHOTOS)))
+    : [];
+  const visibleGallery = gallery
+    ? gallery.filter((image) => galleryFilter === "all" || (image.session_title || GENERAL_PHOTOS) === galleryFilter)
+    : [];
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5, maxWidth: 960 }}>
-      {event.banner_url ? (
-        <Box
-          component="img"
-          src={event.banner_url}
-          alt=""
-          sx={{ width: "100%", maxHeight: { xs: 220, md: 360 }, objectFit: "cover", borderRadius: 2 }}
-        />
-      ) : null}
-
-      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
-        {event.category_name ? <Chip label={event.category_name} sx={{ alignSelf: "flex-start" }} /> : null}
-        <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "2rem", sm: "2.75rem" }, fontWeight: 700 }}>
-          {event.title}
-        </Typography>
-        <Typography color="text.secondary">{formatWhen(event)}</Typography>
-        {event.venue ? <Typography><strong>Venue:</strong> {event.venue}</Typography> : null}
+    <Box data-page-bleed="true" sx={{overflowWrap:"anywhere","& #register":{scrollMarginTop:160}}}>
+      <Box sx={{position:"relative",isolation:"isolate",bgcolor:"primary.dark",color:"#fff",display:"flex",alignItems:"flex-end",
+        minHeight:event.banner_url ? "clamp(380px,56svh,660px)" : 280}}>
+        {event.banner_url && <Box component="img" src={event.banner_url} alt="" fetchPriority="high"
+          onError={e=>{e.currentTarget.hidden=true;}}
+          sx={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover",zIndex:-2,"&[hidden]":{display:"none"}}}/>}
+        <Box aria-hidden sx={{position:"absolute",inset:0,zIndex:-1,
+          background:"linear-gradient(90deg, rgba(10,18,32,0.92) 0%, rgba(10,18,32,0.65) 50%, rgba(10,18,32,0.25) 100%)"}}/>
+        <Box sx={{width:"100%",maxWidth:1280,mx:"auto",px:{xs:2,sm:4},py:{xs:4,md:7},display:"grid",gap:2,minWidth:0}}>
+          <Link href="/events" color="inherit" sx={{justifySelf:"start",fontWeight:600,textUnderlineOffset:4}}>&larr; All events</Link>
+          {event.category_name && <Typography variant="overline" sx={{letterSpacing:2,fontWeight:750}}>{event.category_name}</Typography>}
+          <Typography variant="h1" component="h1" sx={{fontSize:"clamp(2.5rem, 5vw, 4.2rem)",maxWidth:"22ch",lineHeight:1.05,fontWeight:800,letterSpacing:"-.025em"}}>
+            {event.title}
+          </Typography>
+          <EventMetadata date={formatWhen(event)} venue={event.venue}/>
+          {!cancelled && <Box sx={{maxWidth:440,minWidth:0}}><EventCountdown tone="dark" startsAt={event.starts_at} endsAt={event.ends_at}/></Box>}
+        </Box>
+      </Box>
+      <Box sx={{maxWidth:1280,mx:"auto",px:{xs:2,sm:4},py:{xs:3,md:5},display:"flex",flexDirection:"column",gap:2.5}}>
+      <Box sx={{display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:2}}>
         {event.format ? (
           <Typography color="text.secondary" sx={{ textTransform: "capitalize" }}>
             Format: {event.format.toLowerCase()}
@@ -585,6 +590,7 @@ export function PublicEventDetailPage({
         value={activeTab}
         onChange={(_event, value: DetailTab) => selectTab(value)}
         aria-label="Event sections"
+        sx={{borderBottom:"1px solid",borderColor:"divider","& .MuiTab-root":{fontWeight:700,py:2}}}
         variant="scrollable"
         allowScrollButtonsMobile
       >
@@ -597,7 +603,7 @@ export function PublicEventDetailPage({
         role="tabpanel"
         id={`event-panel-${activeTab}`}
         aria-labelledby={`event-tab-${activeTab}`}
-        sx={{ display: "flex", flexDirection: "column", gap: 2 }}
+        sx={{ display: "flex", flexDirection: "column", gap: 2, bgcolor:"background.paper",p:{xs:2,md:4},borderRadius:3,border:"1px solid",borderColor:"divider" }}
       >
         {activeTab === "overview" ? (
           <>
@@ -653,7 +659,12 @@ export function PublicEventDetailPage({
                             outlineOffset: 2,
                           }}
                         >
-                          <Typography component="h4" sx={{ fontWeight: 700 }}>{session.title}</Typography>
+                          <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+                            <Typography component="h4" sx={{ fontWeight: 700 }}>{session.title}</Typography>
+                            {!cancelled ? (
+                              <SessionTimingChip startsAt={session.starts_at} endsAt={session.ends_at} status={session.status} />
+                            ) : null}
+                          </Box>
                           <Typography color="text.secondary">
                             {formatSessionTime(session, event.timezone)}
                             {session.venue_room ? ` · ${session.venue_room}` : ""}
@@ -791,18 +802,39 @@ export function PublicEventDetailPage({
             <Typography role="status">No published photos are available yet.</Typography>
           ) : (
             <>
+              {galleryGroups.length > 1 ? (
+                <Box role="group" aria-label="Filter photos" sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                  {["all", ...galleryGroups].map((group) => {
+                    const selected = galleryFilter === group;
+                    const count = group === "all"
+                      ? gallery.length
+                      : gallery.filter((image) => (image.session_title || GENERAL_PHOTOS) === group).length;
+                    return (
+                      <Chip
+                        key={group}
+                        label={`${group === "all" ? "All photos" : group} (${count})`}
+                        color={selected ? "primary" : "default"}
+                        variant={selected ? "filled" : "outlined"}
+                        aria-pressed={selected}
+                        onClick={() => { setGalleryFilter(group); setLightboxIndex(null); }}
+                      />
+                    );
+                  })}
+                </Box>
+              ) : null}
               <Box
                 component="ul"
+                aria-label="Event photos"
                 sx={{
                   m: 0,
                   p: 0,
                   listStyle: "none",
                   display: "grid",
                   gap: 1.5,
-                  gridTemplateColumns: { xs: "1fr 1fr", sm: "1fr 1fr 1fr", md: "1fr 1fr 1fr 1fr" },
+                  gridTemplateColumns: { xs:"repeat(2,minmax(0,1fr))",sm:"repeat(3,minmax(0,1fr))",md:"repeat(4,minmax(0,1fr))" },
                 }}
               >
-                {gallery.map((image, index) => (
+                {visibleGallery.map((image, index) => (
                   <Box component="li" key={image.id}>
                     <Button
                       onClick={() => setLightboxIndex(index)}
@@ -815,16 +847,20 @@ export function PublicEventDetailPage({
                         overflow: "hidden",
                         textTransform: "none",
                         color: "inherit",
+                        "& img": { transition: "transform .25s ease" },
+                        "&:hover img, &:focus-visible img": { transform: "scale(1.03)" },
                       }}
-                      aria-label={image.alt_text || image.caption || "Open gallery image"}
+                      aria-label={`Open photo ${index + 1} of ${visibleGallery.length}${image.alt_text || image.caption ? `: ${image.alt_text || image.caption}` : ""}`}
                     >
-                      <Box
-                        component="img"
-                        src={image.thumbnail_url}
-                        alt={image.alt_text || ""}
-                        loading="lazy"
-                        sx={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", display: "block" }}
-                      />
+                      <Box sx={{ overflow: "hidden" }}>
+                        <Box
+                          component="img"
+                          src={image.thumbnail_url}
+                          alt={image.alt_text || ""}
+                          loading="lazy"
+                          sx={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", display: "block" }}
+                        />
+                      </Box>
                       {image.caption ? (
                         <Typography variant="caption" sx={{ display: "block", px: 0.5, pt: 0.5 }}>
                           {image.caption}
@@ -834,51 +870,7 @@ export function PublicEventDetailPage({
                   </Box>
                 ))}
               </Box>
-              <Dialog
-                open={lightboxIndex != null}
-                onClose={() => setLightboxIndex(null)}
-                maxWidth="md"
-                fullWidth
-                aria-label="Event photo viewer"
-              >
-                <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-                  {lightboxIndex != null && gallery[lightboxIndex] ? (
-                    <>
-                      <Box
-                        component="img"
-                        src={gallery[lightboxIndex].display_url}
-                        alt={gallery[lightboxIndex].alt_text || ""}
-                        sx={{ width: "100%", maxHeight: "70vh", objectFit: "contain" }}
-                      />
-                      {gallery[lightboxIndex].caption ? (
-                        <Typography>{gallery[lightboxIndex].caption}</Typography>
-                      ) : null}
-                      <Box sx={{ display: "flex", gap: 1, justifyContent: "space-between", flexWrap: "wrap" }}>
-                        <Button
-                          disabled={lightboxIndex <= 0}
-                          onClick={() => setLightboxIndex((value) => (value == null ? value : Math.max(0, value - 1)))}
-                        >
-                          Previous
-                        </Button>
-                        <Typography variant="body2" color="text.secondary">
-                          {lightboxIndex + 1} / {gallery.length}
-                        </Typography>
-                        <Button
-                          disabled={lightboxIndex >= gallery.length - 1}
-                          onClick={() => setLightboxIndex((value) => (
-                            value == null ? value : Math.min(gallery.length - 1, value + 1)
-                          ))}
-                        >
-                          Next
-                        </Button>
-                        <IconButton aria-label="Close photo viewer" onClick={() => setLightboxIndex(null)}>
-                          <Typography component="span" aria-hidden>×</Typography>
-                        </IconButton>
-                      </Box>
-                    </>
-                  ) : null}
-                </DialogContent>
-              </Dialog>
+              <EventPhotoViewer visibleGallery={visibleGallery} lightboxIndex={lightboxIndex} setLightboxIndex={setLightboxIndex} />
             </>
           )
         ) : null}
@@ -1010,6 +1002,7 @@ export function PublicEventDetailPage({
             </Box>
           )
         ) : null}
+      </Box>
       </Box>
     </Box>
   );

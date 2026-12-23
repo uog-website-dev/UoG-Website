@@ -1,7 +1,7 @@
 """Authenticated Staff profile CRUD and lifecycle APIs."""
 from __future__ import annotations
 
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -34,6 +34,7 @@ from apps.cms.staff_research_domain import (
 )
 from apps.cms.staff_profile_domain import (
     StaffProfileConflict,
+    SOCIAL_PLATFORM_HOSTS,
     StaffProfilePreconditionRequired,
     archive_staff_profile,
     can_edit_canonical_fields,
@@ -44,10 +45,12 @@ from apps.cms.staff_profile_domain import (
     profiles_visible_for_site,
     publish_staff_profile,
     require_staff_directory_admin,
+    staff_about_sections,
     staff_profile_etag,
     unpublish_staff_profile,
     update_staff_profile,
 )
+from apps.cms.staff_affiliation_models import StaffAffiliation
 from apps.cms.staff_profile_models import (
     DEFAULT_CONTACT_VISIBILITY,
     StaffProfile,
@@ -76,6 +79,12 @@ class StaffContactVisibilitySerializer(serializers.Serializer):
     office_location = serializers.BooleanField(required=False)
     professional_website = serializers.BooleanField(required=False)
     approved_external_links = serializers.BooleanField(required=False)
+    social_links = serializers.BooleanField(required=False)
+
+
+class StaffSocialLinkSerializer(serializers.Serializer):
+    platform = serializers.ChoiceField(choices=sorted(SOCIAL_PLATFORM_HOSTS))
+    url = serializers.CharField(max_length=2048)
 
 
 class StaffExternalLinkSerializer(serializers.Serializer):
@@ -103,10 +112,12 @@ class StaffProfileSerializer(StrictFields, serializers.Serializer):
     office_location = serializers.CharField(required=False, allow_blank=True, max_length=255)
     professional_website = serializers.CharField(required=False, allow_blank=True, max_length=2048)
     approved_external_links = StaffExternalLinkSerializer(many=True, required=False)
+    social_links = StaffSocialLinkSerializer(many=True, required=False)
     contact_visibility = StaffContactVisibilitySerializer(required=False)
     biography = serializers.CharField(required=False, allow_blank=True)
     teaching_interests = serializers.CharField(required=False, allow_blank=True)
     responsibilities = serializers.CharField(required=False, allow_blank=True)
+    about_sections = serializers.ListField(child=serializers.DictField(), required=False)
     orcid = serializers.CharField(required=False, allow_blank=True, max_length=64)
     google_scholar_url = serializers.CharField(required=False, allow_blank=True, max_length=2048)
     research_url = serializers.CharField(required=False, allow_blank=True, max_length=2048)
@@ -146,10 +157,12 @@ class PublicStaffProfileSerializer(serializers.Serializer):
     office_location = serializers.CharField(required=False)
     professional_website = serializers.CharField(required=False)
     approved_external_links = StaffExternalLinkSerializer(many=True, required=False)
+    social_links = StaffSocialLinkSerializer(many=True, required=False)
     affiliations = PublicStaffAffiliationSerializer(many=True, required=False)
     biography = serializers.CharField(required=False)
     teaching_interests = serializers.CharField(required=False)
     responsibilities = serializers.CharField(required=False)
+    about_sections = serializers.ListField(child=serializers.DictField(), required=False)
     qualifications = serializers.ListField(child=serializers.DictField(), required=False)
     experiences = serializers.ListField(child=serializers.DictField(), required=False)
     research_keywords = serializers.ListField(child=serializers.CharField(), required=False)
@@ -188,7 +201,10 @@ def serialize_staff_profile(
     site=None,
     include_warnings: bool = False,
     preview: bool = False,
+    summary: bool = False,
 ) -> dict:
+    """Admin payload. ``summary`` (used by the list) omits the nested research and
+    credential lists so listing a page of profiles does not run per-row queries."""
     payload = {
         "id": profile.pk,
         "home_site": profile.home_site_id,
@@ -209,10 +225,12 @@ def serialize_staff_profile(
         "office_location": profile.office_location,
         "professional_website": profile.professional_website,
         "approved_external_links": list(profile.approved_external_links or []),
+        "social_links": list(profile.social_links or []),
         "contact_visibility": normalize_contact_visibility(profile.contact_visibility),
         "biography": profile.biography,
         "teaching_interests": profile.teaching_interests,
         "responsibilities": profile.responsibilities,
+        "about_sections": staff_about_sections(profile),
         "orcid": profile.orcid,
         "google_scholar_url": profile.google_scholar_url,
         "research_url": profile.research_url,
@@ -224,9 +242,12 @@ def serialize_staff_profile(
         "created_at": profile.created_at,
         "updated_at": profile.updated_at,
     }
-    payload["affiliations"] = [
-        serialize_staff_affiliation(row) for row in affiliations_for_profile(profile)
-    ]
+    affiliation_rows = getattr(profile, "_prefetched_affiliations", None)
+    if affiliation_rows is None:
+        affiliation_rows = affiliations_for_profile(profile)
+    payload["affiliations"] = [serialize_staff_affiliation(row) for row in affiliation_rows]
+    if summary:
+        return payload
     payload["qualifications"] = [
         serialize_qualification(row) for row in qualifications_for_profile(profile)
     ]
@@ -280,6 +301,12 @@ def serialize_public_staff_profile(profile: StaffProfile, *, site=None) -> dict:
         payload["teaching_interests"] = profile.teaching_interests
     if (profile.responsibilities or "").strip():
         payload["responsibilities"] = profile.responsibilities
+    about_sections = [
+        row for row in staff_about_sections(profile)
+        if (row.get("body") or "").strip()
+    ]
+    if about_sections:
+        payload["about_sections"] = about_sections
     qual_rows = getattr(profile, "_prefetched_public_qualifications", None)
     if qual_rows is None:
         qual_rows = qualifications_for_profile(profile)
@@ -328,6 +355,8 @@ def serialize_public_staff_profile(profile: StaffProfile, *, site=None) -> dict:
         payload["professional_website"] = profile.professional_website
     if contact_is_public(profile, "approved_external_links") and profile.approved_external_links:
         payload["approved_external_links"] = list(profile.approved_external_links)
+    if contact_is_public(profile, "social_links") and profile.social_links:
+        payload["social_links"] = list(profile.social_links)
     return payload
 
 
@@ -349,7 +378,9 @@ class SiteStaffProfiles(APIView):
         description=(
             "List Staff profiles visible to this Site. Requires Site Administrator "
             "(`sites.update`) and an enabled STAFF_DIRECTORY module. Canonical edits "
-            "remain limited to the stewarding home Site."
+            "remain limited to the stewarding home Site. List rows include affiliations "
+            "but omit qualifications, experiences, research keywords and publications; "
+            "fetch the profile for those."
         ),
     )
     def get(self, request, site_pk):
@@ -371,11 +402,19 @@ class SiteStaffProfiles(APIView):
             rows = rows.filter(status=status)
         if category:
             rows = rows.filter(category=category)
-        rows = rows.order_by("full_name", "id")
+        rows = rows.order_by("full_name", "id").prefetch_related(
+            Prefetch(
+                "affiliations",
+                queryset=StaffAffiliation.objects.select_related("organization").order_by(
+                    "-is_primary", "sort_order", "id",
+                ),
+                to_attr="_prefetched_affiliations",
+            )
+        )
         paginator = StaffProfilePagination()
         page = paginator.paginate_queryset(rows, request, view=self)
         return paginator.get_paginated_response([
-            serialize_staff_profile(row, site=site) for row in page
+            serialize_staff_profile(row, site=site, summary=True) for row in page
         ])
 
     @extend_schema(

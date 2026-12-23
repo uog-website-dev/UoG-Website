@@ -32,7 +32,7 @@ Photos must be READY images from the stewarding Site's Media Library. Clearing `
 
 ## Biography and credentials
 
-Optional `biography`, `teaching_interests`, `responsibilities`, `qualifications`, and `experiences` appear only when non-empty. Biography HTML is sanitized server-side before storage; public UIs render the safe markup under semantic headings.
+Optional `biography`, `about_sections`, `teaching_interests`, `responsibilities`, `qualifications`, and `experiences` appear only when non-empty. About sections are titled rich-text blocks chosen by the editor. Biography HTML is sanitized server-side before storage; public UIs render the safe markup under semantic headings.
 
 ## Research
 

@@ -63,6 +63,15 @@ function page(results: Organization[], count = results.length): PaginatedRespons
   return { count, next: null, previous: null, results };
 }
 
+/** Open a row's "More actions" menu and choose an item. */
+async function chooseRowAction(name: string, rowTitle?: string) {
+  const triggers = await screen.findAllByRole("button", {
+    name: rowTitle ? `More actions for ${rowTitle}` : /^More actions for /,
+  });
+  fireEvent.click(triggers[0]);
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+}
+
 function renderList() {
   return render(
     <ToastProvider>
@@ -215,8 +224,11 @@ describe("OrganizationsList — lifecycle actions", () => {
 
     renderList();
 
-    expect(await screen.findByRole("button", { name: "Deactivate" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for College of Informatics" }));
+    expect(await screen.findByRole("menuitem", { name: "Deactivate" })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Software Engineering" }));
+    expect(await screen.findByRole("menuitem", { name: "Archive" })).toBeTruthy();
     // Archived is terminal and the root is protected: no action offered.
     expect(screen.queryByRole("button", { name: "Reactivate" })).toBeNull();
   });
@@ -233,11 +245,11 @@ describe("OrganizationsList — lifecycle actions", () => {
     renderList();
 
     expect(await screen.findByText("UOG")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Deactivate" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+    // No lifecycle step exists for either row, so neither gets an actions menu.
+    expect(screen.queryByRole("button", { name: /^More actions for/ })).toBeNull();
     const rootRow = screen.getByText("UOG").closest("tr");
     expect(rootRow).toBeTruthy();
-    expect(within(rootRow as HTMLElement).getAllByText("Root").length).toBeGreaterThan(0);
+    expect(within(rootRow as HTMLElement).getByText("Top level")).toBeTruthy();
     // "Archived" also appears as the status chip in the same row; scope the
     // assertion to the archived row so both are covered.
     const archivedRow = screen.getByText("Medicine").closest("tr");
@@ -263,14 +275,14 @@ describe("OrganizationsList — lifecycle actions", () => {
     });
 
     renderList();
-    fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+    await chooseRowAction("Deactivate");
 
     // Confirmation is required first — nothing has been written yet.
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toMatch(/Active to Inactive/i);
+    expect(dialog.textContent).toMatch(/becomes inactive/i);
     expect(deactivateOrganization).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Deactivate" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Deactivate" }));
 
     await waitFor(() => expect(deactivateOrganization).toHaveBeenCalledTimes(1));
     // Preconditions on the fresh strong ETag fetched for this unit.
@@ -285,7 +297,7 @@ describe("OrganizationsList — lifecycle actions", () => {
     });
 
     renderList();
-    fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+    await chooseRowAction("Deactivate");
     await screen.findByRole("dialog");
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -318,7 +330,7 @@ describe("OrganizationsList — lifecycle actions", () => {
     });
 
     renderList();
-    fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+    await chooseRowAction("Deactivate");
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(
       within(dialog).getByRole("button", { name: "Deactivate" }),
@@ -355,7 +367,7 @@ describe("OrganizationsList — lifecycle actions", () => {
     });
 
     renderList();
-    fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+    await chooseRowAction("Deactivate");
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Deactivate" }));
 

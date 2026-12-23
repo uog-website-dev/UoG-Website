@@ -1,11 +1,8 @@
 "use client";
 
 /**
- * Central module management: registry, Site activation and history tabs.
- *
- * The selected tab is kept in `?tab=` so a refresh or shared link returns to
- * it. After a committed operation every tab re-reads from the backend; no
- * activation state is cached here.
+ * Module management: the module list, the per-Site switches and the change
+ * history. The selected tab is kept in `?tab=` so a refresh returns to it.
  */
 import { useEffect, useState } from "react";
 import Alert from "@mui/material/Alert";
@@ -23,8 +20,8 @@ import { SiteModuleManagement } from "@/modules/site-module-management";
 import { unwrap } from "@/organizations/contract";
 
 const TABS = [
-  { value: "registry", label: "Registry" },
-  { value: "sites", label: "Site module management" },
+  { value: "registry", label: "Modules" },
+  { value: "sites", label: "Sites" },
   { value: "history", label: "History" },
 ] as const;
 
@@ -51,7 +48,7 @@ export function ModulesWorkspace() {
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   };
 
-  const modules = summary.data ?? [];
+  const modules = (summary.data ?? []).filter((module) => module.status !== "PLANNED");
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
@@ -80,7 +77,7 @@ export function ModulesWorkspace() {
           {tab === item.value && item.value === "registry" ? <ModuleRegistry refreshKey={refreshKey} onChanged={() => setRefreshKey((key) => key + 1)} /> : null}
           {tab === item.value && item.value !== "registry" && summary.error ? (
             <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => summary.reload()}>Try again</Button>}>
-              The module registry could not be loaded. {summary.error.message}
+              Modules could not be loaded. {summary.error.message}
             </Alert>
           ) : null}
           {tab === item.value && item.value === "sites" && !summary.error ? (

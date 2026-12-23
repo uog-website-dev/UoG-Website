@@ -25,6 +25,7 @@ import {
   parsePublicDirectoryPresentation,
 } from "@uog/ui";
 import type { PublicDirectoryPresentation } from "@uog/ui";
+import { PublicShareButton } from "@/public-share";
 
 interface PublicCategory { id: string; name: string; slug: string }
 interface PublicDocument {
@@ -80,6 +81,14 @@ function responseFilename(disposition: string | null, fallback: string) {
     try { return decodeURIComponent(encoded.replace(/^\"|\"$/g, "")); } catch { /* fall through to plain filename */ }
   }
   return disposition?.match(/filename=\"?([^\";]+)\"?/i)?.[1] || fallback;
+}
+
+/** "1989-05-05" → "5 May 1989"; other values are shown as given. */
+function formatEffectiveDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(date);
 }
 
 function DocumentTypeBadge({ label }: { label: string }) {
@@ -141,9 +150,8 @@ function DocumentRow({
   const meta = [
     typeLabel,
     formatFileSize(document.file_size),
-    document.categories.map((item) => item.name).join(", ") || null,
-    document.version ? `v${document.version}` : null,
-    document.effective_date ? `Effective ${document.effective_date}` : null,
+    document.version ? `Version ${document.version}` : null,
+    document.effective_date ? `Effective ${formatEffectiveDate(document.effective_date)}` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -200,6 +208,7 @@ function DocumentRow({
   return (
     <PublicDirectoryItem
       presentation={presentation}
+      eyebrow={document.categories.map((item) => item.name).join(" · ") || undefined}
       title={document.title}
       description={document.description || undefined}
       meta={meta}
@@ -232,6 +241,12 @@ function DocumentRow({
               Download PDF
             </Link>
           ) : null}
+          <PublicShareButton
+            url={attachmentUrl}
+            title={document.title}
+            label="Share"
+            ariaLabel={`Share ${document.title}`}
+          />
           {error ? (
             <Alert severity="error" role="alert" variant="outlined" sx={{ width: "100%" }}>
               {error}
@@ -318,14 +333,14 @@ export function PublicDocumentsPage() {
   const hasFilters = Boolean(category || query || fileType);
   return (
     <PublicDirectoryPage
-      title="Documents & Files"
-      description="Published files and policies for this campus site."
+      title="Documents"
+      description="Policies, forms, reports and other official documents."
       headingRef={heading}
       headingId="documents-heading"
       wide
     >
       {!site.modules.documents || site.id == null ? (
-        <Typography role="status">Documents are not available for this Site.</Typography>
+        <Typography role="status">Documents are not available on this site.</Typography>
       ) : (
         <>
           <PublicDirectorySearch
@@ -337,12 +352,6 @@ export function PublicDocumentsPage() {
             onClear={() => navigate(1, true)}
             onSubmit={() => navigate(1)}
           >
-            <TextField select label="Category" value={draftCategory} onChange={(event) => setDraftCategory(event.target.value)} size="small" fullWidth>
-              <MenuItem value="">All categories</MenuItem>
-              {categories.map((row) => (
-                <MenuItem value={row.slug} key={row.id}>{row.name}</MenuItem>
-              ))}
-            </TextField>
             <TextField select label="File type" value={draftFileType} onChange={(event) => setDraftFileType(event.target.value)} size="small" fullWidth>
               <MenuItem value="">All file types</MenuItem>
               {Object.entries(FILE_TYPES).map(([mime, label]) => (

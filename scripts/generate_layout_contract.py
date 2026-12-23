@@ -32,7 +32,7 @@ PROFILES = {
     "divider": obj({"label": TEXT}, []),
     # Decorative underline / bar / rule / mark — resizable, theme or custom colour.
     "shape": obj({
-        "kind": {"enum": ["line", "bar", "rule", "circle", "square"]},
+        "kind": {"enum": ["line", "bar", "rule", "circle", "square", "spacer"]},
         "width": {"enum": ["xs", "sm", "md", "lg", "full"]},
         "thickness": {"enum": ["thin", "regular", "thick", "heavy"]},
         "color": {"oneOf": [{"enum": ["gold", "brand", "dark", "muted", "white"]}, HEX_COLOUR]},
@@ -53,7 +53,7 @@ PROFILES = {
     "contact": obj({"title": TEXT, "text": LONG, "href": HREF}),
     "feed": obj({"title": TEXT, "limit": {"type": "integer", "minimum": 1, "maximum": 20}}),
 }
-# Product-provided 46-widget palette (people / profiles).
+# Product-provided widget palette (people / profiles / collapsible / FAQ).
 PROFILES.update({
  "rich_text": obj({"html":LONG}),
  "hero": obj({"asset_id":ASSET,"alt":{"type":"string","maxLength":255},"title":TEXT,"text":LONG},["asset_id","alt","title"]),
@@ -73,9 +73,11 @@ PROFILES.update({
  "document_list": obj({"categories":{"type":"array","maxItems":50,"items":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}},"limit":{"type":"integer","minimum":1,"maximum":50},"display":{"enum":["grid","list"]},"sort":{"enum":["newest","oldest","title"]},"title":{"type":"string","maxLength":120}},["categories","limit","display","sort"]),
 })
 PROFILES["hero"]["properties"].update({
+ "design":{"enum":["custom","classic","rounded_panel","oval_panel","circle_panel","diagonal_panel","circle_dark","rounded_dark","overlay_circle"]},
  "layout":{"enum":["stacked","split","split_reverse","overlay"]},
  "height":{"enum":["compact","medium","tall","screen"]},
- "mask":{"enum":["none","curve","rounded"]},
+ "mask":{"enum":["none","curve","rounded","soft","circle","oval","diagonal"]},
+ "media_inset":{"enum":["none","sm","md","lg"]},
  "image_position":{"enum":["center","top","bottom","left","right"]},
  "image_animation":{
   "enum":["none","zoom_in","zoom_out","hover"],
@@ -132,9 +134,20 @@ CATALOG = {
  "document_list":"document_list",
  "shape":"shape",
  "people":"people",
+ "collapsible":"collapsible",
+ "faq":"faq",
+ "video_showcase":"video_showcase",
 }
 def presentation_schema():
-    return obj({"align": {"enum": ["start", "center", "end"]},
+    return obj({"width_percent":{"type":"integer","minimum":10,"maximum":100},
+                 "overlap":{"type":"integer","minimum":0,"maximum":200},
+                 "hidden": {"type":"boolean"},
+                 "margin_top":{"enum":["none","sm","md","lg","xl"]},
+                 "margin_bottom":{"enum":["none","sm","md","lg","xl"]},
+                 "min_height":{"type":"integer","minimum":0,"maximum":1600},
+                 "height":{"type":"integer","minimum":48,"maximum":1600},
+                 "vertical_align":{"enum":["start","center","end"]},
+                 "align": {"enum": ["start", "center", "end"]},
                  # reading is retired but kept so existing drafts still validate.
                  "content_width": {"enum": ["compact", "standard", "wide", "extra_wide", "full", "reading"]},
                  "tone": {"enum": ["default", "muted", "brand"]},
@@ -162,6 +175,7 @@ PROFILES["layout_items"]["properties"].update({
 # Preserve legacy feature cards and statistics whose title holds a formatted number.
 stat_item = PROFILES["cards"]["properties"]["items"]["items"]
 stat_item["properties"].update({
+    "media_mode":{"enum":["auto","icon","image","both","none"]},
     "text": {"type":"string","maxLength":20000},
     "value": {"type":"string","maxLength":24,"pattern":r"^-?(?:[0-9]{1,15}|[0-9]{1,3}(?:,[0-9]{3}){1,4})(?:[.][0-9]{1,4})?$"},
     "prefix": {"type":"string","maxLength":24}, "suffix": {"type":"string","maxLength":24},
@@ -177,7 +191,7 @@ stat_item["properties"].update({
 stat_item["required"] = ["id","title"]
 PROFILES["cards"]["properties"].update({
     "presentation":{"enum":["plain","statistics","showcase"]},
-    "design":{"enum":["icon","image","horizontal","vertical","minimal"]},
+    "design":{"enum":["icon","image","horizontal","vertical","minimal","strip","partners","campuses"]},
     "display":{"enum":["grid","list","carousel"]},
     "heading": TEXT,
     "subtitle": {"type":"string","maxLength":1200},
@@ -312,6 +326,91 @@ PROFILES["people"] = obj({
     "initial_count": {"type": "integer", "minimum": 0, "maximum": 48},
     "items": {"type": "array", "maxItems": 24, "items": _people_item},
 }, ["items"])
+# Collapsible content — Elementor-style toggles with professional presentation controls.
+_collapse_item = obj({
+    "item_icon": {"enum": ["none", "medal", "globe", "handshake", "group", "school", "library", "calendar", "support"]},
+    "id": ID,
+    "title": TEXT,
+    "text": LONG,
+    "default_open": {"type": "boolean"},
+}, ["id", "title", "text"])
+_collapse_props = {
+    "heading": TEXT,
+    "subtitle": {"type": "string", "maxLength": 1200},
+    "expand_mode": {"enum": ["single", "multiple"]},
+    "open_first": {"type": "boolean"},
+    "icon_position": {"enum": ["left", "right"]},
+    "icon_style": {"enum": ["chevron", "plus", "caret"]},
+    "title_size": {"enum": ["sm", "md", "lg"]},
+    "title_weight": {"enum": [500, 600, 700, 800]},
+    "body_size": {"enum": ["sm", "md", "lg"]},
+    "border_style": {"enum": ["none", "divider", "boxed", "card"]},
+    "gap": {"enum": [0, 4, 8, 12, 16, 24]},
+    "padding": {"enum": [8, 12, 16, 20, 24, 32]},
+    "radius": {"enum": [0, 4, 8, 12, 16]},
+    "preset": {"enum": ["light", "mist", "navy", "forest", "gold", "dark"]},
+    "background_color": HEX_COLOUR,
+    "title_color": HEX_COLOUR,
+    "body_color": HEX_COLOUR,
+    "border_color": HEX_COLOUR,
+    "icon_color": HEX_COLOUR,
+    "items": {"type": "array", "maxItems": 50, "items": _collapse_item},
+}
+PROFILES["collapsible"] = obj(_collapse_props, ["items"])
+# FAQ — question/answer list with optional search and two-column layout.
+_faq_item = obj({
+    "id": ID,
+    "title": TEXT,
+    "text": LONG,
+    "default_open": {"type": "boolean"},
+    "category": TEXT,
+}, ["id", "title", "text"])
+PROFILES["faq"] = obj({
+    **_collapse_props,
+    "columns": {"enum": [1, 2]},
+    "search": {"type": "boolean"},
+    "category_filter": {"type": "boolean"},
+    "items": {"type": "array", "maxItems": 50, "items": _faq_item},
+}, ["items"])
+# Stanford-style campus footage / cinematic video showcase.
+# video_id accepts a host id OR a full YouTube/Vimeo watch/embed URL.
+_VIDEO_ID = {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"}
+_VIDEO_URL = {
+    "type": "string",
+    "maxLength": 2000,
+    "pattern": (
+        r"^https?://(?:"
+        r"(?:(?:www\.|m\.)?(?:youtube\.com|youtube-nocookie\.com)/(?:watch\?[^\s\\]*|embed/[A-Za-z0-9_-]+[^\s\\]*|shorts/[A-Za-z0-9_-]+[^\s\\]*|live/[A-Za-z0-9_-]+[^\s\\]*))"
+        r"|youtu\.be/[A-Za-z0-9_-]+[^\s\\]*"
+        r"|(?:www\.)?vimeo\.com/[0-9]+[^\s\\]*"
+        r"|player\.vimeo\.com/video/[0-9]+[^\s\\]*"
+        r")$"
+    ),
+}
+_POSTER_URL = {"type": "string", "maxLength": 2000, "pattern": r"^https?://[^/\s\\?#]+[^\s\\]*$"}
+PROFILES["video_showcase"] = obj({
+    "provider": {"enum": ["youtube", "vimeo"]},
+    "video_id": {"oneOf": [_VIDEO_ID, _VIDEO_URL]},
+    "title": TEXT,
+    "subtitle": {"type": "string", "maxLength": 1200},
+    "href": HREF,
+    "asset_id": ASSET,
+    "poster_url": _POSTER_URL,
+    "alt": {"type": "string", "maxLength": 255},
+    "autoplay": {"type": "boolean"},
+    "muted": {"type": "boolean"},
+    "loop": {"type": "boolean"},
+    "show_controls": {"type": "boolean"},
+    "show_captions": {"type": "boolean"},
+    "overlay_opacity": {"type": "integer", "minimum": 0, "maximum": 90},
+    "overlay_color": HEX_COLOUR,
+    "text_position": {"enum": ["bottom_left", "bottom_center", "center", "bottom_right"]},
+    "height": {"enum": ["compact", "medium", "tall", "cinematic", "screen"]},
+    "title_size": {"enum": ["sm", "md", "lg", "xl", "display"]},
+    "title_weight": {"enum": [500, 600, 700, 800]},
+    "radius": {"enum": ["none", "sm", "md", "lg"]},
+    "play_label": TEXT,
+}, ["provider", "video_id", "title"])
 RATIOS = [[100], [50, 50], [60, 40], [40, 60], [70, 30], [30, 70], [75, 25], [25, 75], [1, 1, 1]]
 
 
@@ -327,10 +426,10 @@ def build_schema():
     leaves = [obj({"id": ID, "type": {"const": name}, "props": PROFILES[profile], "style": style,
                    "responsive": widget_responsive},
                   ["id", "type", "props"]) for name, profile in CATALOG.items()]
-    column = obj({"id": ID, "type": {"const": "column"},
-                  "children": {"type": "array", "maxItems": 50, "items": {"oneOf": leaves}}})
-    row = obj({"id": ID, "type": {"const": "section"}, "ratios": {"enum": RATIOS},
-               "columns": {"type": "array", "minItems": 1, "maxItems": 3, "items": column},
+    column = obj({"id": ID, "type": {"const": "column"}, "style":style,
+                  "children": {"type": "array", "maxItems": 50, "items": {"oneOf": leaves}}}, ["id","type","children"])
+    row = obj({"id": ID, "type": {"const": "section"}, "ratios": {"type":"array","minItems":1,"maxItems":6,"items":{"type":"integer","minimum":1,"maximum":100}},
+               "columns": {"type": "array", "minItems": 1, "maxItems": 6, "items": column},
                "style": style, "responsive": section_responsive},
               ["id", "type", "ratios", "columns"])
     return {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "UoG visual layout v1",
@@ -349,6 +448,9 @@ def build_schema():
             "x-registry": [{"type": name, "label": (
                 "Feature / Content Showcase" if name == "features"
                 else "Profile / People" if name == "people"
+                else "Collapsible Content" if name == "collapsible"
+                else "FAQ" if name == "faq"
+                else "Video Showcase" if name == "video_showcase"
                 else name.replace("_", " ").title()
             ), "profile": profile} for name, profile in CATALOG.items()]}
 
@@ -389,8 +491,8 @@ def types_source():
       'export type SectionResponsive = Partial<Record<LayoutOverrideBreakpoint, SectionResponsiveOverride>>;',
       'export type WidgetResponsive = Partial<Record<LayoutOverrideBreakpoint, WidgetResponsiveOverride>>;',
       'export type WidgetNode = { [K in WidgetType]: { id: string; type: K; props: WidgetPropsMap[K]; style?: LayoutStyle; responsive?: WidgetResponsive } }[WidgetType];',
-      'export interface LayoutColumn { id: string; type: "column"; children: WidgetNode[] }',
-      'export type ColumnRatios = ' + ' | '.join(str(r) for r in RATIOS) + ';',
+      'export interface LayoutColumn { id: string; type: "column"; style?: LayoutStyle; children: WidgetNode[] }',
+      'export type ColumnRatios = number[];',
       'export interface LayoutSection { id: string; type: "section"; ratios: ColumnRatios; columns: LayoutColumn[]; style?: LayoutStyle; responsive?: SectionResponsive }',
       'export interface VisualLayout { schema_version: 1; rows: LayoutSection[]; settings?: ' + ts_type(build_schema()["properties"]["settings"]) + ' }']
     return "\n".join(lines)+"\n"
@@ -431,6 +533,12 @@ def main():
     spaced = copy.deepcopy(valid)
     spaced["rows"][0]["style"] = {"gap": "md"}
     spaced["rows"][0]["responsive"] = {"mobile": {"gap": "lg"}, "tablet": {"stack": True}}
+    for count in (4, 5, 6, 7):
+        wide = copy.deepcopy(spaced)
+        row = wide["rows"][0]
+        row["ratios"] = [2] + [1] * (count - 1)
+        row["columns"].extend({"id":f"extra-{i}", "type":"column", "style":{"vertical_align":"center","min_height":120}, "children":[]} for i in range(count-3))
+        cases.append({"name":f"weighted-{count}-columns","valid":count<=6,"layout":wide})
     spaced["rows"][0]["columns"][0]["children"][0]["style"] = {"gap": "sm"}
     spaced["rows"][0]["columns"][0]["children"][0]["responsive"] = {"mobile": {"gap": "none"}}
     cases.append({"name": "responsive-spacing-stack", "valid": True, "layout": spaced})
@@ -450,6 +558,17 @@ def main():
         {"id":"ratio","title":"Retention","value":"97.50","suffix":"%","icon":"school","href":"/about"},
         {"id":"legacy","title":"45,000","text":"Students"},
     ])
+    mixed=copy.deepcopy(stats)
+    card=mixed["rows"][0]["columns"][0]["children"][0]
+    card["style"]={"width_percent":85,"overlap":72}
+    card["props"]={"presentation":"showcase","design":"strip","items":[
+        {"id":"students","title":"Students","icon":"people","media_mode":"icon"},
+        {"id":"library","title":"Library","asset_id":MEDIA_SAMPLE["asset_id"],"icon":"book","media_mode":"both"}]}
+    cases.append({"name":"mixed-card-strip","valid":True,"layout":mixed})
+    for field,number in (("overlap",201),("width_percent",0)):
+        bad=copy.deepcopy(mixed)
+        bad["rows"][0]["columns"][0]["children"][0]["style"][field]=number
+        cases.append({"name":"invalid-"+field,"valid":False,"layout":bad})
     cases.append({"name":"statistics", "valid":True,"layout":copy.deepcopy(stats)})
     for key, bad in [("columns",7),("duration_ms",10000),("number_color","url(x)"),("asset_id","foreign")]:
         cases.append({"name":"statistics-invalid-"+key,"valid":False,"layout":copy.deepcopy(stats)})
@@ -468,7 +587,7 @@ def main():
                 path.write_text(content, encoding="utf-8")
 
     if args.check:
-        frozen = ROOT / "backend/apps/cms/migrations/0091_layout_schema.json"
+        frozen = ROOT / "backend/apps/cms/migrations/0102_layout_schema.json"
         if json.loads(frozen.read_text(encoding="utf-8")) != build_schema(): raise SystemExit("Frozen migration schema drift")
     types_path=ROOT / "frontend/packages/types/src/layout/generated.ts"
     content=types_source()

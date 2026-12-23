@@ -1,31 +1,17 @@
 "use client";
 
 /**
- * Domain Management: every hostname registered across all Sites, with its
- * owning Site, organization, type and status.
- *
- * Reads go through the `listAllDomains` server action, so the Keycloak
- * access token stays server-side. The platform API exposes domains per Site
- * only, so the typed client composes this listing from the approved
- * endpoints (see @uog/api-client `listDomainsAll`) and applies the filters,
- * ordering and pagination here — no backend change was required, and a
- * production build refuses mock mode outright, so this screen can only ever
- * show real records in a deployed integration.
- *
- * A domain row is a routing record: it does not prove DNS or TLS exists,
- * and the screen never implies that it does. Mutations are out of scope
- * here — the per-site Domains panel on the site detail screen owns them.
+ * Domains: every hostname registered across all Sites, with its Site,
+ * organization, type and status. A domain record routes traffic; it does not
+ * set up DNS or TLS.
  */
 import { useState } from "react";
 import AddIcon from "@mui/icons-material/Add";
-import LanguageRoundedIcon from "@mui/icons-material/LanguageRounded";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
-import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
-import NextLink from "next/link";
+import OpenInBrowserOutlinedIcon from "@mui/icons-material/OpenInBrowserOutlined";
 import {
   DataTable,
   FilterBar,
@@ -52,6 +38,7 @@ import { getOrganizationTree } from "@/app/organizations/actions";
 import { unwrap } from "@/organizations/contract";
 import { DomainFormDialog } from "@/domains/domain-form-dialog";
 import { siteStatusChip } from "@/sites/validation";
+import { RowActions, RowIconAction, StatusChip, TitleCell } from "@/admin/list-table";
 
 interface DomainFilters {
   search: string;
@@ -163,36 +150,37 @@ export function DomainsList() {
       field: "hostname",
       header: "Hostname",
       sortable: true,
+      wrap: true,
+      minWidth: 220,
       render: (row) => (
-        <Typography sx={{ fontFamily: "monospace", fontWeight: 700 }}>
-          {row.hostname}
-        </Typography>
+        <TitleCell title={row.hostname} />
       ),
     },
     {
       field: "site",
       header: "Site",
       sortable: true,
+      wrap: true,
       render: (row) => (
-        <Link
-          component={NextLink}
+        <TitleCell
+          title={row.site_name}
           href={`/sites/${row.site}`}
-          underline="hover"
-          sx={{ fontWeight: 600 }}
-        >
-          {row.site_name} ({row.site_code})
-        </Link>
+          secondary={<Box component="span" sx={{ fontFamily: "monospace" }}>{row.site_code}</Box>}
+        />
       ),
     },
     {
       field: "organization",
       header: "Organization",
       sortable: true,
+      wrap: true,
       render: (row) => {
         const unit = orgById.get(row.organization_unit);
-        return unit
-          ? `${unit.code} — ${unit.name}`
-          : `Unit #${row.organization_unit}`;
+        return (
+          <Typography variant="body2">
+            {unit ? unit.name : `Unit #${row.organization_unit}`}
+          </Typography>
+        );
       },
     },
     {
@@ -200,28 +188,16 @@ export function DomainsList() {
       header: "Type",
       sortable: true,
       render: (row) => (
-        <Chip
-          size="small"
-          color={row.is_primary ? "primary" : "default"}
-          variant={row.is_primary ? "filled" : "outlined"}
-          label={row.is_primary ? "Primary" : "Alias"}
-        />
+        <Typography variant="body2">{row.is_primary ? "Primary" : "Alias"}</Typography>
       ),
     },
     {
       field: "status",
-      header: "Domain status",
+      header: "Status",
       sortable: true,
       render: (row) => {
         const chip = domainStatusChip(row.status);
-        return (
-          <Chip
-            size="small"
-            color={chip.color}
-            variant="outlined"
-            label={chip.label}
-          />
-        );
+        return <StatusChip label={chip.label} tone={chip.color} />;
       },
     },
     {
@@ -230,146 +206,41 @@ export function DomainsList() {
       sortable: true,
       render: (row) => {
         const chip = siteStatusChip(row.site_status);
-        return (
-          <Chip
-            size="small"
-            color={chip.color}
-            variant="outlined"
-            label={chip.label}
-          />
-        );
+        return <StatusChip label={chip.label} tone={chip.color} />;
       },
     },
   ];
 
   const renderActions = (row: DomainRecord) => (
-    <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
-      <Button
-        size="small"
-        variant="outlined"
-        onClick={() => {
-          setEditing(row);
-          setDialogOpen(true);
-        }}
-        aria-label={`Edit ${row.hostname}`}
-      >
-        Edit
-      </Button>
-      <Button
-        size="small"
-        variant="outlined"
-        component={NextLink}
-        href={`/sites/${row.site}`}
-      >
-        Site details
-      </Button>
-    </Box>
+    <RowActions
+      title={row.hostname}
+      primary={
+        <Button
+          size="small"
+          variant="outlined"
+          onClick={() => {
+            setEditing(row);
+            setDialogOpen(true);
+          }}
+          aria-label={`Edit ${row.hostname}`}
+        >
+          Edit
+        </Button>
+      }
+      secondary={
+        <RowIconAction
+          label={`Open site ${row.site_name}`}
+          tooltip="Open site details"
+          icon={<OpenInBrowserOutlinedIcon fontSize="small" />}
+          href={`/sites/${row.site}`}
+          sameTab
+        />
+      }
+    />
   );
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <Paper
-        variant="outlined"
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: { xs: 2, sm: 3 },
-          p: { xs: 2.5, sm: 3.5 },
-          borderRadius: 3,
-          background:
-            "linear-gradient(115deg, rgba(0,51,102,0.08), rgba(255,255,255,0.96) 64%, rgba(255,184,28,0.14))",
-        }}
-      >
-        <Box
-          sx={{
-            display: { xs: "none", sm: "grid" },
-            placeItems: "center",
-            flex: "0 0 auto",
-            width: 64,
-            height: 64,
-            borderRadius: 3,
-            bgcolor: "primary.main",
-            color: "primary.contrastText",
-            boxShadow: 2,
-          }}
-        >
-          <LanguageRoundedIcon fontSize="large" />
-        </Box>
-        <Box>
-          <Chip
-            size="small"
-            label="Central address directory"
-            color="primary"
-            variant="outlined"
-            sx={{ mb: 1, fontWeight: 600 }}
-          />
-          <Typography variant="h5" component="h2" sx={{ fontWeight: 700 }}>
-            Configured domains
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 680 }}>
-            Every hostname the platform knows about, with the Site and
-            organization it belongs to. A domain row is routing data only —
-            this platform provisions neither DNS records nor TLS
-            certificates.
-          </Typography>
-        </Box>
-      </Paper>
-
-      <FilterBar
-        label="Domain filters"
-        activeCount={activeCount}
-        resetDisabled={domains.loading}
-        onApply={() => {
-          setFilters({ ...draft });
-          setPage(1);
-        }}
-        onReset={() => {
-          setDraft(EMPTY_FILTERS);
-          setFilters(EMPTY_FILTERS);
-          setPage(1);
-        }}
-      >
-        <TextFilter
-          label="Search"
-          value={draft.search}
-          onChange={(value) =>
-            setDraft((previous) => ({ ...previous, search: value }))
-          }
-          placeholder="uog.edu.et"
-          hint="Hostname, site code or site name."
-        />
-        <SelectFilter
-          label="Site"
-          value={draft.site}
-          options={siteOptions}
-          onChange={(value) =>
-            setDraft((previous) => ({ ...previous, site: value }))
-          }
-          includeAll
-          allLabel="All sites"
-        />
-        <SelectFilter
-          label="Type"
-          value={draft.type}
-          options={TYPE_OPTIONS}
-          onChange={(value) =>
-            setDraft((previous) => ({ ...previous, type: value }))
-          }
-          includeAll
-          allLabel="All types"
-        />
-        <SelectFilter
-          label="Status"
-          value={draft.status}
-          options={STATUS_OPTIONS}
-          onChange={(value) =>
-            setDraft((previous) => ({ ...previous, status: value }))
-          }
-          includeAll
-          allLabel="All statuses"
-        />
-      </FilterBar>
-
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
       <Paper variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
         <Box
           sx={{
@@ -386,24 +257,12 @@ export function DomainsList() {
             <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
               Domains
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="text.secondary" aria-live="polite">
               {domains.data
-                ? `${domains.data.count} hostname${domains.data.count === 1 ? "" : "s"} registered`
-                : "Loading the platform's domain records…"}
-              . Select a Site to open its details.
+                ? `${domains.data.count} domain${domains.data.count === 1 ? "" : "s"} found`
+                : "Loading domains…"}
             </Typography>
           </Box>
-          {orgsState.error ? (
-            <Typography variant="caption" color="warning.main">
-              Organization names unavailable — units are shown by id.
-            </Typography>
-          ) : null}
-          {sitesState.error ? (
-            <Typography variant="caption" color="warning.main">
-              The site filter may be incomplete: the site list could not be
-              loaded.
-            </Typography>
-          ) : null}
           <Button
             variant="contained"
             startIcon={<AddIcon />}
@@ -416,7 +275,73 @@ export function DomainsList() {
             Add domain
           </Button>
         </Box>
+        {orgsState.error || sitesState.error ? (
+          <Box sx={{ px: { xs: 2, sm: 3 }, pb: 1.5 }}>
+            <Typography variant="caption" color="warning.main">
+              {sitesState.error
+                ? "The site list couldn't be loaded, so the Site filter may be incomplete."
+                : "Organization names couldn't be loaded."}
+            </Typography>
+          </Box>
+        ) : null}
+        <Box sx={{ borderTop: 1, borderColor: "divider", p: { xs: 1.5, sm: 2.5 } }}>
+          <FilterBar
+            label="Domain filters"
+            activeCount={activeCount}
+            resetDisabled={domains.loading}
+            onApply={() => {
+              setFilters({ ...draft });
+              setPage(1);
+            }}
+            onReset={() => {
+              setDraft(EMPTY_FILTERS);
+              setFilters(EMPTY_FILTERS);
+              setPage(1);
+            }}
+          >
+            <TextFilter
+              label="Search"
+              value={draft.search}
+              onChange={(value) =>
+                setDraft((previous) => ({ ...previous, search: value }))
+              }
+              placeholder="uog.edu.et"
+              hint="Hostname or site name."
+            />
+            <SelectFilter
+              label="Site"
+              value={draft.site}
+              options={siteOptions}
+              onChange={(value) =>
+                setDraft((previous) => ({ ...previous, site: value }))
+              }
+              includeAll
+              allLabel="All sites"
+            />
+            <SelectFilter
+              label="Type"
+              value={draft.type}
+              options={TYPE_OPTIONS}
+              onChange={(value) =>
+                setDraft((previous) => ({ ...previous, type: value }))
+              }
+              includeAll
+              allLabel="All types"
+            />
+            <SelectFilter
+              label="Status"
+              value={draft.status}
+              options={STATUS_OPTIONS}
+              onChange={(value) =>
+                setDraft((previous) => ({ ...previous, status: value }))
+              }
+              includeAll
+              allLabel="All statuses"
+            />
+          </FilterBar>
+        </Box>
 
+        <Box sx={{ borderTop: 1, borderColor: "divider", overflowX: "auto" }}>
         <DataTable
           caption="Configured domains"
           columns={columns}
@@ -445,12 +370,12 @@ export function DomainsList() {
               <Typography variant="h6" sx={{ fontWeight: 700 }}>
                 {filtered
                   ? "No domains match these filters"
-                  : "No domains are registered"}
+                  : "No domains yet"}
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 {filtered
-                  ? "Clear the filters to see every configured hostname."
-                  : "The platform has no hostname records yet. Domains are registered per Site on the site details screen."}
+                  ? "Clear the filters to see every domain."
+                  : "Add a domain to make a Site reachable at its own address."}
               </Typography>
               {filtered ? (
                 <Button
@@ -467,6 +392,7 @@ export function DomainsList() {
             </Box>
           }
         />
+        </Box>
 
         {domains.data && domains.data.count > (domains.data.results?.length ?? 0) ? (
           <Pagination

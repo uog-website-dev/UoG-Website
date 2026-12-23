@@ -153,7 +153,13 @@ export const adminTheme: Theme = createTheme({
   shape: {
     borderRadius: 8,
   },
-  typography: sharedTypography,
+  // Console headings are bold at every level so screens don't each restyle them.
+  typography: {
+    ...sharedTypography,
+    h4: { ...sharedTypography.h4, fontWeight: 700 },
+    h5: { ...sharedTypography.h5, fontWeight: 700 },
+    h6: { ...sharedTypography.h6, fontWeight: 700 },
+  },
   components: {
     ...sharedComponents,
     MuiButton: {
@@ -163,8 +169,31 @@ export const adminTheme: Theme = createTheme({
           ...sharedComponents.MuiButton.styleOverrides.root,
           ...(ownerState.variant !== "contained" && ["primary", "secondary"].includes(ownerState.color ?? "primary") ? { color: uogColors.forest } : {}),
         }),
+        // One control height across the console: "small" and "medium" buttons
+        // sit side by side in toolbars, tables and dialogs, so they share a
+        // 36 px height and type size. "large" is kept for the sign-in screen.
+        sizeSmall: { minHeight: 36, padding: "6px 14px", fontSize: "0.875rem" },
+        sizeMedium: { minHeight: 36, padding: "6px 16px", fontSize: "0.875rem" },
+        sizeLarge: { minHeight: 44, padding: "10px 22px", fontSize: "0.9375rem" },
+        textSizeSmall: { padding: "6px 10px" },
+        textSizeMedium: { padding: "6px 12px" },
+        outlinedSizeSmall: { padding: "5px 13px" },
+        outlinedSizeMedium: { padding: "5px 15px" },
+        startIcon: { marginRight: 6 },
+        endIcon: { marginLeft: 6 },
       },
     },
+    MuiToggleButton: { styleOverrides: { root: { minHeight: 36, textTransform: "none", fontWeight: 600 } } },
+    MuiPaper: { styleOverrides: { outlined: { borderColor: "rgba(23, 59, 27, 0.14)" } } },
+    MuiCard: { styleOverrides: { root: { borderRadius: 10 } } },
+    MuiTableCell: {
+      styleOverrides: {
+        head: { fontWeight: 700, color: "rgba(23, 59, 27, 0.72)", backgroundColor: "#F6F8F5" },
+      },
+    },
+    MuiDialogTitle: { styleOverrides: { root: { fontWeight: 700, fontSize: "1.25rem" } } },
+    MuiDialogActions: { styleOverrides: { root: { padding: "12px 24px 20px" } } },
+    MuiAlert: { styleOverrides: { root: { borderRadius: 8 } } },
     MuiTab: {
       styleOverrides: {
         textColorInherit: { opacity: 1 },

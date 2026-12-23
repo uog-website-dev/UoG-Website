@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from apps.audit.writer import record_event
 from apps.sites.models import Site
 from apps.sites.menu_locations import MENU_SLOTS,locations_for_site
+from ..menu_location_limits import MAX_LOCATION_MENUS, MULTI_MENU_LOCATIONS
 from ..menu_models import Menu
 from ..menu_assignment_models import MenuLocationAssignment
 from ..menu_cache import invalidate_menu_state
@@ -28,8 +29,8 @@ def write_location(site_id,location,*,actor,expected,menu_id=None,replace=False,
         row=MenuLocationAssignment.objects.filter(site=site,location=location).first()
         if expected!=(row.version if row else 0):raise MenuConflict('version_conflict')
         before=next(value for value in location_state(site) if value['location']==location)
-        if menu_ids is not None and location != 'footer':
-            raise ValidationError({'menus':'Multiple menus are supported only for Footer.'})
+        if menu_ids is not None and location not in MULTI_MENU_LOCATIONS:
+            raise ValidationError({'menus':'Multiple menus are supported for Header and Footer only.'})
         if publish:
             if row is None:raise ValidationError({'location':'Save the assignment draft before publishing.'})
             if row.draft_menu_id and not Menu.objects.filter(pk=row.draft_menu_id,site=site,is_active=True,is_global=False).exists():
@@ -41,8 +42,8 @@ def write_location(site_id,location,*,actor,expected,menu_id=None,replace=False,
         else:
             if menu_ids is not None:
                 menu_ids=[str(value) for value in menu_ids]
-                if len(menu_ids)>4 or len(set(menu_ids))!=len(menu_ids):
-                    raise ValidationError({'menus':'Choose up to four distinct footer menus.'})
+                if len(menu_ids)>MAX_LOCATION_MENUS or len(set(menu_ids))!=len(menu_ids):
+                    raise ValidationError({'menus':f'Choose up to {MAX_LOCATION_MENUS} distinct menus.'})
                 if Menu.objects.filter(pk__in=menu_ids,site=site,is_global=False).count()!=len(menu_ids):
                     raise ValidationError({'menus':'Choose local menus owned by this Site.'})
                 menu_id=menu_ids[0] if menu_ids else None

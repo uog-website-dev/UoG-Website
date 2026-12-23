@@ -153,7 +153,7 @@ describe("SiteForm — create", () => {
     expect(screen.getByRole("combobox", { name: /Template/ })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: /Theme/ })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Appearance preview" })).toBeTruthy();
-    expect(screen.getByText(/Colors come from the selected approved theme/)).toBeTruthy();
+    expect(screen.getByText(/choose Custom to personalize this palette/)).toBeTruthy();
     expect(screen.getByText("Enabled languages")).toBeTruthy();
     const languageGroup = document.getElementById("site-enabled-languages");
     expect(languageGroup).toBeTruthy();

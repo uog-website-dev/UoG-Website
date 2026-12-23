@@ -34,16 +34,18 @@ export interface PageHeadingResolution {
 }
 
 interface HeadingCandidate {
+  style?: {hidden?:boolean};
   type: string;
   props?: unknown;
 }
 
 function isH1(candidate: HeadingCandidate): boolean {
-  if (candidate.type !== "hero_image") return false;
+  if (candidate.style?.hidden || candidate.type !== "hero_image") return false;
   return (candidate.props as { heading_level?: unknown } | undefined)?.heading_level === 1;
 }
 
 function widgetH1Count(widget: WidgetNode): number {
+  if (widget.style?.hidden) return 0;
   if (isH1(widget)) return 1;
   // A carousel shows one slide at a time, so any H1 slide still yields one
   // visible H1.
@@ -65,11 +67,11 @@ export function countLayoutH1(layout: VisualLayout): number {
   return layout.rows.reduce(
     (rows, row) =>
       rows +
-      row.columns.reduce(
+      (row.style?.hidden ? 0 : row.columns.reduce(
         (columns, column) =>
-          columns + column.children.reduce((sum, widget) => sum + widgetH1Count(widget), 0),
+          column.style?.hidden ? columns : columns + column.children.reduce((sum, widget) => sum + widgetH1Count(widget), 0),
         0,
-      ),
+      )),
     0,
   );
 }

@@ -111,6 +111,8 @@ def test_request_availability_follows_the_resolved_site(sites, rf):
     assert seen == {"codes": {"EVENTS"}, "events": True, "staff": False}
     SiteResolutionMiddleware(view)(rf.get("/", HTTP_HOST="medicine.uog.edu.et"))
     assert seen == {"codes": {"STAFF_DIRECTORY"}, "events": False, "staff": True}
-    planned = Module.objects.get(code="CMS")
+    planned = Module.objects.create(
+        code="UNSHIPPED", name="Unshipped", description="Registered but not implemented.",
+    )
     with pytest.raises(ValidationError):
         enable_module_for_site(informatics.pk, planned.pk)

@@ -14,7 +14,7 @@ it('uses saved draft context, correct public hostname and active link state',asy
 });
 it('blocks unauthorized or disabled preview without requesting private content',()=>{
  allowed=false;const view=render(<MenuPreviewScreen/>);expect(screen.getByText(/editing permission is required/)).toBeTruthy();expect(load).not.toHaveBeenCalled();
- enabled=false;view.rerender(<MenuPreviewScreen/>);expect(screen.getByText(/MENUS module is disabled/)).toBeTruthy();expect(load).not.toHaveBeenCalled();
+ enabled=false;view.rerender(<MenuPreviewScreen/>);expect(screen.getByText(/Menus are turned off/)).toBeTruthy();expect(load).not.toHaveBeenCalled();
 });
 it('clears an old Site preview immediately and ignores a delayed result',async()=>{
  const result=render(<MenuPreviewScreen/>);await screen.findByRole('link',{name:'Private draft label'});
@@ -24,7 +24,7 @@ it('clears an old Site preview immediately and ignores a delayed result',async()
 });
 it('renders unavailable destinations without a link and disables relative links without a hostname',async()=>{
  load.mockResolvedValue({ok:true,data:{...payload,public_origin:null,locations:{header:[{label:'Unavailable item',href:'',destination_status:'unavailable'},{label:'No domain link',href:'/about'}]}}});
- render(<MenuPreviewScreen/>);await screen.findByText('Unavailable item (unavailable)');expect(screen.queryByRole('link',{name:/No domain link/})).toBeNull();expect(screen.getByText(/No active primary hostname/)).toBeTruthy();
+ render(<MenuPreviewScreen/>);await screen.findByText('Unavailable item (unavailable)');expect(screen.queryByRole('link',{name:/No domain link/})).toBeNull();expect(screen.getByText(/no active main domain yet/)).toBeTruthy();
 });
 
 it('clears a rendered private preview when refresh is denied',async()=>{

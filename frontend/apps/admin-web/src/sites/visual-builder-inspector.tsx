@@ -11,10 +11,12 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { MediaPickerResult } from "@/sites/media-picker";
 import { documentsCopy } from "@uog/types";
+import { useConfirmDialog } from "@uog/ui";
 import {
   SAFE_LINK_MESSAGE,
   fieldMessages,
   initialValue,
+  remapIds,
   isSafeLink,
   uid,
   type PropertySchema,
@@ -203,8 +205,7 @@ function featuresFieldOrder(keys: string[], record: Record<string, unknown>): st
       allowed.delete(key);
     }
     if (display !== "carousel") for (const key of CAROUSEL_KEYS) allowed.delete(key);
-    if (design === "image") for (const key of ICON_KEYS) allowed.delete(key);
-    if (design === "icon" || design === "minimal") for (const key of IMAGE_KEYS) allowed.delete(key);
+    // Media is selected per card. Mixed grids need both groups of controls.
     if (design !== "horizontal") allowed.delete("reverse");
   }
   const ordered: string[] = [];
@@ -239,12 +240,15 @@ interface TokenChoice {
  * Recognises an enum field or a token-or-hex union such as Background, whose
  * branches are approved tokens plus an optional custom #RRGGBB colour.
  */
+function isHex(branch: PropertySchema) {
+  return branch.type === "string" && branch.pattern === "^#[0-9A-Fa-f]{6}$";
+}
+
 function tokenChoice(child: PropertySchema): TokenChoice | null {
   if (child.enum) return { tokens: child.enum, enumLabels: child.enumLabels, customHex: false };
   if (!child.oneOf) return null;
   const tokenBranch = child.oneOf.find((branch) => branch.enum);
   if (!tokenBranch?.enum) return null;
-  const isHex = (branch: PropertySchema) => branch.type === "string" && branch.pattern === "^#[0-9A-Fa-f]{6}$";
   if (!child.oneOf.every((branch) => Boolean(branch.enum) || isHex(branch))) return null;
   return {
     tokens: tokenBranch.enum,
@@ -271,15 +275,17 @@ function TokenColourField({label, fieldKey, value, choice, optional, disabled, m
 }) {
   const current = typeof value === "string" ? value : "";
   const custom = choice.customHex && HEX_COLOUR.test(current);
-  const tokenColour = SWATCH_COLOURS[current];
+  const swatch = (token: string) => token === "gold" && fieldKey !== "panel_tone" ? "#FBD632"
+    : fieldKey === "underline_color" && token === "dark" ? "#102a43" : SWATCH_COLOURS[token];
+  const tokenColour = swatch(current);
   const pickerValue = custom ? current : tokenColour && HEX_COLOUR.test(tokenColour) ? tokenColour : "#0A74FB";
   const helper = messages.join(" ")
     || description
-    || (choice.customHex ? "Choose an approved token or pick any colour. Default removes the custom colour." : "");
+    || (choice.customHex ? "Choose a theme colour or pick any colour. Default removes the custom colour." : "");
   return <Box component="fieldset" sx={{border:0,p:0,m:0,minWidth:0}}>
     <Typography component="legend" variant="body2" sx={{mb:1,fontWeight:600}}>{label}</Typography>
     <Box role="group" aria-label={label} sx={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:1}}>
-      {[...(optional?[""]:[]),...choice.tokens].map(option=>{const token=String(option);const active=current===token;const name=token?(choice.enumLabels?.[token]??human(token)):"Default";const colour=token==="gold"&&fieldKey!=="panel_tone"?"#FBD632":SWATCH_COLOURS[token]??"transparent";
+      {[...(optional?[""]:[]),...choice.tokens].map(option=>{const token=String(option);const active=current===token;const name=token?(choice.enumLabels?.[token]??human(token)):"Default";const colour=swatch(token)??"transparent";
         return <Button key={token} type="button" disabled={disabled} aria-label={`${label}: ${name}`} aria-pressed={active} onClick={()=>{if(token)onChange(option);else onClear();}}
           sx={{minWidth:0,minHeight:64,p:.75,gap:.5,flexDirection:"column",border:active?"2px solid":"1px solid",borderColor:active?"primary.main":"divider",bgcolor:active?"action.selected":"transparent",fontSize:11,textTransform:"none","&:focus-visible":{outline:"3px solid",outlineColor:"primary.main",outlineOffset:2}}}>
           <Box aria-hidden sx={{width:26,height:26,borderRadius:"50%",border:1,borderColor:"divider",...(colour.startsWith("linear")?{background:colour}:{bgcolor:colour}),...(colour==="transparent"?{backgroundImage:"linear-gradient(135deg,transparent 45%,#94a3b8 46%,#94a3b8 54%,transparent 55%)"}:{}),boxShadow:active?"0 0 0 2px white,0 0 0 3px #173B1B":undefined}}/>{name}
@@ -293,7 +299,7 @@ function TokenColourField({label, fieldKey, value, choice, optional, disabled, m
           sx={{width:40,height:30,p:0,border:0,borderRadius:.75,bgcolor:"transparent",cursor:"inherit","&::-webkit-color-swatch-wrapper":{p:0},"&::-webkit-color-swatch":{border:0,borderRadius:"4px"},"&::-moz-color-swatch":{border:0,borderRadius:"4px"}}}/>
         <Typography variant="caption" component="span" sx={{fontFamily:"monospace",fontSize:12}}>{custom?current:"Pick a colour"}</Typography>
       </Box>
-      <Typography variant="caption" color="text.secondary">Or choose an approved token above.</Typography>
+      <Typography variant="caption" color="text.secondary">Or choose a theme colour above.</Typography>
     </Box>:null}
     {messages.length||helper?<Typography variant="caption" color={messages.length?"error":"text.secondary"} role={messages.length?"alert":undefined} sx={{mt:choice.customHex?0.5:0,display:"block"}}>{messages.join(" ")||helper}</Typography>:null}
   </Box>;
@@ -329,6 +335,7 @@ export function InspectorFields({
   documentCategories = [],
   documentLanguage="en",
 }: InspectorFieldsProps) {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   if (schema.type === "object") {
     const record = (value ?? {}) as Record<string, unknown>;
     const stats = !!schema.properties?.number_size;
@@ -428,14 +435,14 @@ export function InspectorFields({
               title_weight: "Card title weight",
               body_size: "Description size",
             };
-            const itemLabel = statItem ? ({text:"Description",value:"Statistic value",href:"Link / CTA URL",prefix:"Prefix",suffix:"Suffix",icon:"Icon",title:"Title",label:"CTA label",asset_id:"Image",alt:"Image alt text",category:"Category",enabled:"Enabled",new_tab:"Open in new tab"} as Record<string,string>)[key] : undefined;
+            const itemLabel = statItem ? ({media_mode:"Card media",text:"Description",value:"Statistic value",href:"Link / CTA URL",prefix:"Prefix",suffix:"Suffix",icon:"Icon",title:"Title",label:"CTA label",asset_id:"Image",alt:"Image alt text",category:"Category",enabled:"Enabled",new_tab:"Open in new tab"} as Record<string,string>)[key] : undefined;
             const label = prefix
               ? `${prefix} ${itemLabel??human(key)}`
               : isDocumentWidget
                 ? (documentLabels[key]??human(key))
                 : stats
                   ? (statsLabels[key]??human(key))
-                  : human(key);
+                  : key==="width_percent" ? "Width (% of container)" : key==="overlap" ? "Overlap above (px)" : human(key);
             const fieldPath = path ? `${path}.${key}` : key;
             const messages = fieldMessages(errors, fieldPath);
             const update = (next: unknown) => {
@@ -455,14 +462,33 @@ export function InspectorFields({
               </Box>
             );
 
-            if (stats && (key.endsWith("_color") || key==="gradient_end" || key==="icon_background" || key==="card_background")) {
+            const choice = (child.oneOf || SWATCH_KEYS.includes(key)) ? tokenChoice(child) : null;
+            if (choice) {
+              const optional=!schema.required?.includes(key);
+              return wrap(<TokenColourField
+                label={label}
+                fieldKey={key}
+                value={record[key]}
+                choice={choice}
+                optional={optional}
+                disabled={disabled}
+                messages={messages}
+                description={child.description}
+                onChange={update}
+                onClear={()=>{const next={...record};delete next[key];onChange(next);}}
+              />);
+            }
+            if (isHex(child)) {
+              const raw = record[key];
+              const valid = typeof raw === "string" && HEX_COLOUR.test(raw);
+              const invalid = raw !== undefined && !valid;
               return wrap(<Box sx={{display:"flex",alignItems:"center",gap:1}}>
                 <TextField fullWidth size="small" type="color" label={label} disabled={disabled}
-                  value={String(record[key]??(key==="overlay_color"?"#000000":"#ffffff"))}
-                  helperText={messages.join(" ") || child.description || (record[key]?String(record[key]):"Leave unset to use the appearance preset.")}
-                  error={messages.length>0}
+                  value={valid ? raw : key==="overlay_color" ? "#000000" : "#ffffff"}
+                  helperText={messages.join(" ") || (invalid ? "Choose a valid colour or reset this field." : child.description || (valid ? raw : "Leave unset to use the appearance preset."))}
+                  error={invalid || messages.length>0}
                   onChange={e=>update(e.target.value)}/>
-                <Button size="small" disabled={disabled||!record[key]} onClick={()=>update(undefined)}>Reset</Button>
+                <Button size="small" disabled={disabled||raw===undefined} onClick={()=>update(undefined)}>Reset</Button>
               </Box>);
             }
 
@@ -471,12 +497,13 @@ export function InspectorFields({
                 <Box sx={{ display: "grid", gap: 0.75 }}>
                   <Typography variant="subtitle2">{label}</Typography>
                   <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
-                    {record[key] ? `Asset ID: ${String(record[key])}` : "No image selected."}
+                    {record[key] ? `Image selected (#${String(record[key])})` : "No image selected."}
                   </Typography>
                   <Button
                     disabled={disabled || !chooseImage}
                     onClick={() => chooseImage?.((asset) => {
                       const next: Record<string, unknown> = { ...record, asset_id: asset.assetId };
+                      if (statItem && (record.media_mode==="icon" || record.media_mode==="none")) next.media_mode="auto";
                       const currentAlt = typeof record.alt === "string" ? record.alt.trim() : "";
                       if (!stats && !currentAlt && asset.altText) {
                         next.alt = [...asset.altText].slice(0, 255).join("");
@@ -487,8 +514,14 @@ export function InspectorFields({
                     {stats ? "Choose background image" : "Choose ready image"}
                   </Button>
                   <Typography variant="caption" color="text.secondary">
-                    {child.description || "Selection stores the eligible Site asset ID only. Other fields stay unchanged."}
+                    {child.description || "Choose an image from this Site's Media Library. Other fields stay unchanged."}
                   </Typography>
+                  {(statItem || schema.properties?.poster_url) && record[key] ? <Button disabled={disabled} onClick={()=>{
+                    const next={...record};
+                    delete next.asset_id;
+                    delete next.alt;
+                    onChange(next);
+                  }}>{statItem ? "Remove card image" : "Remove poster image"}</Button> : null}
                   {stats && record[key] ? <Button disabled={disabled} onClick={()=>update(undefined)}>Remove background image</Button> : null}
                   {messages.length ? <Typography color="error" variant="caption" role="alert">{messages.join(" ")}</Typography> : null}
                 </Box>
@@ -512,23 +545,26 @@ export function InspectorFields({
               );
             }
 
-            if (key === "href" || Boolean(child.pattern?.includes("mailto"))) {
+            if (key === "href" || key === "poster_url" || Boolean(child.pattern?.includes("mailto"))) {
               const href = String(record[key] ?? "");
-              const localError = href && !isSafeLink(href) ? SAFE_LINK_MESSAGE : "";
+              const posterOnly = key === "poster_url";
+              const localError = href && (posterOnly
+                ? (!/^https?:\/\//u.test(href) ? "Use an http(s) image URL." : "")
+                : (!isSafeLink(href) ? SAFE_LINK_MESSAGE : ""));
               const mapped = messages.map((message) => (
-                /safe link|Invalid identifier|date or safe/i.test(message) ? SAFE_LINK_MESSAGE : message
+                /safe link|Invalid identifier|date or safe/i.test(message) ? (posterOnly ? "Use an http(s) image URL." : SAFE_LINK_MESSAGE) : message
               ));
               const helper = [...new Set([...mapped, localError].filter(Boolean))].join(" ")
-                || "Site path, http(s) URL or mailto only.";
+                || (posterOnly ? "External https poster when the image is not in Site media." : "Site path, http(s) URL or mailto only.");
               return wrap(
                 <TextField
                   size="small"
                   label={label}
                   value={href}
-                  disabled={disabled}
+                  disabled={disabled || (posterOnly && Boolean(record.asset_id))}
                   error={Boolean(localError || messages.length)}
-                  helperText={helper}
-                  slotProps={{ htmlInput: { maxLength: child.maxLength, "aria-label": label } }}
+                  helperText={posterOnly && record.asset_id ? "Remove the library poster to use an external image." : helper}
+                  slotProps={{ htmlInput: { maxLength: child.maxLength ?? 2000, "aria-label": label } }}
                   onChange={(event) => update(event.target.value)}
                 />,
               );
@@ -548,6 +584,7 @@ export function InspectorFields({
               return wrap(
                 <Box>
                   {!stats ? <Typography variant="subtitle2">{label}</Typography> : null}
+                  {messages.length > 0 && <Typography role="alert" color="error" variant="caption">{messages.join(" ")}</Typography>}
                   <InspectorFields
                     schema={child}
                     value={record[key] ?? []}
@@ -564,22 +601,6 @@ export function InspectorFields({
               );
             }
 
-            const choice = SWATCH_KEYS.includes(key) ? tokenChoice(child) : null;
-            if (choice) {
-              const optional=!schema.required?.includes(key);
-              return wrap(<TokenColourField
-                label={label}
-                fieldKey={key}
-                value={record[key]}
-                choice={choice}
-                optional={optional}
-                disabled={disabled}
-                messages={messages}
-                description={child.description}
-                onChange={update}
-                onClear={()=>{const next={...record};delete next[key];onChange(next);}}
-              />);
-            }
             if (child.enum) {
               return wrap(
                 <TextField
@@ -587,7 +608,7 @@ export function InspectorFields({
                   size="small"
                   label={label}
                   disabled={disabled}
-                  value={String(record[key] ?? (schema.required?.includes(key)?child.enum[0]:""))}
+                  value={child.enum.includes(record[key]) ? String(record[key]) : ""}
                   error={messages.length > 0}
                   helperText={messages.join(" ") || child.description || undefined}
                   onChange={(event) => {
@@ -654,11 +675,11 @@ export function InspectorFields({
                 minRows={key === "html" ? 3 : undefined}
                 type={child.type === "integer" || child.type === "number" ? "number" : "text"}
                 error={messages.length > 0}
-                helperText={messages.join(" ") || child.description || (statItem && key==="value" ? "Example: 45,000 or 97.50. Leave empty for legacy title and text." : key === "html" ? "Approved Editor HTML only. Scripts and CSS are not accepted outside this field." : undefined)}
-                slotProps={{ htmlInput: { maxLength: child.maxLength, min: child.minimum, max: child.maximum, "aria-label": label } }}
+                helperText={messages.join(" ") || child.description || (statItem && key==="value" ? "Example: 45,000 or 97.50. Leave empty to show only the title and text." : key === "html" ? "Approved Editor HTML only. Scripts and CSS are not accepted outside this field." : undefined)}
+                slotProps={{ htmlInput: { maxLength: child.maxLength, step: child.type === "number" ? "any" : undefined, min: child.minimum, max: child.maximum, "aria-label": label } }}
                 onChange={(event) => update(
                   child.type === "integer" || child.type === "number"
-                    ? event.target.value==="" && stats ? undefined : Number(event.target.value)
+                    ? event.target.value==="" ? undefined : Number(event.target.value)
                     : event.target.value,
                 )}
               />,
@@ -673,6 +694,7 @@ export function InspectorFields({
     const maxItems = schema.maxItems ?? 50;
     return (
       <Box sx={{ display: "grid", gap: 2 }}>
+        {confirmDialog}
         {items.map((item, index) => (
           <Paper key={String(item.id ?? index)} variant="outlined" sx={{ p: 1.5, minWidth: 0, display: "grid", gap: 1 }}>
             <Typography variant="caption" component="p">{prefix || "Item"} {index + 1}</Typography>
@@ -720,13 +742,12 @@ export function InspectorFields({
               </Button>
               <Button
                 size="small"
-                disabled={disabled || items.length >= maxItems || !(schema.items?.properties?.name || schema.items?.properties?.suffix || schema.items?.properties?.title)}
+                disabled={disabled || items.length >= maxItems || !schema.items?.properties?.id}
                 aria-label={`Duplicate ${prefix || "item"} ${index + 1}`}
                 onClick={() => {
                   const source = items[index] as Record<string, unknown>;
                   const copy = {
-                    ...source,
-                    id: uid(),
+                    ...remapIds(source),
                     ...(schema.items?.properties?.name
                       ? { name: `${String(source.name ?? "Profile")} (copy)` }
                       : schema.items?.properties?.title
@@ -745,7 +766,16 @@ export function InspectorFields({
                 size="small"
                 disabled={disabled}
                 aria-label={`Remove ${prefix || "item"} ${index + 1}`}
-                onClick={() => onChange(items.filter((_, i) => i !== index))}
+                onClick={() => {
+                  void confirm({
+                    title: `Remove ${prefix || "item"} ${index + 1}?`,
+                    description: `Remove ${prefix || "item"} ${index + 1} and its contents?`,
+                    confirmLabel: "Remove",
+                    confirmColor: "error",
+                  }).then((accepted) => {
+                    if (accepted) onChange(items.filter((_, i) => i !== index));
+                  });
+                }}
               >
                 Remove
               </Button>

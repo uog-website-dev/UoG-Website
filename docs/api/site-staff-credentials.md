@@ -8,9 +8,10 @@ Patched via `/api/v1/sites/{site_pk}/staff-profiles/{id}/` (If-Match required):
 
 | Field | Notes |
 | --- | --- |
-| `biography` | Sanitized rich HTML (`sanitize_rich_text`) |
-| `teaching_interests` | Optional sanitized rich HTML |
-| `responsibilities` | Optional sanitized rich HTML |
+| `biography` | Sanitized rich HTML (`sanitize_rich_text`) for the About section |
+| `about_sections` | Optional list of `{title, body}`. Each title is required when the body has content. Bodies are sanitized rich HTML. At most 12 sections. |
+| `teaching_interests` | Kept in sync with an About section titled Teaching interests |
+| `responsibilities` | Kept in sync with an About section titled Responsibilities |
 
 Empty values are omitted from public payloads.
 

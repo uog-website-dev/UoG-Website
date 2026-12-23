@@ -7,6 +7,7 @@
  * Navigation is never stored here: it comes from the Site's published `header`
  * and `secondary` menu locations.
  */
+import { chromeContrast } from "./chrome-contrast";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
@@ -89,19 +90,56 @@ export function PublicSiteHeader({
     ? `${previewLogo.mediaBase}/${previewLogo.assetId}/image?variant=thumbnail`
     : null;
 
+  const underline = config.accent_underline ?? "medium";
+  const contrast = chromeContrast(config.background_color);
+  const underlineStyle = config.accent_underline_style ?? "solid";
+  const underlineColor = config.accent_color || undefined;
+  const underlineThickness = ({ none: 0, thin: 1, medium: 2, thick: 4, bar: 6 } as const)[underline];
+  const underlineSx =
+    underline === "none"
+      ? { borderBottom: "none" }
+      : underlineStyle === "double"
+        ? {
+            borderBottom: `${Math.max(underlineThickness, 3)}px double`,
+            borderColor: underlineColor || "secondary.main",
+          }
+        : underlineStyle === "gradient"
+          ? {
+              borderBottom: "none",
+              position: "relative" as const,
+              "&::after": {
+                content: '""',
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: underlineThickness,
+                background: underlineColor
+                  ? `linear-gradient(90deg, transparent 0%, ${underlineColor} 18%, ${underlineColor} 82%, transparent 100%)`
+                  : "linear-gradient(90deg, transparent 0%, var(--mui-palette-secondary-main, #E57373) 18%, var(--mui-palette-secondary-main, #E57373) 82%, transparent 100%)",
+                pointerEvents: "none",
+              },
+            }
+          : {
+              borderBottom: `${underlineThickness}px solid`,
+              borderColor: underlineColor || "secondary.main",
+            };
+
   return (
     <Box
       component="header"
       data-site-header={site.id ?? "unresolved"}
       data-site-header-variant={variant}
       data-site-header-sticky={config.sticky ? "true" : undefined}
+      data-header-underline={underline}
+      data-header-underline-style={underlineStyle}
       sx={{
-        bgcolor: "primary.dark",
-        color: "#ffffff",
+        bgcolor: config.background_color || "primary.dark",
+        color: contrast?.color ?? "#ffffff",
+        ...(contrast ? { "&&& :focus-visible": { outlineColor: "currentColor" } } : {}),
         ...(config.sticky ? { position: "sticky", top: 0, zIndex: 1200 } : {}),
-        "& [data-nav-trigger]:hover, & [data-nav-trigger][aria-expanded=true]": { bgcolor: "rgba(255,255,255,.12)" },
-        borderBottom: "2px solid",
-        borderColor: "secondary.main",
+        "& [data-nav-trigger]:hover, & [data-nav-trigger][aria-expanded=true]": { bgcolor: contrast?.hover ?? "rgba(255,255,255,.12)" },
+        ...underlineSx,
         overflowWrap: "anywhere",
         pt: "env(safe-area-inset-top)",
       }}

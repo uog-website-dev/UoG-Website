@@ -32,8 +32,8 @@ export function WorkspaceSwitcher({
   const data = state.status === "ready" ? state.data : null;
   const navigation = useWorkspaceNavigation();
   const router = useRouter();
-  const select = (href: string) => {
-    if (!confirmSiteSwitch()) return;
+  const select = async (href: string) => {
+    if (!await confirmSiteSwitch()) return;
     navigation?.cancel();
     window.dispatchEvent(new CustomEvent("uog:navigation:request", {detail: {target: `${APP_BASE_PATH}${href}`}}));
     setOpen(false); onNavigate?.(); router.push(href);
@@ -64,10 +64,12 @@ export function WorkspaceSwitcher({
     {open ? <Dialog open onClose={() => setOpen(false)} fullWidth maxWidth="sm" aria-labelledby="workspace-title">
       <DialogTitle id="workspace-title">Choose workspace</DialogTitle>
       <DialogContent>
-        {data && hasPlatformWorkspace(data.platformPermissions) ? <Button onClick={() => select("/")}>Platform administration</Button> : null}
+        {data && hasPlatformWorkspace(data.platformPermissions) ? <Button onClick={() => void select("/")}>Platform administration</Button> : null}
         <SiteChoices select={site => {
-          if (navigation) {if (navigation.select(site)) {setOpen(false); onNavigate?.();}}
-          else select(`/sites/${site.id}/admin`);
+          void (async () => {
+            if (navigation) {if (await navigation.select(site)) {setOpen(false); onNavigate?.();}}
+            else await select(`/sites/${site.id}/admin`);
+          })();
         }}/>
       </DialogContent>
       <DialogActions><Button onClick={() => setOpen(false)}>Close</Button></DialogActions>

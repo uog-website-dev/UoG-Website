@@ -29,6 +29,7 @@ import {
 import { getSiteEventSettings } from "@/app/sites/event-actions";
 import { eventAdminHref } from "@/sites/site-admin";
 import { useSiteAdmin } from "@/sites/site-admin-frame";
+import { SiteImageField } from "@/sites/site-image-field";
 import { SiteEventsNav } from "@/sites/site-events-nav";
 import { SiteEventGallery } from "@/sites/site-event-gallery";
 import { SiteEventPeople } from "@/sites/site-event-people";
@@ -37,6 +38,8 @@ import { SiteEventResources } from "@/sites/site-event-resources";
 import { SiteEventSchedule } from "@/sites/site-event-schedule";
 import { SiteEventReports } from "@/sites/site-event-reports";
 import { SiteEventUpdates } from "@/sites/site-event-updates";
+import { SiteEventManagersPanel } from "@/sites/site-event-managers";
+import { SiteEventSessionCheckIn } from "@/sites/site-event-session-checkin";
 
 function unwrap<T>(result: { ok: true; data: T } | { ok: false; error: unknown }): T {
   if (!result.ok) throw result.error;
@@ -69,7 +72,8 @@ export function SiteEventEditorPage({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { site } = useSiteAdmin();
+  const { permissions } = useSiteAdmin();
+  const isAdmin = permissions.includes("sites.update");
   const [values, setValues] = useState<SiteEventInput>(emptyEventInput());
   const [record, setRecord] = useState<SiteEventRecord | null>(null);
   const [etag, setEtag] = useState<string | null>(null);
@@ -82,16 +86,17 @@ export function SiteEventEditorPage({
     setBusy(true);
     void Promise.all([
       listSiteEventCategories(siteId),
-      getSiteEventSettings(siteId),
+      // Site defaults only matter when creating; Event Managers can't read them.
+      mode === "create" ? getSiteEventSettings(siteId) : null,
       mode !== "create" && eventId ? (mode === "preview" ? previewSiteEvent(siteId, eventId) : getSiteEvent(siteId, eventId)) : null,
     ]).then(([categoryResult, settingsResult, eventResult]) => {
       if (!active) return;
       setCategories(unwrap(categoryResult));
-      const settings = unwrap(settingsResult).data.settings as {
+      const settings = settingsResult ? unwrap(settingsResult).data.settings as {
         timezone: string;
         registration_required_by_default: boolean;
         registration_default_capacity: number | null;
-      };
+      } : null;
       if (eventResult) {
         const loaded = mode === "preview"
           ? unwrap(eventResult as Awaited<ReturnType<typeof previewSiteEvent>>)
@@ -127,9 +132,10 @@ export function SiteEventEditorPage({
             waitlist_enabled: envelope.data.waitlist_enabled,
             registration_category: envelope.data.registration_category,
             registration_notice: envelope.data.registration_notice,
+            is_featured: Boolean(envelope.data.is_featured),
           });
         }
-      } else {
+      } else if (settings) {
         setValues((previous) => ({
           ...previous,
           timezone: settings.timezone,
@@ -211,6 +217,12 @@ export function SiteEventEditorPage({
           <MenuItem value="">No category</MenuItem>
           {categories.filter((row) => row.is_active).map((row) => <MenuItem key={row.id} value={row.id}>{row.name}</MenuItem>)}
         </TextField>
+        {isAdmin ? (
+          <FormControlLabel
+            control={<Switch checked={Boolean(values.is_featured)} onChange={(e) => set("is_featured", e.target.checked)} disabled={busy || readOnly} />}
+            label="Feature in the slider on the public events page"
+          />
+        ) : null}
       </Box>
       <Box component="section" aria-labelledby="event-timing" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
         <Typography id="event-timing" variant="h6" component="h2">Timing</Typography>
@@ -227,8 +239,10 @@ export function SiteEventEditorPage({
         </TextField>
         <TextField label="Venue" value={values.venue ?? ""} onChange={(e) => set("venue", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.venue)} helperText={fields.venue} fullWidth />
         <TextField label="Online URL" value={values.online_url ?? ""} onChange={(e) => set("online_url", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.online_url)} helperText={fields.online_url} fullWidth />
-        <TextField label="Banner media asset ID" value={values.banner_asset ?? ""} onChange={(e) => set("banner_asset", e.target.value || null)} disabled={busy || readOnly} error={Boolean(fields.banner_asset)} helperText={fields.banner_asset ?? "Paste a Site Media Library image asset UUID"} fullWidth />
-        {record?.banner_url ? <Box component="img" src={record.banner_url} alt="" sx={{ maxWidth: 360, borderRadius: 1 }} /> : null}
+        <SiteImageField siteId={siteId} label="Banner image" optional canUpload={permissions.includes("content.media.upload")} editAltText={false} disabled={busy || readOnly}
+          value={{ assetId: values.banner_asset ?? null, alt: values.title ?? "" }}
+          onChange={(next) => set("banner_asset", next.assetId)}
+          helperText={fields.banner_asset ?? "Shown at the top of the event page."} />
       </Box>
       <Box component="section" aria-labelledby="event-organizer" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
         <Typography id="event-organizer" variant="h6" component="h2">Organizer and registration</Typography>
@@ -260,7 +274,9 @@ export function SiteEventEditorPage({
           <SiteEventResources siteId={siteId} eventId={eventId} readOnly={readOnly} />
           <SiteEventGallery siteId={siteId} eventId={eventId} readOnly={readOnly} />
           <SiteEventUpdates siteId={siteId} eventId={eventId} readOnly={readOnly} />
+          <SiteEventSessionCheckIn siteId={siteId} eventId={eventId} readOnly={readOnly} />
           <SiteEventReports siteId={siteId} eventId={eventId} readOnly={readOnly} />
+          {isAdmin && !readOnly ? <SiteEventManagersPanel siteId={siteId} eventId={eventId} /> : null}
         </>
       ) : (
         <Alert severity="info">Save the Event draft first to manage speakers, schedule, resources, gallery, updates, and reports.</Alert>
@@ -269,7 +285,7 @@ export function SiteEventEditorPage({
         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
           <Button variant="contained" disabled={busy} onClick={() => void save(false)}>Save draft</Button>
           <Button variant="outlined" disabled={busy} onClick={() => void save(true)}>Save and publish</Button>
-          <Button component={Link} href={eventAdminHref(siteId)} disabled={busy}>Back to All Events</Button>
+          <Button component={Link} href={eventAdminHref(siteId)} disabled={busy}>{isAdmin ? "Back to All Events" : "Back to My Events"}</Button>
         </Box>
       ) : (
         <Button component={Link} href={`${eventAdminHref(siteId)}/${eventId}/edit`}>Edit Event</Button>

@@ -78,17 +78,17 @@ describe("BulkOperationDialog", () => {
     applyModuleOperation.mockReturnValue(new Promise((done) => { resolve = done; }));
     const props = renderDialog();
 
-    expect(screen.getByText(/Checking eligibility/)).toBeTruthy();
+    expect(screen.getByText(/Checking which Sites can change/)).toBeTruthy();
     expect(await screen.findByText("Matching Sites")).toBeTruthy();
     expect(previewModuleOperation).toHaveBeenCalledWith({ action: "ENABLE", modules: ["POSTS"], scope: props.scope });
     expect(screen.getByText(/Archived Sites are frozen. \(1\)/)).toBeTruthy();
     expect(screen.getByText("POSTS requires PAGES on each Site.")).toBeTruthy();
-    expect(screen.getByText(/Not assigned → Enabled/)).toBeTruthy();
+    expect(screen.getByText(/Off → On/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "Faculty news" } });
-    fireEvent.click(screen.getByRole("button", { name: "Enable on 2 Sites" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on on 2 Sites" }));
     expect(await screen.findByRole("button", { name: /Applying/ })).toBeTruthy();
-    expect(screen.queryByText(/was committed/)).toBeNull();
+    expect(screen.queryByText(/Changes saved/)).toBeNull();
     expect(props.onApplied).not.toHaveBeenCalled();
 
     const sent = applyModuleOperation.mock.calls[0][0];
@@ -96,7 +96,7 @@ describe("BulkOperationDialog", () => {
     expect(sent.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
 
     resolve({ ok: true, data: applied });
-    expect(await screen.findByText("The operation was committed.")).toBeTruthy();
+    expect(await screen.findByText("Changes saved.")).toBeTruthy();
     expect(props.onApplied).toHaveBeenCalledWith(applied);
     fireEvent.click(screen.getByRole("button", { name: "View history" }));
     expect(props.onShowHistory).toHaveBeenCalled();
@@ -105,7 +105,7 @@ describe("BulkOperationDialog", () => {
   it("requires a reason and the typed phrase for a high-impact operation", async () => {
     previewModuleOperation.mockResolvedValue({ ok: true, data: preview({ high_impact: true, action: "DISABLE", confirmation_phrase: "DISABLE" }) });
     renderDialog({ action: "DISABLE" });
-    const confirm = await screen.findByRole("button", { name: "Disable on 2 Sites" });
+    const confirm = await screen.findByRole("button", { name: "Turn off on 2 Sites" });
     expect(confirm).toHaveProperty("disabled", true);
     fireEvent.change(screen.getByLabelText(/Reason \(required\)/), { target: { value: "Review" } });
     expect(confirm).toHaveProperty("disabled", true);
@@ -117,25 +117,25 @@ describe("BulkOperationDialog", () => {
   it("rejects a stale preview and offers a refreshed one", async () => {
     applyModuleOperation.mockResolvedValue(failure(409, { reason: "stale_preview", message: "Sites or modules changed after the preview." }));
     renderDialog();
-    fireEvent.click(await screen.findByRole("button", { name: "Enable on 2 Sites" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on on 2 Sites" }));
     expect(await screen.findByText("The preview is out of date")).toBeTruthy();
     expect(screen.getByText(/Nothing was changed/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Enable on 2 Sites" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Turn on on 2 Sites" })).toHaveProperty("disabled", true);
 
     previewModuleOperation.mockResolvedValue({ ok: true, data: preview({ preview_token: "fresh-token" }) });
     fireEvent.click(screen.getByRole("button", { name: "Refresh preview" }));
     await waitFor(() => expect(previewModuleOperation).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Enable on 2 Sites" })).toHaveProperty("disabled", false));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Turn on on 2 Sites" })).toHaveProperty("disabled", false));
     expect(screen.queryByText("The preview is out of date")).toBeNull();
   });
 
   it("retries an unconfirmed result with the same idempotency key", async () => {
     applyModuleOperation.mockResolvedValueOnce(failure(0)).mockResolvedValueOnce({ ok: true, data: { ...applied, replayed: true } });
     renderDialog();
-    fireEvent.click(await screen.findByRole("button", { name: "Enable on 2 Sites" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on on 2 Sites" }));
     expect(await screen.findByText("The result is not confirmed")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("This operation was already committed.")).toBeTruthy();
+    expect(await screen.findByText("These changes were already saved.")).toBeTruthy();
     const [first, second] = applyModuleOperation.mock.calls.map((call) => call[0].idempotencyKey);
     expect(second).toBe(first);
   });
@@ -143,10 +143,10 @@ describe("BulkOperationDialog", () => {
   it("explains a permission denial and does not offer a retry", async () => {
     applyModuleOperation.mockResolvedValue(failure(403, { detail: "Platform module management permission is required." }));
     renderDialog();
-    fireEvent.click(await screen.findByRole("button", { name: "Enable on 2 Sites" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on on 2 Sites" }));
     expect(await screen.findByText("Not allowed")).toBeTruthy();
     expect(screen.getByText(/Reference: req-9/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Enable on 2 Sites" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Turn on on 2 Sites" })).toHaveProperty("disabled", true);
   });
 
   it("shows a failed preview with a retry and no confirm button", async () => {
@@ -165,7 +165,25 @@ describe("BulkOperationDialog", () => {
     });
     renderDialog();
     expect(await screen.findByText(/Nothing would change/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Enable on 0 Sites" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Turn on on 0 Sites" })).toHaveProperty("disabled", true);
+  });
+});
+
+describe("single switch", () => {
+  const single = { scope: { type: "SITE" as const, site_ids: [2] }, scopeLabel: "Informatics", moduleNames: ["Posts"] };
+
+  it("shows a short confirmation and closes itself once saved", async () => {
+    previewModuleOperation.mockResolvedValue({ ok: true, data: preview({ summary: { ...preview().summary, matched_sites: 1, eligible_sites: 1, blocked_sites: 0, expected_changes: 1, blocked_reasons: [] } }) });
+    applyModuleOperation.mockResolvedValue({ ok: true, data: applied });
+    const props = renderDialog(single);
+    expect(await screen.findByText(/Posts will be turned on for Informatics/)).toBeTruthy();
+    expect(screen.queryByText("Matching Sites")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByLabelText(/Reason/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
+    await waitFor(() => expect(props.onApplied).toHaveBeenCalledWith(applied));
+    expect(props.onClose).toHaveBeenCalled();
+    expect(applyModuleOperation.mock.calls[0][0]).toMatchObject({ previewToken: "signed-token", reason: "" });
   });
 });
 
@@ -175,11 +193,11 @@ describe("uncertain operation retries", () => {
     renderDialog();
     const reason = await screen.findByLabelText(/Reason/);
     fireEvent.change(reason, { target: { value: "Original rollout reason" } });
-    fireEvent.click(screen.getByRole("button", { name: "Enable on 2 Sites" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on on 2 Sites" }));
     const retry = await screen.findByRole("button", { name: "Retry" });
     expect(screen.getByLabelText(/Reason/)).toHaveProperty("disabled", true);
     fireEvent.click(retry);
-    expect(await screen.findByText("The operation was committed.")).toBeTruthy();
+    expect(await screen.findByText("Changes saved.")).toBeTruthy();
     expect(applyModuleOperation.mock.calls[1][0]).toEqual(applyModuleOperation.mock.calls[0][0]);
     expect(applyModuleOperation.mock.calls[1][0].reason).toBe("Original rollout reason");
   });

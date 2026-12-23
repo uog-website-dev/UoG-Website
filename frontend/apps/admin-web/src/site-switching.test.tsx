@@ -1,6 +1,7 @@
 import {useEffect} from "react";
 import {act, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
+import {ConfirmHost} from "@uog/ui";
 import {AdminQueryProvider} from "@/data/admin-query-provider";
 import {useQueryEnvironment, useSiteQuery} from "@/data/query-cache";
 import {WorkspaceProvider, useWorkspace, useWorkspaceNavigation} from "@/workspace";
@@ -44,7 +45,7 @@ function Shell() {
     <button onClick={() => navigation.select({id: 22, name: "Site 22"})}>Choose B</button>
     <SiteWorkspace siteId={site}><SiteSection sectionKey="pages"><Editor site={site}/></SiteSection></SiteWorkspace></>;
 }
-const App = () => <AdminQueryProvider identity="session"><WorkspaceProvider><Shell/></WorkspaceProvider></AdminQueryProvider>;
+const App = () => <AdminQueryProvider identity="session"><ConfirmHost /><WorkspaceProvider><Shell/></WorkspaceProvider></AdminQueryProvider>;
 function commit(view: ReturnType<typeof render>, href: string) {path.mockReturnValue(href); view.rerender(<App/>);}
 
 it("preserves only authorized section roots and strips object IDs, queries and previews", () => {
@@ -59,10 +60,13 @@ it("preserves only authorized section roots and strips object IDs, queries and p
 it("keeps the shell mounted, guards unsaved forms, updates identity immediately and reuses fresh return context", async () => {
   const view = render(<App/>); await screen.findByText("Saved Site 11");
   fireEvent.change(screen.getByLabelText("Draft title"), {target: {value: "Private unfinished draft"}});
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  fireEvent.click(screen.getByText("Choose B")); expect(router.push).not.toHaveBeenCalled(); expect(screen.getByLabelText("Draft title")).toHaveProperty("value", "Private unfinished draft");
-  confirm.mockReturnValue(true); fireEvent.click(screen.getByText("Choose B"));
-  expect(screen.getByTestId("identity").textContent).toBe("Site 22"); expect(screen.queryByLabelText("Draft title")).toBeNull();
+  fireEvent.click(screen.getByText("Choose B"));
+  fireEvent.click(await screen.findByRole("button", {name: "Cancel"}));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(router.push).not.toHaveBeenCalled(); expect(screen.getByLabelText("Draft title")).toHaveProperty("value", "Private unfinished draft");
+  fireEvent.click(screen.getByText("Choose B"));
+  fireEvent.click(await screen.findByRole("button", {name: "Discard and switch"}));
+  await waitFor(() => expect(screen.getByTestId("identity").textContent).toBe("Site 22")); expect(screen.queryByLabelText("Draft title")).toBeNull();
   expect(router.push).toHaveBeenLastCalledWith("/sites/22/admin/pages");
   commit(view, "/sites/22/admin/pages"); await screen.findByText("Saved Site 22");
   expect(screen.getByLabelText("Draft title")).toHaveProperty("value", ""); expect(mounts).toBe(1);

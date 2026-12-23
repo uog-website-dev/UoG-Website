@@ -1,4 +1,6 @@
 from rest_framework import serializers
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field, inline_serializer
 from decimal import Decimal
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction, IntegrityError
@@ -40,6 +42,7 @@ from .access import Conflict, PreconditionFailed, PreconditionRequired, require_
 from ..models.course_catalog_settings import CourseCatalogAcademicLevel
 from ..models.site import Site
 from apps.authorization.access import effective_scope_for_site, authorized_organization_ids
+from apps.organizations.models import OrganizationUnit
 from apps.authorization.services import record_decision
 from apps.authorization.services import permission_granted
 from apps.audit.writer import record_event
@@ -48,6 +51,19 @@ from apps.sites.course_catalog import (
     require_course_catalog_module,
     resolve_catalog_scope,
 )
+
+
+def _paginated(item_serializer, name, *, warnings=False):
+    """OpenAPI envelope for the page-number lists returned by these views."""
+    fields = {
+        "count": serializers.IntegerField(),
+        "next": serializers.IntegerField(allow_null=True),
+        "previous": serializers.IntegerField(allow_null=True),
+        "results": item_serializer(many=True),
+    }
+    if warnings:
+        fields["warnings"] = serializers.ListField(child=serializers.CharField())
+    return inline_serializer(name, fields)
 
 
 class CourseCatalogSettingsSerializer(StrictFields, serializers.Serializer):
@@ -97,7 +113,7 @@ def course_catalog_settings_envelope(site, row) -> dict:
 
 
 class CourseCatalogProgramSerializer(StrictFields, serializers.ModelSerializer):
-    organization_unit = serializers.PrimaryKeyRelatedField(queryset=__import__("apps.organizations.models", fromlist=["OrganizationUnit"]).OrganizationUnit.objects.all())
+    organization_unit = serializers.PrimaryKeyRelatedField(queryset=OrganizationUnit.objects.all())
     image_asset = serializers.UUIDField(required=False, allow_null=True)
     academic_level = serializers.ChoiceField(choices=CourseCatalogAcademicLevel.choices)
     status = serializers.ChoiceField(choices=CatalogRecordStatus.choices)
@@ -110,6 +126,7 @@ class CourseCatalogProgramSerializer(StrictFields, serializers.ModelSerializer):
     academic_contact = serializers.DictField(required=False)
     external_references = serializers.ListField(child=serializers.DictField(), required=False)
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_image_asset_url(self, obj):
         if not obj.image_asset_id:
             return None
@@ -123,6 +140,7 @@ class CourseCatalogProgramSerializer(StrictFields, serializers.ModelSerializer):
             return f"/api/v1/sites/{obj.site_id}/assets/{asset.pk}/image/?variant=thumbnail"
         return None
 
+    @extend_schema_field(serializers.CharField())
     def get_image_alt_text(self, obj):
         return obj.image_asset.alt_text if obj.image_asset_id else ""
 
@@ -192,12 +210,33 @@ class CourseCatalogProgramSerializer(StrictFields, serializers.ModelSerializer):
         return attrs
 
 
+class CourseContactHoursSerializer(serializers.Serializer):
+    """Canonical contact-hour breakdown; every key is always present."""
+    lecture = serializers.FloatField()
+    lab = serializers.FloatField()
+    tutorial = serializers.FloatField()
+    practical = serializers.FloatField()
+    other = serializers.FloatField()
+
+
+CONTACT_HOUR_KEYS = ("lecture", "lab", "tutorial", "practical", "other")
+
+
+def _normalized_contact_hours(value):
+    hours = value if isinstance(value, dict) else {}
+    return {key: hours.get(key, 0) for key in CONTACT_HOUR_KEYS}
+
+
 def _canonical_contact_hours(course):
-    hours = course.contact_hours if isinstance(course.contact_hours, dict) else {}
-    return {
-        key: hours.get(key, 0)
-        for key in ("lecture", "lab", "tutorial", "practical", "other")
-    }
+    return _normalized_contact_hours(course.contact_hours)
+
+
+@extend_schema_field(CourseContactHoursSerializer)
+class ContactHoursField(serializers.JSONField):
+    """Writable contact hours; always read back with every key present."""
+
+    def to_representation(self, value):
+        return _normalized_contact_hours(value)
 
 
 class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
@@ -208,12 +247,15 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
     curriculum = serializers.SerializerMethodField()
     resources = serializers.SerializerMethodField()
 
+    @extend_schema_field(serializers.ListField(child=serializers.JSONField()))
     def get_learning_outcomes(self, obj):
         return [item for item in obj.learning_outcomes if isinstance(item, dict) and str(item.get("text") or "").strip()]
 
+    @extend_schema_field(serializers.ListField(child=serializers.JSONField()))
     def get_external_references(self, obj):
         return [item for item in obj.external_references if isinstance(item, dict) and item.get("label") and item.get("url")]
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_image_asset_url(self, obj):
         if not obj.image_asset_id:
             return None
@@ -222,12 +264,15 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
             return f"/api/v1/sites/{obj.site_id}/assets/{asset.pk}/image/?variant=thumbnail"
         return None
 
+    @extend_schema_field(serializers.CharField())
     def get_image_alt_text(self, obj):
         return obj.image_asset.alt_text if obj.image_asset_id else ""
 
+    @extend_schema_field(serializers.ListField(child=serializers.JSONField()))
     def get_resources(self, obj):
         return serialize_public_resources(obj, site_id=obj.site_id)
 
+    @extend_schema_field(serializers.JSONField(allow_null=True))
     def get_curriculum(self, obj):
         curriculum = self.context.get("curriculum_version") or obj.curriculum_versions.filter(
             status=CatalogRecordStatus.PUBLISHED,
@@ -348,11 +393,11 @@ class PublicCourseCatalogProgramSerializer(serializers.ModelSerializer):
 
 class CourseCatalogCourseSerializer(StrictFields, serializers.ModelSerializer):
     status = serializers.ChoiceField(choices=CatalogRecordStatus.choices)
-    organization_unit = serializers.PrimaryKeyRelatedField(queryset=__import__("apps.organizations.models", fromlist=["OrganizationUnit"]).OrganizationUnit.objects.all())
+    organization_unit = serializers.PrimaryKeyRelatedField(queryset=OrganizationUnit.objects.all())
     slug = serializers.SlugField(max_length=255)
     stewardship = serializers.ChoiceField(choices=[("LOCAL", "Local"), ("CANONICAL", "Canonical")], required=False)
     learning_outcomes = serializers.ListField(child=serializers.DictField(), required=False)
-    contact_hours = serializers.SerializerMethodField()
+    contact_hours = ContactHoursField(required=False)
     syllabus = serializers.CharField(required=False, allow_blank=True)
 
     class Meta:
@@ -364,9 +409,6 @@ class CourseCatalogCourseSerializer(StrictFields, serializers.ModelSerializer):
             "syllabus", "learning_outcomes", "contact_hours",
         )
         read_only_fields = ("id", "stable_id", "canonical_url", "version", "created_at", "updated_at")
-
-    def get_contact_hours(self, obj):
-        return _canonical_contact_hours(obj)
 
     def validate_code(self, value):
         value = value.strip().upper()
@@ -395,7 +437,10 @@ class CourseCatalogCourseSerializer(StrictFields, serializers.ModelSerializer):
         if not isinstance(value, dict):
             raise serializers.ValidationError("Contact hours must be an object.")
         normalized = {}
-        for key in ("lecture", "lab", "tutorial", "practical", "other"):
+        unknown = set(value) - set(CONTACT_HOUR_KEYS)
+        if unknown:
+            raise serializers.ValidationError(f"Unknown contact hour type: {', '.join(sorted(unknown))}.")
+        for key in CONTACT_HOUR_KEYS:
             hours = value.get(key, 0)
             if isinstance(hours, bool) or not isinstance(hours, (int, float)) or hours < 0:
                 raise serializers.ValidationError(f"{key.title()} contact hours must be a nonnegative number.")
@@ -456,6 +501,7 @@ def _validate_program_image(image_id, site):
 class CourseCatalogPrograms(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_programs_list", tags=["Course Catalog"], parameters=[OpenApiParameter("page", int), OpenApiParameter("page_size", int), OpenApiParameter("search", str), OpenApiParameter("organization", int), OpenApiParameter("status", str, enum=list(CatalogRecordStatus.values))], responses={200: _paginated(CourseCatalogProgramSerializer, "CourseCatalogProgramPage")})
     def get(self, request, site_pk):
         site = _catalog_site(request, site_pk)
         page = request.query_params.get("page", "1")
@@ -491,6 +537,7 @@ class CourseCatalogPrograms(APIView):
         rows = queryset[start:start + size]
         return Response({"count": queryset.count(), "next": number + 1 if queryset.count() > start + size else None, "previous": number - 1 if number > 1 else None, "results": CourseCatalogProgramSerializer(rows, many=True).data})
 
+    @extend_schema(operation_id="v1_sites_course_catalog_programs_create", tags=["Course Catalog"], request=CourseCatalogProgramSerializer, responses={201: CourseCatalogProgramSerializer})
     def post(self, request, site_pk):
         site = _catalog_site(request, site_pk)
         serializer = CourseCatalogProgramSerializer(data=request.data)
@@ -511,11 +558,12 @@ class CourseCatalogPrograms(APIView):
         slug = serializer.validated_data["slug"]
         if CourseCatalogProgram.objects.filter(site=site, slug=slug, locale=serializer.validated_data.get("locale", "en")).exists():
             raise serializers.ValidationError({"slug": ["This slug is already used by another Program on this Site."]})
+        values = {key: value for key, value in serializer.validated_data.items() if key != "organization_unit"}
         row = CourseCatalogProgram(
             site=site, organization_unit=organization,
             created_by=request.user, updated_by=request.user,
             image_asset=image_asset,
-            **serializer.validated_data,
+            **values,
         )
         try:
             row.full_clean()
@@ -536,11 +584,13 @@ class CourseCatalogPrograms(APIView):
 class CourseCatalogProgramDetail(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_programs_retrieve", tags=["Course Catalog"], responses={200: CourseCatalogProgramSerializer})
     def get(self, request, site_pk, program_id):
         site = _catalog_site(request, site_pk)
         row = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
         return Response(CourseCatalogProgramSerializer(row).data)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_programs_partial_update", tags=["Course Catalog"], request=CourseCatalogProgramSerializer, responses={200: CourseCatalogProgramSerializer})
     def patch(self, request, site_pk, program_id):
         site = _catalog_site(request, site_pk)
         row = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
@@ -590,6 +640,7 @@ class CourseCatalogProgramDetail(APIView):
         )
         return Response(CourseCatalogProgramSerializer(row).data)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_programs_destroy", tags=["Course Catalog"], description="Always rejected with 400: Programs are archived, never deleted.", responses={400: OpenApiTypes.OBJECT})
     def delete(self, request, site_pk, program_id):
         site = _catalog_site(request, site_pk)
         row = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
@@ -601,6 +652,7 @@ class CourseCatalogProgramDetail(APIView):
 class CourseCatalogProgramPreview(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_programs_preview", tags=["Course Catalog"], responses={200: inline_serializer("CourseCatalogProgramPreview", {"preview": serializers.BooleanField(), "program": CourseCatalogProgramSerializer(), "canonical_url": serializers.CharField(), "historical": serializers.BooleanField()})})
     def get(self, request, site_pk, program_id):
         site = _catalog_site(request, site_pk)
         row = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
@@ -615,6 +667,7 @@ class CourseCatalogProgramPreview(APIView):
 class CourseCatalogProgramArchive(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_programs_archive", tags=["Course Catalog"], request=None, responses={200: CourseCatalogProgramSerializer})
     def post(self, request, site_pk, program_id):
         site = _catalog_site(request, site_pk)
         row = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
@@ -637,6 +690,7 @@ class CourseCatalogProgramArchive(APIView):
 class CourseCatalogProgramRestore(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_programs_restore", tags=["Course Catalog"], request=None, responses={200: CourseCatalogProgramSerializer})
     def post(self, request, site_pk, program_id):
         site = _catalog_site(request, site_pk)
         row = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
@@ -660,6 +714,7 @@ class CourseCatalogProgramRestore(APIView):
 class CourseCatalogCourses(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_courses_list", tags=["Course Catalog"], parameters=[OpenApiParameter("page", int), OpenApiParameter("page_size", int), OpenApiParameter("search", str), OpenApiParameter("organization", int), OpenApiParameter("status", str, enum=list(CatalogRecordStatus.values)), OpenApiParameter("for_curriculum", str, enum=["true", "false"])], responses={200: _paginated(CourseCatalogCourseSerializer, "CourseCatalogCoursePage", warnings=True)})
     def get(self, request, site_pk):
         site = _catalog_site(request, site_pk)
         allowed = _authorized_program_org_ids(request, site)
@@ -711,6 +766,7 @@ class CourseCatalogCourses(APIView):
             "results": CourseCatalogCourseSerializer(queryset[start:start + size], many=True).data,
         })
 
+    @extend_schema(operation_id="v1_sites_course_catalog_courses_create", tags=["Course Catalog"], request=CourseCatalogCourseSerializer, responses={201: CourseCatalogCourseSerializer})
     def post(self, request, site_pk):
         site = _catalog_site(request, site_pk)
         serializer = CourseCatalogCourseSerializer(data=request.data)
@@ -731,11 +787,12 @@ class CourseCatalogCourses(APIView):
             locale=serializer.validated_data.get("locale", "en"),
         ).exists():
             raise serializers.ValidationError({"code": ["A canonical Course with this code already exists in the institutional namespace."]})
+        values = {key: value for key, value in serializer.validated_data.items() if key != "organization_unit"}
         row = CourseCatalogCourse(
             site=site, organization_unit=organization,
             created_by=request.user, updated_by=request.user,
             canonical_url=f"/academics/courses/{serializer.validated_data['slug']}",
-            **serializer.validated_data,
+            **values,
         )
         try:
             row.full_clean()
@@ -755,6 +812,7 @@ class CourseCatalogCourses(APIView):
 class CourseCatalogCourseDetail(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_courses_retrieve", tags=["Course Catalog"], responses={200: CourseCatalogCourseSerializer})
     def get(self, request, site_pk, course_id):
         site = _catalog_site(request, site_pk)
         row = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
@@ -769,6 +827,7 @@ class CourseCatalogCourseDetail(APIView):
             raise PermissionDenied("The canonical Course is outside your Organization scope.")
         return Response(CourseCatalogCourseSerializer(row).data)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_courses_partial_update", tags=["Course Catalog"], request=CourseCatalogCourseSerializer, responses={200: CourseCatalogCourseSerializer})
     def patch(self, request, site_pk, course_id):
         site = _catalog_site(request, site_pk)
         row = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
@@ -808,6 +867,7 @@ class CourseCatalogCourseDetail(APIView):
         )
         return Response(CourseCatalogCourseSerializer(row).data)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_courses_destroy", tags=["Course Catalog"], description="Always rejected with 400: canonical Courses are archived, never deleted.", responses={400: OpenApiTypes.OBJECT})
     def delete(self, request, site_pk, course_id):
         site = _catalog_site(request, site_pk)
         row = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
@@ -819,6 +879,7 @@ class CourseCatalogCourseDetail(APIView):
 class CourseCatalogCourseArchive(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_courses_archive", tags=["Course Catalog"], request=None, responses={200: CourseCatalogCourseSerializer})
     def post(self, request, site_pk, course_id):
         site = _catalog_site(request, site_pk)
         row = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
@@ -852,6 +913,7 @@ class CourseCatalogRelationshipSerializer(StrictFields, serializers.ModelSeriali
 class CourseCatalogCourseRelationships(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_course_relationships_list", tags=["Course Catalog"], responses={200: CourseCatalogRelationshipSerializer(many=True)})
     def get(self, request, site_pk, course_id):
         site = _catalog_site(request, site_pk)
         course = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
@@ -861,6 +923,7 @@ class CourseCatalogCourseRelationships(APIView):
         queryset = CourseCatalogCourseRelationship.objects.filter(course=course).select_related("related_course").order_by("kind", "related_course__code")
         return Response(CourseCatalogRelationshipSerializer(queryset, many=True).data)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_course_relationships_create", tags=["Course Catalog"], request=CourseCatalogRelationshipSerializer, responses={201: CourseCatalogRelationshipSerializer})
     def post(self, request, site_pk, course_id):
         site = _catalog_site(request, site_pk)
         course = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
@@ -908,6 +971,7 @@ class CourseCatalogCourseRelationships(APIView):
 class CourseCatalogCourseRelationshipDetail(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_course_relationships_destroy", tags=["Course Catalog"], responses={204: None})
     def delete(self, request, site_pk, course_id, relationship_id):
         site = _catalog_site(request, site_pk)
         course = get_object_or_404(CourseCatalogCourse, pk=course_id, site=site)
@@ -956,6 +1020,7 @@ class CourseCatalogAssignmentSerializer(StrictFields, serializers.ModelSerialize
 class CourseCatalogAssignments(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_assignments_list", tags=["Course Catalog"], parameters=[OpenApiParameter("page", int), OpenApiParameter("page_size", int), OpenApiParameter("search", str)], responses={200: _paginated(CourseCatalogAssignmentSerializer, "CourseCatalogAssignmentPage")})
     def get(self, request, site_pk, program_id):
         site = _catalog_site(request, site_pk)
         program = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
@@ -983,6 +1048,7 @@ class CourseCatalogAssignments(APIView):
             "results": CourseCatalogAssignmentSerializer(queryset[start:start + size], many=True).data,
         })
 
+    @extend_schema(operation_id="v1_sites_course_catalog_assignments_create", tags=["Course Catalog"], request=CourseCatalogAssignmentSerializer, responses={201: CourseCatalogAssignmentSerializer})
     def post(self, request, site_pk, program_id):
         site = _catalog_site(request, site_pk)
         program = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
@@ -1034,6 +1100,7 @@ class CourseCatalogAssignments(APIView):
 class CourseCatalogAssignmentDetail(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_assignments_partial_update", tags=["Course Catalog"], request=CourseCatalogAssignmentSerializer, responses={200: CourseCatalogAssignmentSerializer})
     def patch(self, request, site_pk, program_id, assignment_id):
         site = _catalog_site(request, site_pk)
         program = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
@@ -1075,6 +1142,7 @@ class CourseCatalogAssignmentDetail(APIView):
         )
         return Response(CourseCatalogAssignmentSerializer(assignment).data)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_assignments_destroy", tags=["Course Catalog"], responses={204: None})
     def delete(self, request, site_pk, program_id, assignment_id):
         site = _catalog_site(request, site_pk)
         program = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
@@ -1543,6 +1611,7 @@ def _curriculum_payload(curriculum):
 class CourseCatalogCurricula(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_curricula_list", tags=["Course Catalog"], responses={200: inline_serializer("CourseCatalogCurriculumList", {"results": serializers.ListField(child=serializers.JSONField())})})
     def get(self, request, site_pk, program_id):
         site = _catalog_site(request, site_pk)
         program = get_object_or_404(CourseCatalogProgram, pk=program_id, site=site)
@@ -1551,6 +1620,7 @@ class CourseCatalogCurricula(APIView):
         rows = CourseCatalogCurriculumVersion.objects.filter(program=program).order_by("-number")
         return Response({"results": [_curriculum_payload(row) for row in rows]})
 
+    @extend_schema(operation_id="v1_sites_course_catalog_curricula_create", tags=["Course Catalog"], request=CurriculumCreateInputSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request, site_pk, program_id):
         site = _catalog_site(request, site_pk)
         serializer = CurriculumCreateInputSerializer(data=request.data)
@@ -1675,6 +1745,7 @@ class CourseCatalogCurriculumDetail(APIView):
             queryset = queryset.select_for_update()
         return get_object_or_404(queryset)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_curricula_retrieve", tags=["Course Catalog"], description="Returns the curriculum document with an ETag for optimistic concurrency.", responses={200: OpenApiTypes.OBJECT})
     def get(self, request, site_pk, program_id, curriculum_id):
         curriculum = self._get_authorized(request, site_pk, program_id, curriculum_id)
         return Response(
@@ -1682,6 +1753,7 @@ class CourseCatalogCurriculumDetail(APIView):
             headers={"ETag": _curriculum_etag(curriculum), "Cache-Control": "private, no-store"},
         )
 
+    @extend_schema(operation_id="v1_sites_course_catalog_curricula_partial_update", tags=["Course Catalog"], description="Replace the draft curriculum structure. Requires If-Match with the current ETag.", parameters=[OpenApiParameter("If-Match", str, OpenApiParameter.HEADER, required=True)], request=CurriculumDocumentInputSerializer, responses={200: OpenApiTypes.OBJECT})
     def patch(self, request, site_pk, program_id, curriculum_id):
         with transaction.atomic():
             curriculum = self._get_authorized(request, site_pk, program_id, curriculum_id, lock=True)
@@ -1848,6 +1920,7 @@ class CourseCatalogCurriculumDetail(APIView):
 class CourseCatalogCurriculumPublish(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(operation_id="v1_sites_course_catalog_curricula_publish", tags=["Course Catalog"], request=None, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, site_pk, program_id, curriculum_id):
         with transaction.atomic():
             site = _catalog_site(request, site_pk)
@@ -1933,6 +2006,7 @@ class CourseCatalogCurriculumPublish(APIView):
 class PublicCourseCatalogCourseListSerializer(serializers.ModelSerializer):
     contact_hours = serializers.SerializerMethodField()
 
+    @extend_schema_field(CourseContactHoursSerializer)
     def get_contact_hours(self, obj):
         return _canonical_contact_hours(obj)
 
@@ -1948,6 +2022,7 @@ class PublicCourseCatalog(APIView):
     authentication_classes = ()
     permission_classes = ()
 
+    @extend_schema(operation_id="v1_sites_public_course_catalog_retrieve", tags=["Public Course Catalog"], auth=[], responses={200: OpenApiTypes.OBJECT})
     def get(self, request, site_pk):
         site = get_object_or_404(Site, pk=site_pk)
         settings_payload = public_catalog_settings_payload(site)
@@ -2045,15 +2120,19 @@ class PublicCourseCatalogCourseSerializer(serializers.ModelSerializer):
     contact_hours = serializers.SerializerMethodField()
     resources = serializers.SerializerMethodField()
 
+    @extend_schema_field(CourseContactHoursSerializer)
     def get_contact_hours(self, obj):
         return _canonical_contact_hours(obj)
 
+    @extend_schema_field(serializers.ListField(child=serializers.JSONField()))
     def get_resources(self, obj):
         return serialize_public_resources(obj, site_id=obj.site_id)
 
+    @extend_schema_field(serializers.ListField(child=serializers.JSONField()))
     def get_learning_outcomes(self, obj):
         return [item for item in obj.learning_outcomes if isinstance(item, dict) and str(item.get("text") or "").strip()]
 
+    @extend_schema_field(serializers.ListField(child=serializers.JSONField()))
     def get_relationships(self, obj):
         rows = []
         visible_course_ids = self.context.get("visible_course_ids")
@@ -2101,6 +2180,7 @@ class PublicCourseCatalogCourse(APIView):
     authentication_classes = ()
     permission_classes = ()
 
+    @extend_schema(operation_id="v1_sites_public_course_catalog_courses_retrieve", tags=["Public Course Catalog"], auth=[], responses={200: PublicCourseCatalogCourseSerializer})
     def get(self, request, site_pk, slug):
         site = get_object_or_404(Site, pk=site_pk)
         settings_payload = public_catalog_settings_payload(site)
@@ -2131,6 +2211,7 @@ class PublicCourseCatalogProgram(APIView):
     authentication_classes = ()
     permission_classes = ()
 
+    @extend_schema(operation_id="v1_sites_public_course_catalog_programs_retrieve", tags=["Public Course Catalog"], auth=[], responses={200: PublicCourseCatalogProgramSerializer, 308: None})
     def get(self, request, site_pk, slug):
         site = get_object_or_404(Site, pk=site_pk)
         settings_payload = public_catalog_settings_payload(site)
@@ -2173,6 +2254,7 @@ class PublicCourseCatalogCurricula(APIView):
     authentication_classes = ()
     permission_classes = ()
 
+    @extend_schema(operation_id="v1_sites_public_course_catalog_programs_curricula_list", tags=["Public Course Catalog"], auth=[], responses={200: inline_serializer("PublicCourseCatalogCurriculumList", {"program": serializers.CharField(), "current_version": serializers.CharField(), "results": serializers.ListField(child=serializers.JSONField())})})
     def get(self, request, site_pk, slug):
         site = get_object_or_404(Site, pk=site_pk)
         settings_payload = public_catalog_settings_payload(site)
@@ -2208,6 +2290,7 @@ class PublicCourseCatalogCurriculum(APIView):
     authentication_classes = ()
     permission_classes = ()
 
+    @extend_schema(tags=["Public Course Catalog"], auth=[], responses={200: OpenApiTypes.OBJECT})
     def get(self, request, site_pk, stable_id, slug=None):
         site = get_object_or_404(Site, pk=site_pk)
         settings_payload = public_catalog_settings_payload(site)

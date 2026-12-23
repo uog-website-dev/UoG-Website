@@ -8,8 +8,10 @@ import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import Link from "@mui/material/Link";
 import { publicFetchInit } from "@uog/ui";
-import type { SiteEventRecord } from "@uog/types";
+import type { EventRegistrationReceipt, SiteEventRecord } from "@uog/types";
+import { ParticipantBadgeCard } from "@/public-event-badge";
 
 function newRequestId() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -35,11 +37,7 @@ export function PublicEventRegistrationForm({ event }: { event: SiteEventRecord 
   const [website, setWebsite] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [receipt, setReceipt] = useState<{
-    status: string;
-    management_token: string;
-    waitlist_position: number | null;
-  } | null>(null);
+  const [receipt, setReceipt] = useState<EventRegistrationReceipt | null>(null);
 
   const state = event.registration_state || (event.accepts_registration ? "OPEN" : "CLOSED");
   if (!event.registration_required || state === "OFF") return null;
@@ -48,23 +46,49 @@ export function PublicEventRegistrationForm({ event }: { event: SiteEventRecord 
     return <Alert severity="warning">Registration is unavailable because this Event was cancelled.</Alert>;
   }
 
-  if (state === "CLOSED" || state === "FULL") {
+  const badgeLink = (
+    <Link href={`/events/${encodeURIComponent(event.slug)}/badge`}>Already registered? Find your badge</Link>
+  );
+
+  if (receipt) {
+    const waitlisted = receipt.status === "WAITLISTED";
     return (
-      <Alert severity="info">
-        {state === "FULL" ? "This Event is full." : "Registration is currently closed."}
-        {event.registration_notice ? ` ${event.registration_notice}` : ""}
-      </Alert>
+      <Box
+        component="section"
+        id="register"
+        aria-label="Registration complete"
+        sx={{ display: "flex", flexDirection: "column", gap: 2, py: 1 }}
+      >
+        <Alert severity={waitlisted ? "info" : "success"}>
+          {waitlisted
+            ? `You are on the waitlist${receipt.waitlist_position ? ` (position ${receipt.waitlist_position})` : ""}. `
+              + "Your badge will be available once your place is confirmed."
+            : "Your registration is confirmed. Your badge is ready below."}
+        </Alert>
+        {receipt.badge ? (
+          <ParticipantBadgeCard badge={receipt.badge} badgeCode={receipt.badge_code} />
+        ) : (
+          <Alert severity="info" sx={{ maxWidth: 560 }}>
+            Your badge code is <strong>{receipt.badge_code}</strong>. Use it with your email to find your badge
+            once your place is confirmed.
+          </Alert>
+        )}
+        <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 560, overflowWrap: "anywhere" }}>
+          To cancel your registration later, keep this private cancellation code: <strong>{receipt.management_token}</strong>
+        </Typography>
+      </Box>
     );
   }
 
-  if (receipt) {
+  if (state === "CLOSED" || state === "FULL") {
     return (
-      <Alert severity="success">
-        {receipt.status === "WAITLISTED"
-          ? `You are on the waitlist${receipt.waitlist_position ? ` (position ${receipt.waitlist_position})` : ""}.`
-          : "Your registration is confirmed."}
-        {" "}Keep this cancellation code private: <strong>{receipt.management_token}</strong>
-      </Alert>
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+        <Alert severity="info">
+          {state === "FULL" ? "This Event is full." : "Registration is currently closed."}
+          {event.registration_notice ? ` ${event.registration_notice}` : ""}
+        </Alert>
+        {badgeLink}
+      </Box>
     );
   }
 
@@ -94,9 +118,15 @@ export function PublicEventRegistrationForm({ event }: { event: SiteEventRecord 
       }
       if (!body?.management_token || body.email) throw new Error("Registration response was not public-safe.");
       setReceipt({
+        id: body.id,
         status: body.status,
         management_token: body.management_token,
+        badge_code: body.badge_code ?? "",
         waitlist_position: body.waitlist_position ?? null,
+        notification_status: body.notification_status ?? "",
+        badge: body.badge && typeof body.badge.participant_name === "string" && !("email" in body.badge)
+          ? body.badge
+          : null,
       });
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Registration could not be completed.");
@@ -108,6 +138,7 @@ export function PublicEventRegistrationForm({ event }: { event: SiteEventRecord 
   return (
     <Box
       component="form"
+      id="register"
       onSubmit={submit}
       aria-label="Event registration"
       sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 560, py: 1 }}
@@ -167,7 +198,7 @@ export function PublicEventRegistrationForm({ event }: { event: SiteEventRecord 
           autoComplete="tel"
         />
       ) : null}
-      <Box sx={{ position: "absolute", left: -10000, width: 1, height: 1, overflow: "hidden" }} aria-hidden>
+      <Box sx={{ position: "absolute", left: -10000, width: "1px", height: "1px", overflow: "hidden" }} aria-hidden>
         <TextField
           label="Website"
           tabIndex={-1}
@@ -184,6 +215,7 @@ export function PublicEventRegistrationForm({ event }: { event: SiteEventRecord 
       <Button type="submit" variant="contained" disabled={busy || !consent}>
         {busy ? "Submitting…" : state === "WAITLIST_AVAILABLE" ? "Join waitlist" : "Submit registration"}
       </Button>
+      {badgeLink}
     </Box>
   );
 }

@@ -1,6 +1,6 @@
 "use server";
 import {createApiClient} from "@uog/api-client";
-import type {SiteEventInput, SiteEventRecord} from "@uog/types";
+import type {EventParticipantBadge, SiteEventInput, SiteEventRecord} from "@uog/types";
 import {getAccessToken} from "@/access-token";
 import {serverApiFetch} from "@/performance/server-fetch";
 import {serializeApiError} from "@/organizations/contract";
@@ -178,14 +178,7 @@ export interface ParticipantCreateInput {
   request_id?: string;
 }
 
-export interface ParticipantBadge {
-  event_title: string;
-  participant_name: string;
-  display_category: string;
-  check_in_token: string;
-  qr_payload?: string;
-  fields: string[];
-}
+export type ParticipantBadge = EventParticipantBadge;
 
 export interface AttendanceRow {
   id: string;
@@ -211,8 +204,19 @@ export interface EventReportMetrics {
   capacity_utilization: number | null;
 }
 
+export interface EventReportSessionRow {
+  id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  venue_room: string;
+  status: string;
+  checked_in: number;
+}
+
 export interface EventReportPayload {
   event: string;
+  sessions?: EventReportSessionRow[];
   metrics: EventReportMetrics;
   categories: Array<{
     category: string;

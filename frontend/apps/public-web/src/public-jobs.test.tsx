@@ -86,12 +86,11 @@ describe("PublicJobNoticeBoardPage", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Job Notice Board" })).toBeTruthy();
     });
-    expect(screen.getByText(/Timezone: Africa\/Addis_Ababa/)).toBeTruthy();
     expect(screen.getByText("Assistant Professor of Computer Science")).toBeTruthy();
-    expect(screen.getByText("Academic (1)")).toBeTruthy();
-    expect(screen.getByText("HYBRID")).toBeTruthy();
+    expect(screen.getByText(/Hybrid/)).toBeTruthy();
 
-    fireEvent.click(screen.getByText("Academic (1)"));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Category" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Academic (1)" }));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/v1/site-context/jobs/?category=academic",
@@ -411,9 +410,9 @@ describe("PublicJobNoticeBoardPage", () => {
 
     render(<PublicJobNoticeBoardPage />);
     await waitFor(() => {
-      expect(screen.getByRole("tab", { name: "Closed & Archived" })).toBeTruthy();
+      expect(screen.getByRole("tab", { name: "Closed & archived" })).toBeTruthy();
     });
-    fireEvent.click(screen.getByRole("tab", { name: "Closed & Archived" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Closed & archived" }));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/v1/site-context/jobs/?view=archive",
@@ -820,7 +819,7 @@ describe("PublicJobNoticeBoardPage", () => {
     expect(screen.getByTestId("public-vacancy-card-vac-p8-1")).toBeTruthy();
     const titleLink = screen.getByRole("link", { name: "Associate Professor of AI" });
     expect(titleLink.getAttribute("href")).toBe("/jobs/associate-professor-ai");
-    expect(screen.getByText("Site: COI")).toBeTruthy();
+    expect(screen.getByText(/Site COI/)).toBeTruthy();
 
     // Status tabs show server counts (Open / Upcoming / Closed)
     expect(screen.getByRole("tab", { name: "Open (2)" })).toBeTruthy();
@@ -828,7 +827,7 @@ describe("PublicJobNoticeBoardPage", () => {
     expect(screen.getByRole("tab", { name: "Closed (1)" })).toBeTruthy();
 
     // Pagination updates API request and URL state (AC07)
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/v1/site-context/jobs/?status=OPEN&search=Professor&page=2",
@@ -838,7 +837,7 @@ describe("PublicJobNoticeBoardPage", () => {
     expect(window.location.search).toContain("page=2");
 
     // Search submit resets page to 1 and updates URL state (AC03)
-    const searchInput = screen.getByLabelText("Search vacancies");
+    const searchInput = screen.getByRole("textbox", { name: "Search vacancies" });
     fireEvent.change(searchInput, { target: { value: "Systems" } });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await waitFor(() => {

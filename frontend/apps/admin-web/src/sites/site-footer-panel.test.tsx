@@ -29,10 +29,10 @@ it('publishes the saved draft only, showing warnings returned by the lint',async
 it('keeps publish disabled while edits are unsaved and restores the previous publication into the draft',async()=>{
  await open({previous_available:true});
  actions.restorePreviousSiteFooter.mockResolvedValue({ok:true,data:{etag:'"v3"',data:{...envelope,version:3,previous_available:true,has_unpublished_changes:true}}});
- vi.spyOn(window,'confirm').mockReturnValue(true);
  fireEvent.change(screen.getByRole('textbox',{name:'Short description'}),{target:{value:'Unsaved edit'}});
  expect((screen.getByRole('button',{name:'Publish footer'}) as HTMLButtonElement).disabled).toBe(true);
  fireEvent.click(screen.getByRole('button',{name:'Restore previous published footer'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Restore'}));
  await screen.findByText(/Previous published footer restored into the draft/);
  expect(actions.restorePreviousSiteFooter).toHaveBeenCalledWith(16,'"v1"');
 });

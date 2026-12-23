@@ -71,8 +71,11 @@ class SiteEventCategories(APIView):
 
     @extend_schema(tags=["Events"], responses={200: EventCategorySerializer(many=True)})
     def get(self, request, site_pk):
+        from apps.cms.event_domain import require_events_workspace
+
         site = _site_with_events(site_pk)
-        _require_site_admin(request.user, site)
+        # Read-only: Event Managers need category names to edit their Events.
+        require_events_workspace(request.user, site)
         rows = Category.objects.filter(site_id=site.pk, kind=Category.Kind.EVENTS)
         if request.query_params.get("include_inactive") != "true":
             rows = rows.filter(is_active=True)

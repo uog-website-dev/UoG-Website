@@ -91,5 +91,5 @@ it("loads discovery only on open, pages explicitly and rejects stale search resu
   await act(async () => release(Response.json({count: 1, results: [{id: 2, name: "Medicine"}]})));
   expect(screen.queryByRole("button", {name: "Medicine"})).toBeNull();
   fireEvent.click(screen.getByRole("button", {name: "Informatics"}));
-  expect(push).toHaveBeenCalledWith("/sites/3/admin");
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/sites/3/admin"));
 });

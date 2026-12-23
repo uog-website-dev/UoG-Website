@@ -82,11 +82,11 @@ function describeFailure(payload: ApiErrorPayload): string {
     case 412:
       return "This domain changed since you opened it. Reload to get the current version, then reapply your edit.";
     case 428:
-      return "The change is missing its concurrency token. Reload and try again.";
+      return "This domain changed since you opened it. Reload and try again.";
     case 401:
       return "Your session has expired. Sign in again to continue.";
     case 0:
-      return "The API could not be reached. Check that the backend is running, then try again.";
+      return "Could not connect. Check your connection and try again.";
     default:
       return payload.message;
   }
@@ -445,7 +445,7 @@ export function DomainFormDialog({
                 errors.hostname ??
                 (mode === "edit"
                   ? "Hostnames are immutable — add another domain instead."
-                  : "For example eth.uog.edu.et. Protocol, path and port are rejected; the value is normalized like the backend does.")
+                  : "For example eth.uog.edu.et. Enter the address only, without https:// or a path.")
               }
               inputProps={{
                 "aria-describedby": "domain-hostname-help",
@@ -515,7 +515,7 @@ export function DomainFormDialog({
               >
                 {activePrimaryLock
                   ? "This is the site's active primary domain, so it cannot be switched off here — deactivating requires a replacement, which the status edit cannot provide. Use the Deactivate action in the site's Domains panel."
-                  : "Inactive domains stay registered but are not served."}
+                  : "Inactive domains are kept but don't open the site."}
               </Typography>
             </Box>
           </Box>

@@ -13,7 +13,7 @@ from django.utils import timezone
 from apps.audit.context import audit_context, current_audit_context
 from apps.audit.writer import record_event
 from apps.cms.blocks import Rejection, check_image_ref, sanitize_rich_text
-from apps.cms.event_domain import require_events_admin
+from apps.cms.event_domain import require_event_access
 from apps.cms.event_models import Event
 from apps.cms.event_person_models import (
     EventPerson,
@@ -151,7 +151,7 @@ def validate_assignment(assignment: SessionPerson) -> None:
 
 
 def create_person(event: Event, payload: dict[str, Any], *, actor) -> EventPerson:
-    require_events_admin(actor, event.site)
+    require_event_access(actor, event)
     person = EventPerson(event=event, created_by=actor, updated_by=actor)
     _assign_person(person, payload)
     if "sort_order" not in payload:
@@ -169,7 +169,7 @@ def create_person(event: Event, payload: dict[str, Any], *, actor) -> EventPerso
 
 
 def update_person(person: EventPerson, payload: dict[str, Any], *, actor, expected: str | None) -> EventPerson:
-    require_events_admin(actor, person.event.site)
+    require_event_access(actor, person.event)
     if person.removed_at is not None:
         raise ValidationError({"detail": ["This person was removed."]})
     if not expected:
@@ -195,7 +195,7 @@ def update_person(person: EventPerson, payload: dict[str, Any], *, actor, expect
 
 def remove_person(person: EventPerson, *, actor, expected: str | None) -> EventPerson:
     """Soft-remove a person profile. Session assignments remain historically linked but inactive in public views."""
-    require_events_admin(actor, person.event.site)
+    require_event_access(actor, person.event)
     if not expected:
         raise PersonPreconditionRequired()
     if expected != person_etag(person):
@@ -229,7 +229,7 @@ def assign_person(
     sort_order: int | None,
     actor,
 ) -> SessionPerson:
-    require_events_admin(actor, session.event.site)
+    require_event_access(actor, session.event)
     if session.removed_at is not None:
         raise ValidationError({"session": ["Choose an active session."]})
     if person.event_id != session.event_id:
@@ -275,7 +275,7 @@ def update_assignment(
     *,
     actor,
 ) -> SessionPerson:
-    require_events_admin(actor, assignment.session.event.site)
+    require_event_access(actor, assignment.session.event)
     if "role" in payload:
         role = payload["role"]
         if role not in SessionPersonRole.values:
@@ -298,7 +298,7 @@ def update_assignment(
 
 def unassign_person(assignment: SessionPerson, *, actor) -> None:
     """Remove a session assignment without deleting the EventPerson profile."""
-    require_events_admin(actor, assignment.session.event.site)
+    require_event_access(actor, assignment.session.event)
     before = _assignment_snapshot(assignment)
     assignment_id = assignment.pk
     with hierarchy_write(), transaction.atomic():
@@ -313,7 +313,7 @@ def unassign_person(assignment: SessionPerson, *, actor) -> None:
 
 
 def reorder_assignments(session: EventSession, ordered_ids: list[str], *, actor) -> list[SessionPerson]:
-    require_events_admin(actor, session.event.site)
+    require_event_access(actor, session.event)
     ids = [str(value) for value in ordered_ids]
     rows = list(active_assignments(session).filter(pk__in=ids))
     if len(rows) != len(set(ids)):

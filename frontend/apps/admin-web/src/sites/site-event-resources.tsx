@@ -125,7 +125,7 @@ export function SiteEventResources({
       </Typography>
       <Typography variant="body2" color="text.secondary">
         Attach Site-owned documents without duplicating files. Publish resources independently while the Event is in progress or completed.
-        Removing an association keeps the canonical Document. Supported types: PDF, DOCX, XLSX, ZIP (READY after malware scan).
+        Removing a resource keeps the Document itself. Supported types: PDF, DOCX, XLSX and ZIP. Files can be used after a virus check.
       </Typography>
 
       {!readOnly ? (

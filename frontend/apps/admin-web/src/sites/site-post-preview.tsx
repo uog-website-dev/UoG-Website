@@ -75,7 +75,7 @@ export function SitePostPreview({ siteId, postId }: { siteId: number; postId: st
       {state.loading ? (
         <Box role="status" sx={{ display: "flex", justifyContent: "center", py: 8 }}>
           <CircularProgress size={28} />
-          <Typography sx={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+          <Typography sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)" }}>
             Loading private article preview…
           </Typography>
         </Box>

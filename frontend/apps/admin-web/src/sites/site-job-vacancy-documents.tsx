@@ -256,7 +256,7 @@ export function SiteJobVacancyDocumentsPanel({
             helperText={
               selectableDocs.length === 0
                 ? "No additional approved Site documents available to attach."
-                : "References existing Site Document Management records."
+                : "Choose from this site's documents."
             }
             fullWidth
             disabled={busy || selectableDocs.length === 0}
@@ -303,7 +303,7 @@ export function SiteJobVacancyDocumentsPanel({
 
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems={{ sm: "center" }}>
           <TextField
-            label="Optional display label override"
+            label="Display label (optional)"
             placeholder="Leave blank to use document title"
             value={customTitle}
             onChange={(e) => setCustomTitle(e.target.value)}

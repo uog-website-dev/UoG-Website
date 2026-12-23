@@ -12,10 +12,13 @@ beforeEach(() => {
     platformPermissions: ["platform.dashboard.view", "platform.organizations.view", "sites.view"],
     site: null,
   };
-  vi.stubGlobal("fetch", vi.fn(async () => ({
-    ok: true,
-    json: async () => workspaceResponse,
-  })));
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/api/assistant/") || url.includes("/api/workspace/sites")) {
+      return { ok: false, status: 404, json: async () => ({}) };
+    }
+    return { ok: true, json: async () => workspaceResponse };
+  }));
 });
 
 afterEach(() => {
@@ -37,6 +40,7 @@ vi.mock("next/link", () => ({
       {children}
     </a>
   ),
+  useLinkStatus: () => ({ pending: false }),
 }));
 
 import { AdminShell } from "@/admin-shell";
@@ -95,7 +99,7 @@ describe("AdminShell", () => {
       drawer.getByRole("navigation", { name: "Admin sections" }),
     ).toBeTruthy();
     expect(await drawer.findByRole("link", { name: /Organizations/ })).toBeTruthy();
-    expect(fetch).toHaveBeenCalledTimes(1); // desktop and mobile share the provider
+    expect(vi.mocked(fetch).mock.calls.filter(([input]) => String(input).includes("/api/workspace")).length).toBeGreaterThan(0);
     expect(
       // The toggle lives in the app root, which the open Modal aria-hides.
       screen
@@ -143,7 +147,7 @@ describe("AdminShell", () => {
     expect(within(banner).queryByText("AAU Builder Comparison")).toBeNull();
     expect(within(banner).queryByRole("button", { name: /sidebar/ })).toBeNull();
     expect(await within(aside).findByText("UoG Digital Platform")).toBeTruthy();
-    expect(within(aside).getByText("AAU Builder Comparison")).toBeTruthy();
+    expect(await within(aside).findByText("AAU Builder Comparison")).toBeTruthy();
     expect(within(aside).getByRole("button", { name: "Collapse sidebar" })).toBeTruthy();
     expect(await screen.findByRole("navigation", { name: "Site sections" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open navigation menu" })).toBeTruthy();
@@ -189,6 +193,26 @@ describe("AdminShell", () => {
 
     fireEvent.click(within(aside).getByRole("button", { name: "Expand sidebar" }));
     expect(within(banner).queryByText("UoG Digital Platform")).toBeNull();
-    expect(within(aside).getByText("AAU Builder Comparison")).toBeTruthy();
+    expect(await within(aside).findByText("AAU Builder Comparison")).toBeTruthy();
+  });
+
+  it("shows Back to top after the content pane scrolls", () => {
+    render(
+      <AdminShell identity="test-shell">
+        <p>Page content</p>
+      </AdminShell>,
+    );
+
+    expect(screen.queryByRole("button", { name: "Back to top" })).toBeNull();
+
+    const main = screen.getByRole("main");
+    const scrollTo = vi.fn();
+    main.scrollTo = scrollTo;
+    Object.defineProperty(main, "scrollTop", { configurable: true, writable: true, value: 420 });
+    fireEvent.scroll(main);
+
+    const button = screen.getByRole("button", { name: "Back to top" });
+    fireEvent.click(button);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
   });
 });

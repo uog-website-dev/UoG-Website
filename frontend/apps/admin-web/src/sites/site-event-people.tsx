@@ -24,6 +24,8 @@ import {
   updateEventPerson,
 } from "@/app/sites/event-person-actions";
 import { listEventSessions } from "@/app/sites/event-session-actions";
+import { useOptionalSiteAdmin } from "@/sites/site-admin-frame";
+import { SiteImageField } from "@/sites/site-image-field";
 
 function personEtag(person: EventPersonRecord): string {
   return `"site-event-person-${person.event}-${person.id}-v${person.version}"`;
@@ -39,6 +41,7 @@ export function SiteEventPeople({
   readOnly?: boolean;
 }) {
   const toast = useToast();
+  const canUploadMedia = useOptionalSiteAdmin()?.permissions.includes("content.media.upload") ?? false;
   const [people, setPeople] = useState<EventPersonRecord[]>([]);
   const [sessions, setSessions] = useState<{ id: string; title: string }[]>([]);
   const [search, setSearch] = useState("");
@@ -212,8 +215,11 @@ export function SiteEventPeople({
           <Typography variant="subtitle1">{editingId === "new" ? "New person" : "Edit person"}</Typography>
           <TextField label="Display name" value={draft.display_name ?? ""} onChange={(e) => set("display_name", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.display_name)} helperText={fields.display_name} fullWidth />
           <TextField label="Affiliation" value={draft.affiliation ?? ""} onChange={(e) => set("affiliation", e.target.value)} disabled={busy || readOnly} fullWidth />
-          <TextField label="Biography" value={draft.biography ?? ""} onChange={(e) => set("biography", e.target.value)} disabled={busy || readOnly} multiline minRows={3} fullWidth helperText={fields.biography ?? "HTML is sanitized on save"} />
-          <TextField label="Profile photo asset ID" value={draft.profile_photo ?? ""} onChange={(e) => set("profile_photo", e.target.value || null)} disabled={busy || readOnly} fullWidth helperText={fields.profile_photo ?? "Ready Site Media Library image UUID"} />
+          <TextField label="Biography" value={draft.biography ?? ""} onChange={(e) => set("biography", e.target.value)} disabled={busy || readOnly} multiline minRows={3} fullWidth helperText={fields.biography} />
+          <SiteImageField siteId={siteId} label="Profile photo" optional canUpload={canUploadMedia} editAltText={false} disabled={busy || readOnly}
+            value={{ assetId: draft.profile_photo ?? null, alt: draft.display_name ?? "" }}
+            onChange={(next) => set("profile_photo", next.assetId)}
+            helperText={fields.profile_photo ?? "A square photo works best."} />
           <TextField
             label="Public links"
             value={(draft.public_links ?? []).map((link) => `${link.label}|${link.url}`).join("\n")}
@@ -234,7 +240,7 @@ export function SiteEventPeople({
             fullWidth
             multiline
             minRows={2}
-            helperText={fields.public_links ?? "One per line as Label|https://example.com"}
+            helperText={fields.public_links ?? "One link per line, as: Label | https://example.com"}
           />
           <TextField select label="Visibility" value={draft.visibility ?? "PUBLIC"} onChange={(e) => set("visibility", e.target.value as PersonVisibility)} disabled={busy || readOnly} fullWidth>
             <MenuItem value="PUBLIC">Public</MenuItem>

@@ -14,10 +14,17 @@ from apps.sites.services.templates import provision_site
 
 pytestmark = pytest.mark.django_db
 
-INITIAL_CODES = {
-    "CMS", "MEDIA", "ACADEMICS", "NEWS_ANNOUNCEMENTS",
+REMOVED_PLANNED_CODES = {
+    "CMS", "ACADEMICS", "NEWS_ANNOUNCEMENTS",
     "SEARCH", "ANALYTICS",
 }
+
+
+def planned_module():
+    return Module.objects.create(
+        code="UNSHIPPED", name="Unshipped",
+        description="Registered but not implemented.",
+    )
 
 
 @pytest.fixture
@@ -29,44 +36,47 @@ def owner():
 
 
 def test_planned_seeded_capabilities_are_not_advertised_as_usable(owner):
-    assert INITIAL_CODES <= set(Module.objects.values_list("code", flat=True))
-    cms = Module.objects.get(code="CMS")
-    assert cms.name == "Content management" and cms.description
-    assert cms.status == "PLANNED" and cms.is_enabled is False
-    assert cms.configuration_schema == empty_module_schema()
-    assert not capability_is_shipped("CMS")
-    assert not usable_modules().filter(code__in=INITIAL_CODES).exists()
+    codes = set(Module.objects.values_list("code", flat=True))
+    assert REMOVED_PLANNED_CODES.isdisjoint(codes)
+    media = Module.objects.get(code="MEDIA")
+    assert media.status == "IMPLEMENTED"
+    assert capability_is_shipped("MEDIA")
+    planned = planned_module()
+    assert planned.status == "PLANNED" and planned.is_enabled is False
+    assert planned.configuration_schema == empty_module_schema()
+    assert not capability_is_shipped(planned.code)
+    assert not usable_modules().filter(code=planned.code).exists()
     assert set(usable_modules().values_list("code", flat=True)) == {
         "PAGES", "POSTS", "MENUS", "VISUAL_BUILDER", "DOCUMENTS", "EVENTS",
-        "STAFF_DIRECTORY", "COURSE_CATALOG", "JOB_NOTICE_BOARD",
+        "STAFF_DIRECTORY", "COURSE_CATALOG", "JOB_NOTICE_BOARD", "ASSISTANT",
     }
     assert not any(field.name == "module_code" for field in Site._meta.local_fields)
     source = Path(usable_modules.__code__.co_filename).read_text(encoding="utf-8")
-    assert not any(code in source for code in INITIAL_CODES)
+    assert not any(code in source for code in REMOVED_PLANNED_CODES)
     site = provision_site(organization_unit=owner, code="INFORMATICS", name="Informatics")
     with pytest.raises(ValidationError):
-        enable_module_for_site(site.pk, cms.pk)
+        enable_module_for_site(site.pk, planned.pk)
     assert not SiteModule.objects.exists()
 
 
 def test_planned_and_unshipped_modules_cannot_be_enabled(owner):
     site = Site.objects.create(organization_unit=owner, code="PORTAL", name="Portal")
-    cms = Module.objects.get(code="CMS")
-    cms.is_enabled = True
+    planned = planned_module()
+    planned.is_enabled = True
     with pytest.raises(ValidationError):
-        cms.save()
-    cms.status = "IMPLEMENTED"
-    cms.is_enabled = True
+        planned.save()
+    planned.status = "IMPLEMENTED"
+    planned.is_enabled = True
     with pytest.raises(ValidationError):
-        cms.save()
+        planned.save()
     with pytest.raises(IntegrityError), transaction.atomic():
-        Module.objects.filter(pk=cms.pk).update(status="IMPLEMENTED", is_enabled=True)
-    cms.refresh_from_db()
-    assert cms.status == "PLANNED" and cms.is_enabled is False
+        Module.objects.filter(pk=planned.pk).update(status="IMPLEMENTED", is_enabled=True)
+    planned.refresh_from_db()
+    assert planned.status == "PLANNED" and planned.is_enabled is False
     with pytest.raises(ValidationError):
-        enable_module_for_site(site.pk, cms.pk)
+        enable_module_for_site(site.pk, planned.pk)
     with pytest.raises(IntegrityError), transaction.atomic():
-        SiteModule.objects.bulk_create([SiteModule(site=site, module=cms)])
+        SiteModule.objects.bulk_create([SiteModule(site=site, module=planned)])
     retired = Module.objects.create(code="OLD", name="Old", description="Retired before it shipped.")
     retired.status = "DEPRECATED"
     retired.save()
@@ -112,3 +122,11 @@ def test_only_a_shipped_enabled_module_can_be_newly_enabled(owner):
         Module.objects.create(code="SECRET", name="Secret", description="No secrets.", configuration_schema={"password": "hidden"})
     with pytest.raises(IntegrityError), transaction.atomic():
         Module.objects.filter(pk=documented.pk).update(configuration_schema={"schema_version": 1, "custom": True})
+    planned = planned_module()
+    planned.delete()
+    assert not Module.objects.filter(code="UNSHIPPED").exists()
+    media = Module.objects.get(code="MEDIA")
+    with pytest.raises(ValidationError):
+        media.delete()
+    media.refresh_from_db()
+    assert media.status == "IMPLEMENTED"

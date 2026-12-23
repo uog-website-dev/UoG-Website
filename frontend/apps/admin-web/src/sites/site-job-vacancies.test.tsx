@@ -71,6 +71,7 @@ vi.mock("@/app/sites/job-vacancy-actions", () => ({
   detachVacancyNoticeDocument: (...args: unknown[]) => detachVacancyNoticeDocumentMock(...args),
 }));
 
+import { ToastProvider } from "@uog/ui";
 import { SiteJobVacanciesList } from "./site-job-vacancies-list";
 import { SiteJobVacancyEditor } from "./site-job-vacancy-editor";
 import { SiteJobVacancyPreview } from "./site-job-vacancy-preview";
@@ -176,15 +177,16 @@ describe("Job Vacancies admin UI", () => {
       data: { data: { ...SAMPLE_VACANCY, status: "ARCHIVED" }, etag: '"etag-v2"' },
     });
 
-    render(<SiteJobVacanciesList />);
+    render(<ToastProvider><SiteJobVacanciesList /></ToastProvider>);
 
     await waitFor(() => {
       expect(screen.getByText("Lecturer in Distributed Systems")).toBeTruthy();
     });
-    expect(screen.getByText("UOG-CS-2026-01")).toBeTruthy();
+    expect(screen.getByText(/UOG-CS-2026-01/)).toBeTruthy();
     expect(screen.getByText("Academic")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Lecturer in Distributed Systems" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Duplicate" }));
     await waitFor(() => {
       expect(duplicateSiteVacancyMock).toHaveBeenCalledWith(14, SAMPLE_VACANCY.id);
     });
@@ -192,7 +194,10 @@ describe("Job Vacancies admin UI", () => {
       "/sites/14/admin/job-notices/22222222-2222-4222-8222-222222222222/edit",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Lecturer in Distributed Systems" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Archive" }));
+    expect(transitionSiteVacancyMock).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Archive vacancy" }));
     await waitFor(() => {
       expect(transitionSiteVacancyMock).toHaveBeenCalledWith(
         14,

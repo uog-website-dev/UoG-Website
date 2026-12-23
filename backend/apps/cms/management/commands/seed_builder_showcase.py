@@ -77,8 +77,8 @@ def showcase(images):
             widget(
                 "hero_image",
                 **images[0],
-                title="University of Gondar",
-                text="Teaching, research and community service across Ethiopia’s historic university.",
+                title="Discover campus life",
+                text="Explore the campus in pictures, meet the community and browse the latest stories.",
                 layout="overlay",
                 height="tall",
                 mask="none",
@@ -86,7 +86,7 @@ def showcase(images):
                 image_animation="hover",
                 pattern="heritage",
                 panel_tone="dark",
-                heading_level=1,
+                heading_level=2,
                 heading_size="display",
                 heading_color="white",
                 heading_weight="heavy",
@@ -94,7 +94,7 @@ def showcase(images):
                 body_size="md",
                 cards_label="Explore",
                 actions=[
-                    link("Study with us", "#academics"),
+                    link("Explore academics", "#academics"),
                     link("Campus news", "#news"),
                 ],
                 items=[
@@ -128,13 +128,15 @@ def showcase(images):
     # --- Intro ---
     row(
         [
+            widget("menu_anchor", anchor="overview"),
             widget("breadcrumbs"),
             widget("page_title"),
             widget(
                 "editor",
                 html=(
-                    "<p>This page demonstrates the Visual Builder with a standard campus layout. "
-                    "Each widget appears once in a realistic placement.</p>"
+                    "<p><strong>Explore the Visual Builder.</strong> Open a hero card, browse the photo gallery, "
+                    "search the directory or filter the news by category.</p>"
+                    "<p>The statistics, profiles and tour are examples. News and documents come from this Site.</p>"
                 ),
             ),
         ],
@@ -221,7 +223,11 @@ def showcase(images):
                         enabled=True,
                     )
                     for title, text, icon in [
-                        ("Learning support", "Guidance and resources for every stage of study.", "school"),
+                        (
+                            "Learning support",
+                            "Guidance and resources for every stage of study.",
+                            "school",
+                        ),
                         ("Campus life", "Clubs, events and spaces that help you belong.", "people"),
                         ("Research", "Opportunities to discover and contribute.", "research"),
                         ("Global outlook", "Partnerships and programmes beyond campus.", "globe"),
@@ -283,11 +289,11 @@ def showcase(images):
     row([widget("image_slider", items=slides(5))])
     row(
         [
-            heading("Photo grid", 3),
+            heading("Campus gallery", 3),
             widget("image_grid", items=slides(4)),
         ],
         [
-            heading("Featured video", 3),
+            heading("University of Gondar campus tour", 3),
             widget(
                 "video_player",
                 provider="youtube",
@@ -302,7 +308,7 @@ def showcase(images):
         [
             widget(
                 "layout_slider",
-                navigation="overlay",
+                navigation="thumbnails",
                 height="medium",
                 autoplay_seconds=0,
                 items=[
@@ -436,7 +442,9 @@ def showcase(images):
                             widget("editor", html=f"<p>{text}</p>"),
                         ],
                     )
-                    for (title, text), img in zip(topics, images[1:4] if len(images) >= 4 else images[:3])
+                    for (title, text), img in zip(
+                        topics, images[1:4] if len(images) >= 4 else images[:3]
+                    )
                 ],
             )
         ],
@@ -455,21 +463,19 @@ def showcase(images):
             rank=rank,
             department=department,
             bio=bio,
-            bio_detail=bio + " Extended biography for the profile detail view.",
+            bio_detail=f"{bio} This fictional profile illustrates how the {department} team can introduce its work.",
             qualification="PhD",
-            email="mailto:demo@example.edu",
-            phone="+251 11 000 0000",
+            email="mailto:demo@example.invalid",
             office="Room 101",
             building="Main campus",
-            website="https://example.edu",
             detail_href="#community",
             links=[
                 dict(id=uid(), platform="linkedin", url="https://www.linkedin.com/", label="LinkedIn"),
                 dict(id=uid(), platform="scholar", url="https://scholar.google.com/", label="Scholar"),
             ],
             actions=[
-                dict(id=uid(), label="View profile", href="#community", style="primary", visible=True),
-                dict(id=uid(), label="Email", href="mailto:demo@example.edu", style="outline", visible=True),
+                dict(id=uid(), label="Campus news", href="#news", style="primary", visible=True),
+                dict(id=uid(), label="Visit", href="#visit", style="outline", visible=True),
             ],
         )
 
@@ -528,7 +534,7 @@ def showcase(images):
             widget(
                 "people",
                 heading="Leadership and community",
-                subtitle="Profiles with photographs, contact details and actions.",
+                subtitle="Search these sample profiles by name or department. Open a card for the full biography.",
                 layout="vertical",
                 display="grid",
                 columns=3,
@@ -612,19 +618,34 @@ def showcase(images):
                 attribution="Campus community",
             )
         ],
-        [widget("author_box", title="Editorial office", text="Stories from colleges, schools and student life.")],
+        [
+            widget(
+                "author_box",
+                title="Editorial office",
+                text="Stories from colleges, schools and student life.",
+            )
+        ],
     )
     row(
         [widget("tabs", items=[dict(id=uid(), title=t, text=s) for t, s in topics])],
-        [widget("accordion", items=[dict(id=uid(), title=t, text=s) for t, s in topics])],
+        [widget("collapsible", border_style="divider", items=[dict(id=uid(), title=t, text=s) for t, s in topics])],
     )
+
+    row(
+        [widget("collapsible", heading="Campus services", border_style="card", open_first=False,
+                items=[dict(id=uid(), title=t, text=s, item_icon="school") for t, s in topics])],
+        [widget("faq", heading="Frequently asked questions", search=True, category_filter=True,
+                items=[dict(id=uid(), title="Where can I find updates?", text="Visit the news section.", category="News"),
+                       dict(id=uid(), title="How can I get in touch?", text="Use the contact section below.", category="Contact")])],
+    )
+    row([widget("video_showcase", provider="youtube", video_id="g6_titbqeFg", title="Campus tour")])
 
     # --- News (one primary feed; related widgets once) ---
     chapter("news", "News and resources")
     row(
         [
             widget("taxonomy_filter", taxonomy_code="categories", limit=6),
-            feed("loop_grid", image_hover="zoom"),
+            feed("loop_grid", display="slider", columns=3, image_hover="zoom"),
         ]
     )
     row(
@@ -633,15 +654,18 @@ def showcase(images):
             widget("featured_image"),
             widget("post_title"),
             widget("post_excerpt"),
-            feed("blog"),
+            heading("From the archive", 3),
+            feed("blog", presentation="list"),
         ],
         [
             heading("Latest updates", 3),
             feed("recent_posts"),
             widget("taxonomy", taxonomy_code="categories", limit=6),
-            feed("post_carousel"),
-            feed("loop_carousel"),
         ],
+    )
+    row(
+        [heading("In the headlines", 3), feed("post_carousel", image_hover="zoom")],
+        [heading("More stories", 3), feed("loop_carousel", image_hover="zoom")],
     )
     row(
         [
@@ -666,8 +690,8 @@ def showcase(images):
                 title="Campus tour",
                 price="Free",
                 items=[dict(id=uid(), text=text) for text, _ in topics],
-                label="Plan a visit",
-                href="#visit",
+                label="View campus gallery",
+                href="#media",
             ),
             widget("countdown", ends_at="2030-01-01T00:00:00Z", label="Countdown to 2030"),
             widget(
@@ -675,8 +699,15 @@ def showcase(images):
                 severity="info",
                 text="Demonstration page. Contact submissions may reach a live form service.",
             ),
-            widget("button_grid", items=[link("Campus news", "#news"), link("Academics", "#academics")]),
-            widget("button", label="Back to overview", href="#numbers"),
+            widget(
+                "button_grid",
+                items=[
+                    link("Campus news", "#news"),
+                    link("Directory", "#community"),
+                    link("Academics", "#academics"),
+                ],
+            ),
+            widget("button", label="Back to overview", href="#overview"),
         ],
         [
             widget("google_maps", latitude=11.6, longitude=38.5, zoom=6, title="Ethiopia"),
@@ -709,8 +740,26 @@ def showcase(images):
         ],
     )
 
+    # Append before repositioning so existing demo node identities remain stable.
+    strip = widget(
+        "features", presentation="showcase", design="strip", display="grid",
+        columns=3, tablet_columns=3, mobile_columns=1, padding=0, spacing=8,
+        card_padding=12, card_radius=0, card_shadow="none", icon_shape="none",
+        icon_size="sm", icon_color="#FFCE44", show_cta=True, cta_style="text",
+        items=[
+            dict(id=uid(), title=title, icon=icon, label=label, href=href)
+            for title, icon, label, href in [
+                ("Students", "school", "Explore academics", "#academics"),
+                ("Campus life", "people", "Meet the community", "#community"),
+                ("Library", "book", "Browse resources", "#news"),
+            ]
+        ],
+    )
+    strip["style"] = dict(width_percent=94, overlap=60)
+    row([strip], content_width="full", padding="none")
+    rows.insert(1, rows.pop())
     layout = dict(schema_version=1, settings=dict(show_title=True, content_width="full"), rows=rows)
-    missing = {entry["type"] for entry in REGISTRY} - {n["type"] for n, _ in iter_nodes(layout)}
+    missing = {entry["type"] for entry in REGISTRY if entry["type"] != "accordion"} - {n["type"] for n, _ in iter_nodes(layout)}
     if missing:
         raise CommandError(f"Missing widget examples: {missing}")
     validate_layout(layout)
@@ -782,11 +831,15 @@ class Command(BaseCommand):
                 image = qs.filter(original_filename=name).first()
                 if image and image.pk not in seen:
                     seen.add(image.pk)
-                    images.append(dict(asset_id=str(image.pk), alt=image.alt_text or "Campus photograph"))
+                    images.append(
+                        dict(asset_id=str(image.pk), alt=image.alt_text or "Campus photograph")
+                    )
             if len(images) < 6:
                 for image in qs.exclude(pk__in=seen).order_by("original_filename")[: 6 - len(images)]:
                     seen.add(image.pk)
-                    images.append(dict(asset_id=str(image.pk), alt=image.alt_text or "Campus photograph"))
+                    images.append(
+                        dict(asset_id=str(image.pk), alt=image.alt_text or "Campus photograph")
+                    )
             if len(images) < 3:
                 raise CommandError(f"{code}: need at least 3 READY images for the showcase")
             layout = showcase(images)
@@ -803,13 +856,14 @@ class Command(BaseCommand):
                 if_match=content_etag(page),
                 visual_layout=layout,
             )
-            transition_content(
-                page.pk,
-                action="publish",
-                actor=actor,
-                expected_revision=page.revision_number,
-                comment="Builder demonstration" if not refresh else "Refresh builder demonstration",
-            )
+            if page.status != "PUBLISHED":
+                transition_content(
+                    page.pk,
+                    action="publish",
+                    actor=actor,
+                    expected_revision=page.revision_number,
+                    comment="Builder demonstration" if not refresh else "Refresh builder demonstration",
+                )
             if not refresh:
                 create_menu_item(
                     menu.pk,
@@ -821,7 +875,9 @@ class Command(BaseCommand):
                 )
                 menu.refresh_from_db()
                 set_menu_active(menu.pk, actor=actor, expected=menu_etag(menu), active=True)
-            self.stdout.write(f"{code} {page.pk} {len(REGISTRY)} widgets{' (refresh)' if refresh else ''}")
+            self.stdout.write(
+                f"{code} {page.pk} {len(REGISTRY)} widgets{' (refresh)' if refresh else ''}"
+            )
         if not options["apply"]:
             transaction.set_rollback(True)
             self.stdout.write("Dry run rolled back")

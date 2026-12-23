@@ -15,6 +15,13 @@ from apps.cms.api.public import (
 )
 from apps.sites.api.course_catalog_resources import PublicSiteCourseCatalogResourceFile
 
+from apps.cms.api.assistant import (
+    AssistantConversationDetail,
+    AssistantConversationList,
+    PublicAssistantAppearance,
+    PublicAssistantChat,
+    PublicAssistantFeedback,
+)
 from apps.cms.api.public_search import PublicSearch
 from apps.cms.api.events import (
     PublicSiteEvents,
@@ -27,6 +34,7 @@ from apps.cms.api.event_people import PublicSiteEventSpeakers
 from apps.cms.api.event_registrations import (
     PublicSiteEventRegistrations,
     PublicSiteEventRegistrationCancel,
+    PublicSiteEventBadgeLookup,
 )
 from apps.cms.api.event_resources import (
     PublicSiteEventResourceEntitlement,
@@ -50,6 +58,7 @@ from .public_course_catalog import (
     PublicSiteCourseCatalog,
     PublicSiteCourseCatalogCourse,
     PublicSiteCourseCatalogCurricula,
+    PublicSiteCourseCatalogCurriculum,
     PublicSiteCourseCatalogCourses,
     PublicSiteCourseCatalogProgram,
 )
@@ -83,7 +92,7 @@ urlpatterns = [
         name="public-course-catalog-program-detail",
     ),
     path("course-catalog/programs/<uuid:stable_id>/curricula/", PublicSiteCourseCatalogCurricula.as_view(), name="public-course-catalog-program-curricula"),
-    path("course-catalog/programs/<uuid:stable_id>/curricula/<uuid:version_id>/", PublicSiteCourseCatalogCurricula.as_view(), name="public-course-catalog-program-curriculum"),
+    path("course-catalog/programs/<uuid:stable_id>/curricula/<uuid:version_id>/", PublicSiteCourseCatalogCurriculum.as_view(), name="public-course-catalog-program-curriculum"),
     path("course-catalog/courses/", PublicSiteCourseCatalogCourses.as_view(), name="public-course-catalog-courses"),
     path("course-catalog/courses/<slug:slug>/", PublicSiteCourseCatalogCourse.as_view(), name="public-course-catalog-course-detail"),
     path("course-catalog/resources/<uuid:resource_id>/file/", PublicSiteCourseCatalogResourceFile.as_view(), name="public-course-catalog-resource-file"),
@@ -112,6 +121,7 @@ urlpatterns = [
     path("events/<slug:slug>/speakers/", PublicSiteEventSpeakers.as_view(), name="public-event-speakers"),
     path("events/<slug:slug>/registrations/", PublicSiteEventRegistrations.as_view(), name="public-event-registrations"),
     path("events/<slug:slug>/registrations/cancel/", PublicSiteEventRegistrationCancel.as_view(), name="public-event-registration-cancel"),
+    path("events/<slug:slug>/badge/", PublicSiteEventBadgeLookup.as_view(), name="public-event-badge-lookup"),
     path("events/<slug:slug>/updates/", PublicSiteEventUpdates.as_view(), name="public-event-updates"),
     path("events/<slug:slug>/notices/", PublicSiteEventNotices.as_view(), name="public-event-notices"),
     path("events/<slug:slug>/gallery/", PublicSiteEventGallery.as_view(), name="public-event-gallery"),
@@ -128,6 +138,11 @@ urlpatterns = [
     ),
     path("events/<slug:slug>/", PublicSiteEventDetail.as_view(), name="public-event-detail"),
     path("posts/<slug:post_slug>/", PublicPostDetailView.as_view(), name="public-post-detail"),
+    path("assistant/chat/", PublicAssistantChat.as_view(), name="public-assistant-chat"),
+    path("assistant/appearance/", PublicAssistantAppearance.as_view(), name="public-assistant-appearance"),
+    path("assistant/feedback/", PublicAssistantFeedback.as_view(), name="public-assistant-feedback"),
+    path("assistant/conversations/", AssistantConversationList.as_view(), name="public-assistant-conversations"),
+    path("assistant/conversations/<uuid:conversation_id>/", AssistantConversationDetail.as_view(), name="public-assistant-conversation-detail"),
     path(
         "homepage/",
         PublicHomepageView.as_view(),

@@ -109,7 +109,7 @@ describe("SiteStaffResearchEditor", () => {
 
   it("blocks edits when the Site is not the steward", async () => {
     render(<SiteStaffResearchEditor siteId={1} profileId="p1" canEdit={false} initialKeywords={["Logic"]} />);
-    expect(screen.getByText(/Only the stewarding Site may change canonical research details/i)).toBeTruthy();
+    expect(screen.getByText(/Only the Site that owns this profile can change research details/i)).toBeTruthy();
     expect(screen.queryByLabelText(/Add keyword/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /Add publication/i })).toBeNull();
   });

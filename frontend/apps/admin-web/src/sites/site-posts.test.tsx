@@ -142,10 +142,10 @@ describe("SitePostsPanel", () => {
     await waitFor(() => expect(document.querySelector('[data-perf-section="posts"]')?.getAttribute("data-perf-pending")).toBe("false"));
     expect(within(table).getByText("Campus update")).toBeTruthy();
     expect(within(table).getByText("Draft")).toBeTruthy();
-    expect(within(table).getByText("User 42")).toBeTruthy();
+    expect(await within(table).findByText("post-author")).toBeTruthy();
     expect(within(table).getByText("News")).toBeTruthy();
     expect(within(table).getByText("Campus")).toBeTruthy();
-    expect(within(table).getByText("Set")).toBeTruthy();
+    expect(within(table).getByLabelText("Has a featured image")).toBeTruthy();
     expect(within(table).queryByText("foreign")).toBeNull();
     expect(loadSitePosts).toHaveBeenCalledWith(11, expect.objectContaining({ page: 1, page_size: 20 }));
     expect(screen.getByTestId("posts-table-scroll")).toBeTruthy();
@@ -178,7 +178,7 @@ describe("SitePostsPanel", () => {
     renderPanel();
     await screen.findByRole("table", { name: "Posts for this Site" });
     await waitFor(() => expect(document.querySelector('[data-perf-section="posts"]')?.getAttribute("data-perf-pending")).toBe("false"));
-    expect(screen.getByRole("link", { name: "Create Post" }).getAttribute("href")).toBe("/sites/11/admin/posts/new");
+    expect(screen.getByRole("link", { name: "Create post" }).getAttribute("href")).toBe("/sites/11/admin/posts/new");
     expect(screen.getByRole("link", { name: "Edit Campus update" }).getAttribute("href")).toBe("/sites/11/admin/posts/post-1/edit");
   });
 
@@ -186,13 +186,13 @@ describe("SitePostsPanel", () => {
     renderPanel(11, true, ["content.posts.view"]);
     await screen.findByRole("table", { name: "Posts for this Site" });
     await waitFor(() => expect(document.querySelector('[data-perf-section="posts"]')?.getAttribute("data-perf-pending")).toBe("false"));
-    expect(screen.queryByRole("link", { name: "Create Post" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Create post" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Edit Campus update" })).toBeNull();
 
     loadSitePosts.mockClear();
     renderPanel(22, false, PERMISSIONS);
     expect(await screen.findByText(/Posts are disabled for this Site/)).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Create Post" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Create post" })).toBeNull();
     expect(loadSitePosts).not.toHaveBeenCalled();
   });
 
@@ -200,7 +200,7 @@ describe("SitePostsPanel", () => {
     renderPanel(11, true, []);
     expect(await screen.findByText("You do not have permission to view Posts for this Site.")).toBeTruthy();
     expect(screen.queryByRole("table", { name: "Posts for this Site" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Create Post" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Create post" })).toBeNull();
     expect(loadSitePosts).not.toHaveBeenCalled();
     expect(loadSiteTaxonomy).not.toHaveBeenCalled();
   });
@@ -278,7 +278,8 @@ describe("SitePostsPanel", () => {
     transitionSitePost.mockResolvedValue(result(post({ ...first, status: "ARCHIVED", available_actions: [] })));
     renderPanel();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Delete Delete one" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Delete one" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const single = await screen.findByRole("dialog", { name: "Delete post?" });
     fireEvent.click(within(single).getByRole("button", { name: "Delete post" }));
     await waitFor(() => expect(transitionSitePost).toHaveBeenCalledWith(
@@ -303,7 +304,7 @@ describe("SitePostEditor", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "New campus story" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Permalink slug" }), { target: { value: "new-campus-story" } });
     const seo = { meta_title: "Campus research", meta_description: "Research at the university" };
-    fireEvent.change(screen.getByRole("textbox", { name: "SEO metadata (JSON object)" }), { target: { value: JSON.stringify(seo) } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Advanced search settings (JSON)" }), { target: { value: JSON.stringify(seo) } });
     const body = await screen.findByRole("textbox", { name: "Article body" });
     body.innerHTML = "<p>Story body</p>"; fireEvent.input(body);
     fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
@@ -317,7 +318,7 @@ describe("SitePostEditor", () => {
     getSitePost.mockResolvedValueOnce(result({ ...post({ seo }), etag: '"post-v1"', editor_document: { schema_version: 1, html: "<p>Post body</p>" } }));
     renderEditor("edit", { postId: "post-1" });
     expect(await screen.findByRole("heading", { name: "Edit Post" })).toBeTruthy();
-    expect(await screen.findByRole("textbox", { name: "SEO metadata (JSON object)" })).toHaveProperty("value", JSON.stringify(seo, null, 2));
+    expect(await screen.findByRole("textbox", { name: "Advanced search settings (JSON)" })).toHaveProperty("value", JSON.stringify(seo, null, 2));
     fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
     await waitFor(() => expect(updateSitePost).toHaveBeenCalledWith(11, "post-1", '"post-v1"', expect.any(Object)));
   });
@@ -349,7 +350,7 @@ describe("SitePostEditor", () => {
     expect(screen.getByText("Use lowercase letters and numbers separated by single hyphens.")).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Permalink slug" }), { target: { value: "scoped-story" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Featured image reference" }), { target: { value: "sites/22/foreign.jpg" } });
-    expect(screen.getByText(/External and other-Site media are not allowed/)).toBeTruthy();
+    expect(screen.getByText(/Images from other sites or the web can't be used/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save Draft" })).toHaveProperty("disabled", false);
     fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
     expect(createSitePost).not.toHaveBeenCalled();
@@ -382,7 +383,6 @@ describe("SitePostEditor", () => {
 
   it("keeps unsaved formatting after failed saves and warns before discard", async () => {
     updateSitePost.mockResolvedValue({ ok: false, error: { status: 503, code: "service_unavailable", message: "Please retry this save.", details: null, requestId: "draft-failed" } });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderEditor("edit", { postId: "post-1" });
     await screen.findByRole("heading", { name: "Edit Post" });
     const body = await screen.findByRole("textbox", { name: "Article body" });
@@ -391,13 +391,14 @@ describe("SitePostEditor", () => {
     await screen.findByText("Please retry this save.");
     expect(body.innerHTML).toContain("<strong>Keep this text</strong>");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(confirm).toHaveBeenCalledWith("Discard unsaved article changes?");
+    const dialog = await screen.findByRole("dialog", {name: "Discard unsaved changes?"});
+    expect(within(dialog).getByText("Discard unsaved article changes?")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", {name: "Cancel"}));
     expect(screen.getByRole("heading", { name: "Edit Post" })).toBeTruthy();
     updateSitePost.mockResolvedValue(result({ ...post(), etag: '"post-v2"', editor_document: { schema_version: 1, html: "<h2>Unsaved report</h2><p><strong>Keep this text</strong></p>" } }));
     fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
     await waitFor(() => expect(updateSitePost).toHaveBeenLastCalledWith(11, "post-1", '"post-v1"', expect.objectContaining({ editor_document: { schema_version: 1, html: "<h2>Unsaved report</h2><p><strong>Keep this text</strong></p>" } })));
     expect(await screen.findByText("Draft saved just now")).toBeTruthy();
-    confirm.mockRestore();
   });
 
   it("preserves a stale draft and displays explicit conflict guidance", async () => {

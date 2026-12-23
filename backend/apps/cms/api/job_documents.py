@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
@@ -84,7 +85,7 @@ class SiteVacancyAvailableDocuments(_VacancyDocAdminView):
         operation_id="v1_sites_vacancies_available_documents_list",
         tags=["Site Job Vacancies"],
         parameters=[OpenApiParameter("search", str, OpenApiParameter.QUERY)],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def get(self, request, site_pk: int):
         site = load_site(site_pk)
@@ -99,7 +100,7 @@ class SiteVacancyDocuments(_VacancyDocAdminView):
     @extend_schema(
         operation_id="v1_sites_vacancies_documents_list",
         tags=["Site Job Vacancies"],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def get(self, request, site_pk: int, vacancy_id):
         site = load_site(site_pk)
@@ -118,7 +119,7 @@ class SiteVacancyDocuments(_VacancyDocAdminView):
         operation_id="v1_sites_vacancies_documents_attach",
         tags=["Site Job Vacancies"],
         request=VacancyDocumentAttachSerializer,
-        responses={201: serializers.DictField()},
+        responses={201: OpenApiTypes.OBJECT},
     )
     def post(self, request, site_pk: int, vacancy_id):
         site = load_site(site_pk)
@@ -137,7 +138,7 @@ class SiteVacancyDocumentReorder(_VacancyDocAdminView):
         operation_id="v1_sites_vacancies_documents_reorder",
         tags=["Site Job Vacancies"],
         request=VacancyDocumentReorderSerializer,
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def post(self, request, site_pk: int, vacancy_id):
         site = load_site(site_pk)
@@ -162,7 +163,7 @@ class SiteVacancyDocumentDetail(_VacancyDocAdminView):
         operation_id="v1_sites_vacancies_documents_update",
         tags=["Site Job Vacancies"],
         request=VacancyDocumentUpdateSerializer,
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def patch(self, request, site_pk: int, vacancy_id, attachment_id):
         site = load_site(site_pk)

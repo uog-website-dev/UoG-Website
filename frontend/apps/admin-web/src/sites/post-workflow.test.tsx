@@ -3,12 +3,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { ToastProvider } from "@uog/ui";
 import { SitePostEditor } from "./site-post-editor";
 
-const { get, transition, openDraft, save, push, replace } = vi.hoisted(() => ({get:vi.fn(),transition:vi.fn(),openDraft:vi.fn(),save:vi.fn(),push:vi.fn(),replace:vi.fn()}));
+const { get, transition, save, push, replace } = vi.hoisted(() => ({get:vi.fn(),transition:vi.fn(),save:vi.fn(),push:vi.fn(),replace:vi.fn()}));
 vi.mock("next/navigation", () => ({useRouter:() => ({push,replace})}));
 vi.mock("@/app/sites/post-actions", () => ({
   getSitePost:(...args:unknown[]) => get(...args),
   transitionSitePost:(...args:unknown[]) => transition(...args),
-  openSitePostWorkingDraft:(...args:unknown[]) => openDraft(...args),
   loadSiteTaxonomy:async () => ({ok:true,data:[]}),
   createSiteTaxonomy:vi.fn(),createSitePost:vi.fn(),updateSitePost:(...args:unknown[]) => save(...args),
 }));
@@ -36,17 +35,6 @@ it("ignores a former Site's completed save after its editor unmounts", async () 
   await waitFor(() => expect(save).toHaveBeenCalled()); view.unmount();
   await act(async () => release({ok: true, data: {...record, id: "saved-old-site"}}));
   expect(replace).not.toHaveBeenCalled(); expect(push).not.toHaveBeenCalled();
-});
-
-it("ignores a former Site's late working-draft redirect", async () => {
-  get.mockResolvedValue({ok: true, data: {...record, status: "PUBLISHED", available_actions: []}});
-  let release!: (value: unknown) => void;
-  openDraft.mockImplementationOnce(() => new Promise(resolve => {release = resolve;}));
-  const view = editor();
-  fireEvent.click(await screen.findByRole("button", {name: "Edit working draft"}));
-  await waitFor(() => expect(openDraft).toHaveBeenCalled()); view.unmount();
-  await act(async () => release({ok: true, data: {...record, id: "old-working-draft"}}));
-  expect(push).not.toHaveBeenCalled();
 });
 
 it("submits the saved revision and displays the backend-confirmed status", async () => {
@@ -91,11 +79,10 @@ it("lets a scoped reviewer read and reject with a required comment", async () =>
   expect(transition).toHaveBeenCalledWith(11,"post-1","reject","Please verify the figures.",'"r1"');
 });
 
-it("opens a working draft from the published revision and previews in a new tab from the sticky bar", async () => {
+it("edits a published post in place and previews in a new tab from the sticky bar", async () => {
   const open = vi.fn(() => ({ opener: null, close: vi.fn(), location: { replace: vi.fn() } }));
   vi.stubGlobal("open", open);
   get.mockResolvedValue({ok:true,data:{...record,status:"PUBLISHED",available_actions:[],published_at:"2026-11-12T12:00:00Z"}});
-  openDraft.mockResolvedValue({ok:true,data:{...record,id:"working-1",draft_of:"post-1"}});
   editor();
   const preview = await screen.findByRole("button",{name:"Preview"});
   expect(preview).toHaveProperty("disabled", false);
@@ -103,9 +90,8 @@ it("opens a working draft from the published revision and previews in a new tab 
   await waitFor(() => expect(open).toHaveBeenCalled());
   const target = open.mock.results[0]?.value as { location: { replace: ReturnType<typeof vi.fn> } };
   expect(target.location.replace).toHaveBeenCalledWith(expect.stringContaining("/posts/post-1/preview"));
-  fireEvent.click(screen.getByRole("button",{name:"Edit working draft"}));
-  await waitFor(() => expect(openDraft).toHaveBeenCalledWith(11,"post-1",'"r1"'));
-  expect(push).toHaveBeenCalledWith("/sites/11/admin/posts/working-1/edit");
+  expect(screen.getByRole("button",{name:"Save"})).toBeTruthy();
+  expect(push).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
 });
 

@@ -3,6 +3,17 @@ from django.urls import path
 from apps.cms.api.homepage_templates import HomepageTemplateCatalogue, HomepageTemplatePrepare, HomepageTemplateApply
 from rest_framework.routers import SimpleRouter
 
+from apps.cms.api.assistant import (
+    AssistantConversationDetail,
+    AssistantConversationList,
+    SiteAssistantAnalytics,
+    SiteAssistantAppearanceView,
+    SiteAssistantChat,
+    SiteAssistantFeedback,
+    SiteKnowledgeArticleDetail,
+    SiteKnowledgeArticles,
+    SiteKnowledgeCategories,
+)
 from apps.cms.api.pages import SitePageViewSet
 from apps.cms.api.documents import SiteDocuments, SiteDocumentCategories, SiteDocumentCategoryDetail, SiteDocumentDetail, SiteDocumentWorkflow, SiteDocumentFilePreview
 from .course_catalog_resources import (
@@ -12,7 +23,7 @@ from .course_catalog_resources import (
     CourseCatalogResources,
     PublicCourseCatalogResourceFile,
 )
-from apps.cms.api.events import SiteEvents, SiteEventDetail, SiteEventAction, SiteEventPreview
+from apps.cms.api.events import SiteEvents, SiteEventDetail, SiteEventAction, SiteEventPreview, SiteEventStarters
 from apps.cms.api.staff_profiles import (
     SiteStaffProfiles,
     SiteStaffProfileDetail,
@@ -88,8 +99,15 @@ from apps.cms.api.event_people import (
     SiteEventSessionPersonDetail,
     SiteEventSessionPeopleReorder,
 )
+from apps.cms.api.event_managers import (
+    SiteEventManagerDetail,
+    SiteEventManagerDirectory,
+    SiteEventManagers,
+)
 from apps.cms.api.event_attendance import (
     SiteEventAttendanceList,
+    SiteEventSessionAttendance,
+    SiteEventSessionAttendanceUndo,
     SiteEventCheckIn,
     SiteEventCheckInScan,
     SiteEventCheckOut,
@@ -198,6 +216,24 @@ urlpatterns = [
     path("<int:site_pk>/events/", SiteEvents.as_view(), name="site-events"),
     path("<int:site_pk>/events/<uuid:event_id>/", SiteEventDetail.as_view(), name="site-event-detail"),
     path("<int:site_pk>/events/<uuid:event_id>/preview/", SiteEventPreview.as_view(), name="site-event-preview"),
+    path("<int:site_pk>/events/starters/", SiteEventStarters.as_view(), name="site-event-starters"),
+    path("<int:site_pk>/event-managers/", SiteEventManagerDirectory.as_view(), name="site-event-manager-directory"),
+    path("<int:site_pk>/events/<uuid:event_id>/managers/", SiteEventManagers.as_view(), name="site-event-managers"),
+    path(
+        "<int:site_pk>/events/<uuid:event_id>/managers/<int:user_id>/",
+        SiteEventManagerDetail.as_view(),
+        name="site-event-manager-detail",
+    ),
+    path(
+        "<int:site_pk>/events/<uuid:event_id>/sessions/<uuid:session_id>/attendance/",
+        SiteEventSessionAttendance.as_view(),
+        name="site-event-session-attendance",
+    ),
+    path(
+        "<int:site_pk>/events/<uuid:event_id>/sessions/<uuid:session_id>/attendance/<uuid:registration_id>/",
+        SiteEventSessionAttendanceUndo.as_view(),
+        name="site-event-session-attendance-undo",
+    ),
     path("<int:site_pk>/staff-publications/", SiteStaffPublications.as_view(), name="site-staff-publications"),
     path(
         "<int:site_pk>/staff-publications/<uuid:publication_id>/",
@@ -487,6 +523,15 @@ urlpatterns = [
         name="site-event-session-action",
     ),
     path("<int:site_pk>/events/<uuid:event_id>/<str:action>/", SiteEventAction.as_view(), name="site-event-action"),
+    path("<int:site_pk>/assistant/chat/", SiteAssistantChat.as_view(), name="site-assistant-chat"),
+    path("<int:site_pk>/assistant/conversations/", AssistantConversationList.as_view(), name="site-assistant-conversations"),
+    path("<int:site_pk>/assistant/conversations/<uuid:conversation_id>/", AssistantConversationDetail.as_view(), name="site-assistant-conversation-detail"),
+    path("<int:site_pk>/assistant/analytics/", SiteAssistantAnalytics.as_view(), name="site-assistant-analytics"),
+    path("<int:site_pk>/assistant/appearance/", SiteAssistantAppearanceView.as_view(), name="site-assistant-appearance"),
+    path("<int:site_pk>/assistant/feedback/", SiteAssistantFeedback.as_view(), name="site-assistant-feedback"),
+    path("<int:site_pk>/assistant/categories/", SiteKnowledgeCategories.as_view(), name="site-knowledge-categories"),
+    path("<int:site_pk>/assistant/articles/", SiteKnowledgeArticles.as_view(), name="site-knowledge-articles"),
+    path("<int:site_pk>/assistant/articles/<uuid:article_id>/", SiteKnowledgeArticleDetail.as_view(), name="site-knowledge-article-detail"),
     path("<int:site_pk>/documents/categories/", SiteDocumentCategories.as_view(), name="site-document-categories"),
     path("<int:site_pk>/documents/categories/<uuid:category_id>/", SiteDocumentCategoryDetail.as_view(), name="site-document-category-detail"),
     path("<int:site_pk>/documents/", SiteDocuments.as_view(), name="site-documents"),

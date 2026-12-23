@@ -49,7 +49,7 @@ export function SiteCourseCatalogCoursesPanel() {
     setError(null);
     const result = await listCourseCatalogCourses(site.id, {page: nextPage, page_size: 20, search});
     setBusy(false);
-    if (!result.ok) {setError("Canonical Courses could not be loaded."); return;}
+    if (!result.ok) {setError("Courses could not be loaded."); return;}
     setRows(result.data.results);
     setCount(result.data.count);
     setWarnings(result.data.warnings);
@@ -67,8 +67,8 @@ export function SiteCourseCatalogCoursesPanel() {
       ? await updateCourseCatalogCourse(site.id, editing.id, editing)
       : await createCourseCatalogCourse(site.id, editing);
     setBusy(false);
-    if (!result.ok) {setError("Course could not be saved. Check code, slug and owning Organization."); return;}
-    setNotice(`Canonical Course ${result.data.code} saved.`);
+    if (!result.ok) {setError("Course could not be saved. Check the code, URL slug and organization."); return;}
+    setNotice(`Course ${result.data.code} saved.`);
     setEditing(null);
     await load(page);
   }
@@ -122,7 +122,7 @@ export function SiteCourseCatalogCoursesPanel() {
       {error ? <Alert severity="error">{error}</Alert> : null}
       {warnings.map((warning) => <Alert key={warning} severity="warning">{warning}</Alert>)}
       <Box sx={{display: "grid", gap: 2, gridTemplateColumns: {xs: "1fr", md: "1fr auto auto"}}}>
-        <TextField label="Search canonical courses" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <TextField label="Search courses" value={search} onChange={(event) => setSearch(event.target.value)} />
         <Button variant="outlined" onClick={() => void load(1)} disabled={busy}>Search</Button>
         <Button variant="contained" onClick={newCourse} disabled={busy}>Create Course</Button>
       </Box>
@@ -196,7 +196,7 @@ export function SiteCourseCatalogCoursesPanel() {
                     }}><DeleteOutlineIcon /></IconButton>
                 </Box>
               ))}
-              <TextField label="Related canonical Course ID" type="number" value={relationshipCourseId}
+              <TextField label="Related course number" type="number" value={relationshipCourseId}
                 onChange={(event) => setRelationshipCourseId(event.target.value)} />
               <TextField label="Relationship kind" value={relationshipKind}
                 onChange={(event) => setRelationshipKind(event.target.value as "PREREQUISITE" | "COREQUISITE")} />
@@ -221,7 +221,7 @@ export function SiteCourseCatalogCoursesPanel() {
           {editing.id > 0 ? (
             <SiteCourseCatalogResourcesPanel siteId={site.id} ownerType="courses" ownerId={editing.id} />
           ) : null}
-          <Typography variant="body2" sx={{alignSelf: "center"}}>ECTS and core/elective classification belong to curriculum assignments, not this canonical Course.</Typography>
+          <Typography variant="body2" sx={{alignSelf: "center"}}>ECTS credits and core/elective status are set in each Program's curriculum, not on the Course.</Typography>
           <Box sx={{gridColumn: "1 / -1", display: "flex", gap: 1}}>
             <Button variant="contained" onClick={() => void saveCourse()} disabled={busy || !editing.code || !editing.slug || !editing.title || !editing.organization_unit}>Save Course</Button>
             <Button onClick={() => setEditing(null)} disabled={busy}>Cancel</Button>

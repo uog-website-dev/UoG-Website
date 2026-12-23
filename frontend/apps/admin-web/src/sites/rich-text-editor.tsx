@@ -384,12 +384,12 @@ export function RichTextEditor({
         <TextField
           select
           size="small"
-          label="Text color"
           disabled={disabled}
           defaultValue=""
           sx={{ minWidth: 118, "& .MuiInputBase-root": { bgcolor: "background.paper" } }}
           SelectProps={{
             displayEmpty: true,
+            inputProps: { "aria-label": "Text color" },
             renderValue: () => (
               <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
                 <FormatColorTextIcon fontSize="small" /> Color
@@ -411,12 +411,12 @@ export function RichTextEditor({
         <TextField
           select
           size="small"
-          label="Highlight"
           disabled={disabled}
           defaultValue=""
-          sx={{ minWidth: 118, "& .MuiInputBase-root": { bgcolor: "background.paper" } }}
+          sx={{ minWidth: 132, "& .MuiInputBase-root": { bgcolor: "background.paper" } }}
           SelectProps={{
             displayEmpty: true,
+            inputProps: { "aria-label": "Highlight" },
             renderValue: () => (
               <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
                 <FormatColorFillIcon fontSize="small" /> Highlight
@@ -441,12 +441,12 @@ export function RichTextEditor({
         <TextField
           select
           size="small"
-          label="Shadow"
           disabled={disabled}
           defaultValue=""
-          sx={{ minWidth: 110, "& .MuiInputBase-root": { bgcolor: "background.paper" } }}
+          sx={{ minWidth: 124, "& .MuiInputBase-root": { bgcolor: "background.paper" } }}
           SelectProps={{
             displayEmpty: true,
+            inputProps: { "aria-label": "Shadow" },
             renderValue: () => (
               <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
                 <TextShadowIcon fontSize="small" /> Shadow

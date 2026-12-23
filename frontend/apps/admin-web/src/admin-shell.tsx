@@ -28,6 +28,8 @@ import { usePathname } from "next/navigation";
 import { normalizeAdminPathname } from "@/navigation";
 import { WorkspaceProvider } from "@/workspace";
 import {AdminQueryProvider} from "@/data/admin-query-provider";
+import { AdminAssistant } from "@/admin-assistant";
+import { AdminBackToTop } from "@/admin-back-to-top";
 
 /** Visually hidden until focused — first tab stop on every page. */
 const skipLinkSx = {
@@ -263,6 +265,8 @@ function ShellContent({
           <UogFooter apiBaseUrl={undefined} />
         </Box>
       </Box>
+      <AdminAssistant />
+      <AdminBackToTop />
     </Box>
   );
 }

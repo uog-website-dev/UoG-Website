@@ -12,6 +12,7 @@ import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
+import NextLink from "next/link";
 
 export interface BreadcrumbItem {
   label: string;
@@ -45,8 +46,11 @@ export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
           );
         }
         return (
+          // A plain MUI Link renders a bare <a>: it would skip the `/admin`
+          // basePath and reload the whole console on every click.
           <Link
             key={item.label}
+            component={NextLink}
             href={item.href}
             underline="hover"
             color="inherit"

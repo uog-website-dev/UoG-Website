@@ -63,6 +63,8 @@ export interface SitePageRecord {
   is_homepage: boolean;
   can_set_homepage?: boolean;
   created_by: number | string | null;
+  /** Display name of the creating account; absent on older responses. */
+  created_by_name?: string | null;
   submitted_by?: number | string | null;
   reviewed_by?: number | string | null;
   review_comment?: string;
@@ -344,25 +346,6 @@ export async function createSitePage(
       blocks: input.blocks,
     });
     return withEtag(created.data, created.etag);
-  }));
-}
-
-export async function openWorkingDraft(
-  siteId: number,
-  pageId: string,
-  ifMatch: string,
-): Promise<ActionResult<SitePageRecord>> {
-  return invalidated(siteId, "pages", attempt(async () => {
-    const api = await client();
-    const opened = await api.postDetailed<PageBody>(
-      sitePagePath(siteId, `${pageId}/working-draft/`),
-      {},
-      { headers: { "If-Match": ifMatch } },
-    );
-    if (opened.data.site !== siteId) {
-      throw new Error("The Page does not belong to this Site.");
-    }
-    return withEtag(opened.data, opened.etag);
   }));
 }
 

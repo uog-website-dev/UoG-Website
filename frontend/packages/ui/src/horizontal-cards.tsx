@@ -80,10 +80,10 @@ export function HorizontalCards({
    </Box>:null}
    {showArrows?<Button aria-label="Next items" disabled={!loop&&edges.end} onClick={()=>move(1)} sx={{minWidth:44,minHeight:44}}><ArrowForwardRounded/></Button>:null}
    {interval>0?<Button type="button" aria-label={paused?'Play carousel':'Pause carousel'} disabled={reduced} onClick={()=>setPaused((value)=>!value)}
-    sx={{minWidth:44,minHeight:44,position:'absolute',width:1,height:1,p:0,m:-1,overflow:'hidden',clipPath:'inset(50%)',"&:focus-visible":{position:'relative',width:44,height:44,m:0,clipPath:'none',outline:'3px solid',outlineColor:'primary.main',outlineOffset:2}}}>
+    sx={{minWidth:44,minHeight:44,position:'absolute',width:"1px",height:"1px",p:0,m:-1,overflow:'hidden',clipPath:'inset(50%)',"&:focus-visible":{position:'relative',width:44,height:44,m:0,clipPath:'none',outline:'3px solid',outlineColor:'primary.main',outlineOffset:2}}}>
     {paused?<PlayArrowRounded/>:<PauseRounded/>}
    </Button>:null}
-   <Typography id={liveId} sx={{position:'absolute',width:1,height:1,p:0,m:-1,overflow:'hidden',clipPath:'inset(50%)',whiteSpace:'nowrap'}} aria-live={running?'off':'polite'} aria-atomic="true">{page+1} of {pages}</Typography>
+   <Typography id={liveId} sx={{position:'absolute',width:"1px",height:"1px",p:0,m:-1,overflow:'hidden',clipPath:'inset(50%)',whiteSpace:'nowrap'}} aria-live={running?'off':'polite'} aria-atomic="true">{page+1} of {pages}</Typography>
   </Box>:null}
   <Box ref={track} tabIndex={0} role="region" aria-label={`${label} cards`} aria-describedby={interval>0?liveId:undefined} onScroll={update}
    onKeyDown={event=>{if(event.target!==event.currentTarget)return;if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();move(event.key==='ArrowRight'?1:-1);}else if(event.key==='Home'||event.key==='End'){event.preventDefault();const el=track.current;el?.scrollTo({left:event.key==='Home'?0:el.scrollWidth,behavior:reduced?'instant':'smooth'});}}}

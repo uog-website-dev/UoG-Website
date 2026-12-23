@@ -44,11 +44,10 @@ def _registry():
             "name": code.title(), "description": f"{code} capability.", "status": Module.Status.IMPLEMENTED,
             "is_enabled": False, "configuration_schema": empty_module_schema(),
         })
-    Module.objects.get_or_create(code="EVENTS", defaults={
-        "name": "Events", "description": "Planned.", "status": Module.Status.PLANNED,
+    Module.objects.get_or_create(code="UNSHIPPED", defaults={
+        "name": "Unshipped", "description": "Registered but not implemented.", "status": Module.Status.PLANNED,
         "is_enabled": False, "configuration_schema": empty_module_schema(),
     })
-    Module.objects.exclude(code__in=["PAGES", "POSTS", "MENUS", "MEDIA"]).update(status=Module.Status.PLANNED, is_enabled=False)
     Module.objects.filter(code="POSTS").update(is_enabled=False)
     Module.objects.filter(code__in=["PAGES", "MENUS"]).update(status=Module.Status.IMPLEMENTED, is_enabled=True)
 
@@ -140,9 +139,9 @@ def test_activation_summary_separates_implementation_availability_and_activation
     rows = {row["code"]: row for row in response.json()}
     assert rows["PAGES"]["implementation_status"] == "AVAILABLE"
     assert rows["PAGES"]["enabled_sites"] == 4 and rows["PAGES"]["eligible_sites"] == 4 and rows["PAGES"]["total_sites"] == 5
-    assert rows["PAGES"]["required_by"] == ["MENUS"] and rows["MENUS"]["requires"] == ["PAGES"]
+    assert rows["PAGES"]["required_by"] == ["MENUS", "VISUAL_BUILDER"] and rows["MENUS"]["requires"] == ["PAGES"]
     assert rows["POSTS"]["implementation_status"] == "IMPLEMENTED_DISABLED" and rows["POSTS"]["eligible_sites"] == 0
-    assert rows["EVENTS"]["implementation_status"] == "PLANNED" and rows["EVENTS"]["platform_enabled"] is False
+    assert rows["UNSHIPPED"]["implementation_status"] == "PLANNED" and rows["UNSHIPPED"]["platform_enabled"] is False
     assert rows["LEGACY"]["implementation_status"] == "DEPRECATED"
 
 
@@ -184,7 +183,7 @@ def test_preview_reports_counts_reasons_and_writes_nothing(world):
 
 
 def test_preview_blocks_planned_deprecated_and_unknown_modules(world):
-    planned = _preview(world.admin, "ENABLE", ["EVENTS"], {"type": "ALL"})
+    planned = _preview(world.admin, "ENABLE", ["UNSHIPPED"], {"type": "ALL"})
     assert planned["summary"]["blocked_reasons"][0]["code"] == "module_planned"
     assert planned["high_impact"] is True
     Module.objects.filter(code="MENUS").update(status=Module.Status.DEPRECATED, is_enabled=False)

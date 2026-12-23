@@ -198,9 +198,8 @@ def test_footer_columns_are_ordered_private_scoped_and_revalidated(api):
     assert all('description' in n for n in columns)
     assert call(api,'footer',{'version':0,'menus':[]}).status_code==409
     version=result.json()['version']
-    for ids in [[first,first],[first]*5,[str(Menu.objects.create(site=api.other,name='Foreign column',location='').pk)]]:
+    for ids in [[first,first],[first]*13,[str(Menu.objects.create(site=api.other,name='Foreign column',location='').pk)]]:
         assert call(api,'footer',{'version':version,'menus':ids}).status_code==400
-    assert call(api,'header',{'version':0,'menus':[first,second]}).status_code==400
     draft=call(api,'footer',{'version':version,'menus':[second,first],'replace':True})
     assert draft.status_code==200,draft.content
     assert [n['label'] for n in public(api,host,'footer')]==['Resources','University']
@@ -211,6 +210,21 @@ def test_footer_columns_are_ordered_private_scoped_and_revalidated(api):
     assert call(api,'footer',{'version':clear.json()['version']},'publish').status_code==200
     assert public(api,host,'footer')==[]
     assert Menu.objects.filter(pk__in=[first,second]).count()==2
+
+
+def test_header_accepts_ordered_multi_menus(api):
+    first=create(api,'PrimaryNav');second=create(api,'CampusNav');host=_host(api.site)
+    saved=call(api,'header',{'version':0,'menus':[first,second]})
+    assert saved.status_code==200,saved.content
+    assert saved.json()['draft_menus']==[first,second]
+    assert public(api,host)==[]
+    preview=api.client.get(api.base+'preview-navigation/',**api.header)
+    assert [n['label'] for n in preview.json()['locations']['header']]==['PrimaryNav','CampusNav']
+    result=call(api,'header',{'version':saved.json()['version']},'publish')
+    assert result.status_code==200,result.content
+    # Header concatenates roots (each create() seeds one root named like the menu).
+    assert [n['label'] for n in public(api,host)]==['PrimaryNav','CampusNav']
+    assert all(not n.get('column') for n in public(api,host))
 
 
 def test_footer_columns_db_guard_and_inactive_publish(api):

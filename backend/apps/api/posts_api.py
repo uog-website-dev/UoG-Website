@@ -346,7 +346,7 @@ class PostViewSet(SiteContentAdminViewSet):
             latest = PublishedContentSnapshot.objects.filter(
                 content_id=Coalesce(OuterRef("draft_of_id"), OuterRef("pk")),
             ).order_by("-version").values("published_at")[:1]
-            rows = rows.select_related("draft_of").prefetch_related("categories", "tags").annotate(
+            rows = rows.select_related("draft_of", "author").prefetch_related("categories", "tags").annotate(
                 latest_publication_at=Subquery(latest),
             )
         return rows
@@ -654,8 +654,12 @@ class CategoryViewSet(TaxonomyViewSet):
         return super().destroy(request, *args, **kwargs)
 
 
-class TagViewSet(CategoryViewSet):
-    """Site-scoped Tag administration."""
+class TagViewSet(TaxonomyViewSet):
+    """Site-scoped Tag administration.
+
+    Tags have no ``kind``; inheriting ``CategoryViewSet`` applied its
+    ``kind=POSTS`` filter to Tag and every tag request failed.
+    """
 
     queryset = Tag.objects.all()
     serializer_class = TagSerializer

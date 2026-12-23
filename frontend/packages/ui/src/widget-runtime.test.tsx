@@ -115,7 +115,7 @@ describe("Configured widget runtime",()=>{
       {id:"logo",type:"site_logo",props:{}},{id:"news",type:"loop_grid",props:{source:"posts",limit:3}},
     ])}/>);
     expect(await screen.findByRole("img",{name:"Informatics"})).toBeTruthy();
-    expect(await screen.findByText("Content does not belong to the active Site.")).toBeTruthy();
+    expect(await screen.findByText("This content could not be shown.")).toBeTruthy();
     const logo=screen.getByRole("img",{name:"Informatics"});
     await act(async()=>{fireEvent.error(logo);});
     expect(screen.getByRole("img",{name:"Informatics logo fallback"})).toBeTruthy();
@@ -137,7 +137,7 @@ describe("Configured widget runtime",()=>{
     fetchMock.mockResolvedValue(response(11,[post]));
     const user=userEvent.setup();
     render(<VisualLayoutView siteId={11} pageId={page} preview mediaBase="/admin/sites/11/media" pageTitle="Template" layout={layout([{id:"title",type:"post_title",props:{}}])}/>);
-    await user.selectOptions(await screen.findByRole("combobox",{name:"Preview Post context"}),post.id);
+    await user.selectOptions(await screen.findByRole("combobox",{name:"Preview with post"}),post.id);
     expect(screen.getByRole("heading",{name:"Campus news"})).toBeTruthy();
     expect(fetchMock.mock.calls[0]![0]).toContain(`/admin/sites/11/pages/${page}/widget-data?`);
   });

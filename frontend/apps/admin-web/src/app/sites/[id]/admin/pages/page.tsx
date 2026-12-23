@@ -8,6 +8,7 @@ export default function SitePagesAdminPage() {
   return (
     <SiteSection sectionKey="pages">
       <SitePagesPanel
+        asPage
         siteId={site.id}
         pagesEnabled
         builderEnabled={enabledModuleCodes.includes("VISUAL_BUILDER")}

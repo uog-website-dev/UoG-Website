@@ -107,8 +107,10 @@ export function SiteAdminFrame({
 
   return (
     <SiteAdminContext.Provider value={value}>
-    <Box data-perf-site-id={site.id} sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <Box sx={{ position: "sticky", top: 0, zIndex: 10, bgcolor: "grey.50", pb: 1 }}>
+    <Box data-perf-site-id={site.id} sx={{ display: "flex", flexDirection: "column" }}>
+      {/* The breadcrumb's own bottom margin gives the same gap to the page
+          title as on Platform screens. */}
+      <Box sx={{ position: "sticky", top: 0, zIndex: 10, bgcolor: "grey.50" }}>
         <Breadcrumb
           items={[
             { label: "Home", href: "/" },

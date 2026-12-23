@@ -200,6 +200,47 @@ def test_list_supports_search_filters_and_pagination(client, oidc, owner, settin
     assert page.json()["count"] == 3
 
 
+def test_list_rows_include_affiliations_with_constant_query_count(client, oidc, owner, settings):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    settings.DEBUG = True
+    settings.ORGANIZATIONS_DEV_WRITES_ENABLED = True
+    site = Site.objects.create(code="STAFF-P-NPLUS", name="Query Site", organization_unit=owner)
+    _enable_staff(site)
+    _site_admin_client(client, oidc, site)
+
+    def add_profile(index):
+        created = _create_draft(
+            client, site, full_name=f"Member {index}", display_name=f"Member {index}", slug=f"member-{index}",
+        )
+        response = client.post(
+            f"/api/v1/sites/{site.pk}/staff-profiles/{created.json()['id']}/affiliations/",
+            {"organization": owner.pk, "is_primary": True, "visibility": "PUBLIC", "position": "Lecturer"},
+            content_type="application/json",
+        )
+        assert response.status_code == 201, response.content
+
+    url = f"/api/v1/sites/{site.pk}/staff-profiles/"
+    add_profile(0)
+    with CaptureQueriesContext(connection) as one_row:
+        single = client.get(url)
+    assert single.status_code == 200
+    for index in range(1, 5):
+        add_profile(index)
+    with CaptureQueriesContext(connection) as many_rows:
+        listed = client.get(url)
+    assert listed.status_code == 200
+
+    rows = listed.json()["results"]
+    assert len(rows) == 5
+    assert rows[0]["affiliations"][0]["organization"] == owner.pk
+    assert rows[0]["affiliations"][0]["is_primary"] is True
+    # The list is a summary; the full credential and research lists come from the detail view.
+    assert "publications" not in rows[0]
+    assert len(many_rows.captured_queries) == len(one_row.captured_queries)
+
+
 def test_duplicate_name_warns_without_merge_and_allows_identical_names(client, oidc, owner, settings):
     settings.DEBUG = True
     settings.ORGANIZATIONS_DEV_WRITES_ENABLED = True
@@ -402,3 +443,63 @@ def test_institutional_identifier_unique_when_set(client, oidc, owner, settings)
     assert duplicate.status_code == 400
     details = duplicate.json().get("error", {}).get("details", duplicate.json())
     assert "institutional_identifier" in details
+
+
+def test_social_links_are_validated_per_platform_and_respect_public_visibility(client, oidc, owner, settings):
+    from apps.cms.api.staff_profiles import serialize_public_staff_profile
+
+    settings.DEBUG = True
+    settings.ORGANIZATIONS_DEV_WRITES_ENABLED = True
+    site = Site.objects.create(code="STAFF-P-SOCIAL", name="Social Site", organization_unit=owner)
+    _enable_staff(site)
+    _site_admin_client(client, oidc, site)
+    created = _create_draft(
+        client,
+        site,
+        slug="social-person",
+        social_links=[
+            {"platform": "LINKEDIN", "url": "https://www.linkedin.com/in/ada"},
+            {"platform": "X", "url": "https://x.com/ada"},
+        ],
+    )
+    body = created.json()
+    assert body["social_links"] == [
+        {"platform": "LINKEDIN", "url": "https://www.linkedin.com/in/ada"},
+        {"platform": "X", "url": "https://x.com/ada"},
+    ]
+    assert body["contact_visibility"]["social_links"] is True
+
+    url = f"/api/v1/sites/{site.pk}/staff-profiles/{body['id']}/"
+    wrong_host = client.patch(
+        url,
+        {"social_links": [{"platform": "LINKEDIN", "url": "https://evil.example/in/ada"}]},
+        content_type="application/json",
+        HTTP_IF_MATCH=created["ETag"],
+    )
+    assert wrong_host.status_code == 400, wrong_host.content
+    assert "social_links" in wrong_host.json()["error"]["details"]
+
+    duplicate = client.patch(
+        url,
+        {"social_links": [
+            {"platform": "GITHUB", "url": "https://github.com/ada"},
+            {"platform": "GITHUB", "url": "https://github.com/ada2"},
+        ]},
+        content_type="application/json",
+        HTTP_IF_MATCH=created["ETag"],
+    )
+    assert duplicate.status_code == 400, duplicate.content
+
+    plain_http = client.patch(
+        url,
+        {"social_links": [{"platform": "FACEBOOK", "url": "http://facebook.com/ada"}]},
+        content_type="application/json",
+        HTTP_IF_MATCH=created["ETag"],
+    )
+    assert plain_http.status_code == 400, plain_http.content
+
+    profile = StaffProfile.objects.get(pk=body["id"])
+    assert serialize_public_staff_profile(profile)["social_links"][0]["platform"] == "LINKEDIN"
+    profile.contact_visibility = {**profile.contact_visibility, "social_links": False}
+    profile.save(update_fields=["contact_visibility"])
+    assert "social_links" not in serialize_public_staff_profile(profile)

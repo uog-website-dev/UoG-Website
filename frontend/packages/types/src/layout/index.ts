@@ -13,6 +13,27 @@ export {
 export type { ResolvedSectionPresentation, ResolvedWidgetPresentation } from "./responsive";
 
 type Schema = { type?: string; const?: unknown; enum?: unknown[]; oneOf?: Schema[]; properties?: Record<string, Schema>; required?: string[]; items?: Schema; minItems?: number; maxItems?: number; minLength?: number; maxLength?: number; pattern?: string; minimum?: number; maximum?: number };
+
+/** Partners/campuses focus designs must stay valid across hot reloads of the schema JSON. */
+const FEATURES_DESIGN_TOKENS = ["icon", "image", "horizontal", "vertical", "minimal", "strip", "partners", "campuses"] as const;
+function ensureFeaturesDesignTokens(node: unknown): void {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    node.forEach(ensureFeaturesDesignTokens);
+    return;
+  }
+  const record = node as Record<string, unknown>;
+  const design = record.design;
+  if (design && typeof design === "object" && !Array.isArray(design)) {
+    const designSchema = design as { enum?: unknown[] };
+    if (Array.isArray(designSchema.enum) && designSchema.enum.includes("strip")) {
+      designSchema.enum = [...FEATURES_DESIGN_TOKENS];
+    }
+  }
+  Object.values(record).forEach(ensureFeaturesDesignTokens);
+}
+ensureFeaturesDesignTokens(schemaData);
+
 export const layoutSchema = schemaData;
 export const widgetRegistry = schemaData["x-registry"];
 /** Sidebar adapters reuse approved Menu, Loop Grid and Recent Posts sources. */
@@ -68,7 +89,8 @@ export function validateVisualLayout(value: unknown): LayoutValidation {
         if (!candidate) reject(`${path}.type`, "Unknown widget or nested Section. Use a registered leaf widget.");
         else check(data, candidate, path);
       } else if (!schema.oneOf.some(item => conforms(data, item))) {
-        reject(path, "Use an approved token or value.");
+        reject(path, schema.oneOf.some(branch => branch.pattern === "^#[0-9A-Fa-f]{6}$")
+          ? "Choose a preset or a six-digit colour (#RRGGBB)." : "Use an approved token or value.");
       }
       return;
     }
@@ -88,10 +110,11 @@ export function validateVisualLayout(value: unknown): LayoutValidation {
     } else if (schema.type === "string" && typeof data === "string") {
       const length = [...data].length;
       if(length < (schema.minLength ?? 0) || length > (schema.maxLength ?? 20000)) reject(path,"Text length exceeds the allowed bounds.");
-      if(schema.pattern) {const match = new RegExp(schema.pattern,"u").exec(data);if(!match || match[0] !== data) reject(path,"Invalid identifier, date or safe link.");}
+      if(schema.pattern) {const match = new RegExp(schema.pattern,"u").exec(data);if(!match || match[0] !== data) reject(path, schema.pattern === "^#[0-9A-Fa-f]{6}$" ? "Use a six-digit colour (#RRGGBB)." :
+        path.endsWith(".value") ? "Enter a number such as 45,000 or 97.50." : "Invalid identifier, date or safe link.");}
       if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(data)) reject(path,"Control characters are not allowed.");
     } else if((schema.type === "number" || schema.type === "integer") && typeof data === "number") {
-      if(data < (schema.minimum ?? -Infinity) || data > (schema.maximum ?? Infinity)) reject(path,"Number exceeds the allowed bounds.");
+      if(data < (schema.minimum ?? -Infinity) || data > (schema.maximum ?? Infinity)) reject(path, data < (schema.minimum ?? -Infinity) ? `Enter at least ${schema.minimum}.` : `Enter at most ${schema.maximum}.`);
     }
   }
   check(value,schemaData as unknown as Schema,"metadata.visual_layout");

@@ -36,6 +36,27 @@ it("preserves field-addressed backend errors and rejects foreign or malformed su
   for(const body of [{count:1,results:[{site:22,id:"foreign"}]},{site:22},{results:null}]) {upstream.mockResolvedValue(Response.json(body));expect((await readProxy(request())).status).toBe(502);}
   upstream.mockResolvedValue(new Response("HTML stack trace",{status:500}));const result=await readProxy(request());expect(result.status).toBe(502);expect(await result.text()).not.toContain("stack trace");
 });
+it("reads the Site Users directory with the Site as a query parameter and rejects foreign memberships",async()=>{
+  const member=(site:number)=>({user:5,user_name:"member",assignments:[{id:1,site,role_name:"Editor"}]});
+  upstream.mockResolvedValue(Response.json({count:1,results:[member(11)]}));
+  const response=await readProxy(request("site=11&resource=site-users&search=abebe&ordering=-name&page=2"));
+  expect(response.status).toBe(200);
+  const [url]=upstream.mock.calls[0]!;
+  expect(url).toContain("/v1/authorization/assignments/site-users/?");
+  expect(new URL(url).searchParams.get("site")).toBe("11");
+  expect(new URL(url).searchParams.get("search")).toBe("abebe");
+  for(const body of [{count:1,results:[member(22)]},{count:1,results:[{user:5,assignments:null}]},{results:null},[]]) {
+    upstream.mockResolvedValue(Response.json(body));expect((await readProxy(request("site=11&resource=site-users"))).status).toBe(502);
+  }
+  expect((await readProxy(request("site=11&resource=site-users&page_size=1000"))).status).toBe(400);
+});
+it("reads Site role choices as an array only",async()=>{
+  upstream.mockResolvedValue(Response.json([{id:2,code:"editor",name:"Editor",permissions:[],assignable:true}]));
+  const response=await readProxy(request("site=11&resource=site-roles"));
+  expect(response.status).toBe(200);expect(new URL(upstream.mock.calls[0]![0]).searchParams.get("site")).toBe("11");
+  upstream.mockResolvedValue(Response.json({results:[]}));expect((await readProxy(request("site=11&resource=site-roles"))).status).toBe(502);
+  expect((await readProxy(request("site=11&resource=site-roles&search=x"))).status).toBe(400);
+});
 it("maps session/network failures generically and propagates cancellation",async()=>{
   token.mockRejectedValueOnce(new Error("private-access-token"));expect((await readProxy(request())).status).toBe(503);
   upstream.mockRejectedValueOnce(new Error("private-access-token"));let result=await readProxy(request());expect(result.status).toBe(502);expect(await result.text()).not.toContain("private-access-token");

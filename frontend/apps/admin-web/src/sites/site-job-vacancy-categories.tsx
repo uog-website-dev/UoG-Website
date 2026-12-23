@@ -94,7 +94,7 @@ export function SiteJobVacancyCategories() {
     setSlug("");
     setDescription("");
     setPosition("0");
-    setNotice(`Created category "${result.data.name}" (${result.data.slug}).`);
+    setNotice(`Created category "${result.data.name}".`);
     void load();
   }
 
@@ -182,7 +182,7 @@ export function SiteJobVacancyCategories() {
     const reassigned = result.data.reassigned_count ?? 0;
     setNotice(
       reassigned > 0
-        ? `Reassigned ${reassigned} vacancy record(s) and deleted "${deleting.name}".`
+        ? `Moved ${reassigned} ${reassigned === 1 ? "vacancy" : "vacancies"} to another category and deleted "${deleting.name}".`
         : `Deleted category "${deleting.name}".`,
     );
     setDeleting(null);

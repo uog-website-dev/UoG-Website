@@ -110,7 +110,7 @@ describe("Homepage Settings", () => {
     });
     renderPanel();
     expect(await screen.findByRole("heading", { name: "Homepage Settings" })).toBeTruthy();
-    expect(screen.getByText(/Informatics · CI · informatics.example.test/)).toBeTruthy();
+    expect(screen.getByText(/Choose the Page visitors see first on informatics\.example\.test/)).toBeTruthy();
     const select = await screen.findByRole("combobox", { name: "Eligible Page" });
     fireEvent.mouseDown(select);
     const options = within(screen.getByRole("listbox")).getAllByRole("option");
@@ -151,7 +151,7 @@ describe("Homepage Settings", () => {
     });
     renderPanel({ id: 11, name: "Informatics", homepageId: "page-9" });
     expect(await screen.findByText(/Former Home/)).toBeTruthy();
-    expect(screen.getByText(/no longer eligible for public root delivery/)).toBeTruthy();
+    expect(screen.getByText(/no longer published, so visitors can't see it as the homepage/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Page editor" }).getAttribute("href")).toBe("/sites/11/admin/pages/page-9/builder");
   });
 
@@ -180,10 +180,10 @@ describe("Homepage Settings", () => {
     expect(await screen.findByText((content, element) => element?.tagName === "STRONG" && content === "Informatics Home")).toBeTruthy();
     view.unmount();
     renderPanel({ id: 22, name: "Medicine", homepageId: "page-m" });
-    expect(await screen.findByText(/Medicine · CM · medicine.example.test/)).toBeTruthy();
+    expect(await screen.findByText(/Choose the Page visitors see first on medicine\.example\.test/)).toBeTruthy();
     expect(await screen.findByText((content, element) => element?.tagName === "STRONG" && content === "Medicine Home")).toBeTruthy();
     expect(screen.queryByText((content, element) => element?.tagName === "STRONG" && content === "Informatics Home")).toBeNull();
-    expect(screen.getByRole("button", { name: /Public Preview for Medicine/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { name: /Public preview for Medicine/ }).getAttribute("aria-disabled")).toBe("true");
   });
 });
 

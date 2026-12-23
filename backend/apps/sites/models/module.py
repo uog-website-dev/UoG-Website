@@ -90,4 +90,6 @@ class Module(models.Model):
         return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Modules cannot be deleted. Deprecate them instead.")
+        if self.status != self.Status.PLANNED:
+            raise ValidationError("Modules cannot be deleted. Deprecate them instead.")
+        return super().delete(*args, **kwargs)

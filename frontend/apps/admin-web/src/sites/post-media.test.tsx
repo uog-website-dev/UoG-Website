@@ -31,7 +31,7 @@ beforeEach(() => {
 
 it("saves a featured asset identity and editable alternative text", async () => {
   render(<ToastProvider><SitePostEditor siteId={11} postsEnabled mediaEnabled permissions={permissions} mode="edit" postId="post-1" /></ToastProvider>);
-  fireEvent.click(await screen.findByRole("button",{name:"Choose featured image"}));
+  fireEvent.click(await screen.findByRole("button",{name:/Choose (or upload )?featured image/}));
   fireEvent.click(await screen.findByRole("button",{name:"Select campus image"}));
   const alt = screen.getByRole("textbox",{name:"Featured image alternative text"});
   expect(alt).toHaveProperty("value","Campus gardens");
@@ -52,7 +52,7 @@ it("removes the featured reference and retains the article body", async () => {
 it("hides attachment controls when MEDIA is disabled", async () => {
   render(<ToastProvider><SitePostEditor siteId={11} postsEnabled mediaEnabled={false} permissions={permissions} mode="edit" postId="post-1" /></ToastProvider>);
   await screen.findByRole("textbox",{name:"Article body"});
-  expect(screen.queryByRole("button",{name:"Choose featured image"})).toBeNull();
+  expect(screen.queryByRole("button",{name:/Choose (or upload )?featured image/})).toBeNull();
   expect(screen.queryByRole("button",{name:"Insert image"})).toBeNull();
 });
 

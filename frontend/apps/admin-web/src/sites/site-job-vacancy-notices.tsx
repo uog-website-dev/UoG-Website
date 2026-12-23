@@ -144,7 +144,7 @@ export function SiteJobVacancyNoticesPanel({
     }
     setBanner(
       editingNoticeId
-        ? `Updated follow-up notice "${result.data.title}". Parent vacancy record was not altered.`
+        ? `Updated follow-up notice "${result.data.title}". The vacancy itself was not changed.`
         : `Created draft follow-up notice "${result.data.title}". Confirm HR approval to publish.`,
     );
     resetForm();

@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.audit.context import audit_context, current_audit_context
 from apps.audit.writer import record_event
 from apps.cms.blocks import sanitize_rich_text
-from apps.cms.event_domain import require_events_admin
+from apps.cms.event_domain import require_event_access
 from apps.cms.event_models import Event
 from apps.cms.event_session_models import (
     EventSession,
@@ -220,7 +220,7 @@ def assert_publishable_schedule(event: Event) -> None:
 
 
 def create_session(event: Event, payload: dict[str, Any], *, actor) -> EventSession:
-    require_events_admin(actor, event.site)
+    require_event_access(actor, event)
     session = EventSession(event=event, created_by=actor, updated_by=actor)
     _assign(session, payload)
     if "sort_order" not in payload:
@@ -238,7 +238,7 @@ def create_session(event: Event, payload: dict[str, Any], *, actor) -> EventSess
 
 
 def update_session(session: EventSession, payload: dict[str, Any], *, actor, expected: str | None) -> EventSession:
-    require_events_admin(actor, session.event.site)
+    require_event_access(actor, session.event)
     if session.removed_at is not None:
         raise ValidationError({"detail": ["This session was removed."]})
     if not expected:
@@ -278,7 +278,7 @@ def update_session(session: EventSession, payload: dict[str, Any], *, actor, exp
 
 
 def duplicate_session(session: EventSession, *, actor) -> EventSession:
-    require_events_admin(actor, session.event.site)
+    require_event_access(actor, session.event)
     payload = {
         "title": f"{session.title} (Copy)",
         "description": session.description,
@@ -299,7 +299,7 @@ def duplicate_session(session: EventSession, *, actor) -> EventSession:
 
 def remove_session(session: EventSession, *, actor, expected: str | None) -> EventSession:
     """Soft-remove a session. Media/document rows stay intact."""
-    require_events_admin(actor, session.event.site)
+    require_event_access(actor, session.event)
     if not expected:
         raise SessionPreconditionRequired()
     if expected != session_etag(session):
@@ -327,7 +327,7 @@ def remove_session(session: EventSession, *, actor, expected: str | None) -> Eve
 
 
 def reorder_sessions(event: Event, ordered_ids: list[str], *, actor, expected_event_etag: str | None = None) -> list[EventSession]:
-    require_events_admin(actor, event.site)
+    require_event_access(actor, event)
     from apps.cms.event_domain import event_etag
     if not expected_event_etag:
         raise SessionPreconditionRequired()

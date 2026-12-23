@@ -99,7 +99,7 @@ export function SiteCourseCatalogSettingsPanel() {
             onChange={(event) => set("permitted_academic_levels", event.target.value.split(",").map((value) => value.trim()).filter(Boolean))}
             helperText="Comma-separated: UNDERGRADUATE, POSTGRADUATE, CERTIFICATE, DIPLOMA, BACHELORS, MASTERS, PHD" disabled={busy} fullWidth />
           {loaded.scope.mode === "main_with_eligible_aggregation" ? (
-            <FormControlLabel control={<Switch checked={values.main_aggregate_enabled} onChange={(event) => set("main_aggregate_enabled", event.target.checked)} disabled={busy} />} label="Aggregate eligible child catalog records" />
+            <FormControlLabel control={<Switch checked={values.main_aggregate_enabled} onChange={(event) => set("main_aggregate_enabled", event.target.checked)} disabled={busy} />} label="Include programs and courses from sub-organization sites" />
           ) : null}
           <FormControlLabel control={<Switch checked={values.public_aggregation_eligible} onChange={(event) => set("public_aggregation_eligible", event.target.checked)} disabled={busy} />} label="Eligible for University Main aggregation" />
           <Button variant="contained" onClick={() => void save()} disabled={busy || !etag}>Save Catalog settings</Button>

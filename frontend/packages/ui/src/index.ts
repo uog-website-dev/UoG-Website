@@ -81,6 +81,8 @@ export type {
 
 export { ConfirmDialog } from "./confirm-dialog";
 export type { ConfirmDialogProps } from "./confirm-dialog";
+export { ConfirmHost, requestConfirm, useConfirmDialog } from "./confirm-provider";
+export type { ConfirmDialogApi, ConfirmRequest, PromptRequest } from "./confirm-provider";
 
 export { FormField, FormErrorSummary, fieldErrorsFrom } from "./form-fields";
 export type { FormFieldProps, FormErrorSummaryProps } from "./form-fields";

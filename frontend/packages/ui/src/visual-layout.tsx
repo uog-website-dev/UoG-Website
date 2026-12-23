@@ -12,12 +12,17 @@ import {
 } from "@uog/types";
 import type { LayoutSection, VisualLayout, WidgetNode, WidgetPropsMap } from "@uog/types";
 import {Statistics} from "./statistics";
+import type {Theme} from "@mui/material/styles";
 import {FeaturesShowcase} from "./features-showcase";
 import {People} from "./people";
+import {CollapsibleWidget, FaqWidget} from "./collapsible-panels";
+import {VideoShowcase} from "./video-showcase";
+
 import {ApprovedAnimation} from "./approved-animation";
 import {ApprovedIcon,Countdown,VideoPlayer,LocationMap,TableOfContents} from "./utility-widgets";
 import { BlockView } from "./public-page";
 import { normalizePageWidthToken } from "./page-width";
+import { AlertWidget, AuthorBoxWidget, CallToActionWidget, ImageWidget, PriceTableWidget, TestimonialWidget } from "./content-widgets";
 import { ContentCarousel, decorativeStyle, HeroView, PresentationLink } from "./visual-presentation";
 import {WidgetRuntimeProvider, PublishedPostScope, SiteTitleWidget, SiteLogoWidget, LoopGridWidget, TaxonomyFilterWidget,
   BreadcrumbsWidget, TaxonomyWidget, PostTitleWidget, PostExcerptWidget, FeaturedImageWidget, ContactFormWidget, PostPreviewSelector, MenuWidget, DocumentListWidget} from "./widget-runtime";
@@ -45,6 +50,7 @@ function ShapeView({ props }: { props: WidgetPropsMap["shape"] }) {
   const kind = props.kind ?? "line";
   const width = props.width ?? "md";
   const thickness = props.thickness ?? "regular";
+  if (kind === "spacer") return <Box aria-hidden data-shape="spacer" sx={{height:{xs:8,sm:16,md:32,lg:64,full:96}[width]}}/>;
   const colour = shapeColour(props.color ?? "gold");
   if (kind === "circle" || kind === "square") {
     const size = SHAPE_MARK[width];
@@ -110,18 +116,41 @@ function useLayoutViewportWidth(forced?: number) {
   return { rootRef, width };
 }
 
+/** Negative flow margins keep following content attached. The first widget
+ * in a section can overlap the previous row, never the Site header. */
+function placementStyle(style:LayoutSection["style"], width:number, section=false) {
+  const amount=width>=768 ? style?.overlap ?? 0 : 0;
+  const edge={marginTop:`calc(-${amount}px - var(--builder-row-gap, 0px))`};
+  return {
+    ...(style?.width_percent ? {width:width<768 ? "100%" : `${style.width_percent}%`,mx:"auto",boxSizing:"border-box" as const} : {}),
+    ...(amount ? {
+      position:"relative" as const,zIndex:1,
+      ...(section ? {"&:not(:first-child)":edge} : {
+        "&:not(:first-child)":{marginTop:`calc(-${amount}px - var(--builder-widget-gap, 0px))`},
+        "section[data-node-id]:not(:first-child) > [data-node-id] > &:first-child":edge,
+      }),
+    } : {}),
+  };
+}
+
 function SectionRow({row,siteId,pageTitle,width,demoteH1,contentMaxWidth}:{row:LayoutSection;siteId:number|null;pageTitle:string;width:number;demoteH1:boolean;contentMaxWidth?:number|string}) {
+  if (row.style?.hidden) return null;
+  const visible = row.columns.flatMap((column, index) =>
+    column.style?.hidden ? [] : [{ column, ratio: row.ratios[index] }]
+  );
+  if (!visible.length) return null;
   const resolved = resolveSectionPresentation(row.style, row.responsive, width);
-  const columns = resolved.stack
+  const stack = resolved.stack || (visible.length > 3 && resolved.breakpoint === "tablet" && row.responsive?.tablet?.stack === undefined);
+  const columns = stack
     ? "minmax(0,1fr)"
-    : row.ratios.map((ratio) => `minmax(0, ${ratio}fr)`).join(" ");
+    : visible.map(({ratio}) => `minmax(0, ${ratio}fr)`).join(" ");
   const authoredWidth = row.style?.content_width ? normalizePageWidthToken(row.style.content_width) : undefined;
   return <Box
     component="section"
     data-node-id={row.id}
     data-resolved-breakpoint={resolved.breakpoint}
     data-resolved-gap={resolved.gap}
-    data-resolved-stack={resolved.stack ? "true" : "false"}
+    data-resolved-stack={stack ? "true" : "false"}
     data-content-width={authoredWidth}
     sx={{
       width:"100%",
@@ -132,12 +161,22 @@ function SectionRow({row,siteId,pageTitle,width,demoteH1,contentMaxWidth}:{row:L
       gridTemplateColumns:columns,
       ...presentationStyle(resolved),
       ...decorativeStyle(row.style),
+      ...placementStyle(row.style,width,true),
       ...(resolved.tone==="muted" && !row.style?.padding ? {p:{xs:2.5,md:4}} : {}),
       ...(resolved.tone==="muted" && !row.style?.radius ? {borderRadius:2} : {}),
     }}
   >
-    {row.columns.map((column) => (
-      <Box key={column.id} data-node-id={column.id} sx={{minWidth:0,display:"flex",flexDirection:"column",gap:2}}>
+    {visible.map(({column}) => (
+      <Box key={column.id} data-node-id={column.id} sx={{
+        minWidth:0,display:"flex",flexDirection:"column",
+        "--builder-widget-gap":(theme:Theme)=>theme.spacing(tokenGap[column.style?.gap??"md"]),
+        justifyContent:column.style?.vertical_align ?? row.style?.vertical_align ?? "start",
+        ...(column.style ? {
+          ...presentationStyle({align:column.style.align??"start",tone:column.style.tone??"default",gap:column.style.gap??"md"},!column.style.align),
+          ...decorativeStyle(column.style),
+          ...placementStyle(column.style,width,true),
+        } : {gap:2}),
+      }}>
         {column.children.map((widget) => (
           <VisualWidget key={widget.id} widget={widget} siteId={siteId} pageTitle={pageTitle} viewportWidth={width} demoteH1={demoteH1}/>
         ))}
@@ -156,7 +195,7 @@ export function VisualLayoutView({layout,siteId,pageTitle,pageId,preview=false,m
   return <WidgetRuntimeProvider siteId={siteId} pageId={pageId} preview={preview} mediaBase={mediaBase}>
     <PublishedPostScope enabled={!preview && postBindings}>
     {preview && postBindings?<PostPreviewSelector/>:null}
-    <Box ref={rootRef} data-layout-version="1" data-viewport-width={width} sx={{display:"grid",gap:{xs:4,md:6},minWidth:0,width:"100%",overflowWrap:"anywhere",containerType:"inline-size",containerName:"visual-layout"}}>
+    <Box ref={rootRef} data-layout-version="1" data-viewport-width={width} sx={{display:"grid",gap:width<900?4:6,"--builder-row-gap":(theme:Theme)=>theme.spacing(width<900?4:6),minWidth:0,width:"100%",overflowWrap:"anywhere",containerType:"inline-size",containerName:"visual-layout"}}>
       {checked.value.rows.map((row) => (
         <SectionRow key={row.id} row={row} siteId={siteId} pageTitle={pageTitle} width={width} demoteH1={demoteH1} contentMaxWidth={contentMaxWidth}/>
       ))}
@@ -235,19 +274,8 @@ function TabsWidget({items}:{items:Array<{id:string;title:string;text:string}>})
   </Box>;
 }
 
-function AccordionWidget({items}:{items:Array<{id:string;title:string;text:string}>}) {
-  if(items.length===0)return <Typography role="status" color="text.secondary">No accordion panels are available.</Typography>;
-  return <Box data-widget="accordion" sx={{display:"grid",gap:1,minWidth:0,overflowWrap:"anywhere"}}>
-    {items.map((item,index)=>(
-      <Box key={item.id} component="details" data-panel-id={item.id} open={index===0} sx={{minWidth:0}}>
-        <Box component="summary" sx={{cursor:"pointer",fontWeight:700,minHeight:44,py:1,overflowWrap:"anywhere",listStyle:"none","&::-webkit-details-marker":{display:"none"},...focusRing}}>{item.title}</Box>
-        <Typography sx={{mt:1,overflowWrap:"anywhere"}}>{item.text}</Typography>
-      </Box>
-    ))}
-  </Box>;
-}
-
 function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:WidgetNode;siteId:number|null;pageTitle:string;viewportWidth:number;demoteH1:boolean}):ReactNode {
+  if (widget.style?.hidden) return null;
   const resolved = resolveWidgetPresentation(widget.style, widget.responsive, viewportWidth);
   let body:ReactNode;
   switch(widget.type) {
@@ -270,7 +298,7 @@ function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:W
     case "headline":body=<BlockView block={{type:"heading",...widget.props}} siteId={siteId}/>;break;
     case "editor":body=<BlockView block={{type:"paragraph",html:widget.props.html}} siteId={siteId}/>;break;
     case "hero_image":body=<HeroView props={widget.props} siteId={siteId} width={viewportWidth} demoteH1={demoteH1}/>;break;
-    case "image":body=<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${widget.props.asset_id}`,alt:widget.props.alt}} siteId={siteId}/>;break;
+    case "image":body=<ImageWidget props={widget.props} siteId={siteId}/>;break;
     case "image_slider":body=<ContentCarousel label="Image slider" items={widget.props.items.map(item=>({id:item.id,content:<Box component="figure" sx={{m:0,"& img":{width:"100%",maxHeight:560,objectFit:"cover",borderRadius:2}}}><BlockView block={{type:"image",ref:`sites/${siteId}/assets/${item.asset_id}`,alt:item.alt}} siteId={siteId}/>{item.caption?<Typography component="figcaption" sx={{mt:1,color:"text.secondary"}}>{item.caption}</Typography>:null}</Box>}))}/>;break;
     case "image_grid":body=<BlockView block={{type:"gallery",images:widget.props.items}} siteId={siteId}/>;break;
     case "button":body=<PresentationLink {...widget.props} textColor={widget.style?.text_color}/>;break;
@@ -278,8 +306,11 @@ function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:W
     case "layout_slider":case "anything_carousel":body=<ContentCarousel frameHeight={widget.type==="layout_slider"?widget.props.height??widget.props.items.flatMap(slide=>slide.children).find(node=>node.type==="hero_image")?.props.height??"medium":undefined} frameStacked={widget.type==="layout_slider"} navigation={widget.props.navigation} autoplaySeconds={widget.props.autoplay_seconds} items={widget.props.items.map(item=>({id:item.id,thumbnail:(()=>{const image=item.children.find(child=>child.type==="image"||child.type==="hero_image");return image&&(image.type==="image"||image.type==="hero_image")?<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${image.props.asset_id}`,alt:""}} siteId={siteId}/>:undefined;})(),content:<Box sx={{display:"grid",gap:2,alignContent:"center"}}>{item.children.map(child=><VisualWidget key={child.id} widget={child.type==="hero_image"?{...child,props:{...child.props,height:widget.props.height??widget.props.items.flatMap(slide=>slide.children).find(node=>node.type==="hero_image")?.props.height??"medium"}}:child} siteId={siteId} pageTitle={pageTitle} viewportWidth={viewportWidth} demoteH1={demoteH1}/>)}</Box>}))}/>;break;
     case "simple_masonry":body=<Box data-widget="simple_masonry" sx={{columns:viewportWidth>=900?3:viewportWidth>=600?2:1,columnGap:2}}>{widget.props.items.map(item=><Box key={item.id} sx={{breakInside:"avoid",mb:2,display:"grid",gap:2}}>{item.children.map(child=><VisualWidget key={child.id} widget={child} siteId={siteId} pageTitle={pageTitle} viewportWidth={viewportWidth} demoteH1={demoteH1}/>)}</Box>)}</Box>;break;
     case "tabs":body=<TabsWidget items={widget.props.items}/>;break;
-    case "accordion":body=<AccordionWidget items={widget.props.items}/>;break;
-    case "call_to_action":case "author_box":body=<Box><Typography variant="h3">{widget.props.title}</Typography><Typography>{widget.props.text}</Typography>{widget.props.href && widget.props.label?<BlockView block={{type:"button",href:widget.props.href,label:widget.props.label}}/>:null}</Box>;break;
+    case "accordion":body=<CollapsibleWidget items={widget.props.items} open_first expand_mode="multiple"/>;break;
+    case "collapsible":body=<CollapsibleWidget {...widget.props}/>;break;
+    case "faq":body=<FaqWidget {...widget.props}/>;break;
+    case "call_to_action":body=<CallToActionWidget props={widget.props}/>;break;
+    case "author_box":body=<AuthorBoxWidget props={widget.props}/>;break;
     case "features": {
       const props=widget.props;
       const mediaBackground=props.asset_id
@@ -290,17 +321,18 @@ function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:W
         : <FeaturesShowcase config={props} siteId={siteId} width={viewportWidth} background={mediaBackground}/>;
       break;
     }
-    case "testimonials":body=<Box component="blockquote"><Typography>{widget.props.text}</Typography><Typography component="cite">{widget.props.attribution}</Typography></Box>;break;
+    case "testimonials":body=<TestimonialWidget props={widget.props}/>;break;
     case "page_title":body=<Typography variant="h2">{pageTitle}</Typography>;break;
-    case "alert":body=<Typography role="note">{widget.props.text}</Typography>;break;
+    case "alert":body=<AlertWidget props={widget.props}/>;break;
     case "menu_anchor":body=<Box id={widget.props.anchor}/>;break;
     case "countdown":body=<Countdown {...widget.props}/>;break;
     case "video_player":body=<VideoPlayer {...widget.props}/>;break;
+    case "video_showcase":body=<VideoShowcase {...widget.props} siteId={siteId}/>;break;
     case "google_maps":body=<LocationMap {...widget.props}/>;break;
     case "icon":body=<ApprovedIcon {...widget.props}/>;break;
     case "shape":body=<ShapeView props={widget.props}/>;break;
     case "people":body=<People config={widget.props} siteId={siteId} width={viewportWidth}/>;break;
-    case "price_table":body=<Box><Typography variant="h3">{widget.props.title}</Typography><Typography>{widget.props.price}</Typography><ul>{widget.props.items.map(item=><li key={item.id}>{item.text}</li>)}</ul><BlockView block={{type:"button",label:widget.props.label,href:widget.props.href}}/></Box>;break;
+    case "price_table":body=<PriceTableWidget props={widget.props}/>;break;
     default:{const unreachable:never=widget;throw new Error(`Missing widget renderer: ${String(unreachable)}`);}
   }
   return <Box
@@ -309,6 +341,6 @@ function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:W
     data-resolved-breakpoint={resolved.breakpoint}
     data-resolved-gap={resolved.gap}
     data-content-width={widget.style?.content_width ? normalizePageWidthToken(widget.style.content_width) : undefined}
-    sx={{minWidth:0,...presentationStyle(resolved,!widget.style?.align),...decorativeStyle(widget.style)}}
+    sx={{minWidth:0,...presentationStyle(resolved,!widget.style?.align),...decorativeStyle(widget.style),...placementStyle(widget.style,viewportWidth)}}
   >{body}</Box>;
 }

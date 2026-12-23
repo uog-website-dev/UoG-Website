@@ -34,7 +34,7 @@ function Catalogue({siteId,onChoose,onApplied}:{siteId:number;onChoose?: (layout
  const entry=entries.find(item=>item.id===selected);
  return <Box component="section" aria-label="Homepage starting templates" sx={{display:"grid",gap:2,minWidth:0}}>
  <Box><Typography variant="overline" color="primary">A starting point for your Site</Typography><Typography component="h2" variant="h5" fontWeight={800}>Homepage templates</Typography>
- <Typography color="text.secondary">Explore approved layouts. Previewing never changes a Page, publication or homepage assignment.</Typography></Box>
+ <Typography color="text.secondary">Start from a ready-made layout. Previewing a template doesn't change anything.</Typography></Box>
  {loading?<Box role="status"><CircularProgress size={20}/> Loading templates...</Box>:null}
  {error?<Alert severity="error" action={<Button disabled={busy} onClick={()=>void load()}>Retry catalogue</Button>}>{error}</Alert>:null}
  <Box sx={{display:"grid",gridTemplateColumns:{xs:"minmax(0,1fr)",md:"repeat(3,minmax(0,1fr))"},gap:2}}>
@@ -43,7 +43,7 @@ function Catalogue({siteId,onChoose,onApplied}:{siteId:number;onChoose?: (layout
  <Box sx={{height:12,width:"40%",borderRadius:1,bgcolor:"#607795"}}/>
  {item.id!=="blank"?<><Box sx={{bgcolor:index===0?"#153154":"#31534d",borderRadius:1.5,height:44}}/><Box sx={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:1}}>{[1,2,3].map(i=><Box key={i} sx={{bgcolor:"#fff",borderRadius:1,height:22}}/>)}</Box></>:<Box sx={{border:"1px dashed #8392a4",borderRadius:1}}/>}</Box>
  <Box sx={{p:2,display:"grid",gap:1,flex:1}}><Typography component="h3" variant="h6">{item.name}</Typography><Typography variant="body2" color="text.secondary">{item.description}</Typography>
- <Typography variant="caption">Template v{item.version} | Builder schema {item.layout?.schema_version??"unsupported"}</Typography>
+ <Typography variant="caption">Version {item.version}</Typography>
  <Chip size="small" label={item.available?"Compatible":"Unavailable"} color={item.available?"success":"default"} sx={{justifySelf:"start"}}/>
  {item.unavailable_reasons.map(reason=><Typography key={reason} variant="body2" color="error">{reason}</Typography>)}
  <Button variant={selected===item.id?"contained":"outlined"} disabled={!item.available||!item.layout||busy} onClick={()=>{setSelected(item.id);setAssets({});setConfirm(false);requestAnimationFrame(()=>previewRef.current?.focus());}}>Preview {item.name}</Button></Box></Paper>)}

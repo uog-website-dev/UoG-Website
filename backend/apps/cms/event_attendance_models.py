@@ -64,3 +64,50 @@ class EventAttendance(models.Model):
 
     def __str__(self):
         return f"Attendance {self.registration_id} ({self.method})"
+
+
+class EventSessionAttendance(models.Model):
+    """One check-in per registration per Session. Replays return the same row."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(
+        "cms.Event", on_delete=models.CASCADE, related_name="session_attendances",
+    )
+    site = models.ForeignKey(
+        "sites.Site", on_delete=models.PROTECT, related_name="event_session_attendances",
+    )
+    session = models.ForeignKey(
+        "cms.EventSession", on_delete=models.CASCADE, related_name="attendances",
+    )
+    registration = models.ForeignKey(
+        "cms.EventRegistration", on_delete=models.CASCADE, related_name="session_attendances",
+    )
+    checked_in_at = models.DateTimeField()
+    method = models.CharField(max_length=12, choices=AttendanceMethod.choices)
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-checked_in_at", "id")
+        indexes = [
+            models.Index(fields=("session", "-checked_in_at"), name="event_sess_att_in_idx"),
+            models.Index(fields=("event", "registration"), name="event_sess_att_reg_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("session", "registration"), name="event_sess_att_once",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(method__in=["MANUAL", "QR", "OVERRIDE"]),
+                name="event_sess_att_method_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Session attendance {self.registration_id} @ {self.session_id}"

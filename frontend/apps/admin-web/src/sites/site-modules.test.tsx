@@ -163,33 +163,30 @@ function renderModules(props: { site?: Site | null }) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  listPlatformModules.mockResolvedValue(ok(page([plannedModule()])));
+  listPlatformModules.mockResolvedValue(ok(page([eventsModule()])));
   listSiteModuleAssignments.mockResolvedValue(ok(page([])));
 });
 
 describe("SiteModules — availability messaging", () => {
-  it("shows a PLANNED module as unavailable with no enable control", async () => {
+  it("hides planned registry rows and keeps implemented modules usable", async () => {
+    listPlatformModules.mockResolvedValue(ok(page([plannedModule(), eventsModule()])));
     renderModules({});
 
-    expect(await screen.findByText(/CMS — Content management/)).toBeTruthy();
-    expect(screen.getByText("Planned")).toBeTruthy();
-    expect(screen.getByText("Unavailable")).toBeTruthy();
-    expect(
-      screen.getByText(/registry row is not a working feature/i),
-    ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Enable" })).toBeNull();
+    expect(await screen.findByText(/EVENTS/)).toBeTruthy();
+    expect(screen.queryByText(/CMS — Content management/)).toBeNull();
+    expect(screen.queryByText("Planned")).toBeNull();
+    expect(listPlatformModules).toHaveBeenCalledWith(expect.objectContaining({ exclude_planned: true }));
   });
 
-  it("shows an implemented module as available with an Enable control", async () => {
+  it("shows an available module with a switch that can be turned on", async () => {
     listPlatformModules.mockResolvedValue(ok(page([eventsModule()])));
 
     renderModules({});
 
-    expect(await screen.findByText("Available")).toBeTruthy();
-    expect(
-      screen.getByText(/implemented and enabled platform-wide/i),
-    ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Enable" })).toBeTruthy();
+    const toggle = await screen.findByRole("checkbox", { name: "Events on this site" }) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(toggle.disabled).toBe(false);
+    expect(screen.queryByText("Not available")).toBeNull();
   });
 
   it("explains a globally disabled module instead of offering it", async () => {
@@ -199,8 +196,8 @@ describe("SiteModules — availability messaging", () => {
 
     renderModules({});
 
-    expect(await screen.findByText(/switched off platform-wide/i)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Enable" })).toBeNull();
+    expect(await screen.findByText(/Turned off for all sites/i)).toBeTruthy();
+    expect((screen.getByRole("checkbox", { name: "Events on this site" }) as HTMLInputElement).disabled).toBe(true);
   });
 });
 
@@ -218,7 +215,7 @@ describe("SiteModules — empty and error states", () => {
 
     renderModules({});
 
-    expect(await screen.findByText("Module registry unavailable")).toBeTruthy();
+    expect(await screen.findByText("Modules unavailable")).toBeTruthy();
     expect(screen.queryByText("No modules registered")).toBeNull();
   });
 
@@ -232,9 +229,9 @@ describe("SiteModules — empty and error states", () => {
       await screen.findByText(/module state for this site could not be loaded/i),
     ).toBeTruthy();
     expect(
-      screen.getByText(/controls are hidden until this read succeeds/i),
+      screen.getByText(/switches are hidden until it loads/i),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Enable" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Events on this site" })).toBeNull();
   });
 
   it("renders the unavailable card when the site itself is missing", async () => {
@@ -263,11 +260,11 @@ describe("SiteModules — enabling", () => {
 
     renderModules({});
 
-    fireEvent.click(await screen.findByRole("button", { name: "Enable" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Events on this site" }));
 
     // The form collects the required property before anything is written.
     expect(screen.getByLabelText(/Page size/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Enable module" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Turn on" })).toBeTruthy();
     expect(enableSiteModule).not.toHaveBeenCalled();
   });
 
@@ -276,8 +273,8 @@ describe("SiteModules — enabling", () => {
 
     renderModules({});
 
-    fireEvent.click(await screen.findByRole("button", { name: "Enable" }));
-    fireEvent.click(screen.getByRole("button", { name: "Enable module" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Events on this site" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
 
     // The message appears in the error summary and beside the field.
     expect(
@@ -292,11 +289,11 @@ describe("SiteModules — enabling", () => {
 
     renderModules({});
 
-    fireEvent.click(await screen.findByRole("button", { name: "Enable" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Events on this site" }));
     fireEvent.change(screen.getByLabelText(/Page size/), {
       target: { value: "25" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Enable module" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
 
     await waitFor(() =>
       expect(enableSiteModule).toHaveBeenCalledWith(1, 10, { PAGE_SIZE: 25 }),
@@ -305,7 +302,7 @@ describe("SiteModules — enabling", () => {
       expect(listSiteModuleAssignments).toHaveBeenCalledTimes(2),
     );
     expect(
-      await screen.findByText(/EVENTS enabled for University of Gondar/),
+      await screen.findByText(/Events turned on for University of Gondar/),
     ).toBeTruthy();
   });
 
@@ -323,7 +320,7 @@ describe("SiteModules — enabling", () => {
 
     renderModules({});
 
-    fireEvent.click(await screen.findByRole("button", { name: "Enable" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Events on this site" }));
 
     await waitFor(() => expect(enableSiteModule).toHaveBeenCalledWith(1, 10));
     await waitFor(() => expect(refreshWorkspace).toHaveBeenCalled());
@@ -345,14 +342,14 @@ describe("SiteModules — enabling", () => {
 
     renderModules({});
 
-    fireEvent.click(await screen.findByRole("button", { name: "Enable" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Events on this site" }));
 
     expect(
-      await screen.findByText(/Writing site modules is not enabled/i),
+      await screen.findByText(/don't have permission to change modules/i),
     ).toBeTruthy();
     expect(screen.getByText(/reference req-1/)).toBeTruthy();
     expect(
-      screen.queryByText(/EVENTS enabled for University of Gondar/),
+      screen.queryByText(/Events turned on for University of Gondar/),
     ).toBeNull();
   });
 
@@ -373,18 +370,18 @@ describe("SiteModules — enabling", () => {
 
     renderModules({});
 
-    fireEvent.click(await screen.findByRole("button", { name: "Enable" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Events on this site" }));
     fireEvent.change(screen.getByLabelText(/Page size/), {
       target: { value: "25" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Enable module" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
 
     expect(
       await screen.findByText(/Site module configuration is not approved/),
     ).toBeTruthy();
     // The panel stays open so the operator can correct the value.
     expect(
-      screen.getByRole("button", { name: "Enable module" }),
+      screen.getByRole("button", { name: "Turn on" }),
     ).toBeTruthy();
   });
 });
@@ -397,16 +394,16 @@ describe("SiteModules — disabling and settings", () => {
 
     renderModules({});
 
-    fireEvent.click(await screen.findByRole("button", { name: "Disable" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Events on this site" }));
 
     const dialog = await screen.findByRole("dialog");
     expect(
-      within(dialog).getByText(/Disable this module for the site\?/),
+      within(dialog).getByText(/Turn off this module\?/),
     ).toBeTruthy();
     expect(within(dialog).getByText(/nothing is deleted/i)).toBeTruthy();
     expect(disableSiteModule).not.toHaveBeenCalled();
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Disable" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Turn off" }));
 
     await waitFor(() => expect(disableSiteModule).toHaveBeenCalledWith(1, 5));
     expect(await screen.findByText(/Its settings are kept/)).toBeTruthy();
@@ -419,9 +416,9 @@ describe("SiteModules — disabling and settings", () => {
 
     renderModules({});
 
-    fireEvent.click(await screen.findByRole("button", { name: "Disable" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Events on this site" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Disable" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Turn off" }));
 
     expect(await within(dialog).findByText("Stale.")).toBeTruthy();
     expect(disableSiteModule).toHaveBeenCalledTimes(1);
@@ -448,7 +445,7 @@ describe("SiteModules — disabling and settings", () => {
     expect(enableSiteModule).not.toHaveBeenCalled();
     expect(disableSiteModule).not.toHaveBeenCalled();
     expect(
-      await screen.findByText(/Settings saved for EVENTS/),
+      await screen.findByText(/Settings saved for Events/),
     ).toBeTruthy();
   });
 
@@ -470,15 +467,15 @@ describe("SiteModules — disabling and settings", () => {
     expect(updateSiteModuleSettings).not.toHaveBeenCalled();
   });
 
-  it("shows the stored settings summary for an assigned module", async () => {
+  it("shows an assigned module as on, with its settings", async () => {
     listPlatformModules.mockResolvedValue(ok(page([eventsModule()])));
     listSiteModuleAssignments.mockResolvedValue(ok(page([assignment()])));
 
     renderModules({});
 
-    expect(await screen.findByText("PAGE_SIZE: 20")).toBeTruthy();
-    expect(screen.getByText("Enabled on this site")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Disable" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Enable" })).toBeNull();
+    const toggle = await screen.findByRole("checkbox", { name: "Events on this site" }) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    expect(screen.getByText("On")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   });
 });

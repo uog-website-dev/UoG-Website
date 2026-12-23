@@ -1,16 +1,14 @@
-"use client";
-import {useParams} from "next/navigation";
-import {SiteSection, useSiteAdmin} from "@/sites/site-admin-frame";
-import {SiteStaffProfileEditorPage} from "@/sites/site-staff-profile-editor";
+import {notFound} from "next/navigation";
+import {getSiteStaffProfile} from "@/app/sites/staff-profile-actions";
+import {StaffProfileEditClient} from "./edit-client";
 
-export default function EditStaffProfilePage() {
-  const {enabledModuleCodes, site} = useSiteAdmin();
-  const params = useParams<{profileId: string}>();
-  return (
-    <SiteSection sectionKey="staff-directory">
-      {enabledModuleCodes.includes("STAFF_DIRECTORY") ? (
-        <SiteStaffProfileEditorPage siteId={site.id} mode="edit" profileId={params.profileId} />
-      ) : null}
-    </SiteSection>
-  );
+export default async function EditStaffProfilePage({
+  params,
+}: {
+  params: Promise<{id: string; profileId: string}>;
+}) {
+  const {id, profileId} = await params;
+  if (!/^[1-9]\d*$/.test(id) || !profileId) notFound();
+  const initial = await getSiteStaffProfile(Number(id), profileId);
+  return <StaffProfileEditClient profileId={profileId} initial={initial} />;
 }

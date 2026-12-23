@@ -5,6 +5,8 @@ import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 
 type DomainRef = { hostname: string; status: "ACTIVE" | "INACTIVE" };
@@ -87,6 +89,31 @@ export function ViewPublicSite({
 
   const href = hostname ? `//${hostname}/` : undefined;
 
+  if (compact) {
+    // Table rows: an icon that matches the other row actions; the reason it
+    // is unavailable goes in the tooltip instead of under the row.
+    const open = active && !localHint && href ? href : undefined;
+    const icon = (
+      <IconButton
+        size="small"
+        component="a"
+        href={open}
+        target={open ? "_blank" : undefined}
+        rel={open ? "noopener noreferrer" : undefined}
+        aria-label={`${label} for ${siteName}${hostname ? ` at ${hostname}` : ""}`}
+        disabled={!open}
+        sx={{ color: "text.secondary" }}
+      >
+        <OpenInNewRoundedIcon fontSize="small" />
+      </IconButton>
+    );
+    return (
+      <Tooltip title={message ?? `Open ${hostname} in a new tab`}>
+        {open ? icon : <span>{icon}</span>}
+      </Tooltip>
+    );
+  }
+
   return (
     <Box sx={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", gap: 0.5 }}>
       <Button
@@ -95,15 +122,14 @@ export function ViewPublicSite({
         target={active && !localHint ? "_blank" : undefined}
         rel={active && !localHint ? "noopener noreferrer" : undefined}
         aria-label={`${label} for ${siteName}${hostname ? ` at ${hostname}` : ""}`}
-        variant={compact ? "text" : "outlined"}
-        size={compact ? "small" : "medium"}
+        variant="outlined"
         startIcon={<OpenInNewRoundedIcon />}
         disabled={!active || !href || Boolean(localHint)}
         title={message ?? `Opens ${hostname} in a new tab`}
       >
         {label}
       </Button>
-      {hostname && !compact ? (
+      {hostname ? (
         <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
           {hostname}
           {preferLocal && hostname.endsWith(".uog.local") && primaryHostname && primaryHostname !== hostname
@@ -112,15 +138,9 @@ export function ViewPublicSite({
         </Typography>
       ) : null}
       {message ? (
-        compact ? (
-          <Typography role="status" variant="caption" color="text.secondary" sx={{ maxWidth: 320 }}>
-            {message}
-          </Typography>
-        ) : (
-          <Alert severity="info" sx={{ py: 0, "& .MuiAlert-message": { py: 0.5 } }}>
-            {message}
-          </Alert>
-        )
+        <Alert severity="info" sx={{ py: 0, "& .MuiAlert-message": { py: 0.5 } }}>
+          {message}
+        </Alert>
       ) : null}
     </Box>
   );

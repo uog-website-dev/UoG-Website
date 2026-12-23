@@ -32,6 +32,8 @@ import AnchorOutlined from "@mui/icons-material/AnchorOutlined";
 import TimerOutlined from "@mui/icons-material/TimerOutlined";
 import HorizontalRuleOutlined from "@mui/icons-material/HorizontalRuleOutlined";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
+import UnfoldMoreOutlined from "@mui/icons-material/UnfoldMoreOutlined";
+import QuizOutlined from "@mui/icons-material/QuizOutlined";
 import type { WidgetType } from "@uog/types";
 
 const widgetIcons = {
@@ -43,6 +45,7 @@ const widgetIcons = {
   anything_carousel: ViewCarouselOutlined,
   lottie_player: PlayCircleOutline,
   video_player: VideocamOutlined,
+  video_showcase: PlayCircleOutline,
   image: ImageOutlined,
   button: Crop169Outlined,
   button_grid: GridViewOutlined,
@@ -81,6 +84,8 @@ const widgetIcons = {
   document_list: FolderOutlined,
   shape: HorizontalRuleOutlined,
   people: GroupsOutlined,
+  collapsible: UnfoldMoreOutlined,
+  faq: QuizOutlined,
 } satisfies Record<WidgetType, typeof ImageOutlined>;
 
 export function WidgetIcon({ type }: { type: WidgetType }) {

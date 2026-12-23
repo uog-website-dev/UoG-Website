@@ -25,9 +25,22 @@ def test_site_packages_import_and_application_loads():
 
 
 def test_site_domain_does_not_duplicate_organization_or_invent_future_entities():
+    # Deliberate allow-list: a model is added here only when a shipped module
+    # needs it, so the Sites domain never copies Organization entities or
+    # grows speculative tables.
     assert {model.__name__ for model in apps.get_app_config("sites").get_models()} == {
+        # Site registry, domains, modules and chrome.
         "Module", "ModuleDependency", "Site", "SiteDomain", "SiteModule", "SiteModuleOperation",
-        "SiteModuleOperationChange", "SiteTemplate", "SiteEventSettings", "SiteFooter", "SiteHeader",
+        "SiteModuleOperationChange", "SiteTemplate", "SiteFooter", "SiteHeader",
+        # Per-Site settings of implemented modules.
+        "SiteEventSettings", "SiteJobNoticeSettings", "SiteStaffDirectorySettings",
+        "SiteCourseCatalogSettings",
+        # COURSE_CATALOG module.
+        "CourseCatalogProgram", "CourseCatalogProgramRedirect", "CourseCatalogCourse",
+        "CourseCatalogCourseRelationship", "CourseCatalogCurriculumVersion",
+        "CourseCatalogCurriculumYear", "CourseCatalogCurriculumTerm",
+        "CourseCatalogCurriculumAssignment", "CourseCatalogElectiveGroup",
+        "CourseCatalogProgramResource", "CourseCatalogCourseResource",
     }
     assert {model.__name__ for model in apps.get_app_config("organizations").get_models()} == {
         "OrganizationType", "OrganizationUnit",
@@ -42,15 +55,29 @@ def imported_modules(path):
             yield node.module
 
 
+# Sites sit inside the Organization hierarchy, so Sites may read it through
+# these entry points only: the shared write lock, the unit model (ownership
+# and status checks) and the read-only hierarchy selectors. Organizations
+# must never depend on Sites.
+SITES_MAY_IMPORT_FROM_ORGANIZATIONS = {
+    "apps.organizations.hierarchy_lock",
+    "apps.organizations.models",
+    "apps.organizations.selectors.hierarchy",
+}
+
+
 def test_domain_foundations_do_not_import_each_other():
     apps_root = Path(settings.BASE_DIR) / "apps"
     for domain, forbidden in [("sites", "apps.organizations"), ("organizations", "apps.sites")]:
         for path in (apps_root / domain).rglob("*.py"):
             if "tests" in path.parts:
                 continue
+            text = path.read_text(encoding="utf-8")
+            # Dynamic imports would hide a dependency from this guard.
+            assert f'__import__("{forbidden}' not in text, path
             assert not any(
                 (module == forbidden or module.startswith(forbidden + "."))
-                and not (domain == "sites" and module == "apps.organizations.hierarchy_lock")
+                and not (domain == "sites" and module in SITES_MAY_IMPORT_FROM_ORGANIZATIONS)
                 for module in imported_modules(path)
             ), path
 

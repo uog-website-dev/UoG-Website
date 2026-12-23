@@ -8,10 +8,12 @@ import {
   isSafeLink,
   newWidget,
   schemaFor,
+  paletteRegistry,
   shiftWidget,
   starterLayout,
   uid,
   widgetPropsPath,
+  layoutNodePath,
 } from "./visual-builder-model";
 
 function Harness({
@@ -65,7 +67,7 @@ describe("Visual Builder inspector", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Alt" }), { target: { value: "Campus green" } });
     expect((screen.getByRole("textbox", { name: "Alt" }) as HTMLInputElement).value).toBe("Campus green");
     fireEvent.click(screen.getByRole("button", { name: "Choose ready image" }));
-    expect(screen.getByText(/Asset ID: 22222222-2222-4222-8222-222222222222/)).toBeTruthy();
+    expect(screen.getByText(/Image selected \(#22222222-2222-4222-8222-222222222222\)/)).toBeTruthy();
     expect((screen.getByRole("textbox", { name: "Alt" }) as HTMLInputElement).value).toBe("Campus green");
 
     const moved = shiftWidget(layout, image.id, 1);
@@ -137,7 +139,7 @@ describe("Visual Builder inspector", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Move Items 2 up" }));
     fireEvent.click(screen.getAllByRole("button", { name: "Choose ready image" })[0]!);
-    expect(screen.getByText(/Asset ID: 33333333-3333-4333-8333-333333333333/)).toBeTruthy();
+    expect(screen.getByText(/Image selected \(#33333333-3333-4333-8333-333333333333\)/)).toBeTruthy();
     expect(screen.getByDisplayValue("B")).toBeTruthy();
     unmount();
 
@@ -198,4 +200,68 @@ it("does not call onChange while mounting Profile / People controls", () => {
   expect(onChange).not.toHaveBeenCalled();
   expect(spy.mock.calls.some((call) => String(call[0]).includes("Maximum update depth"))).toBe(false);
   spy.mockRestore();
+});
+
+it("keeps Showcase underline presets separate from native hex values", () => {
+  const onChange = vi.fn();
+  const value = { presentation: "showcase", underline: true, underline_color: "gold", heading_color: "#123456" };
+  const view = render(<InspectorFields schema={schemaFor("features")} value={value} onChange={onChange} />);
+  const picker = view.getByLabelText("Underline colour custom colour") as HTMLInputElement;
+  expect(picker.value).toBe("#fbd632");
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.change(picker, { target: { value: "#abc123" } });
+  expect(onChange).toHaveBeenLastCalledWith({ ...value, underline_color: "#abc123" });
+  fireEvent.click(view.getByRole("button", { name: "Underline colour: Default" }));
+  expect(onChange).toHaveBeenLastCalledWith({ presentation: "showcase", underline: true, heading_color: "#123456" });
+});
+
+it("does not pass invalid saved colours to native inputs or silently rewrite them", () => {
+  const onChange = vi.fn();
+  const view = render(<InspectorFields schema={schemaFor("features")} value={{presentation:"showcase", heading_color:"gold"}} onChange={onChange} />);
+  expect(view.getByText("Choose a valid colour or reset this field.")).toBeTruthy();
+  for (const input of view.container.querySelectorAll('input[type="color"]')) {
+    expect(input.getAttribute("value")).toMatch(/^#[a-f0-9]{6}$/i);
+  }
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it("binds invalid placement values to their row, column and widget fields", () => {
+  const layout = starterLayout();
+  const row = layout.rows[0]!;
+  const column = row.columns[0]!;
+  const widget = column.children[0]!;
+  row.style = { width_percent: 101 };
+  column.style = { width_percent: 9 };
+  widget.style = { overlap: 201 };
+  const result = validateVisualLayout(layout);
+  if (result.ok) throw new Error("Invalid placement accepted");
+  for (const node of [row, column, widget]) {
+    const field = node === widget ? "overlap" : "width_percent";
+    expect(result.errors[`${layoutNodePath(layout,node.id)}.style.${field}`]).toBeDefined();
+  }
+});
+
+it("shows repeater validation next to the controls", () => {
+  const view = render(<InspectorFields schema={schemaFor("image_slider")} value={{items:[]}} path="props"
+    errors={{"props.items":["Add a slide."]}} onChange={vi.fn()} />);
+  expect(view.getByRole("alert").textContent).toContain("Add a slide.");
+});
+
+describe("palette property inspector smoke matrix",()=>{
+  for(const {type} of paletteRegistry){
+    it("opens the "+type+" inspector",()=>{
+      const widget = newWidget(type,{assetId:"00000000-0000-4000-8000-000000000001",altText:"Campus"});
+      const view=render(<Harness schema={schemaFor(type)} initial={widget.props}/>);
+      if(Object.keys(schemaFor(type).properties??{}).length){
+        expect(view.container.querySelector("input,button,textarea,[role=combobox]")).toBeTruthy();
+      }
+      view.unmount();
+    });
+  }
+  it("allows switching a video poster from library to URL",()=>{
+    const widget=newWidget("video_showcase",{assetId:"00000000-0000-4000-8000-000000000001",altText:"Campus"});
+    render(<Harness schema={schemaFor(widget.type)} initial={widget.props}/>);
+    fireEvent.click(screen.getByRole("button",{name:"Remove poster image"}));
+    expect(screen.getByText("No image selected.")).toBeTruthy();
+  });
 });

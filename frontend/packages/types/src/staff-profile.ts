@@ -20,6 +20,42 @@ export interface StaffExternalLink {
   url: string;
 }
 
+export interface StaffAboutSection {
+  title: string;
+  body: string;
+}
+
+export type StaffSocialPlatform =
+  | "LINKEDIN"
+  | "X"
+  | "FACEBOOK"
+  | "INSTAGRAM"
+  | "YOUTUBE"
+  | "TELEGRAM"
+  | "TIKTOK"
+  | "GITHUB"
+  | "RESEARCHGATE"
+  | "ACADEMIA";
+
+export interface StaffSocialLink {
+  platform: StaffSocialPlatform;
+  url: string;
+}
+
+/** Display names and allowed hosts for each social platform (mirrors the API's validation). */
+export const STAFF_SOCIAL_PLATFORMS: { value: StaffSocialPlatform; label: string; host: string; example: string }[] = [
+  { value: "LINKEDIN", label: "LinkedIn", host: "linkedin.com", example: "https://www.linkedin.com/in/username" },
+  { value: "X", label: "X (Twitter)", host: "x.com", example: "https://x.com/username" },
+  { value: "FACEBOOK", label: "Facebook", host: "facebook.com", example: "https://www.facebook.com/username" },
+  { value: "INSTAGRAM", label: "Instagram", host: "instagram.com", example: "https://www.instagram.com/username" },
+  { value: "YOUTUBE", label: "YouTube", host: "youtube.com", example: "https://www.youtube.com/@channel" },
+  { value: "TELEGRAM", label: "Telegram", host: "t.me", example: "https://t.me/username" },
+  { value: "TIKTOK", label: "TikTok", host: "tiktok.com", example: "https://www.tiktok.com/@username" },
+  { value: "GITHUB", label: "GitHub", host: "github.com", example: "https://github.com/username" },
+  { value: "RESEARCHGATE", label: "ResearchGate", host: "researchgate.net", example: "https://www.researchgate.net/profile/Name" },
+  { value: "ACADEMIA", label: "Academia.edu", host: "academia.edu", example: "https://university.academia.edu/Name" },
+];
+
 export interface StaffContactVisibility {
   photo: boolean;
   institutional_email: boolean;
@@ -27,6 +63,7 @@ export interface StaffContactVisibility {
   office_location: boolean;
   professional_website: boolean;
   approved_external_links: boolean;
+  social_links?: boolean;
 }
 
 export type StaffAffiliationType =
@@ -169,11 +206,13 @@ export interface SiteStaffProfile {
   office_location: string;
   professional_website: string;
   approved_external_links: StaffExternalLink[];
+  social_links?: StaffSocialLink[];
   contact_visibility: StaffContactVisibility;
   affiliations?: StaffAffiliation[];
   biography: string;
   teaching_interests: string;
   responsibilities: string;
+  about_sections?: StaffAboutSection[];
   orcid: string;
   google_scholar_url: string;
   research_url: string;
@@ -209,10 +248,12 @@ export interface PublicStaffProfile {
   office_location?: string;
   professional_website?: string;
   approved_external_links?: StaffExternalLink[];
+  social_links?: StaffSocialLink[];
   affiliations?: PublicStaffAffiliation[];
   biography?: string;
   teaching_interests?: string;
   responsibilities?: string;
+  about_sections?: StaffAboutSection[];
   qualifications?: PublicStaffQualification[];
   experiences?: PublicStaffExperience[];
   research_keywords?: string[];
@@ -351,10 +392,12 @@ export type SiteStaffProfileInput = Partial<
     | "office_location"
     | "professional_website"
     | "approved_external_links"
+    | "social_links"
     | "contact_visibility"
     | "biography"
     | "teaching_interests"
     | "responsibilities"
+    | "about_sections"
     | "orcid"
     | "google_scholar_url"
     | "research_url"
@@ -369,6 +412,7 @@ export function defaultStaffContactVisibility(): StaffContactVisibility {
     office_location: true,
     professional_website: true,
     approved_external_links: true,
+    social_links: true,
   };
 }
 
@@ -387,10 +431,12 @@ export function emptyStaffProfileInput(): SiteStaffProfileInput {
     office_location: "",
     professional_website: "",
     approved_external_links: [],
+    social_links: [],
     contact_visibility: defaultStaffContactVisibility(),
     biography: "",
     teaching_interests: "",
     responsibilities: "",
+    about_sections: [],
     orcid: "",
     google_scholar_url: "",
     research_url: "",

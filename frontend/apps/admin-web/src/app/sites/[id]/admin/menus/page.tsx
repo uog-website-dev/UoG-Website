@@ -8,6 +8,7 @@ export default function SiteMenusAdminPage() {
   return (
     <SiteSection sectionKey="menus">
       <SiteMenusPanel
+        asPage
         siteId={site.id}
         menusEnabled={enabledModuleCodes.includes("MENUS")}
         permissions={permissions}

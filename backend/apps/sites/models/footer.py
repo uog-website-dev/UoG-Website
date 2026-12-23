@@ -19,6 +19,8 @@ class SiteFooter(models.Model):
     support_label=models.CharField(max_length=120,blank=True,default="")
     support_url=models.URLField(max_length=2048,blank=True,default="")
     copyright_text=models.CharField(max_length=300,default=COPYRIGHT_DEFAULT)
+    # Optional chrome colour; blank inherits the Site theme (primary.dark).
+    background_color=models.CharField(max_length=7,blank=True,default="")
     social_links=models.JSONField(default=list,blank=True)
     legal_links=models.JSONField(default=list,blank=True)
     # Ordered public column copy. Each menu id references the Site's own menu;
@@ -56,4 +58,4 @@ class SiteFooter(models.Model):
             super().save(*args,**kwargs)
             self.refresh_from_db(fields=["version"])
 
-FOOTER_FIELDS=("newsletter_label","newsletter_url","support_label","support_url","description","address","email","phone","links_heading","highlight_label","highlight_url","copyright_text","social_links","legal_links","columns")
+FOOTER_FIELDS=("newsletter_label","newsletter_url","support_label","support_url","description","address","email","phone","links_heading","highlight_label","highlight_url","copyright_text","background_color","social_links","legal_links","columns")

@@ -2,7 +2,10 @@ import {cleanup,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 const context=vi.hoisted(()=>({site:{id:17,displayName:"Main",modules:{pages:true}}}));
 vi.mock("@uog/ui",async()=>({...await vi.importActual<typeof import("@uog/ui")>("@uog/ui"),usePublicSiteBranding:()=>context.site}));
-import HomePage from "../../../public-web/src/app/page";
+import {PublicHomepage} from "../../../public-web/src/public-homepage";
+// The route component is an async server wrapper; these tests cover the
+// client fallback path that reads the homepage itself (no server seed).
+const HomePage=()=><PublicHomepage/>;
 const page=(site=17,title="Main published")=>({site,title,status:"PUBLISHED",path:"/",blocks:[]});
 const response=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status});
 beforeEach(()=>{context.site={id:17,displayName:"Main",modules:{pages:true}};});

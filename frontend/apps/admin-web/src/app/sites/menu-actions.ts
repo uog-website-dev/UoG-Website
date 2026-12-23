@@ -357,6 +357,11 @@ export async function loadNavigationPreview(site:number,menu?:string):Promise<Ac
 }
 
 
+/** Ordered multi-menu draft for Header or Footer (0–12 same-Site menus). */
+export async function saveLocationMenus(site: number, location: "header" | "footer", version: number, menus: string[], replace: boolean): Promise<ActionResult<MenuLocationRecord>> {
+  return invalidated(site, "menus", attempt(async () => (await client()).post<MenuLocationRecord>(siteMenuPath(site,`locations/${encodeURIComponent(location)}/draft/`),{version,menus,replace})));
+}
+/** @deprecated Prefer saveLocationMenus(site, "footer", ...) */
 export async function saveFooterMenus(site: number, version: number, menus: string[], replace: boolean): Promise<ActionResult<MenuLocationRecord>> {
-  return invalidated(site, "menus", attempt(async () => (await client()).post<MenuLocationRecord>(siteMenuPath(site,"locations/footer/draft/"),{version,menus,replace})));
+  return saveLocationMenus(site, "footer", version, menus, replace);
 }

@@ -109,7 +109,7 @@ export function SiteEventReports({
         Event Reports & Attendance
       </Typography>
       <Typography variant="body2" color="text.secondary">
-        Registration and attendance metrics are private to this Site. Offline check-in sync is out of scope.
+        Registration and attendance figures are visible only to this Site's administrators.
         QR scans use the signed badge payload or opaque check-in token; repeats do not inflate totals.
       </Typography>
 
@@ -225,6 +225,22 @@ export function SiteEventReports({
               {row.category}: {row.registrations} registered · {row.confirmed} confirmed · {row.attended} attended
             </Typography>
           ))}
+        </Box>
+      ) : null}
+
+      {report?.sessions?.length ? (
+        <Box component="section" aria-labelledby="event-report-sessions" sx={{ display: "grid", gap: 0.75 }}>
+          <Typography id="event-report-sessions" component="h3" sx={{ fontWeight: 600 }}>Attendance by session</Typography>
+          <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none", display: "grid", gap: 0.5 }}>
+            {report.sessions.map((row) => (
+              <Typography component="li" key={row.id} variant="body2">
+                {row.title}
+                {row.starts_at ? ` · ${new Date(row.starts_at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}` : ""}
+                {row.venue_room ? ` · ${row.venue_room}` : ""}
+                {": "}<strong>{row.checked_in}</strong> checked in{row.status === "CANCELLED" ? " (cancelled)" : ""}
+              </Typography>
+            ))}
+          </Box>
         </Box>
       ) : null}
 

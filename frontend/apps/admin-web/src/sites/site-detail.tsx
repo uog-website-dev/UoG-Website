@@ -115,7 +115,7 @@ const CONFIRM_COPY: Record<LifecycleAction, { title: string; description: string
   activate: {
     title: "Activate site?",
     description:
-      "The site becomes publicly servable. The owning organization unit must be active — if it is not, the server refuses the change and the reason is shown here.",
+      "The site goes live. Its organization must be active; if it isn't, the reason is shown here.",
   },
   suspend: {
     title: "Suspend site?",
@@ -207,7 +207,7 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
     [site?.id],
   );
   const registry = useAsync<PaginatedResponse<PlatformModule> | null>(
-    async () => unwrap(await listPlatformModules()),
+    async () => unwrap(await listPlatformModules({ exclude_planned: true })),
     [],
   );
 
@@ -235,7 +235,7 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
                 px: 3,
                 py: { xs: 6, sm: 8 },
                 background:
-                  "linear-gradient(145deg, rgba(0,51,102,0.07), rgba(255,184,28,0.12))",
+                  "linear-gradient(145deg, rgba(23, 59, 27, 0.07), rgba(251, 214, 50, 0.12))",
               }}
             >
               <Typography variant="h5" component="h1" sx={{ fontWeight: 700, mt: 1 }}>
@@ -292,7 +292,9 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
         : { color: "default" as const, label: "Archived" }
     : null;
   const moduleById = new Map(
-    (registry.data?.results ?? []).map((entry) => [entry.id, entry]),
+    (registry.data?.results ?? [])
+      .filter((entry) => entry.status !== "PLANNED")
+      .map((entry) => [entry.id, entry]),
   );
   const menusModuleId = registry.data?.results.find((entry) => entry.code === "MENUS")?.id ?? null;
   const menusEnabled =
@@ -394,7 +396,7 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
             borderRadius: 3,
             p: { xs: 2.5, sm: 4 },
             background:
-              "linear-gradient(125deg, rgba(0,51,102,0.08) 0%, rgba(255,255,255,1) 58%, rgba(255,184,28,0.13) 100%)",
+              "linear-gradient(125deg, rgba(23, 59, 27, 0.08) 0%, rgba(255,255,255,1) 58%, rgba(251, 214, 50, 0.13) 100%)",
             "&::before": {
               content: '""',
               position: "absolute",
@@ -485,8 +487,7 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
                     </Typography>
                   ) : primaryDomain.error ? (
                     <Typography variant="body2" color="warning.main">
-                      Primary domain unavailable — the domain read failed and
-                      nothing is guessed. See the Domains panel below.
+                      Primary domain couldn't be loaded. See Domains below.
                     </Typography>
                   ) : (
                     (() => {
@@ -593,7 +594,7 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
             Site information
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Approved fields returned by the Sites API.
+            Basic details of this site.
           </Typography>
         </Box>
         <Divider />
@@ -806,9 +807,7 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
             </Alert>
           ) : (assignments.data?.results ?? []).length === 0 ? (
             <Alert severity="info" variant="outlined">
-              No modules are enabled for this site. The registry currently
-              lists planned capabilities only, and none is shipped — so no
-              module can be enabled yet.
+              No modules are enabled for this site.
             </Alert>
           ) : (
             <Box

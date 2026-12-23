@@ -1,5 +1,6 @@
 "use client";
 import {useEffect, useRef} from "react";
+import {requestConfirm} from "@uog/ui";
 
 /** A completed write still invalidates its Site, but must not navigate a new view. */
 export function useSiteOperationGuard(siteId: number) {
@@ -24,8 +25,15 @@ export function useSiteDraftGuard(dirty: boolean) {
   }, [dirty]);
 }
 
-export function confirmSiteSwitch(site?: number) {
+export async function confirmSiteSwitch(site?: number) {
   const detail = {site, dirty: false};
   const event = new CustomEvent("uog:site:before-switch", {cancelable: true, detail});
-  return window.dispatchEvent(event) && (!detail.dirty || window.confirm("Switch workspace and discard unsaved changes? Saved drafts will remain in their original Site."));
+  if (!window.dispatchEvent(event)) return false;
+  if (!detail.dirty) return true;
+  return requestConfirm({
+    title: "Discard unsaved changes?",
+    description: "Switch workspace and discard unsaved changes? Saved drafts will remain in their original Site.",
+    confirmLabel: "Discard and switch",
+    confirmColor: "error",
+  });
 }

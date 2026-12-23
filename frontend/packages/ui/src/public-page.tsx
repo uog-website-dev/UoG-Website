@@ -98,12 +98,40 @@ export function sidebarFromResponse(value: unknown, site: number | null, id: str
   }) ? row : undefined;
 }
 
-function SidebarLinks({ items }: { items: SidebarLink[] }) {
-  return <Box component="ul" sx={{ pl: 2, m: 0, display: "grid", gap: 1.25 }}>
-    {items.map((item, index) => <Box component="li" key={`${index}:${item.href}`}>
-      <Link href={item.href}>{item.label}</Link>
-      {item.children.length ? <SidebarLinks items={item.children} /> : null}
-    </Box>)}
+function normalizeSidebarPath(href: string): string {
+  const path = href.split(/[?#]/)[0] || href;
+  if (path.length > 1 && path.endsWith("/")) return path.slice(0, -1);
+  return path || "/";
+}
+
+function SidebarLinks({ items, currentPath }: { items: SidebarLink[]; currentPath?: string }) {
+  const current = currentPath ? normalizeSidebarPath(currentPath) : "";
+  return <Box component="ul" sx={{ listStyle: "none", pl: 0, m: 0, display: "grid", gap: 0 }}>
+    {items.map((item, index) => {
+      const active = Boolean(current) && normalizeSidebarPath(item.href) === current;
+      return <Box component="li" key={`${index}:${item.href}`} sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
+        <Link
+          href={item.href}
+          aria-current={active ? "page" : undefined}
+          sx={{
+            display: "block",
+            py: 1.25,
+            px: 0.5,
+            textDecoration: "none",
+            color: active ? "primary.main" : "text.primary",
+            fontWeight: active ? 700 : 500,
+            borderLeft: "3px solid",
+            borderColor: active ? "primary.main" : "transparent",
+            pl: 1.25,
+            ...focusRing,
+            "&:hover": { color: "primary.main", bgcolor: "action.hover" },
+          }}
+        >
+          {item.label}
+        </Link>
+        {item.children.length ? <Box sx={{ pl: 1.5 }}><SidebarLinks items={item.children} currentPath={currentPath} /></Box> : null}
+      </Box>;
+    })}
   </Box>;
 }
 
@@ -458,12 +486,46 @@ function PageSidebar({ page, preview }: { page: PublicPageDocument; preview: boo
   }, [page.site, page.path, page.locale, page.sidebar_id, preview]);
   if (page.sidebar_id) {
     const snapshot = sidebarFromResponse(page.sidebar_snapshot, page.site, page.sidebar_id);
-    return <Box component="aside" aria-label="Page navigation" sx={{ gridArea: "sidebar", minWidth: 0, p: 3, bgcolor: "action.hover", borderRadius: 2, alignSelf: "start", overflowWrap: "anywhere" }}>
-      <Typography component="h2" variant="h6" sx={{ mb: 2 }}>{snapshot?.name ?? "Page navigation"}</Typography>
-      {snapshot ? snapshot.components.map(component => <Box component="nav" key={component.id} aria-label={component.title ?? snapshot.name} sx={{ mb: 3 }}>
-        <Typography component="h3" variant="subtitle1" sx={{ mb: 1, fontWeight: 600 }}>{component.title ?? "Navigation"}</Typography>
-        {component.state === "unavailable" ? <Typography variant="body2">This content is currently unavailable.</Typography> : component.items.length ? <SidebarLinks items={component.items} /> : <Typography variant="body2">{component.type === "recent_posts" ? "No published news yet." : component.type === "related_pages" ? "No published related Pages yet." : "No published navigation links yet."}</Typography>}
-      </Box>) : <Typography variant="body2">Navigation is currently unavailable.</Typography>}
+    return <Box
+      component="aside"
+      aria-label="Page navigation"
+      sx={{
+        gridArea: "sidebar",
+        minWidth: 0,
+        alignSelf: "start",
+        overflowWrap: "anywhere",
+        borderRadius: 1,
+        border: "1px solid",
+        borderColor: "divider",
+        bgcolor: "background.paper",
+        overflow: "hidden",
+      }}
+    >
+      <Typography
+        component="h2"
+        variant="h6"
+        sx={{
+          m: 0,
+          px: 2,
+          py: 1.5,
+          fontWeight: 700,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          fontSize: "0.95rem",
+          color: "common.white",
+          bgcolor: "primary.dark",
+        }}
+      >
+        {snapshot?.name ?? "Page navigation"}
+      </Typography>
+      {snapshot ? snapshot.components.map(component => {
+        const title = (component.title ?? "").trim();
+        const showTitle = Boolean(title) && title.toLowerCase() !== snapshot.name.trim().toLowerCase();
+        return <Box component="nav" key={component.id} aria-label={title || snapshot.name} sx={{ px: 2, py: 1.5 }}>
+          {showTitle ? <Typography component="h3" variant="subtitle1" sx={{ mb: 1, fontWeight: 700 }}>{title}</Typography> : null}
+          {component.state === "unavailable" ? <Typography variant="body2">This content is currently unavailable.</Typography> : component.items.length ? <SidebarLinks items={component.items} currentPath={page.path} /> : <Typography variant="body2">{component.type === "recent_posts" ? "No published news yet." : component.type === "related_pages" ? "No published related Pages yet." : "No published navigation links yet."}</Typography>}
+        </Box>;
+      }) : <Typography variant="body2" sx={{ p: 2 }}>Navigation is currently unavailable.</Typography>}
     </Box>;
   }
   if (slot?.site===page.site && slot?.path===page.path) return <Box component="aside" aria-label="Page navigation" sx={{gridArea:"sidebar",minWidth:0,p:3,bgcolor:"action.hover",borderRadius:2,overflowWrap:"anywhere"}}>

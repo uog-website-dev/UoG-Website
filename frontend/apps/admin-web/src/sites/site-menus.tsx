@@ -1,4 +1,5 @@
 "use client";
+import { PanelFrame } from "@/page-header";
 import {useSectionState} from "@/data/section-state";
 import {loadSiteNavigation} from "@/data/read-client";
 import {useSiteQuery, useInvalidateSite} from "@/data/query-cache";
@@ -18,7 +19,6 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
-import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useToast } from "@uog/ui";
@@ -65,8 +65,8 @@ function placeLabel(location: string): string {
 }
 
 function ownershipText(menu: MenuRecord): string {
-  if (menu.is_global) return "Platform menu — view only.";
-  return "Site menu.";
+  if (menu.is_global) return "The platform owns this menu. You can view it here but not change it.";
+  return "This Site owns this menu.";
 }
 
 /**
@@ -85,11 +85,11 @@ function inheritancePolicies(data: { inheritance?: unknown }): MenuInheritanceRe
 
 function inheritanceText(policy: MenuInheritanceRecord): string {
   const source = policy.inherit_from == null
-    ? "no shared menu"
-    : `from Site ${policy.inherit_from}`;
-  const platform = policy.include_global ? "includes platform links" : "site links only";
-  const order = policy.local_precedence === "append" ? "local links appended" : "local menu replaces shared links";
-  return `${placeLabel(policy.location)} — ${source}; ${platform}; ${order}.`;
+    ? "uses no parent Site menu"
+    : `copies Site ${policy.inherit_from}'s own local menu`;
+  const platform = policy.include_global ? "adds the platform links" : "without platform links";
+  const order = policy.local_precedence === "append" ? "this Site's links follow the shared links" : "this Site's menu replaces the shared links";
+  return `${placeLabel(policy.location)} — ${source}, ${platform}; ${order}.`;
 }
 
 function LocalMenuEditor({
@@ -156,41 +156,59 @@ function LocalMenuEditor({
       <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
         <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{menu.name}</Typography>
         <Chip size="small" label={placeLabel(menu.location)} variant="outlined" />
-        <Chip size="small" label={menu.is_active ? "Active" : "Inactive"} variant="outlined" />
-        <Chip size="small" label="Local" variant="outlined" />
-        <Typography variant="caption">Identifier: {menu.code ?? menu.id}</Typography>
+        <Chip size="small" label={menu.is_active ? "Published" : "Not published"} color={menu.is_active ? "success" : "default"} variant="outlined" />
+        <Chip size="small" label="This Site" variant="outlined" />
+        {menu.code ? <Typography variant="caption" color="text.secondary">Short name: {menu.code}</Typography> : null}
       </Box>
       <Typography variant="body2" color="text.secondary">{ownershipText(menu)}</Typography>
-      {canPublish && menu.is_active && menu.has_unpublished_changes ? <Button variant="contained" disabled={!moduleOn || menuBusy} onClick={() => {
-        setBusy(true);
-        void setMenuActive(siteId, menu.id, state.etag, true).then(result => { unwrap(result); setAwaitingItemVersion(null); onChanged(); }).catch(cause => toast.error(menuError(cause))).finally(() => setBusy(false));
-      }}>Publish changes to {menu.name}</Button> : null}
-      {menu.has_unpublished_changes ? <Typography variant="caption">Unpublished item changes. Public navigation keeps the last published order until Publish.</Typography> : null}
-      {canPublish ? (
-        <Button
-          variant="outlined"
-          disabled={!moduleOn || busy}
-          onClick={() => {
-            setBusy(true);
-            void setMenuActive(siteId, menu.id, state.etag, !menu.is_active)
-              .then((result) => {
-                unwrap(result);
-                onChanged();
-              })
-              .catch((cause: unknown) => {
-                toast.error(menuError(cause));
-              })
-              .finally(() => setBusy(false));
-          }}
-        >
-          {menu.is_active ? `Retire ${menu.name}` : `Publish ${menu.name}`}
-        </Button>
-      ) : null}
-      {canWrite ? (
-        <Button variant="outlined" disabled={!structural || busy} onClick={() => { if (!editing) { setName(menu.name); setLocation(menu.location as MenuPlace); setEditingTag(state.etag); } setEditing(current => !current); }}>
-          {editing ? `Close ${menu.name}` : `Edit ${menu.name}`}
-        </Button>
-      ) : null}
+      {menu.has_unpublished_changes ? <Typography variant="caption">This menu has unpublished item changes. The public website keeps the last published version until you publish.</Typography> : null}
+      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
+        {canPublish && menu.is_active && menu.has_unpublished_changes ? (
+          <Button
+            variant="contained"
+            disabled={!moduleOn || busy}
+            onClick={() => {
+              setBusy(true);
+              void setMenuActive(siteId, menu.id, state.etag, true)
+                .then(result => { unwrap(result); setAwaitingItemVersion(null); onChanged(); })
+                .catch(cause => toast.error(menuError(cause)))
+                .finally(() => setBusy(false));
+            }}
+          >
+            Publish changes to {menu.name}
+          </Button>
+        ) : null}
+        {canPublish ? (
+          <Button
+            variant="outlined"
+            disabled={!moduleOn || busy}
+            onClick={() => {
+              setBusy(true);
+              void setMenuActive(siteId, menu.id, state.etag, !menu.is_active)
+                .then((result) => {
+                  unwrap(result);
+                  onChanged();
+                })
+                .catch((cause: unknown) => {
+                  toast.error(menuError(cause));
+                })
+                .finally(() => setBusy(false));
+            }}
+          >
+            {menu.is_active ? `Retire ${menu.name}` : `Publish ${menu.name}`}
+          </Button>
+        ) : null}
+        {canWrite ? (
+          <Button variant="outlined" disabled={!structural || busy} onClick={() => { if (!editing) { setName(menu.name); setLocation(menu.location as MenuPlace); setEditingTag(state.etag); } setEditing(current => !current); }}>
+            {editing ? `Close ${menu.name}` : `Edit ${menu.name}`}
+          </Button>
+        ) : null}
+        {canWrite ? (
+          <Button component="a" href={moduleOn ? `${APP_BASE_PATH}/sites/${siteId}/admin/menus/preview?menu=${encodeURIComponent(menu.id)}` : undefined} target="_blank" rel="noopener noreferrer" disabled={!moduleOn}>
+            Preview draft {menu.name}
+          </Button>
+        ) : null}
+      </Box>
       {editing ? (
         <Box
           component="form"
@@ -204,16 +222,15 @@ function LocalMenuEditor({
           onSubmit={save}
         >
           <TextField size="small" label="Local menu name" value={name} disabled={!structural || busy} onChange={(event) => setName(event.target.value)} required />
-          <Typography variant="caption">Manage navigation placement in Template menu locations above.</Typography>
+          <Typography variant="caption">Choose where this menu appears under Menu locations above.</Typography>
           <Button type="submit" variant="contained" disabled={!structural || busy || !name.trim()} sx={{ justifySelf: "start" }}>Save menu</Button>
         </Box>
       ) : null}
       {menu.is_active && canWrite && !canPublish ? (
         <Typography variant="body2" color="text.secondary">
-          Item edits remain private until a publisher selects Publish changes. Renaming or reassigning an active menu requires publish permission.
+          Your item changes stay private until a publisher publishes them. Renaming a published menu needs publish permission.
         </Typography>
       ) : null}
-      {canWrite?<Button component="a" href={moduleOn?`${APP_BASE_PATH}/sites/${siteId}/admin/menus/preview?menu=${encodeURIComponent(menu.id)}`:undefined} target="_blank" rel="noopener noreferrer" disabled={!moduleOn}>Preview draft {menu.name}</Button>:null}
       <MenuItemTree
         siteId={siteId}
         state={state}
@@ -234,11 +251,14 @@ export function SiteMenusPanel({
   menusEnabled,
   permissions,
   language="en",
+  asPage = false,
 }: {
   siteId: number;
   menusEnabled: boolean | null;
   permissions: readonly string[];
   language?: string;
+  /** Render as the whole Site section, with the page title above the card. */
+  asPage?: boolean;
 }) {
   const toast = useToast();
   const invalidateSite = useInvalidateSite();
@@ -277,16 +297,20 @@ export function SiteMenusPanel({
   const selectedTree = selectedRecord?.itemsLoaded === false ? detailTree : {...detailTree, data: selectedRecord ?? null, loading: false, refreshing: false};
 
   return (
-    <Paper data-perf-section="menus" data-perf-pending={navigation.loading || targetState.loading || selectedTree.loading?"true":"false"} variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
-      <Box sx={{ px: { xs: 2, sm: 3 }, py: 2, display: "flex", flexDirection: "column", gap: 2 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Navigation</Typography>
-        {navigation.refreshing || targetState.refreshing || selectedTree.refreshing ? <Typography role="status" variant="caption">Refreshing menus?</Typography> : null}
+    <PanelFrame
+      asPage={asPage}
+      dataAttributes={{ "data-perf-section": "menus", "data-perf-pending": navigation.loading || targetState.loading || selectedTree.loading ? "true" : "false" }}
+      title="Menus"
+      description="Build navigation menus and choose where they appear on the public website."
+    >
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        {navigation.refreshing || targetState.refreshing || selectedTree.refreshing ? <Typography role="status" variant="caption">Refreshing menus…</Typography> : null}
         {menusEnabled === null ? (
           <Typography variant="body2" color="text.secondary">Checking menus…</Typography>
         ) : null}
         {menusEnabled === false ? (
           <Alert severity="warning">
-            The MENUS module is off for this Site. Existing menus stay in place, changes are blocked, and the public website does not serve navigation.
+            Menus are turned off for this Site. Existing menus are kept, but they can't be changed and the public website doesn't show them.
           </Alert>
         ) : null}
         {targetState.data && !targetState.data.pagesAvailable ? (
@@ -309,6 +333,11 @@ export function SiteMenusPanel({
         {navigation.data ? <MenuLocationPanel key={siteId} site={siteId} menus={menus.map(row=>row.menu)} enabled={moduleOn} canWrite={canWrite} canPublish={canPublish}/> : null}
         {navigation.data ? (
           <>
+            {policies.length === 0 ? (
+              <Typography variant="body2" color="text.secondary">
+                This Site uses only its own menus. No shared or platform links are added.
+              </Typography>
+            ) : null}
             {policies.length > 0 ? (
               <Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Shared navigation</Typography>
@@ -321,12 +350,12 @@ export function SiteMenusPanel({
                 </Box>
               </Box>
             ) : null}
-            <TextField size="small" label="Search menu directory" value={search} onChange={event => setSearch(event.target.value)} />
+            <TextField size="small" label="Search menus" value={search} onChange={event => setSearch(event.target.value)} />
             <Box role="group" aria-label="Select a menu" sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-              {matches.map(row => <Button key={row.menu.id} aria-pressed={selected === row.menu.id} onClick={() => setSelectedId(row.menu.id)} sx={{ maxWidth: "100%", overflowWrap: "anywhere", textAlign: "left" }}>{row.menu.name} / {row.menu.code ?? row.menu.id} / {row.menu.is_active ? "Published" : "Draft / retired"}</Button>)}
+              {matches.map(row => <Button key={row.menu.id} aria-pressed={selected === row.menu.id} onClick={() => setSelectedId(row.menu.id)} sx={{ maxWidth: "100%", overflowWrap: "anywhere", textAlign: "left" }}>{row.menu.name} · {row.menu.code ?? row.menu.id} · {row.menu.is_active ? "Published" : "Not published"}</Button>)}
             </Box>
             {menus.length > 0 && !menus.some(row => `${row.menu.name} ${row.menu.code ?? ""}`.toLowerCase().includes(search.toLowerCase())) ? <Typography>No menus match your search. Clear the search or create a new menu.</Typography> : null}
-            {selectedRecord?.itemsLoaded === false && selectedTree.loading ? <Typography role="status">Loading selected menu...</Typography> : null}
+            {selectedRecord?.itemsLoaded === false && selectedTree.loading ? <Typography role="status">Loading selected menu…</Typography> : null}
             {selectedTree.error ? <Alert severity="error" action={<Button onClick={selectedTree.reload}>Retry</Button>}>{selectedTree.error.message}</Alert> : null}
             {menus.length === 0 ? (
               <Typography variant="body2" color="text.secondary">This Site has no menus yet.</Typography>
@@ -337,8 +366,8 @@ export function SiteMenusPanel({
                     <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
                       <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{state.menu.name}</Typography>
                       <Chip size="small" label={placeLabel(state.menu.location)} variant="outlined" />
-                      <Chip size="small" label={state.menu.is_active ? "Active" : "Inactive"} variant="outlined" />
-                      <Chip size="small" label="Central" variant="outlined" />
+                      <Chip size="small" label={state.menu.is_active ? "Published" : "Not published"} color={state.menu.is_active ? "success" : "default"} variant="outlined" />
+                      <Chip size="small" label="Platform" variant="outlined" />
                     </Box>
                     <Typography variant="body2" color="text.secondary">{ownershipText(state.menu)}</Typography>
                   </Box>
@@ -350,18 +379,20 @@ export function SiteMenusPanel({
                       const tree = selectedTree.data?.menu.id === state.menu.id && selectedTree.data.menu.site === siteId
                         ? selectedTree.data
                         : state;
-                      // Prefer the freshest publish flag/version from list or detail after item saves.
-                      const version = Math.max(tree.menu.version ?? 0, state.menu.version ?? 0);
+                      // After an item save the list and the detail tree refresh
+                      // separately. Use whichever carries the newer version, and
+                      // always send that record's own server ETag.
+                      const listIsNewer = (state.menu.version ?? 0) > (tree.menu.version ?? 0);
                       return {
                         ...tree,
                         menu: {
                           ...tree.menu,
-                          version,
+                          version: listIsNewer ? state.menu.version : tree.menu.version,
                           has_unpublished_changes: Boolean(
                             tree.menu.has_unpublished_changes || state.menu.has_unpublished_changes,
                           ),
                         },
-                        etag: `"menu-${tree.menu.id}-v${version}"`,
+                        etag: listIsNewer ? state.etag : tree.etag,
                       };
                     })()}
                     taken={taken}
@@ -406,14 +437,14 @@ export function SiteMenusPanel({
                   .finally(() => setBusy(false));
               }}>
                 <TextField size="small" label="New menu name" value={name} disabled={!moduleOn || busy} onChange={(event) => setName(event.target.value)} required />
-                <TextField size="small" label="Menu identifier (optional)" value={code} onChange={event => setCode(event.target.value)} disabled={!moduleOn || busy} helperText="Unique within this Site and immutable. Leave blank to generate it from the name." inputProps={{ maxLength: 64, pattern: "[a-z0-9]+(-[a-z0-9]+)*" }} />
-                <Typography variant="caption">New menus start unassigned. Publish their items, then assign them to a template location above.</Typography>
+                <TextField size="small" label="Menu short name (optional)" value={code} onChange={event => setCode(event.target.value)} disabled={!moduleOn || busy} helperText="A short name used in links, unique within this Site. It can't be changed later. Leave blank to create one from the name." inputProps={{ maxLength: 64, pattern: "[a-z0-9]+(-[a-z0-9]+)*" }} />
+                <Typography variant="caption">New menus start unassigned. Publish their items, then assign them to a location under Menu locations above.</Typography>
                 <Button type="submit" variant="contained" disabled={!moduleOn || busy || !name.trim()} sx={{ justifySelf: "start" }}>Create menu</Button>
               </Box>
             ) : null}
           </>
         ) : null}
       </Box>
-    </Paper>
+    </PanelFrame>
   );
 }

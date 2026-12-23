@@ -84,7 +84,7 @@ function SiteImageFieldInner({
       setLoadingMeta(false);
       if (!response.ok) {
         setDisplayName(value.assetId);
-        setEligibilityError("Asset metadata could not be loaded. The draft selection is kept until you save or change it.");
+        setEligibilityError("Image details could not be loaded. Your selection is kept.");
         return;
       }
       setDisplayName(response.data.original_filename);

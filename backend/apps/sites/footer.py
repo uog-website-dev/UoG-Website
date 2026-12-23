@@ -8,6 +8,8 @@ footer and header share the same ETag/version and audit conventions.
 import re
 from urllib.parse import urlsplit
 
+HEX_COLOUR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
@@ -31,7 +33,8 @@ def defaults():
         "newsletter_label": "", "newsletter_url": "", "support_label": "", "support_url": "",
         "description": "", "address": "", "email": "", "phone": "",
         "links_heading": "Explore", "highlight_label": "", "highlight_url": "",
-        "copyright_text": COPYRIGHT_DEFAULT, "social_links": [], "legal_links": [], "columns": [],
+        "copyright_text": COPYRIGHT_DEFAULT, "background_color": "",
+        "social_links": [], "legal_links": [], "columns": [],
     }
 
 
@@ -89,6 +92,11 @@ def validate_footer(values):
         value = values.get(field)
         if not isinstance(value, str) or any(ord(c) < 32 and c not in "\n\r\t" for c in value):
             errors[field] = "Enter plain text."
+    colour = values.get("background_color", "")
+    if colour is None:
+        colour = ""
+    if "background_color" not in errors and colour and not HEX_COLOUR.match(colour):
+        errors["background_color"] = "Enter a hex colour such as #00325A, or leave blank to inherit the theme."
     if values.get("highlight_url"):
         try:
             validate_link(values["highlight_url"])

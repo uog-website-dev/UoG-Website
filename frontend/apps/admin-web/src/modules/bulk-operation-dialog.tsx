@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * Preview, confirm and result for one bulk module operation.
+ * Confirm a module change. The backend checks the change first (writing
+ * nothing), then applies exactly what was shown. A retry after a lost
+ * response reuses the same request key, so a change is never applied twice.
  *
- * The preview is computed by the backend and writes nothing. Confirming
- * sends the signed preview token with an Idempotency-Key that is fixed for
- * that preview, so retrying after a lost response cannot apply twice.
- * Success is shown only after the backend reports the committed operation.
+ * A single switch (one module on one Site) gets a compact view that closes
+ * by itself once the change is saved.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Alert from "@mui/material/Alert";
@@ -54,6 +54,10 @@ function sites(count: number): string {
   return `${count} ${count === 1 ? "Site" : "Sites"}`;
 }
 
+function changes(count: number): string {
+  return `${count} ${count === 1 ? "change" : "changes"}`;
+}
+
 const OUTCOME_COLOR: Record<SiteOutcome, "success" | "default" | "error" | "warning"> = {
   CHANGE: "success",
   UNCHANGED: "default",
@@ -68,22 +72,22 @@ export function describeApplyError(error: ApiErrorPayload): { title: string; mes
   if (error.status === 409 && (reason === "stale_preview" || reason === "preview_expired")) {
     return {
       title: reason === "stale_preview" ? "The preview is out of date" : "The preview expired",
-      message: `${detail ?? "Sites or modules changed after the preview."} Nothing was changed. Refresh the preview and review it again.`,
+      message: `${detail ?? "Sites or modules changed in the meantime."} Nothing was changed. Refresh the preview and review it again.`,
       retry: "refresh",
     };
   }
   if (error.status === 409) {
-    return { title: "This request conflicts with another one", message: `${detail ?? error.message} Nothing was changed.`, retry: "refresh" };
+    return { title: "Someone else changed this first", message: `${detail ?? error.message} Nothing was changed.`, retry: "refresh" };
   }
   if (error.status === 403) {
     return {
       title: "Not allowed",
-      message: `${detail ?? "You do not have permission to change modules centrally."} Nothing was changed.`,
+      message: `${detail ?? "You don't have permission to change these modules."} Nothing was changed.`,
       retry: "none",
     };
   }
   if (error.status === 401) {
-    return { title: "Sign-in required", message: "Your session has ended. Nothing was changed. Sign in again and repeat the preview.", retry: "none" };
+    return { title: "Sign-in required", message: "Your session has ended. Nothing was changed. Sign in again and try once more.", retry: "none" };
   }
   if (error.status === 400) {
     return { title: "The request was rejected", message: `${detail ?? error.message} Nothing was changed.`, retry: "none" };
@@ -92,7 +96,7 @@ export function describeApplyError(error: ApiErrorPayload): { title: string; mes
     return {
       title: "The result is not confirmed",
       message:
-        "The server did not confirm the operation. Retrying is safe: the same request key is sent, so the change cannot be applied twice.",
+        "The change wasn't confirmed. It's safe to try again — it won't be applied twice.",
       retry: "same",
     };
   }
@@ -102,6 +106,7 @@ export function describeApplyError(error: ApiErrorPayload): { title: string; mes
 export function BulkOperationDialog({
   action,
   modules,
+  moduleNames,
   scope,
   scopeLabel,
   onClose,
@@ -110,6 +115,8 @@ export function BulkOperationDialog({
 }: {
   action: ModuleAction;
   modules: string[];
+  /** Display names for `modules`; codes are shown when omitted. */
+  moduleNames?: string[];
   scope: OperationScope;
   scopeLabel: string;
   onClose: () => void;
@@ -125,6 +132,9 @@ export function BulkOperationDialog({
   const submitted = useRef<ApplyRequest | null>(null);
   const previewGeneration = useRef(0);
   const verb = ACTION_LABELS[action].verb;
+  const label = (moduleNames ?? modules).join(", ");
+  // One module on one Site: a short confirmation instead of the full report.
+  const compact = scope.type === "SITE" && modules.length === 1;
 
   const runPreview = useCallback(async () => {
     const generation = ++previewGeneration.current;
@@ -160,8 +170,12 @@ export function BulkOperationDialog({
     };
     const result = await applyModuleOperation(submitted.current);
     if (result.ok) {
-      setPhase({ kind: "applied", preview, result: result.data });
       onApplied(result.data);
+      if (compact) {
+        onClose();
+        return;
+      }
+      setPhase({ kind: "applied", preview, result: result.data });
     } else {
       if (describeApplyError(result.error).retry !== "same") submitted.current = null;
       setPhase({ kind: "apply-error", preview, error: result.error });
@@ -184,23 +198,23 @@ export function BulkOperationDialog({
       aria-describedby="bulk-dialog-scope"
     >
       <DialogTitle id="bulk-dialog-title">
-        {phase.kind === "applied" ? `${ACTION_LABELS[action].past} ${modules.join(", ")}` : `${verb} ${modules.join(", ")}`}
+        {phase.kind === "applied" ? `${ACTION_LABELS[action].past} ${label}` : `${verb} ${label}`}
       </DialogTitle>
       <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         <Typography id="bulk-dialog-scope" variant="body2" color="text.secondary">
-          Scope: {scopeLabel}
+          {compact ? `Site: ${scopeLabel}` : `Applies to: ${scopeLabel}`}
         </Typography>
 
         {phase.kind === "previewing" ? (
           <Box role="status" aria-live="polite" sx={{ display: "flex", alignItems: "center", gap: 2, py: 4, justifyContent: "center" }}>
             <CircularProgress size={28} />
-            <Typography>Checking eligibility for every Site…</Typography>
+            <Typography>Checking which Sites can change…</Typography>
           </Box>
         ) : null}
 
         {phase.kind === "preview-error" ? (
           <Alert severity="error" role="alert" action={<Button color="inherit" size="small" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>}>
-            <Typography variant="body2" sx={{ fontWeight: 700 }}>The preview could not be prepared.</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>The change couldn't be checked.</Typography>
             <Typography variant="body2">
               {rejectionMessage(phase.error.details) ?? phase.error.message}
               {phase.error.requestId ? ` Reference: ${phase.error.requestId}.` : ""}
@@ -211,12 +225,12 @@ export function BulkOperationDialog({
         {phase.kind === "applied" ? (
           <Alert severity="success" role="status">
             <Typography variant="body2" sx={{ fontWeight: 700 }}>
-              {phase.result.replayed ? "This operation was already committed." : "The operation was committed."}
+              {phase.result.replayed ? "These changes were already saved." : "Changes saved."}
             </Typography>
             <Typography variant="body2">
-              {phase.result.operation.change_count} Site-module {phase.result.operation.change_count === 1 ? "change" : "changes"} on {sites(phase.result.operation.changed_site_count)}.
-              {" "}Already in that state: {phase.result.operation.unchanged_count}. Blocked: {phase.result.operation.blocked_count}.
-              {" "}Operation {phase.result.operation.id}.
+              {changes(phase.result.operation.change_count)} on {sites(phase.result.operation.changed_site_count)}.
+              {phase.result.operation.unchanged_count ? ` ${phase.result.operation.unchanged_count} already set.` : ""}
+              {phase.result.operation.blocked_count ? ` ${phase.result.operation.blocked_count} skipped.` : ""}
             </Typography>
           </Alert>
         ) : null}
@@ -233,27 +247,31 @@ export function BulkOperationDialog({
 
         {preview && phase.kind !== "applied" ? (
           <>
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(4, 1fr)" }, gap: 1.5 }}>
+            {!compact ? <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(4, 1fr)" }, gap: 1.5 }}>
               {[
                 ["Matching Sites", preview.summary.matched_sites],
                 ["Will change", preview.summary.eligible_sites],
-                ["Already in state", preview.summary.already_in_state_sites],
-                ["Blocked", preview.summary.blocked_sites],
+                ["Already set", preview.summary.already_in_state_sites],
+                ["Skipped", preview.summary.blocked_sites],
               ].map(([label, value]) => (
                 <Paper key={label} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
                   <Typography variant="caption" color="text.secondary">{label}</Typography>
                   <Typography variant="h5" component="p" sx={{ fontWeight: 700 }}>{value}</Typography>
                 </Paper>
               ))}
-            </Box>
-            <Typography variant="body2">
-              <strong>{preview.summary.expected_changes}</strong> Site-module {preview.summary.expected_changes === 1 ? "change" : "changes"} will be made.
-              {action === "DISABLE" ? " Content stays; authoring and public delivery for these modules stop until they are enabled again." : ""}
-            </Typography>
+            </Box> : null}
+            {!nothingToDo ? (
+              <Typography variant="body2">
+                {compact
+                  ? `${label} will be turned ${action === "ENABLE" ? "on" : "off"} for ${scopeLabel}.`
+                  : <><strong>{preview.summary.expected_changes}</strong> {preview.summary.expected_changes === 1 ? "change" : "changes"} will be made.</>}
+                {action === "DISABLE" ? " Content stays; editing and the public pages for this module stop until it is turned on again." : ""}
+              </Typography>
+            ) : null}
 
             {preview.summary.blocked_reasons.length > 0 ? (
               <Alert severity="warning">
-                <Typography variant="body2" sx={{ fontWeight: 700 }}>Blocked Site-module pairs are skipped</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>Some Sites will be skipped</Typography>
                 <Box component="ul" sx={{ m: 0, pl: 2 }}>
                   {preview.summary.blocked_reasons.map((item) => (
                     <li key={item.code}>
@@ -274,7 +292,7 @@ export function BulkOperationDialog({
               <Alert severity="info">Nothing would change, so there is nothing to confirm.</Alert>
             ) : null}
 
-            <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 280 }}>
+            {!compact ? <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 280 }}>
               <Table size="small" stickyHeader aria-label="Expected result per Site">
                 <TableHead>
                   <TableRow>
@@ -310,9 +328,9 @@ export function BulkOperationDialog({
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableContainer> : null}
 
-            {!nothingToDo ? (
+            {!nothingToDo && (!compact || preview.high_impact) ? (
               <>
                 <TextField
                   label={preview.high_impact ? "Reason (required)" : "Reason (optional)"}
@@ -323,11 +341,11 @@ export function BulkOperationDialog({
                   disabled={busy || retryUncertain}
                   required={preview.high_impact}
                   error={phase.kind === "apply-error" && reasonMissing}
-                  helperText={`Recorded in the audit trail and operation history. ${reason.length}/500`}
+                  helperText={`Saved in the change history. ${reason.length}/500`}
                 />
                 {preview.high_impact ? (
                   <Alert severity="warning">
-                    <Typography variant="body2" sx={{ fontWeight: 700 }}>High-impact operation</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>This affects many Sites</Typography>
                     <Typography variant="body2" sx={{ mb: 1 }}>
                       This changes {sites(preview.summary.eligible_sites)}. Type <strong>{preview.confirmation_phrase}</strong> to confirm.
                     </Typography>
@@ -370,6 +388,8 @@ export function BulkOperationDialog({
                   ? "Applying…"
                   : failure?.retry === "same"
                     ? "Retry"
+                    : compact
+                    ? verb
                     : `${verb} on ${sites(preview.summary.eligible_sites)}`}
               </Button>
             ) : null}

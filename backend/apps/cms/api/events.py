@@ -28,7 +28,9 @@ from apps.cms.event_domain import (
     public_events_for_site,
     public_events_queryset,
     publish_event,
+    assigned_event_ids,
     require_events_admin,
+    require_events_workspace,
     update_event,
 )
 from apps.cms.event_models import Event, EventFormat, EventLifecycle, EventStatus
@@ -87,6 +89,7 @@ class EventSerializer(StrictFields, serializers.Serializer):
     accepts_registration = serializers.BooleanField(read_only=True)
     registration_state = serializers.CharField(read_only=True, required=False)
     cancellation_notice = serializers.CharField(required=False, allow_blank=True)
+    is_featured = serializers.BooleanField(required=False)
     published_at = serializers.DateTimeField(read_only=True, allow_null=True)
     cancelled_at = serializers.DateTimeField(read_only=True, allow_null=True)
     version = serializers.IntegerField(read_only=True)
@@ -170,6 +173,7 @@ def serialize_event(event: Event, *, public: bool = False) -> dict:
         "registration_notice": event.registration_notice,
         "accepts_registration": event.accepts_registration,
         "cancellation_notice": event.cancellation_notice,
+        "is_featured": event.is_featured,
         "published_at": event.published_at,
         "cancelled_at": event.cancelled_at,
         "version": event.version,
@@ -221,14 +225,17 @@ class SiteEvents(APIView):
             OpenApiParameter("page_size", int),
         ],
         description=(
-            "List Events for a Site. Requires Site Administrator (`sites.update`) and an "
-            "enabled EVENTS module. No Event-specific management roles exist."
+            "List Events for a Site. Site Administrators (`sites.update`) see every Event; "
+            "Event Managers (`events.manage_assigned`) see only the Events assigned to them. "
+            "Requires an enabled EVENTS module."
         ),
     )
     def get(self, request, site_pk):
         site = load_site(site_pk)
-        require_events_admin(request.user, site)
+        is_admin = require_events_workspace(request.user, site)
         rows = Event.objects.filter(site_id=site.pk).select_related("category", "banner_asset")
+        if not is_admin:
+            rows = rows.filter(pk__in=assigned_event_ids(request.user, site))
         search = request.query_params.get("search", "").strip()
         status = request.query_params.get("status")
         category = request.query_params.get("category")
@@ -375,6 +382,7 @@ class PublicSiteEvents(APIView):
             OpenApiParameter("category", str),
             OpenApiParameter("lifecycle", str, enum=["upcoming", "past", "in_progress", "directory_upcoming", "directory_past"]),
             OpenApiParameter("on_date", str, description="YYYY-MM-DD; Events overlapping this local calendar day"),
+            OpenApiParameter("featured", bool, description="Only Events marked as featured"),
             OpenApiParameter("page", int),
             OpenApiParameter("page_size", int),
         ],
@@ -388,6 +396,8 @@ class PublicSiteEvents(APIView):
         category = request.query_params.get("category", "").strip()
         lifecycle = request.query_params.get("lifecycle", "").strip()
         on_date = request.query_params.get("on_date", "").strip()
+        if request.query_params.get("featured", "").strip().lower() in {"1", "true", "yes"}:
+            rows = rows.filter(is_featured=True)
         if search:
             rows = rows.filter(Q(title__icontains=search) | Q(summary__icontains=search))
         if category:
@@ -567,4 +577,66 @@ class PublicSiteEventCategories(APIView):
         })
         response["Cache-Control"] = "public, max-age=0, must-revalidate"
         response["Vary"] = "Host"
+        return response
+
+
+class EventStarterSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    label = serializers.CharField()
+    description = serializers.CharField()
+    days = serializers.IntegerField()
+    sessions = serializers.IntegerField()
+
+
+class EventStarterListResponse(serializers.Serializer):
+    results = EventStarterSerializer(many=True)
+
+
+class EventStarterInput(StrictFields, serializers.Serializer):
+    template = serializers.CharField(max_length=40)
+
+
+class SiteEventStarters(APIView):
+    """Starter templates: create a ready-to-edit draft Event with a schedule."""
+
+    authentication_classes = [KeycloakBearerAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="v1_sites_events_starters_list",
+        tags=["Events"],
+        responses={200: EventStarterListResponse},
+        description="Site Administrator only. Starter Event templates.",
+    )
+    def get(self, request, site_pk):
+        from apps.cms.event_starters import starter_catalog
+
+        site = load_site(site_pk)
+        require_events_admin(request.user, site)
+        response = Response({"results": starter_catalog()})
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    @extend_schema(
+        operation_id="v1_sites_events_starters_create",
+        tags=["Events"],
+        request=EventStarterInput,
+        responses={201: EventSerializer},
+        description=(
+            "Site Administrator only. Create a draft Event and its schedule from a starter template. "
+            "Review it and publish it from the Event editor."
+        ),
+    )
+    def post(self, request, site_pk):
+        from apps.cms.event_starters import create_starter_event
+
+        site = load_site(site_pk)
+        require_events_admin(request.user, site)
+        payload = EventStarterInput(data=request.data or {})
+        payload.is_valid(raise_exception=True)
+        with translate_domain_errors():
+            event = create_starter_event(site, payload.validated_data["template"], actor=request.user)
+        response = Response(serialize_event(event), status=201)
+        response["ETag"] = event_etag(event)
+        response["Cache-Control"] = "private, no-store"
         return response

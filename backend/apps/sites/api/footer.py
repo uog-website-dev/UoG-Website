@@ -38,6 +38,9 @@ class FooterSettingsSerializer(StrictFields, serializers.Serializer):
     highlight_label = serializers.CharField(max_length=80, allow_blank=True, required=False)
     highlight_url = serializers.CharField(max_length=2048, allow_blank=True, required=False)
     copyright_text = serializers.CharField(max_length=300, required=False)
+    background_color = serializers.RegexField(
+        regex=r"^$|^#[0-9A-Fa-f]{6}$", max_length=7, allow_blank=True, required=False,
+    )
     social_links = SocialLinkSerializer(many=True, max_length=7, required=False)
     legal_links = LegalLinkSerializer(many=True, max_length=10, required=False)
     columns = FooterColumnSerializer(many=True, max_length=4, required=False)

@@ -284,7 +284,7 @@ export function ContentBanner({
           component={titleHidden ? "span" : "h1"}
           variant="h3"
           sx={titleHidden
-            ? { position: "absolute", left: 0, top: 0, width: 1, height: 1, p: 0, m: -1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }
+            ? { position: "absolute", left: 0, top: 0, width: "1px", height: "1px", p: 0, m: -1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }
             : { overflowWrap: "anywhere", fontWeight: 750, letterSpacing: "-0.02em" }}
         >
           {title}

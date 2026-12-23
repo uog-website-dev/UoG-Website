@@ -1,0 +1,552 @@
+{
+  "label": "before",
+  "samples": [
+    {
+      "pass": 0,
+      "section": "Pages",
+      "highlight_ms": 12074,
+      "content_ms": 12076,
+      "settle_ms": 12077,
+      "softNav": true,
+      "requests": 7,
+      "rsc": 1,
+      "posts": 0,
+      "workspace": 0,
+      "reads": 6,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/pages",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Sidebars",
+      "highlight_ms": 9715,
+      "content_ms": 9717,
+      "settle_ms": 9717,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/sidebars",
+        "POST /admin/sites/102/admin/sidebars"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Visual Builder",
+      "highlight_ms": 14739,
+      "content_ms": 14739,
+      "settle_ms": 14740,
+      "softNav": true,
+      "requests": 4,
+      "rsc": 1,
+      "posts": 2,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/builder",
+        "GET /admin/api/workspace/",
+        "POST /admin/sites/102/admin/builder",
+        "POST /admin/sites/102/admin/builder"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Homepage Settings",
+      "highlight_ms": 19814,
+      "content_ms": 19815,
+      "settle_ms": 19816,
+      "softNav": true,
+      "requests": 3,
+      "rsc": 1,
+      "posts": 2,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/homepage",
+        "POST /admin/sites/102/admin/homepage",
+        "POST /admin/sites/102/admin/homepage"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Header",
+      "highlight_ms": 18847,
+      "content_ms": 18856,
+      "settle_ms": 18857,
+      "softNav": true,
+      "requests": 4,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/header",
+        "GET /admin/api/session",
+        "GET /admin/api/workspace/",
+        "POST /admin/sites/102/admin/header"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Footer",
+      "highlight_ms": 11176,
+      "content_ms": 11176,
+      "settle_ms": 11176,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/footer",
+        "POST /admin/sites/102/admin/footer"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Appearance",
+      "highlight_ms": 11860,
+      "content_ms": 11863,
+      "settle_ms": 11866,
+      "softNav": true,
+      "requests": 3,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/appearance",
+        "POST /admin/sites/102/admin/appearance",
+        "GET /admin/api/workspace/"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Posts",
+      "highlight_ms": 20758,
+      "content_ms": 20775,
+      "settle_ms": 20779,
+      "softNav": true,
+      "requests": 11,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 8,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/posts",
+        "POST /admin/sites/102/admin/posts",
+        "GET /admin/api/session",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Documents",
+      "highlight_ms": 21703,
+      "content_ms": 21704,
+      "settle_ms": 21704,
+      "softNav": true,
+      "requests": 3,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/documents",
+        "GET /admin/api/workspace/",
+        "POST /admin/sites/102/admin/documents"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Events",
+      "highlight_ms": 15464,
+      "content_ms": 15464,
+      "settle_ms": 15465,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/events",
+        "POST /admin/sites/102/admin/events"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Staff Directory",
+      "highlight_ms": 26360,
+      "content_ms": 26361,
+      "settle_ms": 26362,
+      "softNav": true,
+      "requests": 4,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/staff-directory",
+        "GET /admin/api/workspace/",
+        "GET /admin/api/session",
+        "POST /admin/sites/102/admin/staff-directory"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Course Catalog",
+      "highlight_ms": 22933,
+      "content_ms": 22932,
+      "settle_ms": 22933,
+      "softNav": true,
+      "requests": 3,
+      "rsc": 1,
+      "posts": 2,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/course-catalog",
+        "POST /admin/sites/102/admin/course-catalog",
+        "POST /admin/sites/102/admin/course-catalog"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Job Notices",
+      "highlight_ms": 19851,
+      "content_ms": 19852,
+      "settle_ms": 19852,
+      "softNav": true,
+      "requests": 3,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/job-notices",
+        "GET /admin/api/workspace/",
+        "POST /admin/sites/102/admin/job-notices"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Media",
+      "highlight_ms": 15512,
+      "content_ms": 15516,
+      "settle_ms": 15516,
+      "softNav": true,
+      "requests": 5,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 2,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/media",
+        "GET /admin/api/session",
+        "POST /admin/sites/102/admin/media",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Users",
+      "highlight_ms": 49777,
+      "content_ms": 49777,
+      "settle_ms": 49777,
+      "softNav": true,
+      "requests": 3,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/users",
+        "GET /admin/api/workspace/",
+        "POST /admin/sites/102/admin/users"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Menus",
+      "highlight_ms": 42407,
+      "content_ms": 42415,
+      "settle_ms": 42416,
+      "softNav": true,
+      "requests": 8,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 1,
+      "reads": 4,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/menus",
+        "GET /admin/api/session",
+        "GET /admin/api/workspace/",
+        "POST /admin/sites/102/admin/menus",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Dashboard",
+      "highlight_ms": 89291,
+      "content_ms": 89295,
+      "settle_ms": 89297,
+      "softNav": true,
+      "requests": 41,
+      "rsc": 2,
+      "posts": 33,
+      "workspace": 2,
+      "reads": 2,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "GET /admin/api/workspace/",
+        "GET /admin/api/session",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "GET /admin/api/workspace/",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "GET /admin/api/session",
+        "POST /admin/sites/102/admin",
+        "GET(rsc) /admin/sites/102/admin",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Pages",
+      "highlight_ms": 2362,
+      "content_ms": 2367,
+      "settle_ms": 2367,
+      "softNav": true,
+      "requests": 8,
+      "rsc": 1,
+      "posts": 0,
+      "workspace": 1,
+      "reads": 6,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/pages",
+        "GET /admin/api/workspace/",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Sidebars",
+      "highlight_ms": 3217,
+      "content_ms": 3218,
+      "settle_ms": 3218,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/sidebars",
+        "POST /admin/sites/102/admin/sidebars"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Visual Builder",
+      "highlight_ms": 2567,
+      "content_ms": 2568,
+      "settle_ms": 2568,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/builder",
+        "POST /admin/sites/102/admin/builder"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Homepage Settings",
+      "highlight_ms": 1770,
+      "content_ms": 1771,
+      "settle_ms": 1772,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/homepage",
+        "POST /admin/sites/102/admin/homepage"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Header",
+      "highlight_ms": 3260,
+      "content_ms": 3266,
+      "settle_ms": 3267,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/header",
+        "POST /admin/sites/102/admin/header"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Footer",
+      "highlight_ms": 2692,
+      "content_ms": 2695,
+      "settle_ms": 2696,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/footer",
+        "POST /admin/sites/102/admin/footer"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Appearance",
+      "highlight_ms": 2865,
+      "content_ms": 2865,
+      "settle_ms": 2866,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/appearance",
+        "POST /admin/sites/102/admin/appearance"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Posts",
+      "highlight_ms": null,
+      "content_ms": 90084,
+      "settle_ms": 90084,
+      "softNav": false,
+      "requests": 8,
+      "rsc": 1,
+      "posts": 5,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/posts",
+        "GET /admin/api/workspace/",
+        "POST /admin/sites/102/admin/posts",
+        "GET /admin/sites/102/admin/posts",
+        "POST /admin/sites/102/admin/posts",
+        "POST /admin/sites/102/admin/posts",
+        "POST /admin/sites/102/admin/posts",
+        "POST /admin/sites/102/admin/posts"
+      ]
+    }
+  ],
+  "breadcrumb": [],
+  "usersSearch": null,
+  "console": [
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+  ],
+  "failures": [
+    "content-timeout:1:Posts"
+  ],
+  "site": "/admin/sites/102/admin",
+  "sections": [
+    "Dashboard",
+    "Pages",
+    "Sidebars",
+    "Visual Builder",
+    "Homepage Settings",
+    "Header",
+    "Footer",
+    "Appearance",
+    "Posts",
+    "Documents",
+    "Events",
+    "Staff Directory",
+    "Course Catalog",
+    "Job Notices",
+    "Media",
+    "Users",
+    "Menus"
+  ]
+}

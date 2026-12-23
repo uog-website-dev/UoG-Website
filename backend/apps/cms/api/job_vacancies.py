@@ -10,6 +10,7 @@ from uuid import UUID
 from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -320,7 +321,7 @@ class SiteVacancyOrganizations(_VacancyAdminAPIView):
     @extend_schema(
         operation_id="v1_sites_vacancies_organizations_list",
         tags=["Site Job Vacancies"],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
     )
     def get(self, request, site_pk: int):
         site = load_site(site_pk)
@@ -365,7 +366,7 @@ class SiteVacancyOverview(_VacancyAdminAPIView):
             OpenApiParameter("page", int, OpenApiParameter.QUERY),
             OpenApiParameter("page_size", int, OpenApiParameter.QUERY),
         ],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
         description=(
             "Site-scoped vacancy dashboard counts by editorial status, application status, "
             "category, organization, and closing-soon window, plus a searchable metadata table. "

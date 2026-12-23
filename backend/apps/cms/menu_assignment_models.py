@@ -3,6 +3,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from apps.sites.menu_locations import MENU_SLOTS,locations_for_site
+from .menu_location_limits import MAX_LOCATION_MENUS, MULTI_MENU_LOCATIONS
 from .menu_models import require_menus_module
 
 class MenuLocationAssignment(models.Model):
@@ -27,11 +28,11 @@ class MenuLocationAssignment(models.Model):
         for field in ('draft_menus', 'published_menus'):
             values = getattr(self, field)
             try:
-                valid = isinstance(values, list) and len(values) <= 4 and all(isinstance(v, str) and str(UUID(v)) == v for v in values) and len(set(values)) == len(values)
+                valid = isinstance(values, list) and len(values) <= MAX_LOCATION_MENUS and all(isinstance(v, str) and str(UUID(v)) == v for v in values) and len(set(values)) == len(values)
             except (ValueError, TypeError, AttributeError):
                 valid = False
-            if not valid or (values and self.location != 'footer'):
-                raise ValidationError({field:'Choose up to four distinct footer menus.'})
+            if not valid or (values and self.location not in MULTI_MENU_LOCATIONS):
+                raise ValidationError({field:f'Choose up to {MAX_LOCATION_MENUS} distinct menus for Header or Footer.'})
             if values and Menu.objects.filter(pk__in=values, site_id=self.site_id, is_global=False).count() != len(values):
                 raise ValidationError({field:'Choose local menus owned by this Site.'})
         for field in ('draft_menu','published_menu'):

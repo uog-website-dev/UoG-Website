@@ -368,7 +368,7 @@ export function PublicPostDetail({
             watermarkSrc={publicLogoSource(site)}
           >
             {scoped ? (
-              <Box sx={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }} aria-hidden>
+              <Box sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)" }} aria-hidden>
                 <PostTitleWidget id="public-post-title-widget" level={1} />
               </Box>
             ) : null}

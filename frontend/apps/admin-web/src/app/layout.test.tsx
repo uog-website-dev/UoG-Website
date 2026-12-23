@@ -14,6 +14,11 @@ vi.mock("@/auth", () => ({
 vi.mock("@/access-token", () => ({
   getAccessToken: vi.fn(async () => "access-token"),
 }));
+// next/font is compiled by the Next.js build; under Vitest return the shape
+// the layout reads (a class name and a CSS variable class).
+vi.mock("next/font/local", () => ({
+  default: () => ({ className: "font-uog", variable: "font-uog-variable", style: { fontFamily: "UoG" } }),
+}));
 vi.mock("@/cache-identity", () => ({getCacheIdentity: vi.fn(async () => "layout-test-session")}));
 
 vi.mock("@/app/actions", () => ({
@@ -59,7 +64,7 @@ describe("admin session gate", () => {
 
     expect(html).toContain("Sign in to continue");
     expect(html).toContain("Continue to sign in");
-    expect(html).toContain("src=\"/admin/uog-main-logo.webp\"");
+    expect(html).toContain("src=\"/admin/brand/uog-primary.png\"");
     expect(html).not.toContain("protected-subtree");
     expect(html).not.toContain("Sign out");
     expect(html).not.toContain("Sign-in did not complete");

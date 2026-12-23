@@ -15,7 +15,13 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import Paper from "@mui/material/Paper";
+import ButtonBase from "@mui/material/ButtonBase";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import HistoryIcon from "@mui/icons-material/History";
+import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import RestoreIcon from "@mui/icons-material/Restore";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import Typography from "@mui/material/Typography";
 import { ApiError } from "@uog/api-client";
 import {
@@ -58,38 +64,20 @@ import type {
 import { unwrap } from "@/organizations/contract";
 import { APP_BASE_PATH } from "@/base-path";
 import { ContentWorkflowButtons, ContentWorkflowDialog } from "@/sites/content-workflow";
+import { PanelFrame } from "@/page-header";
 import { useOptionalSiteAdmin } from "@/sites/site-admin-frame";
 import { sitePublicContentUrl } from "@/sites/site-public-content-url";
 import type { WorkflowAction } from "@/sites/content-workflow";
 import type { PageLanguages } from "@/sites/site-page-editor";
+import {
+  CONTENT_STATUSES, CONTENT_STATUS_LABELS, ContentDate, ContentRowActions, ContentStatusChip, ContentTitleCell, RowIconAction, RowMoreMenu,
+} from "@/sites/content-list";
 
 export type { PageLanguages };
 
 const PAGE_SIZE = 20;
-const STATUSES: readonly SitePageStatus[] = [
-  "DRAFT",
-  "IN_REVIEW",
-  "APPROVED",
-  "PUBLISHED",
-  "UNPUBLISHED",
-  "ARCHIVED",
-];
-const STATUS_LABELS: Record<SitePageStatus, string> = {
-  DRAFT: "Draft",
-  IN_REVIEW: "In review",
-  APPROVED: "Approved",
-  PUBLISHED: "Published",
-  UNPUBLISHED: "Unpublished",
-  ARCHIVED: "Archived",
-};
-const STATUS_COLORS: Record<SitePageStatus, "default" | "success" | "warning" | "info"> = {
-  DRAFT: "default",
-  IN_REVIEW: "info",
-  APPROVED: "info",
-  PUBLISHED: "success",
-  UNPUBLISHED: "warning",
-  ARCHIVED: "default",
-};
+const STATUSES: readonly SitePageStatus[] = CONTENT_STATUSES;
+const STATUS_LABELS: Record<SitePageStatus, string> = CONTENT_STATUS_LABELS;
 const PERMISSIONS = {
   view: "content.pages.view",
   create: "content.pages.create",
@@ -126,8 +114,28 @@ function formatUpdatedAt(value: string): string {
       }).format(date);
 }
 
-function authorLabel(author: SitePageRecord["created_by"]): string {
-  return author == null ? "—" : `User ${author}`;
+/** Status total that doubles as a one-click status filter. */
+function StatusCard({ label, count, active, onClick, actionLabel }: {
+  label: string; count: number; active: boolean; onClick: () => void; actionLabel: string;
+}) {
+  return (
+    <ButtonBase
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label={`${actionLabel} (${count})`}
+      sx={{
+        display: "block", textAlign: "left", p: 1.5, borderRadius: 2, border: 1,
+        borderColor: active ? "primary.main" : "divider",
+        bgcolor: active ? "rgba(23, 59, 27, 0.06)" : "background.paper",
+        transition: "border-color 120ms ease, background-color 120ms ease",
+        "&:hover": { borderColor: "primary.main" },
+        "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+      }}
+    >
+      <Typography variant="caption" color="text.secondary" component="span" sx={{ display: "block" }}>{label}</Typography>
+      <Typography variant="h6" component="span" sx={{ display: "block" }}>{count}</Typography>
+    </ButtonBase>
+  );
 }
 
 function orderingForSort(sort: SortState): SitePageListQuery["ordering"] {
@@ -142,6 +150,7 @@ export function SitePagesPanel({
   permissions = [],
   languages,
   visualBuilderMode = false,
+  asPage = false,
 }: {
   siteId: number;
   pagesEnabled: boolean | null;
@@ -150,9 +159,12 @@ export function SitePagesPanel({
   permissions?: readonly string[];
   languages?: PageLanguages;
   visualBuilderMode?: boolean;
+  /** Render as the whole Site section, with the page title above the card. */
+  asPage?: boolean;
 }) {
   return (
     <SitePagesPanelContent
+      asPage={asPage}
       key={siteId}
       siteId={siteId}
       pagesEnabled={pagesEnabled}
@@ -170,6 +182,7 @@ function SitePagesPanelContent({
   builderEnabled,
   permissions,
   visualBuilderMode,
+  asPage,
 }: {
   siteId: number;
   pagesEnabled: boolean | null;
@@ -177,6 +190,7 @@ function SitePagesPanelContent({
   permissions: readonly string[];
   languages?: PageLanguages;
   visualBuilderMode: boolean;
+  asPage: boolean;
 }) {
   const toast = useToast();
   const canView = permissions.includes(PERMISSIONS.view);
@@ -338,7 +352,7 @@ function SitePagesPanelContent({
       return true;
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
-        toast.error("The Page workflow changed before this action completed. Refreshing the current status.");
+        toast.error("Someone changed this page's status first. Showing the latest status.");
         pages.reload();
         statusCounts.reload();
       } else {
@@ -362,7 +376,7 @@ function SitePagesPanelContent({
       const result = unwrap(await loadSitePageWorkflowHistory(siteId, row.id));
       setWorkflowHistory(result);
     } catch (cause) {
-      setHistoryError(cause instanceof Error ? cause.message : "Workflow history could not be loaded.");
+      setHistoryError(cause instanceof Error ? cause.message : "History could not be loaded.");
     } finally {
       setHistoryLoading(false);
     }
@@ -438,159 +452,116 @@ function SitePagesPanelContent({
     if (succeeded) setPendingWorkflow(null);
   }
 
+  const authorNames = new Map((authors.data?.results ?? []).filter((row) => row.site === siteId).map((row) => [row.id, row.name]));
+
+  function canEditPage(row: SitePageRecord) {
+    return canEdit && ["DRAFT", "UNPUBLISHED", "PUBLISHED"].includes(row.status) && !row.draft_of;
+  }
+
   const columns: TableColumn<SitePageRecord>[] = [
     {
       field: "title",
       header: "Title",
       sortable: true,
+      wrap: true,
+      minWidth: 240,
       render: (row) => (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography component="span" sx={{ fontWeight: 600 }}>{row.title}</Typography>
-          {row.is_homepage ? <Chip size="small" label="Homepage" color="primary" variant="outlined" /> : null}
-        </Box>
-      ),
-    },
-    { field: "path", header: "Path", render: (row) => row.path },
-    {
-      field: "status",
-      header: "Status",
-      render: (row) => (
-        <Chip
-          size="small"
-          label={STATUS_LABELS[row.status]}
-          color={STATUS_COLORS[row.status]}
-          variant="outlined"
+        <ContentTitleCell
+          title={row.title}
+          href={canEditPage(row) ? (visualBuilderMode && builderEnabled === true ? `/sites/${siteId}/admin/pages/${row.id}/builder` : `/sites/${siteId}/admin/pages/${row.id}/edit`) : null}
+          badges={<>
+            {row.is_homepage ? <Chip size="small" label="Homepage" color="primary" variant="outlined" /> : null}
+            {row.draft_of ? <Chip size="small" label="Working draft" variant="outlined" /> : null}
+          </>}
+          secondary={<>
+            <span>{row.path}</span>
+            {row.locale ? <span aria-label={`Language ${row.locale}`}>· {row.locale}</span> : null}
+          </>}
         />
       ),
     },
-    { field: "created_by", header: "Author", render: (row) => authorLabel(row.created_by) },
+    { field: "status", header: "Status", render: (row) => <ContentStatusChip status={row.status} /> },
+    {
+      field: "created_by",
+      header: "Author",
+      render: (row) => row.created_by == null ? "—" : row.created_by_name || authorNames.get(Number(row.created_by)) || `User ${row.created_by}`,
+    },
     {
       field: "updated_at",
       header: "Updated",
       sortable: true,
-      render: (row) => formatUpdatedAt(row.updated_at),
+      render: (row) => <ContentDate value={row.updated_at} />,
     },
-    { field: "locale", header: "Locale", render: (row) => row.locale || "—" },
   ];
 
   function renderActions(row: SitePageRecord) {
     if (!canView || pagesEnabled !== true) return null;
-    const actions = [
-      <Button
-        key="preview"
-        component={Link}
-        href={`/sites/${siteId}/admin/pages/${row.id}/preview${row.revision_number ? `?revision=${row.revision_number}` : ""}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        size="small"
-        aria-label={`Preview ${row.title}`}
-      >
-        Preview
-      </Button>,
-      <Button key="history" size="small" aria-label={`Workflow history for ${row.title}`} onClick={() => void openWorkflowHistory(row)}>
-        History
-      </Button>,
-      ...(canEdit ? [<Button key="revisions" size="small" aria-label={`Revisions for ${row.title}`} onClick={() => void openRevisionHistory(row)}>
-        Revisions
-      </Button>] : []),
-    ];
-
-    if (canEdit && ["DRAFT", "UNPUBLISHED", "PUBLISHED"].includes(row.status) && !row.draft_of) {
-      actions.push(
-        <Button
-          key="edit"
-          component={Link}
-          href={`/sites/${siteId}/admin/pages/${row.id}/edit`}
-          size="small"
-          aria-label={`Edit ${row.title}`}
-          disabled={!enabled}
-        >
-          Edit
-        </Button>,
-      );
-    }
-    if (
-      canEdit
-      && builderEnabled === true
-      && ["DRAFT", "UNPUBLISHED", "PUBLISHED"].includes(row.status)
-      && !row.draft_of
-    ) {
-      actions.push(
-        <Button key="builder" component={Link} href={`/sites/${siteId}/admin/pages/${row.id}/builder`} size="small" disabled={!enabled} aria-label={`Open Visual Builder for ${row.title}`}>
-          Visual Builder
-        </Button>,
-      );
-    }
-    if (row.status === "PUBLISHED") {
-      const publicUrl = siteAdmin?.site.id === siteId ? sitePublicContentUrl(siteAdmin.site, row.path) : null;
-      if (publicUrl) actions.push(
-        <Button key="public" component="a" href={publicUrl} target="_blank" rel="noopener noreferrer" size="small" aria-label={`View public ${row.title}`}>
-          View Public
-        </Button>,
-      );
-    }
-    if (canDeletePage(row)) {
-      actions.push(
-        <Button key="delete" size="small" color="error" aria-label={`Delete ${row.title}`} disabled={!enabled} onClick={() => setDeleteTarget(row)}>
-          Delete
-        </Button>,
-      );
-    }
-    actions.push(
-      <ContentWorkflowButtons
-        key="workflow"
-        title={row.title}
-        available={(row.available_actions ?? []).filter((action) => action !== "archive")}
-        disabled={!enabled}
-        onAction={(action) => queueWorkflowAction(row, action)}
-      />,
-    );
-    if (
-      row.can_set_homepage && row.status === "PUBLISHED" &&
-      !row.is_homepage
-    ) {
-      actions.push(
-        <Button
-          key="homepage"
-          size="small"
-          aria-label={`Set ${row.title} as homepage`}
-          disabled={!enabled}
-          onClick={() => void runPageAction(row, async () => {
-            unwrap(await setSiteHomepage(siteId, row.id));
-            toast.success(`Homepage assigned: ${row.title}`);
-          })}
-        >
-          Set homepage
-        </Button>,
-      );
-    }
-
+    const editable = canEditPage(row);
+    const publicUrl = row.status === "PUBLISHED" && siteAdmin?.site.id === siteId ? sitePublicContentUrl(siteAdmin.site, row.path) : null;
+    const builder = editable && builderEnabled === true ? (
+      <Button key="builder" component={Link} href={`/sites/${siteId}/admin/pages/${row.id}/builder`} size="small" variant={visualBuilderMode ? "contained" : "outlined"} disabled={!enabled} aria-label={`Open Visual Builder for ${row.title}`}>
+        Visual Builder
+      </Button>
+    ) : null;
+    const edit = editable ? (
+      <Button key="edit" component={Link} href={`/sites/${siteId}/admin/pages/${row.id}/edit`} size="small" variant="outlined" aria-label={`Edit ${row.title}`} disabled={!enabled}>
+        Edit
+      </Button>
+    ) : null;
     return (
-      <Box
-        role="group"
-        aria-label={`Actions for ${row.title}`}
-        sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 0.5 }}
-      >
-        {actions}
-      </Box>
+      <ContentRowActions
+        title={row.title}
+        primary={<>
+          {visualBuilderMode ? <>{builder}{edit}</> : <>{edit}{builder}</>}
+          <ContentWorkflowButtons
+            title={row.title}
+            available={(row.available_actions ?? []).filter((action) => action !== "archive")}
+            disabled={!enabled}
+            onAction={(action) => queueWorkflowAction(row, action)}
+          />
+        </>}
+        secondary={<>
+          <RowIconAction
+            label={`Preview ${row.title}`}
+            tooltip="Preview"
+            icon={<VisibilityOutlinedIcon fontSize="small" />}
+            href={`/sites/${siteId}/admin/pages/${row.id}/preview${row.revision_number ? `?revision=${row.revision_number}` : ""}`}
+          />
+          {publicUrl ? <RowIconAction label={`View public ${row.title}`} tooltip="View on the public website" icon={<OpenInNewIcon fontSize="small" />} href={publicUrl} external /> : null}
+          <RowMoreMenu
+            title={row.title}
+            actions={[
+              ...(row.can_set_homepage && row.status === "PUBLISHED" && !row.is_homepage ? [{
+                key: "homepage", label: "Set as homepage", icon: <HomeOutlinedIcon fontSize="small" />, disabled: !enabled,
+                onClick: () => void runPageAction(row, async () => {
+                  unwrap(await setSiteHomepage(siteId, row.id));
+                  toast.success(`Homepage assigned: ${row.title}`);
+                }),
+              }] : []),
+              { key: "history", label: "Workflow history", icon: <HistoryIcon fontSize="small" />, onClick: () => void openWorkflowHistory(row) },
+              ...(canEdit ? [{ key: "revisions", label: "Revisions", icon: <RestoreIcon fontSize="small" />, onClick: () => void openRevisionHistory(row) }] : []),
+              ...(canDeletePage(row) ? [{ key: "delete", label: "Delete", icon: <DeleteOutlineIcon fontSize="small" />, color: "error" as const, disabled: !enabled, onClick: () => setDeleteTarget(row) }] : []),
+            ]}
+          />
+        </>}
+      />
     );
   }
 
+  function showStatus(status: SitePageStatus | "") {
+    setReviewQueue(status === "IN_REVIEW");
+    setDraftFilters((current) => ({ ...current, status }));
+    setAppliedFilters((current) => ({ ...current, status }));
+    setPage(1);
+  }
+
   return (
-    <Paper data-perf-section="pages" data-perf-pending={pages.loading || statusCounts.loading || !pages.data || !statusCounts.data?"true":"false"}
-      variant="outlined"
-      sx={{ borderRadius: 3, p: { xs: 2, sm: 3 }, display: "flex", flexDirection: "column", gap: 2 }}
-    >
-      {pages.error && pages.data ? <Alert severity="warning" action={<Button onClick={pages.reload}>Retry refresh</Button>}>Refresh failed. Showing previously loaded pages.</Alert> : null}
-      {pages.refreshing || statusCounts.refreshing ? <Typography role="status" variant="caption">Refreshing Pages?</Typography> : null}
-      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
-        <Box>
-          <Typography variant="h2" component="h2" sx={{ fontSize: "1.25rem", fontWeight: 700 }}>{visualBuilderMode ? "Visual Builder" : "Pages"}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {visualBuilderMode ? "Choose a Page below and select Visual Builder. Published Pages open through a private working draft; Pages in review stay locked." : "Manage the Pages belonging to this Site."}
-          </Typography>
-        </Box>
-        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+    <PanelFrame
+      asPage={asPage}
+      dataAttributes={{ "data-perf-section": "pages", "data-perf-pending": pages.loading || statusCounts.loading || !pages.data || !statusCounts.data ? "true" : "false" }}
+      title={visualBuilderMode ? "Visual Builder" : "Pages"}
+      description={visualBuilderMode ? "Choose a Page and open it in Visual Builder. Published Pages open as a private working draft; Pages in review stay locked." : "Create and manage the Pages of this Site."}
+      actions={<>
           {permissions.includes("sites.update") && !visualBuilderMode ? (
             <Button component={Link} href={`/sites/${siteId}/admin/homepage`} variant="outlined" disabled={!enabled}>
               Homepage Settings
@@ -607,12 +578,13 @@ function SitePagesPanelContent({
               Create page
             </Button>
           ) : null}
-        </Box>
-      </Box>
-
+      </>}
+    >
+      {pages.error && pages.data ? <Alert severity="warning" action={<Button onClick={pages.reload}>Retry refresh</Button>}>Refresh failed. Showing previously loaded pages.</Alert> : null}
+      {pages.refreshing || statusCounts.refreshing ? <Typography role="status" variant="caption">Refreshing Pages…</Typography> : null}
       {pagesEnabled === null ? (
         <Typography variant="body2" color="text.secondary" aria-live="polite">
-          Checking the PAGES module…
+          Checking whether Pages is enabled…
         </Typography>
       ) : null}
       {pagesEnabled === false ? (
@@ -622,16 +594,16 @@ function SitePagesPanelContent({
       ) : null}
       {visualBuilderMode && builderEnabled === false ? (
         <Alert severity="warning">
-          Visual Builder is off for this Site. Enable the VISUAL_BUILDER module to compose visual Pages. Existing layouts are preserved.
+          Visual Builder is turned off for this Site. Ask a platform administrator to turn it on. Existing layouts are kept.
         </Alert>
       ) : null}
       {!canView ? (
         <Alert severity="warning">You do not have permission to view Pages for this Site.</Alert>
       ) : (
         <>
-          <Box component="section" aria-labelledby="page-status-heading">
+          <Box component="section" aria-label="Page status dashboard">
             <Typography id="page-status-heading" component="h3" variant="subtitle2" sx={{ mb: 1, fontWeight: 700 }}>
-              Page status dashboard
+              Status overview
             </Typography>
             {statusCounts.error ? (
               <Alert severity="error">
@@ -643,17 +615,22 @@ function SitePagesPanelContent({
               </Typography>
             ) : statusCounts.data ? (
               <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 1 }}>
-                <Paper variant="outlined" sx={{ p: 1.5 }}>
-                  <Typography variant="caption" color="text.secondary">Total</Typography>
-                  <Typography variant="h6">
-                    {Object.values(statusCounts.data).reduce((total, count) => total + count, 0)}
-                  </Typography>
-                </Paper>
+                <StatusCard
+                  label="Total"
+                  count={Object.values(statusCounts.data).reduce((total, count) => total + count, 0)}
+                  active={!appliedFilters.status}
+                  onClick={() => showStatus("")}
+                  actionLabel="Show all Pages"
+                />
                 {STATUSES.map((status) => (
-                  <Paper key={status} variant="outlined" sx={{ p: 1.5 }}>
-                    <Typography variant="caption" color="text.secondary">{STATUS_LABELS[status]}</Typography>
-                    <Typography variant="h6">{statusCounts.data?.[status] ?? 0}</Typography>
-                  </Paper>
+                  <StatusCard
+                    key={status}
+                    label={STATUS_LABELS[status]}
+                    count={statusCounts.data?.[status] ?? 0}
+                    active={appliedFilters.status === status}
+                    onClick={() => showStatus(appliedFilters.status === status ? "" : status)}
+                    actionLabel={`Show ${STATUS_LABELS[status].toLowerCase()} Pages`}
+                  />
                 ))}
               </Box>
             ) : null}
@@ -685,6 +662,7 @@ function SitePagesPanelContent({
           </FilterBar>
 
           <Button
+            sx={{ alignSelf: "flex-start" }}
             variant={reviewQueue ? "contained" : "outlined"}
             aria-pressed={reviewQueue}
             onClick={() => {
@@ -773,7 +751,7 @@ function SitePagesPanelContent({
           {revisionLoading ? <Typography role="status">Loading Page revisions…</Typography> : null}
           {revisionError ? <Alert severity="error" role="alert">{revisionError}</Alert> : null}
           {!revisionLoading && !revisionError && revisions.length === 0 ? <Typography color="text.secondary">No revisions are available.</Typography> : null}
-          {revisionPage && !["DRAFT", "UNPUBLISHED"].includes(revisionPage.status) ? <Alert severity="info" sx={{ mb: 1 }}>Restore is available after this Page returns to an editable draft through its existing workflow.</Alert> : null}
+          {revisionPage && !["DRAFT", "UNPUBLISHED"].includes(revisionPage.status) ? <Alert severity="info" sx={{ mb: 1 }}>You can restore a version once this page is back in draft.</Alert> : null}
           <Box component="ol" aria-label="Page revisions" sx={{ m: 0, pl: 3 }}>
             {revisions.map((revision) => <Box component="li" key={revision.id} sx={{ mb: 1.5 }}>
               <Typography fontWeight={600}>Revision {revision.revision_number} · {revision.status}</Typography>
@@ -803,9 +781,9 @@ function SitePagesPanelContent({
       >
         <DialogTitle id="page-workflow-history-title">Workflow history: {historyPage?.title}</DialogTitle>
         <DialogContent dividers>
-          {historyLoading ? <Typography role="status">Loading workflow history…</Typography> : null}
+          {historyLoading ? <Typography role="status">Loading history…</Typography> : null}
           {historyError ? <Alert severity="error" role="alert">{historyError}</Alert> : null}
-          {!historyLoading && !historyError && workflowHistory.length === 0 ? <Typography color="text.secondary">No workflow transitions have been recorded.</Typography> : null}
+          {!historyLoading && !historyError && workflowHistory.length === 0 ? <Typography color="text.secondary">No history yet.</Typography> : null}
           <Box component="ol" aria-label="Page status timeline" sx={{ m: 0, pl: 3 }}>
             {workflowHistory.map((transition) => (
               <Box component="li" key={transition.id} sx={{ mb: 2 }}>
@@ -845,6 +823,6 @@ function SitePagesPanelContent({
           {selectedPages.map((row) => <li key={row.id}>{row.title}</li>)}
         </Box>
       </ConfirmDialog>
-    </Paper>
+    </PanelFrame>
   );
 }

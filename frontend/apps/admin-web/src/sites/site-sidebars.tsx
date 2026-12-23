@@ -1,7 +1,8 @@
 "use client";
+import { PageHeader } from "@/page-header";
 
 import { sidebarWidgetRegistry } from "@uog/types";
-import { PublicPageView } from "@uog/ui";
+import { PublicPageView, useConfirmDialog } from "@uog/ui";
 import { loadSitePages } from "@/app/sites/page-actions";
 import { ApiError } from "@uog/api-client";
 import { useEffect, useState } from "react";
@@ -26,6 +27,7 @@ function errorMessage(cause: unknown, fallback: string): string {
 }
 
 export function SiteSidebars({ siteId, permissions, menusEnabled, postsEnabled = false }: { siteId: number; permissions: readonly string[]; menusEnabled: boolean; postsEnabled?: boolean }) {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [rows, setRows] = useState<SidebarRecord[]>([]);
   const [menus, setMenus] = useState<SidebarMenuOption[]>([]);
   const [current, setCurrent] = useState<SidebarRecord | null>(null);
@@ -78,7 +80,13 @@ export function SiteSidebars({ siteId, permissions, menusEnabled, postsEnabled =
     finally { setBusy(false); }
   }
   async function remove() {
-    if (!current || !canEdit || busy || !window.confirm(`Delete sidebar “${current.name}”? Assigned sidebars cannot be deleted.`)) return;
+    if (!current || !canEdit || busy) return;
+    if (!await confirm({
+      title: "Delete sidebar?",
+      description: `Delete sidebar “${current.name}”? Assigned sidebars cannot be deleted.`,
+      confirmLabel: "Delete",
+      confirmColor: "error",
+    })) return;
     setBusy(true); setError("");
     try { unwrap(await deleteSiteSidebar(siteId, current)); setRows(previous => previous.filter(row => row.id !== current.id)); edit(null); setMessage("Unused sidebar deleted."); }
     catch (cause) { setError(errorMessage(cause, "Deletion was rejected.")); }
@@ -98,7 +106,7 @@ export function SiteSidebars({ siteId, permissions, menusEnabled, postsEnabled =
     setComponents(previous => { const result = [...previous]; [result[index], result[index + step]] = [result[index + step], result[index]]; return result; });
   }
   return <Box sx={{ display: "grid", gap: 3 }}>
-    <Box><Typography component="h1" variant="h4">Reusable sidebars</Typography><Typography color="text.secondary">Build sidebars and reuse them on pages.</Typography></Box>
+    <PageHeader title="Sidebars" description="Build sidebars once and show them on any Page."/>
     {!menusEnabled ? <Alert severity="info">Enable Menus to add navigation components to sidebars.</Alert> : null}
     {loading ? <Typography role="status">Loading sidebars…</Typography> : null}
     {error ? <Alert severity="error" role="alert" action={<Button onClick={() => setReload(value => value + 1)} disabled={busy}>Reload</Button>}>{error}</Alert> : null}
@@ -129,7 +137,7 @@ export function SiteSidebars({ siteId, permissions, menusEnabled, postsEnabled =
         </TextField>
         {kind !== "menu" ? <>
           <TextField label="Component title" required value={title} inputProps={{ maxLength: 120 }} onChange={event => setTitle(event.target.value)} disabled={!canEdit || busy} />
-          {kind === "related_pages" ? <TextField select SelectProps={{ multiple: true }} label="Related Pages" value={pageIds} onChange={event => { const value = event.target.value; setPageIds(typeof value === "string" ? value.split(",") : value); }} disabled={!canEdit || busy} helperText="Up to 20 Site Pages; only eligible published Pages render. Selection order is preserved.">{pages.map(page => <MenuItem key={page.id} value={page.id}>{page.title} ({page.status})</MenuItem>)}</TextField> : <TextField type="number" label="Post count" value={limit} inputProps={{ min: 1, max: 10 }} onChange={event => setLimit(Number(event.target.value))} disabled={!canEdit || busy} helperText={postsEnabled ? "Latest published Site Posts, maximum 10." : "POSTS is disabled. Enable it before adding this component."} />}
+          {kind === "related_pages" ? <TextField select SelectProps={{ multiple: true }} label="Related Pages" value={pageIds} onChange={event => { const value = event.target.value; setPageIds(typeof value === "string" ? value.split(",") : value); }} disabled={!canEdit || busy} helperText="Up to 20 Pages of this Site, shown in the order you choose. Only published Pages appear.">{pages.map(page => <MenuItem key={page.id} value={page.id}>{page.title} ({page.status})</MenuItem>)}</TextField> : <TextField type="number" label="Post count" value={limit} inputProps={{ min: 1, max: 10 }} onChange={event => setLimit(Number(event.target.value))} disabled={!canEdit || busy} helperText={postsEnabled ? "Latest published Site Posts, maximum 10." : "POSTS is disabled. Enable it before adding this component."} />}
           <Button disabled={!canEdit || busy || !title.trim() || (editingIndex === null && components.length >= 12) || (kind === "recent_posts" && (!postsEnabled || !Number.isInteger(limit) || limit < 1 || limit > 10)) || pageIds.length > 20} onClick={() => put(kind === "related_pages" ? { id: `pages-${crypto.randomUUID()}`, type: "related_pages", title: title.trim(), page_ids: pageIds } : { id: `posts-${crypto.randomUUID()}`, type: "recent_posts", title: title.trim(), limit })}>{editingIndex === null ? "Add content component" : "Update content component"}</Button>
         </> : <>
         <TextField select label="Menu component" value={menu} onChange={event => setMenu(event.target.value)} disabled={!canEdit || busy || !menusEnabled || loading} helperText="Only active local Menus from this Site are eligible.">
@@ -142,5 +150,6 @@ export function SiteSidebars({ siteId, permissions, menusEnabled, postsEnabled =
         <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}><Button type="submit" variant="contained" disabled={!canEdit || busy || loading || components.some(component => component.type === "menu" ? !menusEnabled : component.type === "recent_posts" && !postsEnabled)}>{busy ? "Saving…" : "Save sidebar"}</Button>{current && canEdit ? <Button color="error" onClick={() => void remove()} disabled={busy}>Delete unused sidebar</Button> : null}</Box>
       </Paper>
     </Box>
+    {confirmDialog}
   </Box>;
 }

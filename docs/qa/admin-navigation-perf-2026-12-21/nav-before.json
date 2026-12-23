@@ -1,0 +1,529 @@
+{
+  "label": "before",
+  "samples": [
+    {
+      "pass": 0,
+      "section": "Pages",
+      "highlight_ms": 11361,
+      "content_ms": 11369,
+      "settle_ms": 11370,
+      "softNav": true,
+      "requests": 7,
+      "rsc": 1,
+      "posts": 0,
+      "workspace": 0,
+      "reads": 6,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/pages",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Header",
+      "highlight_ms": 13014,
+      "content_ms": 13017,
+      "settle_ms": 13018,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/header",
+        "POST /admin/sites/102/admin/header"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Footer",
+      "highlight_ms": 15150,
+      "content_ms": 15151,
+      "settle_ms": 15152,
+      "softNav": true,
+      "requests": 3,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/footer",
+        "GET /admin/api/workspace/",
+        "POST /admin/sites/102/admin/footer"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Posts",
+      "highlight_ms": 11021,
+      "content_ms": 11027,
+      "settle_ms": 11028,
+      "softNav": true,
+      "requests": 10,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 8,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/posts",
+        "POST /admin/sites/102/admin/posts",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Events",
+      "highlight_ms": 29252,
+      "content_ms": 29254,
+      "settle_ms": 29254,
+      "softNav": true,
+      "requests": 4,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/events",
+        "GET /admin/api/session",
+        "GET /admin/api/workspace/",
+        "POST /admin/sites/102/admin/events"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Media",
+      "highlight_ms": 22495,
+      "content_ms": 22498,
+      "settle_ms": 22499,
+      "softNav": true,
+      "requests": 4,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 2,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/media",
+        "POST /admin/sites/102/admin/media",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 0,
+      "section": "Users",
+      "highlight_ms": 22371,
+      "content_ms": 22372,
+      "settle_ms": 22373,
+      "softNav": true,
+      "requests": 23,
+      "rsc": 1,
+      "posts": 2,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/users",
+        "GET /admin/sites/102/media/9e93af47-a6e4-4ab3-b65d-05c102e3f99a/image",
+        "GET /admin/sites/102/media/80d12505-a5ac-4d95-bfee-4ba2e34ed38e/image",
+        "GET /admin/sites/102/media/1f00e057-1e56-4c08-b713-169603b051cb/image",
+        "GET /admin/sites/102/media/b5baa8a3-5d86-4f5d-bd28-4c6f19b2918b/image",
+        "GET /admin/sites/102/media/b25979b8-9315-40aa-bd36-50e11238d750/image",
+        "GET /admin/sites/102/media/2ddcdf15-c8c4-4d1c-9339-b1d9bc6034c3/image",
+        "GET /admin/sites/102/media/872d45fc-e273-45f0-be79-82fa0a4bb885/image",
+        "GET /admin/sites/102/media/cb69f127-6129-4ac7-bfb2-b1ea52845f40/image",
+        "GET /admin/sites/102/media/e1e0ac23-5265-4e7f-a489-4ab8887acd29/image",
+        "GET /admin/sites/102/media/550ebcbc-47fd-48b7-b76b-1a0faa180212/image",
+        "GET /admin/sites/102/media/2be47970-546f-4738-8732-8facc1b3c132/image",
+        "GET /admin/sites/102/media/6aed1625-d92e-4061-a761-6f8b285e48da/image",
+        "GET /admin/sites/102/media/d7d9af59-83b3-4907-9470-3a71c16a6e78/image",
+        "GET /admin/sites/102/media/54aea9d0-51e8-42a0-bde1-857d8e27e17e/image",
+        "GET /admin/sites/102/media/eaa0bd8d-1fe2-4362-8804-553053424a93/image",
+        "GET /admin/sites/102/media/b6ab57bb-94bc-4a85-871f-1c326b6f9666/image",
+        "GET /admin/sites/102/media/a041f830-813b-4101-a35c-257c9f1b790b/image",
+        "GET /admin/sites/102/media/991efd87-a170-4109-be94-8bad232012f3/image",
+        "GET /admin/api/workspace/",
+        "GET /admin/api/session",
+        "POST /admin/sites/102/admin/users",
+        "POST /admin/sites/102/admin/users"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Dashboard",
+      "highlight_ms": 2196,
+      "content_ms": 2201,
+      "settle_ms": 2203,
+      "softNav": true,
+      "requests": 6,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 4,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Pages",
+      "highlight_ms": 3130,
+      "content_ms": 3132,
+      "settle_ms": 3133,
+      "softNav": true,
+      "requests": 6,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 4,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/pages",
+        "POST /admin/sites/102/admin/pages",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Header",
+      "highlight_ms": 2797,
+      "content_ms": 2799,
+      "settle_ms": 2801,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/header",
+        "POST /admin/sites/102/admin/header"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Footer",
+      "highlight_ms": 2624,
+      "content_ms": 2624,
+      "settle_ms": 2625,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/footer",
+        "POST /admin/sites/102/admin/footer"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Posts",
+      "highlight_ms": 2977,
+      "content_ms": 2998,
+      "settle_ms": 2999,
+      "softNav": true,
+      "requests": 10,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 8,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/posts",
+        "POST /admin/sites/102/admin/posts",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Events",
+      "highlight_ms": 3288,
+      "content_ms": 3289,
+      "settle_ms": 3289,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/events",
+        "POST /admin/sites/102/admin/events"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Media",
+      "highlight_ms": 2295,
+      "content_ms": 2297,
+      "settle_ms": 2297,
+      "softNav": true,
+      "requests": 22,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 2,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/media",
+        "POST /admin/sites/102/admin/media",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/sites/102/media/9e93af47-a6e4-4ab3-b65d-05c102e3f99a/image",
+        "GET /admin/sites/102/media/80d12505-a5ac-4d95-bfee-4ba2e34ed38e/image",
+        "GET /admin/sites/102/media/1f00e057-1e56-4c08-b713-169603b051cb/image",
+        "GET /admin/sites/102/media/b5baa8a3-5d86-4f5d-bd28-4c6f19b2918b/image",
+        "GET /admin/sites/102/media/b25979b8-9315-40aa-bd36-50e11238d750/image",
+        "GET /admin/sites/102/media/2ddcdf15-c8c4-4d1c-9339-b1d9bc6034c3/image",
+        "GET /admin/sites/102/media/872d45fc-e273-45f0-be79-82fa0a4bb885/image",
+        "GET /admin/sites/102/media/cb69f127-6129-4ac7-bfb2-b1ea52845f40/image",
+        "GET /admin/sites/102/media/e1e0ac23-5265-4e7f-a489-4ab8887acd29/image",
+        "GET /admin/sites/102/media/550ebcbc-47fd-48b7-b76b-1a0faa180212/image",
+        "GET /admin/sites/102/media/2be47970-546f-4738-8732-8facc1b3c132/image",
+        "GET /admin/sites/102/media/6aed1625-d92e-4061-a761-6f8b285e48da/image",
+        "GET /admin/sites/102/media/d7d9af59-83b3-4907-9470-3a71c16a6e78/image",
+        "GET /admin/sites/102/media/54aea9d0-51e8-42a0-bde1-857d8e27e17e/image",
+        "GET /admin/sites/102/media/eaa0bd8d-1fe2-4362-8804-553053424a93/image",
+        "GET /admin/sites/102/media/b6ab57bb-94bc-4a85-871f-1c326b6f9666/image",
+        "GET /admin/sites/102/media/a041f830-813b-4101-a35c-257c9f1b790b/image",
+        "GET /admin/sites/102/media/991efd87-a170-4109-be94-8bad232012f3/image"
+      ]
+    },
+    {
+      "pass": 1,
+      "section": "Users",
+      "highlight_ms": 4313,
+      "content_ms": 4314,
+      "settle_ms": 4314,
+      "softNav": true,
+      "requests": 3,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 1,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/users",
+        "GET /admin/api/workspace/",
+        "POST /admin/sites/102/admin/users"
+      ]
+    },
+    {
+      "pass": 2,
+      "section": "Dashboard",
+      "highlight_ms": 3955,
+      "content_ms": 3956,
+      "settle_ms": 3957,
+      "softNav": true,
+      "requests": 6,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 4,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin",
+        "POST /admin/sites/102/admin",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 2,
+      "section": "Pages",
+      "highlight_ms": 5338,
+      "content_ms": 5338,
+      "settle_ms": 5339,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/pages",
+        "POST /admin/sites/102/admin/pages"
+      ]
+    },
+    {
+      "pass": 2,
+      "section": "Header",
+      "highlight_ms": 2285,
+      "content_ms": 2285,
+      "settle_ms": 2286,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/header",
+        "POST /admin/sites/102/admin/header"
+      ]
+    },
+    {
+      "pass": 2,
+      "section": "Footer",
+      "highlight_ms": 2835,
+      "content_ms": 2840,
+      "settle_ms": 2840,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/footer",
+        "POST /admin/sites/102/admin/footer"
+      ]
+    },
+    {
+      "pass": 2,
+      "section": "Posts",
+      "highlight_ms": 2024,
+      "content_ms": 2029,
+      "settle_ms": 2029,
+      "softNav": true,
+      "requests": 6,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 4,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/posts",
+        "POST /admin/sites/102/admin/posts",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads",
+        "GET /admin/api/reads"
+      ]
+    },
+    {
+      "pass": 2,
+      "section": "Events",
+      "highlight_ms": 2707,
+      "content_ms": 2708,
+      "settle_ms": 2708,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/events",
+        "POST /admin/sites/102/admin/events"
+      ]
+    },
+    {
+      "pass": 2,
+      "section": "Media",
+      "highlight_ms": 1986,
+      "content_ms": 1987,
+      "settle_ms": 1987,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/media",
+        "POST /admin/sites/102/admin/media"
+      ]
+    },
+    {
+      "pass": 2,
+      "section": "Users",
+      "highlight_ms": 1737,
+      "content_ms": 1738,
+      "settle_ms": 1739,
+      "softNav": true,
+      "requests": 2,
+      "rsc": 1,
+      "posts": 1,
+      "workspace": 0,
+      "reads": 0,
+      "detail": [
+        "GET(rsc) /admin/sites/102/admin/users",
+        "POST /admin/sites/102/admin/users"
+      ]
+    }
+  ],
+  "breadcrumb": [
+    {
+      "from": "Pages",
+      "href": "/sites/102/admin",
+      "landed": "/sites/102/admin",
+      "softNav": false,
+      "title": "University of Gondar — Public Portal",
+      "ms": 3591
+    },
+    {
+      "from": "Header",
+      "href": "/sites/102/admin",
+      "landed": "/sites/102/admin",
+      "softNav": false,
+      "title": "University of Gondar — Public Portal",
+      "ms": 2839
+    },
+    {
+      "from": "Footer",
+      "href": "/sites/102/admin",
+      "landed": "/sites/102/admin",
+      "softNav": false,
+      "title": "University of Gondar — Public Portal",
+      "ms": 2758
+    }
+  ],
+  "usersSearch": {
+    "typed": "abebe",
+    "key_delay_ms": 80,
+    "posts": 0,
+    "requests": 0,
+    "ms_to_idle": 1610
+  },
+  "console": [
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+  ],
+  "failures": [],
+  "site": "/admin/sites/102/admin",
+  "sections": [
+    "Dashboard",
+    "Pages",
+    "Header",
+    "Footer",
+    "Posts",
+    "Events",
+    "Media",
+    "Users"
+  ]
+}

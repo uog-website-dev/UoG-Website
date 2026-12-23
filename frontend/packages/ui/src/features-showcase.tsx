@@ -4,7 +4,7 @@
  * Feature / Content Showcase — extends the `features` widget for icon/image
  * card sections (Statistics / Numbers remains a separate presentation mode).
  */
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
@@ -282,18 +282,17 @@ function FeatureCard({
 }) {
   const design = config.design ?? (config.presentation === "plain" ? "minimal" : "icon");
   const horizontal = design === "horizontal";
-  const centered = design === "icon" || design === "image" || design === "vertical";
-  const showImage =
-    Boolean(item.asset_id) && (design === "image" || design === "horizontal" || design === "vertical");
-  const showIcon =
-    Boolean(item.icon) &&
-    (design === "icon" || design === "minimal" || (design === "horizontal" && !showImage) || (design === "vertical" && !showImage));
+  const strip = design === "strip";
+  const centered = design === "icon" || design === "image" || design === "vertical" || strip;
+  const mode = item.media_mode ?? "auto";
+  const showImage = Boolean(item.asset_id) && mode !== "none" && mode !== "icon";
+  const showIcon = Boolean(item.icon) && mode !== "none" && (!showImage || mode === "both");
   const cardLink = !item.label && item.href ? safeMenuHref(item.href) : null;
-  const media = showImage ? (
-    <FeatureImage item={item} siteId={siteId} config={config} />
-  ) : showIcon ? (
-    <Box sx={centered ? { display: "flex", justifyContent: "center", width: "100%" } : undefined}>
-      <FeatureIcon item={item} config={config} palette={palette} />
+  const media = showImage || showIcon ? (
+    <Box sx={{display:"grid", minWidth:0, width:horizontal ? "32%" : "100%", gap:1,
+              justifyItems:centered ? "center" : "start", "& [data-features-image]":{maxWidth:"100%"}}}>
+      {showImage && <Box sx={{width:"100%",minWidth:0}}><FeatureImage item={item} siteId={siteId} config={config} /></Box>}
+      {showIcon && <FeatureIcon item={item} config={config} palette={palette} />}
     </Box>
   ) : null;
   const textBlock = (
@@ -372,6 +371,14 @@ function FeatureCard({
         boxShadow: ({ none: 0, sm: 1, md: 3 } as const)[config.card_shadow ?? (design === "minimal" ? "none" : "sm")],
         p: design === "image" ? 0 : (config.card_padding ?? 16) / 8,
         overflow: design === "image" ? "hidden" : undefined,
+        ...(strip ? {
+          borderTop:"4px solid #f5c545",
+          bgcolor:config.card_background ?? "rgba(6,46,82,.92)",
+          borderRadius:(config.card_radius ?? 0)+"px",
+          alignContent:"center",gap:1,
+          "& a:not(.MuiButton-contained)":{color:"#ffda70"},
+          "&:focus-within":{outline:"3px solid #f5c545",outlineOffset:"-4px"},
+        } : {}),
         ...(design === "image" ? { "& [data-features-image]": { borderRadius: 0 } } : {}),
         transition: "transform 220ms ease, box-shadow 220ms ease",
         ...(design === "minimal"
@@ -391,6 +398,438 @@ function FeatureCard({
   );
 }
 
+function PartnersFocusCarousel({
+  config,
+  siteId,
+  width,
+  palette,
+}: {
+  config: Config;
+  siteId: number | null;
+  width: number;
+  palette: (typeof presets)[keyof typeof presets];
+}) {
+  const items = useMemo(() => (config.items ?? []).filter((item) => item.enabled !== false), [config.items]);
+  // Centre the middle partner on first paint so a five-logo focus ring matches AAU.
+  const [index, setIndex] = useState(() => Math.floor(((config.items ?? []).filter((item) => item.enabled !== false).length || 1) / 2));
+  const autoplay = config.autoplay_seconds ?? 0;
+  const loop = config.loop !== false;
+  const ink = config.label_color ?? palette.ink;
+  const muted = palette.muted;
+  const windowSize = width < 640 ? 3 : 5;
+  const active = items.length ? items[Math.min(index, items.length - 1)] : undefined;
+
+  useEffect(() => {
+    if (index >= items.length) setIndex(0);
+  }, [index, items.length]);
+
+  useEffect(() => {
+    if (autoplay <= 0 || items.length < 2) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => {
+      setIndex((current) => (loop ? (current + 1) % items.length : Math.min(items.length - 1, current + 1)));
+    }, autoplay * 1000);
+    return () => window.clearInterval(id);
+  }, [autoplay, items.length, loop]);
+
+  const go = (next: number) => {
+    if (!items.length) return;
+    if (loop) {
+      setIndex((next + items.length) % items.length);
+      return;
+    }
+    setIndex(Math.max(0, Math.min(items.length - 1, next)));
+  };
+
+  const half = Math.floor(windowSize / 2);
+  const slots = Array.from({ length: Math.min(windowSize, items.length) }, (_, offset) => {
+    if (items.length <= windowSize) return offset;
+    const raw = index - half + offset;
+    return ((raw % items.length) + items.length) % items.length;
+  });
+
+  const sectionHref = config.section_href && safeMenuHref(config.section_href);
+  const sectionLabel = config.section_label?.trim() || "View all";
+
+  return (
+    <Box
+      data-features-showcase=""
+      data-features-design="partners"
+      sx={{
+        color: ink,
+        bgcolor: config.background_color ?? palette.surface,
+        // Narrow columns cannot afford the authored desktop padding around the logo row.
+        padding: (width < 640 ? Math.min(config.padding ?? 48, 16) : config.padding ?? 48) + "px",
+        borderRadius: (config.radius ?? 0) + "px",
+        textAlign: "center",
+        minWidth: 0,
+      }}
+    >
+      <SectionHeader config={{ ...config, section_label: undefined, section_href: undefined }} ink={ink} muted={muted} accent={palette.accent} />
+      {!items.length ? (
+        <Typography role="status">No partners to show yet.</Typography>
+      ) : (
+        <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 3, justifyItems: "center" }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: width < 420 ? 0.5 : { xs: 1, md: 2 }, width: "min(100%, 56rem)", minWidth: 0, justifyContent: "center" }}>
+            {(config.show_arrows ?? true) ? (
+              <Button
+                type="button"
+                aria-label="Previous partner"
+                onClick={() => go(index - 1)}
+                disabled={!loop && index === 0}
+                sx={{ minWidth: 44, minHeight: 44, color: ink, fontSize: "1.5rem", lineHeight: 1, "&:focus-visible": { outline: "3px solid currentColor", outlineOffset: 2 } }}
+              >
+                ‹
+              </Button>
+            ) : null}
+            <Box
+              role="list"
+              aria-label={config.heading?.trim() || "Featured partners"}
+              sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: width < 420 ? 1 : { xs: 1.5, md: 3 }, flex: 1, minWidth: 0, overflow: "hidden", py: 1 }}
+            >
+              {slots.map((itemIndex, slot) => {
+                const item = items[itemIndex];
+                if (!item) return null;
+                const selected = itemIndex === index;
+                const distance = Math.abs(slot - Math.floor(slots.length / 2));
+                const scale = width < 420 ? [76, 56, 44] : width < 640 ? [96, 72, 56] : [128, 96, 72];
+                const size = selected ? scale[0] : distance === 1 ? scale[1] : scale[2];
+                const href = item.href && safeMenuHref(item.href);
+                return (
+                  <Box
+                    key={`${item.id}-${slot}`}
+                    role="listitem"
+                    component={href && selected ? "a" : "button"}
+                    {...(href && selected ? {} : { type: "button" as const })}
+                    href={href && selected ? href : undefined}
+                    target={href && selected && item.new_tab ? "_blank" : undefined}
+                    rel={href && selected && item.new_tab ? "noopener noreferrer" : undefined}
+                    aria-current={selected ? "true" : undefined}
+                    aria-label={item.title}
+                    onClick={(event: React.MouseEvent<HTMLElement>) => {
+                      if (!selected) {
+                        event.preventDefault();
+                        setIndex(itemIndex);
+                      }
+                    }}
+                    sx={{
+                      appearance: "none",
+                      border: selected ? "3px solid #ffffff" : "1px solid rgba(16,42,67,.08)",
+                      p: 0,
+                      m: 0,
+                      cursor: "pointer",
+                      color: "inherit",
+                      textDecoration: "none",
+                      width: size,
+                      height: size,
+                      borderRadius: "50%",
+                      overflow: "hidden",
+                      flexShrink: 0,
+                      opacity: selected ? 1 : 0.55,
+                      transform: selected ? "scale(1.05)" : "scale(1)",
+                      transition: "transform 220ms ease, opacity 220ms ease, box-shadow 220ms ease, width 220ms ease, height 220ms ease",
+                      boxShadow: selected ? "0 10px 28px rgba(16,42,67,.18)" : "none",
+                      bgcolor: "#ffffff",
+                      display: "grid",
+                      placeItems: "center",
+                      "& img": { width: "78%", height: "78%", objectFit: "contain", display: "block" },
+                      "&:focus-visible": { outline: "3px solid currentColor", outlineOffset: 3 },
+                      "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+                    }}
+                  >
+                    {item.asset_id && siteId !== null ? (
+                      <BlockView block={{ type: "image", ref: `sites/${siteId}/assets/${item.asset_id}`, alt: item.alt || item.title }} siteId={siteId} />
+                    ) : (
+                      <Typography sx={{ fontSize: 12, px: 1 }}>{item.title.slice(0, 18)}</Typography>
+                    )}
+                  </Box>
+                );
+              })}
+            </Box>
+            {(config.show_arrows ?? true) ? (
+              <Button
+                type="button"
+                aria-label="Next partner"
+                onClick={() => go(index + 1)}
+                disabled={!loop && index >= items.length - 1}
+                sx={{ minWidth: 44, minHeight: 44, color: ink, fontSize: "1.5rem", lineHeight: 1, "&:focus-visible": { outline: "3px solid currentColor", outlineOffset: 2 } }}
+              >
+                ›
+              </Button>
+            ) : null}
+          </Box>
+
+          {active ? (
+            <Box sx={{ maxWidth: "40rem", display: "grid", gap: 1.25, justifyItems: "center", px: 2 }}>
+              <Typography component="h3" sx={{ m: 0, fontWeight: 750, fontSize: "clamp(1.15rem,2.2cqi,1.5rem)", color: ink }}>
+                {active.title}
+              </Typography>
+              {active.text ? (
+                <Typography sx={{ m: 0, lineHeight: 1.7, color: muted, fontSize: bodySizes[config.body_size ?? "md"] }}>
+                  {active.text}
+                </Typography>
+              ) : null}
+            </Box>
+          ) : null}
+
+          {sectionHref ? (
+            <Button
+              component="a"
+              href={sectionHref}
+              endIcon={<ArrowOutwardRounded sx={{ fontSize: 18 }} />}
+              sx={{
+                mt: 1,
+                textTransform: "none",
+                fontWeight: 700,
+                color: ink,
+                minHeight: 44,
+                "&:focus-visible": { outline: "3px solid currentColor", outlineOffset: 2 },
+              }}
+            >
+              {sectionLabel}
+            </Button>
+          ) : null}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+/** AAU-style campus explorer: caption + portrait coverflow with centre focus. */
+function CampusesCoverflowCarousel({
+  config,
+  siteId,
+  width,
+  palette,
+}: {
+  config: Config;
+  siteId: number | null;
+  width: number;
+  palette: (typeof presets)[keyof typeof presets];
+}) {
+  const items = useMemo(() => (config.items ?? []).filter((item) => item.enabled !== false), [config.items]);
+  const [index, setIndex] = useState(0);
+  const autoplay = config.autoplay_seconds ?? 0;
+  const loop = config.loop !== false;
+  const ink = config.label_color ?? palette.ink;
+  const muted = palette.muted;
+  const windowSize = width < 720 ? 3 : 5;
+  const active = items.length ? items[Math.min(index, items.length - 1)] : undefined;
+  const sectionHref = config.section_href && safeMenuHref(config.section_href);
+  const sectionLabel = config.section_label?.trim() || "Explore this campus";
+
+  useEffect(() => {
+    if (index >= items.length) setIndex(0);
+  }, [index, items.length]);
+
+  useEffect(() => {
+    if (autoplay <= 0 || items.length < 2) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => {
+      setIndex((current) => (loop ? (current + 1) % items.length : Math.min(items.length - 1, current + 1)));
+    }, autoplay * 1000);
+    return () => window.clearInterval(id);
+  }, [autoplay, items.length, loop]);
+
+  const go = (next: number) => {
+    if (!items.length) return;
+    if (loop) {
+      setIndex((next + items.length) % items.length);
+      return;
+    }
+    setIndex(Math.max(0, Math.min(items.length - 1, next)));
+  };
+
+  const half = Math.floor(windowSize / 2);
+  const slots = Array.from({ length: Math.min(windowSize, items.length) }, (_, offset) => {
+    if (items.length <= windowSize) return offset;
+    const raw = index - half + offset;
+    return ((raw % items.length) + items.length) % items.length;
+  });
+
+  return (
+    <Box
+      data-features-showcase=""
+      data-features-design="campuses"
+      sx={{
+        color: ink,
+        bgcolor: config.background_color ?? palette.surface,
+        padding: (width < 640 ? Math.min(config.padding ?? 48, 16) : config.padding ?? 48) + "px",
+        minWidth: 0,
+        borderRadius: (config.radius ?? 0) + "px",
+      }}
+    >
+      {config.heading?.trim() ? (
+        <Typography
+          component="h2"
+          sx={{
+            m: 0,
+            mb: 3,
+            textAlign: config.heading_align ?? "left",
+            fontWeight: config.heading_weight ?? 700,
+            fontSize: "clamp(1.35rem, 2.4cqi, 1.85rem)",
+            color: config.heading_color ?? ink,
+          }}
+        >
+          {config.heading}
+        </Typography>
+      ) : null}
+      {!items.length ? (
+        <Typography role="status">No campuses to show yet.</Typography>
+      ) : (
+        <Box
+          sx={{
+            display: "grid",
+            gap: { xs: 3, md: 4 },
+            gridTemplateColumns: { xs: "minmax(0,1fr)", md: "minmax(0,.9fr) minmax(0,1.3fr)" },
+            alignItems: "center",
+          }}
+        >
+          <Box sx={{ display: "grid", gap: 1.5, justifyItems: { xs: "center", md: "start" }, textAlign: { xs: "center", md: "left" } }}>
+            {active ? (
+              <>
+                <Typography
+                  component="h3"
+                  sx={{
+                    m: 0,
+                    fontWeight: 800,
+                    letterSpacing: ".04em",
+                    textTransform: "uppercase",
+                    color: config.number_color ?? "#E57373",
+                    fontSize: "clamp(1.05rem, 2cqi, 1.35rem)",
+                  }}
+                >
+                  {active.title}
+                </Typography>
+                {active.text ? (
+                  <Typography sx={{ m: 0, lineHeight: 1.7, color: muted, maxWidth: "36rem", fontSize: bodySizes[config.body_size ?? "md"] }}>
+                    {active.text}
+                  </Typography>
+                ) : null}
+                {(active.href && safeMenuHref(active.href)) || sectionHref ? (
+                  <Button
+                    component="a"
+                    href={(active.href && safeMenuHref(active.href)) || sectionHref || undefined}
+                    endIcon={<ArrowOutwardRounded sx={{ fontSize: 18 }} />}
+                    sx={{
+                      mt: 1,
+                      justifySelf: { xs: "center", md: "start" },
+                      textTransform: "none",
+                      fontWeight: 700,
+                      color: ink,
+                      border: "1px solid currentColor",
+                      minHeight: 44,
+                      px: 2,
+                      "&:focus-visible": { outline: "3px solid currentColor", outlineOffset: 2 },
+                    }}
+                  >
+                    {active.label?.trim() || sectionLabel}
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+          </Box>
+
+          <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.5, md: 1 }, minWidth: 0, justifyContent: "center" }}>
+            {(config.show_arrows ?? true) ? (
+              <Button
+                type="button"
+                aria-label="Previous campus"
+                onClick={() => go(index - 1)}
+                disabled={!loop && index === 0}
+                sx={{ minWidth: 44, minHeight: 44, color: ink, fontSize: "1.5rem", lineHeight: 1, flexShrink: 0, "&:focus-visible": { outline: "3px solid currentColor", outlineOffset: 2 } }}
+              >
+                ‹
+              </Button>
+            ) : null}
+            <Box
+              role="list"
+              aria-label={config.heading?.trim() || "Campuses"}
+              sx={{
+                display: "flex",
+                alignItems: "flex-end",
+                justifyContent: "center",
+                gap: width < 420 ? 0.5 : { xs: 1, md: 1.5 },
+                flex: 1,
+                minWidth: 0,
+                minHeight: { xs: 220, md: 320 },
+                // Side cards may peek past the edge on phones; never widen the page.
+                overflow: "hidden",
+                pt: 2.5,
+                pb: 1,
+                perspective: "900px",
+              }}
+            >
+              {slots.map((itemIndex, slot) => {
+                const item = items[itemIndex];
+                if (!item) return null;
+                const selected = itemIndex === index;
+                const distance = slot - Math.floor(slots.length / 2);
+                const abs = Math.abs(distance);
+                const scale = width < 420 ? [104, 72, 56] : width < 720 ? [132, 96, 72] : [168, 120, 88];
+                const cardWidth = selected ? scale[0] : abs === 1 ? scale[1] : scale[2];
+                const cardHeight = Math.round(cardWidth * 1.35);
+                return (
+                  <Box
+                    key={`${item.id}-${slot}`}
+                    role="listitem"
+                    component="button"
+                    type="button"
+                    aria-current={selected ? "true" : undefined}
+                    aria-label={item.title}
+                    onClick={() => setIndex(itemIndex)}
+                    sx={{
+                      appearance: "none",
+                      border: selected ? "2px solid rgba(255,255,255,.92)" : "1px solid rgba(255,255,255,.2)",
+                      p: 0,
+                      m: 0,
+                      cursor: "pointer",
+                      width: cardWidth,
+                      height: cardHeight,
+                      borderRadius: 1.5,
+                      overflow: "hidden",
+                      flexShrink: 0,
+                      opacity: selected ? 1 : 0.55,
+                      transform: selected
+                        ? "translateY(-12px) scale(1.06)"
+                        : `translateY(${abs * 6}px) rotateY(${distance * -12}deg) scale(${1 - abs * 0.06})`,
+                      transformOrigin: "center bottom",
+                      transition: "transform 280ms ease, opacity 280ms ease, box-shadow 280ms ease, width 280ms ease, height 280ms ease",
+                      boxShadow: selected ? "0 18px 40px rgba(0,0,0,.35)" : "0 8px 18px rgba(0,0,0,.2)",
+                      bgcolor: "#0b1f33",
+                      zIndex: selected ? 3 : 2 - abs,
+                      "& img": { width: "100%", height: "100%", objectFit: "cover", display: "block" },
+                      "&:focus-visible": { outline: "3px solid currentColor", outlineOffset: 3 },
+                      "@media (prefers-reduced-motion: reduce)": { transition: "none", transform: selected ? "scale(1.04)" : "scale(1)" },
+                    }}
+                  >
+                    {item.asset_id && siteId !== null ? (
+                      <BlockView block={{ type: "image", ref: `sites/${siteId}/assets/${item.asset_id}`, alt: item.alt || item.title }} siteId={siteId} />
+                    ) : (
+                      <Typography sx={{ fontSize: 12, p: 1, color: "#fff" }}>{item.title}</Typography>
+                    )}
+                  </Box>
+                );
+              })}
+            </Box>
+            {(config.show_arrows ?? true) ? (
+              <Button
+                type="button"
+                aria-label="Next campus"
+                onClick={() => go(index + 1)}
+                disabled={!loop && index >= items.length - 1}
+                sx={{ minWidth: 44, minHeight: 44, color: ink, fontSize: "1.5rem", lineHeight: 1, flexShrink: 0, "&:focus-visible": { outline: "3px solid currentColor", outlineOffset: 2 } }}
+              >
+                ›
+              </Button>
+            ) : null}
+          </Box>
+        </Box>
+      )}
+    </Box>
+  );
+}
+
 export function FeaturesShowcase({
   config,
   siteId,
@@ -402,8 +841,14 @@ export function FeaturesShowcase({
   width: number;
   background?: ReactNode;
 }) {
-  const palette = presets[config.preset ?? "mist"];
+  const palette = presets[config.design === "strip" || config.design === "campuses" ? "navy" : config.preset ?? "mist"];
   const design = config.design ?? (config.presentation === "plain" ? "minimal" : "icon");
+  if (design === "partners") {
+    return <PartnersFocusCarousel config={config} siteId={siteId} width={width} palette={palette} />;
+  }
+  if (design === "campuses") {
+    return <CampusesCoverflowCarousel config={config} siteId={siteId} width={width} palette={palette} />;
+  }
   const display = config.display ?? "grid";
   const searchId = useId();
   const [query, setQuery] = useState("");
@@ -523,7 +968,7 @@ export function FeaturesShowcase({
       </Box>
     );
 
-  const surface = config.background_color ?? palette.surface;
+  const surface = config.background_color ?? (design === "strip" ? "transparent" : palette.surface);
   return (
     <Box
       data-features-showcase=""
@@ -537,7 +982,7 @@ export function FeaturesShowcase({
         borderRadius: (config.radius ?? 0) + "px",
         color: config.label_color ?? palette.ink,
         bgcolor: surface,
-        padding: (config.padding ?? 48) + "px",
+        padding: (config.padding ?? (design === "strip" ? 0 : 48)) + "px",
         backgroundImage: config.gradient_end
           ? `linear-gradient(120deg,${surface},${config.gradient_end})`
           : undefined,

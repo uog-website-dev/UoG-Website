@@ -1,10 +1,12 @@
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
-import { validateVisualLayout, widgetRegistry, adaptLegacyBlocks } from "@uog/types";
+import { layoutSchema, validateVisualLayout, widgetRegistry, adaptLegacyBlocks } from "@uog/types";
 import type { VisualLayout, WidgetNode } from "@uog/types";
 import fixtures from "../../types/src/layout/fixtures.json";
 import aauFixture from "../../types/src/layout/aau-comparison.fixture.json";
+import { chromeContrast } from "./chrome-contrast";
+import { resolvePageHeading } from "./page-heading";
 import { PublicPageView, pageFromResponse } from "./public-page";
 
 // jsdom has no SVG animation engine; actual player controls are exercised in Edge.
@@ -33,7 +35,7 @@ describe("shared visual layout fixtures",()=>{
     expect(JSON.stringify(fixture.layout)).toBe(original);
     if(!result.ok)expect(Object.keys(result.errors).every(path=>path.startsWith("metadata.visual_layout"))).toBe(true);
   });
-  it("exports the typed widget registry",()=>expect(new Set(widgetRegistry.map(widget=>widget.type)).size).toBe(46));
+  it("exports the typed widget registry",()=>expect(new Set(widgetRegistry.map(widget=>widget.type)).size).toBe(49));
   it("renders three ordered columns and the scoped Slider without mutating IDs",()=>{
     const layout=structuredClone(fixtures[0]!.layout);
     const page=pageFromResponse(200,{title:"University",site:11,metadata:{visual_layout:layout},blocks:[]});
@@ -156,7 +158,7 @@ it("applies Statistics Presentation content width beyond the Page default", () =
 describe("shared renderer preview/public parity", () => {
   it("produces the same content structure for approved fixtures on both surfaces", () => {
     const approved = fixtures.filter((fixture) => fixture.valid && fixture.name.startsWith("catalog-"));
-    expect(approved.length).toBe(46);
+    expect(approved.length).toBe(49);
     for (const fixture of approved) {
       const page = pageDoc(fixture.layout, fixture.name);
       const publicView = render(<PublicPageView page={page} />);
@@ -248,11 +250,11 @@ describe("shared renderer preview/public parity", () => {
       expect(screen.getByRole("tab", { name: "Details", selected: true })).toBeTruthy();
       expect(screen.getByText("Details body")).toBeTruthy();
       expect(screen.queryByText("Overview body")).toBeNull();
-      const panels = view.container.querySelectorAll("[data-widget='accordion'] details");
+      const panels = view.container.querySelectorAll("[data-widget='collapsible'] button");
       expect(panels).toHaveLength(2);
-      expect((panels[0] as HTMLDetailsElement).open).toBe(true);
+      expect(panels[0]!.getAttribute("aria-expanded")).toBe("true");
       fireEvent.click(within(panels[1] as HTMLElement).getByText("Question two"));
-      expect((panels[1] as HTMLDetailsElement).open).toBe(true);
+      expect(panels[1]!.getAttribute("aria-expanded")).toBe("true");
       const html = view.container.innerHTML;
       if (surface === "public") {
         expect(html).toContain("/api/v1/site-context/media/");
@@ -300,4 +302,112 @@ describe("shared renderer preview/public parity", () => {
     expect(within(empty.container).getByRole("status").textContent).toMatch(/no visual content/i);
     empty.unmount();
   });
+});
+
+it("removes hidden columns and redistributes their grid space", () => {
+  const layout: VisualLayout = {schema_version:1,rows:[{
+    id:"row-1",type:"section",ratios:[60,40],columns:[
+      {id:"col-1",type:"column",style:{hidden:true},children:[
+        {id:"hide-1",type:"headline",props:{level:2,text:"Hidden heading"}}
+      ]},
+      {id:"col-2",type:"column",children:[
+        {id:"show-1",type:"headline",props:{level:2,text:"Visible heading"}}
+      ]}
+    ]
+  }]};
+  const view = render(<PublicPageView page={pageDoc(layout)}/>);
+  expect(view.queryByText("Hidden heading")).toBeNull();
+  expect(view.getByText("Visible heading")).toBeTruthy();
+  expect(view.container.querySelector('[data-node-id="col-1"]')).toBeNull();
+  layout.rows[0]!.columns[1]!.style={hidden:true};
+  view.rerender(<PublicPageView page={pageDoc(layout)}/>);
+  expect(view.container.querySelector('[data-node-id="row-1"]')).toBeNull();
+  layout.rows[0]!.columns[0]!.children[0]={id:"hero-1",type:"hero_image",props:{
+    heading_level:1,asset_id:"00000000-0000-4000-8000-000000000001",alt:"Campus",title:"Test"
+  }} as WidgetNode;
+  expect(resolvePageHeading(layout).ok).toBe(true);
+});
+
+it("keeps custom header and footer text readable on light and dark backgrounds", () => {
+  expect(chromeContrast("")).toBeUndefined();
+  expect(chromeContrast("#ffffff")?.color).toBe("#000000");
+  expect(chromeContrast("#00325A")?.color).toBe("#ffffff");
+  for (let i=0;i<=255;i++) {
+    const choice=chromeContrast("#"+i.toString(16).padStart(2,"0").repeat(3))!;
+    const value=i/255;
+    const light=value<=0.04045 ? value/12.92 : ((value+0.055)/1.055)**2.4;
+    expect(choice.color==="#000000" ? (light+.05)/.05 : 1.05/(light+.05)).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+type Field = {
+  type?:string; enum?:unknown[]; const?:unknown; oneOf?:Field[]; properties?:Record<string,Field>;
+  items?:Field; minimum?:number; maximum?:number; pattern?:string; minItems?:number;
+};
+
+// Exercise optional properties too. Generated catalog fixtures cover required values only.
+function populated(field:Field, high:boolean, key="", sequence={id:0}):unknown {
+  if (field.const !== undefined) return field.const;
+  if (field.enum) return field.enum[high ? field.enum.length-1 : 0];
+  if (field.oneOf) return populated(field.oneOf[high ? field.oneOf.length-1 : 0]!,high,key,sequence);
+  if (field.properties) return Object.fromEntries(Object.entries(field.properties).map(([name,child])=>[
+    name,populated(child,high,name,sequence),
+  ]));
+  if (field.items) return Array.from({length:Math.max(1,field.minItems??1)},()=>populated(field.items!,high,key,sequence));
+  if (field.type==="boolean") return high;
+  if (field.type==="integer" || field.type==="number") return high ? field.maximum??1 : field.minimum??1;
+  if (key==="id") return "sample-"+(++sequence.id);
+  if (field.pattern?.startsWith("^[0-9a-f]{8}")) return "00000000-0000-4000-8000-000000000001";
+  if (key==="video_id") return high && field.pattern?.startsWith("^https") ? "https://vimeo.com/12345" : "12345";
+  if (key==="poster_url") return "https://example.org/image.jpg";
+  if (key==="ends_at") return "2030-01-01T00:00:00Z";
+  if (field.pattern?.startsWith("^#")) return "#123456";
+  if (field.pattern?.startsWith("^-?")) return "12.5";
+  if (field.pattern?.includes("mailto")) return "/about";
+  return "sample";
+}
+
+// Verify every declared enum token and reject a mismatched type at each path.
+function checkFields(field:Field, value:unknown, layout:unknown, path:string) {
+  if (field.items && Array.isArray(value)) {
+    checkFields(field.items,value[0],layout,path+"[0]");
+  }
+  if (!field.properties) return;
+  const record=value as Record<string,unknown>;
+  for(const [name,child] of Object.entries(field.properties)){
+    const saved=record[name];
+    const label=path+"."+name;
+    record[name]=null;
+    expect(validateVisualLayout(layout).ok,label+" accepted null").toBe(false);
+    for(const choice of child.enum??[]){
+      record[name]=choice;
+      expect(validateVisualLayout(layout).ok,label+" rejected "+String(choice)).toBe(true);
+    }
+    record[name]=saved;
+    checkFields(child,saved,layout,label);
+  }
+}
+
+describe("full widget property smoke matrix",()=>{
+  const variants=layoutSchema.properties.rows.items.properties.columns.items.properties.children.items.oneOf as unknown as Field[];
+  for (const variant of variants) {
+    const type=String(variant.properties!.type!.const);
+    it(type+" accepts and renders populated properties at both bounds",()=>{
+      for (const high of [false,true]) {
+        const props=populated(variant.properties!.props!,high);
+        const layout={schema_version:1,rows:[{type:"section",id:"row",ratios:[100],columns:[
+          {type:"column",id:"column",children:[{type,id:"widget",props}]},
+        ]}]};
+        const result=validateVisualLayout(layout);
+        expect(result).toMatchObject({ok:true});
+        if(!high) checkFields(variant.properties!.props!,props,layout,type);
+        const page=pageDoc(layout);
+        for (const privateMediaBase of [undefined,"/admin/sites/11/media"]) {
+          const view=render(<PublicPageView page={page} privateMediaBase={privateMediaBase}/>);
+          expect(view.container.querySelector('[data-widget-type="'+type+'"]')).toBeTruthy();
+          view.unmount();
+        }
+      }
+    });
+  }
 });

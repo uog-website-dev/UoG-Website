@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from django.core.exceptions import ValidationError as DomainValidationError
 from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -17,12 +18,17 @@ from apps.cms.event_attendance_domain import (
     AttendanceForbidden,
     AttendanceNotFound,
     badge_qr_payload,
+    badge_qr_svg,
     build_report_csv,
     check_in_by_token,
     check_in_registration,
+    check_in_session,
     check_out_registration,
     event_report,
     serialize_attendance,
+    serialize_session_attendance,
+    session_attendance,
+    undo_session_check_in,
 )
 from apps.cms.event_attendance_models import AttendanceMethod, EventAttendance
 from apps.cms.event_registration_domain import serialize_badge
@@ -168,6 +174,7 @@ class SiteEventCheckOut(APIView):
     @extend_schema(
         operation_id="v1_sites_events_attendance_check_out",
         tags=["Event Attendance"],
+        request=None,
         responses={200: AttendanceSerializer},
     )
     def post(self, request, site_pk, event_id, registration_id):
@@ -212,7 +219,7 @@ class SiteEventReport(APIView):
             OpenApiParameter("date_from", str),
             OpenApiParameter("date_to", str),
         ],
-        responses={200: serializers.DictField()},
+        responses={200: OpenApiTypes.OBJECT},
         description=(
             "Private Site Admin metrics: registrations, confirmed, waitlisted, cancelled, attended, "
             "capacity utilization, and category breakdown. Not exposed on public Event APIs."
@@ -275,4 +282,134 @@ class SiteEventReportExport(APIView):
 def enhance_badge(event: Event, row: EventRegistration) -> dict:
     payload = serialize_badge(event, row)
     payload["qr_payload"] = badge_qr_payload(event, row)
+    payload["qr_svg"] = badge_qr_svg(payload["qr_payload"])
     return payload
+
+
+class SessionCheckInInput(StrictFields, serializers.Serializer):
+    registration_id = serializers.UUIDField(required=False)
+    token = serializers.CharField(required=False, allow_blank=True, max_length=512)
+    override = serializers.BooleanField(required=False, default=False)
+
+    def validate(self, attrs):
+        if not attrs.get("registration_id") and not (attrs.get("token") or "").strip():
+            raise serializers.ValidationError({"token": ["Scan a badge or choose a participant."]})
+        return attrs
+
+
+class SessionAttendanceSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    session = serializers.UUIDField()
+    registration = serializers.UUIDField()
+    participant_name = serializers.CharField()
+    display_category = serializers.CharField(allow_blank=True)
+    organization = serializers.CharField(allow_blank=True)
+    checked_in_at = serializers.DateTimeField()
+    method = serializers.ChoiceField(choices=AttendanceMethod.choices)
+    replayed = serializers.BooleanField()
+
+
+class SessionRosterRowSerializer(serializers.Serializer):
+    registration = serializers.UUIDField()
+    participant_name = serializers.CharField()
+    organization = serializers.CharField(allow_blank=True)
+    display_category = serializers.CharField(allow_blank=True)
+    checked_in = serializers.BooleanField()
+    checked_in_at = serializers.DateTimeField(allow_null=True)
+    method = serializers.CharField(allow_null=True)
+
+
+class SessionRosterSessionSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    title = serializers.CharField()
+    starts_at = serializers.DateTimeField()
+    ends_at = serializers.DateTimeField()
+    venue_room = serializers.CharField(allow_blank=True)
+    status = serializers.CharField()
+
+
+class SessionRosterMetricsSerializer(serializers.Serializer):
+    eligible = serializers.IntegerField()
+    checked_in = serializers.IntegerField()
+
+
+class SessionRosterSerializer(serializers.Serializer):
+    session = SessionRosterSessionSerializer()
+    metrics = SessionRosterMetricsSerializer()
+    results = SessionRosterRowSerializer(many=True)
+
+
+class SiteEventSessionAttendance(APIView):
+    authentication_classes = [KeycloakBearerAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="v1_sites_events_sessions_attendance_list",
+        tags=["Event Attendance"],
+        parameters=[OpenApiParameter("search", str)],
+        responses={200: SessionRosterSerializer},
+        description="Session roster: confirmed and invited participants and whether each has checked in.",
+    )
+    def get(self, request, site_pk, event_id, session_id):
+        _site, event = admin_event(request, site_pk, event_id)
+        try:
+            payload = session_attendance(event, session_id, search=request.query_params.get("search", ""))
+        except Exception as error:
+            _domain_error(error)
+        response = Response(payload)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    @extend_schema(
+        operation_id="v1_sites_events_sessions_attendance_check_in",
+        tags=["Event Attendance"],
+        request=SessionCheckInInput,
+        responses={200: SessionAttendanceSerializer, 201: SessionAttendanceSerializer},
+        description=(
+            "Check a participant in to one Session by badge QR/token or participant id. "
+            "Repeats return the existing check-in. Also records Event attendance when missing."
+        ),
+    )
+    def post(self, request, site_pk, event_id, session_id):
+        _site, event = admin_event(request, site_pk, event_id)
+        payload = SessionCheckInInput(data=request.data or {})
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        try:
+            row, created = check_in_session(
+                event,
+                session_id,
+                actor=request.user,
+                registration_id=data.get("registration_id"),
+                credential=(data.get("token") or "").strip(),
+                override=data.get("override", False),
+            )
+        except Exception as error:
+            _domain_error(error)
+        body = serialize_session_attendance(row)
+        body["replayed"] = not created
+        response = Response(body, status=201 if created else 200)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class SiteEventSessionAttendanceUndo(APIView):
+    authentication_classes = [KeycloakBearerAuthentication]
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["delete", "head", "options"]
+
+    @extend_schema(
+        operation_id="v1_sites_events_sessions_attendance_undo",
+        tags=["Event Attendance"],
+        responses={204: None},
+        description="Undo a Session check-in recorded by mistake. Event attendance is kept.",
+    )
+    def delete(self, request, site_pk, event_id, session_id, registration_id):
+        _site, event = admin_event(request, site_pk, event_id)
+        try:
+            undo_session_check_in(event, session_id, registration_id, actor=request.user)
+        except Exception as error:
+            _domain_error(error)
+        response = Response(status=204)
+        response["Cache-Control"] = "private, no-store"
+        return response

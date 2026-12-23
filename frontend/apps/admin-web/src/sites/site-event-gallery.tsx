@@ -141,7 +141,7 @@ export function SiteEventGallery({
       </Typography>
       <Typography variant="body2" color="text.secondary">
         Add Site Media Library images without duplicating files. Publish photos independently before, during, or after the Event.
-        Detaching keeps the canonical media asset. Quarantined or pending scans cannot be published.
+        Removing an image from the gallery keeps it in the Media Library. Images still being checked can't be published.
       </Typography>
 
       {!readOnly ? (

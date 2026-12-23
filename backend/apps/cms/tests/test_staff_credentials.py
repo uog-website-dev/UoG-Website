@@ -137,6 +137,25 @@ def test_biography_sanitized_empty_sections_and_steward_auth(client, oidc, owner
     assert "Safe" in body["biography"]
     assert body["teaching_interests"] == ""
     assert "Leads analytics" in body["responsibilities"]
+    assert body["about_sections"] == [{"title": "Responsibilities", "body": body["responsibilities"]}]
+
+    sectioned = client.patch(
+        f"/api/v1/sites/{home.pk}/staff-profiles/{profile_id}/",
+        {
+            "about_sections": [
+                {"title": "Grants and awards", "body": "<p>Campus teaching grant</p><script>alert(1)</script>"},
+                {"title": "", "body": ""},
+            ],
+        },
+        content_type="application/json",
+        HTTP_IF_MATCH=saved["ETag"],
+    )
+    assert sectioned.status_code == 200, sectioned.content
+    section_body = sectioned.json()
+    assert section_body["about_sections"][0]["title"] == "Grants and awards"
+    assert "Campus teaching grant" in section_body["about_sections"][0]["body"]
+    assert "<script" not in section_body["about_sections"][0]["body"].lower()
+    assert section_body["responsibilities"] == ""
 
     qual = client.post(
         f"/api/v1/sites/{home.pk}/staff-profiles/{profile_id}/qualifications/",
@@ -154,7 +173,7 @@ def test_biography_sanitized_empty_sections_and_steward_auth(client, oidc, owner
         f"/api/v1/sites/{home.pk}/staff-profiles/{profile_id}/publish/",
         {},
         content_type="application/json",
-        HTTP_IF_MATCH=saved["ETag"],
+        HTTP_IF_MATCH=sectioned["ETag"],
     )
     assert published.status_code == 200, published.content
 
@@ -166,7 +185,8 @@ def test_biography_sanitized_empty_sections_and_steward_auth(client, oidc, owner
     public_body = public.json()
     assert "biography" in public_body
     assert "teaching_interests" not in public_body
-    assert "responsibilities" in public_body
+    assert "responsibilities" not in public_body
+    assert public_body["about_sections"][0]["title"] == "Grants and awards"
     assert public_body["qualifications"][0]["degree"] == "PhD"
     assert "experiences" not in public_body
     assert "<script" not in public_body["biography"].lower()

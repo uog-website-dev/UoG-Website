@@ -184,6 +184,9 @@ describe("MenuItemTree", () => {
       post: null,
       category: null,
       parent: null,
+      description: "",
+      image: null,
+      presentation: "",
     }));
 
     fireEvent.click(screen.getByRole("button", { name: "Edit About" }));

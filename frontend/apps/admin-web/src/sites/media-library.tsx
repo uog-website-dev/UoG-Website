@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/page-header";
 import {listSiteMedia} from "@/data/read-client";
 import {usePageBoundary} from "@/data/page-boundary";
 import {useSectionState} from "@/data/section-state";
@@ -19,7 +20,7 @@ import {mediaBytes, mediaCategories} from "@/sites/media-upload-model";
 const MediaUploadPanel = dynamic(() => import("./media-upload-panel").then(module=>module.MediaUploadPanel), {loading:()=> <Box role="status" aria-label="Loading upload controls" sx={{minHeight:190}}><Skeleton aria-hidden variant="rounded" height={190}/></Box>});
 import { APP_BASE_PATH } from "@/base-path";
 
-const IN_USE_MESSAGE = "This asset is in use by a draft, publication or nested placement and cannot be deleted. The library card and metadata are unchanged.";
+const IN_USE_MESSAGE = "This file is used on a page or post, so it can't be deleted. Nothing was changed.";
 
 function referenceLabel(ref: MediaReferenceInventory["references"][number]): string {
   const slot = [ref.node_id, ref.field_path, ref.repeater_item_id].filter(Boolean).join(" / ");
@@ -138,7 +139,7 @@ function SiteMediaLibrary({ siteId, canUpload, canDelete = false, onSelect, onSe
       altTextDirty.current = false; detail.setData(saved); rows.reload(); setMetadataNotice("Changes saved.");
     } catch (cause) {
       // Preserve the editor's alt text draft after a recoverable save failure.
-      setMetadataError(cause instanceof Error ? cause.message : "Metadata could not be saved.");
+      setMetadataError(cause instanceof Error ? cause.message : "Details could not be saved.");
     }
     finally { setSaving(false); }
   };
@@ -163,15 +164,23 @@ function SiteMediaLibrary({ siteId, canUpload, canDelete = false, onSelect, onSe
   const picking = Boolean(onSelect || onSelectMany);
   const visible = (rows.data?.results ?? []).filter((asset) => asset.site === siteId && (!picking || (asset.status === "READY" && asset.processing_state === "READY" && !["PROCESSING", "FAILED", "UNAVAILABLE"].includes(asset.thumbnail_status))) && (!imagesOnly || asset.detected_mime.startsWith("image/")) && (!documentsOnly || !asset.detected_mime.startsWith("image/")));
   const metadataChanged = currentDetail && (altText !== currentDetail.alt_text || mediaName !== (currentDetail.display_name || currentDetail.original_filename) || JSON.stringify(mediaCategories(categoryText)) !== JSON.stringify(currentDetail.categories ?? []));
-  return <Box data-perf-section="media" data-perf-pending={rows.loading || policy.loading ? "true" : "false"} component="section" aria-label="Site media library" sx={{ display: "grid", gap: 2.5, minWidth: 0, bgcolor: "grey.50", p: { xs: 1.5, sm: 2.5 }, borderRadius: 2 }}>
-    <Box sx={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:2,flexWrap:"wrap"}}>
-      <Box><Typography variant="h5" component="h2" fontWeight={600}>{picking ? "Choose media" : "Media Library"}</Typography><Typography variant="body2" color="text.secondary" sx={{mt:0.5}}>Your Site's images and documents, in one place.</Typography></Box>
-      {canUpload && policy.data ? <Button variant="contained" disabled={uploadBusy || !uploadReady} startIcon={<CloudUploadOutlinedIcon />} onClick={() => uploadInput.current?.click()}>Upload files</Button> : null}
-    </Box>
+  return <Box data-perf-section="media" data-perf-pending={rows.loading || policy.loading ? "true" : "false"} component="section" aria-label="Site media library" sx={{ display: "grid", gap: picking ? 2.5 : 3, minWidth: 0 }}>
+    {picking ? (
+      <Box sx={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:2,flexWrap:"wrap"}}>
+        <Typography variant="h5" component="h2">Choose media</Typography>
+        {canUpload && policy.data ? <Button variant="contained" disabled={uploadBusy || !uploadReady} startIcon={<CloudUploadOutlinedIcon />} onClick={() => uploadInput.current?.click()}>Upload files</Button> : null}
+      </Box>
+    ) : (
+      <PageHeader
+        title="Media Library"
+        description="Images and documents for this Site."
+        actions={canUpload && policy.data ? <Button variant="contained" disabled={uploadBusy || !uploadReady} startIcon={<CloudUploadOutlinedIcon />} onClick={() => uploadInput.current?.click()}>Upload files</Button> : null}
+      />
+    )}
     {canUpload ? <Box sx={{minHeight:190}}>{policy.data ? <MediaUploadPanel siteId={siteId} policy={policy.data} inputRef={uploadInput} onReady={setUploadReady} onBusyChange={setUploadBusy} documentsOnly={documentsOnly} onAccepted={() => { setWatchUntil(Date.now()+120000); setPage(1); rows.reload(); }} /> : policy.error ? <Alert severity="error" sx={{minHeight:190}} action={<Button onClick={policy.reload}>Retry upload policy</Button>}>Upload policy unavailable.</Alert> : <Skeleton role="status" aria-label="Loading upload policy" variant="rounded" height={190}/>}</Box> : null}
     <Box component="form" role="search" aria-label="Search Site media" onSubmit={(event) => {
       event.preventDefault(); setFilters({ search, ...(status ? { status } : {}), ...(type ? { type } : {}) }); setPage(1);
-    }} sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", bgcolor:"background.paper", p:2, borderRadius:2, boxShadow:1, alignItems:"center" }}>
+    }} sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", bgcolor:"background.paper", p:2, borderRadius:2, border:1, borderColor:"divider", alignItems:"center" }}>
       <TextField size="small" label="Search media" value={search} onChange={(event) => setSearch(event.target.value)} inputProps={{ maxLength: 255 }} sx={{flex:"1 1 220px"}} />
       {!onSelect ? <TextField size="small" select label="Media status" value={status} onChange={(event) => setStatus(event.target.value as MediaStatus | "")} sx={{ minWidth: 160 }}>
         <MenuItem value="">All statuses</MenuItem>
@@ -295,7 +304,7 @@ function SiteMediaLibrary({ siteId, canUpload, canDelete = false, onSelect, onSe
     </Dialog>
     <Dialog open={confirmDeletion} onClose={() => { if (!saving) setConfirmDeletion(false); }} aria-labelledby="media-remove-title">
       <DialogTitle id="media-remove-title">Delete this unused asset?</DialogTitle>
-      <DialogContent><Typography>The asset will disappear immediately and its stored files will be removed. Any new reference will block deletion.</Typography>
+      <DialogContent><Typography>The file will be removed from the Media Library straight away. It can't be deleted while a Page or Post still uses it.</Typography>
         {metadataError ? <Alert severity="error">{metadataError}</Alert> : null}
       </DialogContent>
       <DialogActions><Button disabled={saving} onClick={() => setConfirmDeletion(false)}>Cancel deletion</Button><Button color="error" disabled={saving} onClick={() => void remove()}>Confirm deletion</Button></DialogActions>

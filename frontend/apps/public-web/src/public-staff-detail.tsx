@@ -1,32 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Avatar from "@mui/material/Avatar";
+import type { ReactNode } from "react";
+import {
+  ArrowBackIcon,
+  CallOutlinedIcon,
+  LanguageOutlinedIcon,
+  MailOutlineIcon,
+  OpenInNewIcon,
+  PlaceOutlinedIcon,
+} from "./public-staff-icons";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
+import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { STAFF_SOCIAL_PLATFORMS } from "@uog/types";
 import type { PublicStaffProfile } from "@uog/types";
 import { publicFetchInit, usePublicSiteBranding } from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
-
-function FallbackAvatar({ name }: { name: string }) {
-  const initials =
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? "")
-      .join("") || "?";
-  return (
-    <Avatar
-      aria-label={`Staff photograph unavailable for ${name}`}
-      sx={{ width: 120, height: 120, bgcolor: "grey.500", fontSize: "2rem" }}
-    >
-      {initials}
-    </Avatar>
-  );
-}
+import { StaffAvatar, primaryStaffAffiliation, staffCategoryLabel, staffMonthYear } from "@/public-staff-shared";
 
 function isPublicStaffProfile(value: unknown): value is PublicStaffProfile {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -41,281 +36,337 @@ function isPublicStaffProfile(value: unknown): value is PublicStaffProfile {
   );
 }
 
+/** Rich text is sanitized by the API before it is stored. */
+const richText = {
+  "& p": { mt: 0, mb: 1.5 },
+  "& p:last-child": { mb: 0 },
+  "& ul, & ol": { pl: 3, my: 1 },
+  "& a": { color: "primary.main" },
+  lineHeight: 1.75,
+  color: "text.primary",
+  overflowWrap: "anywhere",
+} as const;
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <Paper component="section" variant="outlined" aria-labelledby={id} sx={{ p: { xs: 2.5, md: 3 }, borderRadius: 2 }}>
+      <Typography id={id} component="h2" variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
+        {title}
+      </Typography>
+      {children}
+    </Paper>
+  );
+}
+
+function SideCard({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <Paper component="section" variant="outlined" aria-labelledby={id} sx={{ p: 2.5, borderRadius: 2 }}>
+      <Typography id={id} component="h2" variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>
+        {title}
+      </Typography>
+      {children}
+    </Paper>
+  );
+}
+
+function ContactRow({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+  return (
+    <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start", minWidth: 0 }}>
+      <Box aria-hidden sx={{ color: "text.secondary", mt: 0.25, display: "flex" }}>{icon}</Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="caption" color="text.secondary" component="div">{label}</Typography>
+        <Typography variant="body2" component="div" sx={{ overflowWrap: "anywhere" }}>{children}</Typography>
+      </Box>
+    </Box>
+  );
+}
+
+const VISUALLY_HIDDEN = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  margin: "-1px",
+  padding: 0,
+  border: 0,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
+
+function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} rel="noopener noreferrer" target="_blank" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+      {children}
+      <OpenInNewIcon sx={{ fontSize: 14 }} aria-hidden />
+      <Box component="span" sx={VISUALLY_HIDDEN}>(opens in a new tab)</Box>
+    </Link>
+  );
+}
+
+const SOCIAL_LABELS = new Map<string, string>(STAFF_SOCIAL_PLATFORMS.map((row) => [row.value, row.label]));
+
+function hostLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
 export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfile }) {
   const site = usePublicSiteBranding();
   const name = profile.display_name || profile.full_name;
   const directoryPath = site.staffDirectory?.publicListPath || "/staff";
-  const primaryAffiliations = (profile.affiliations ?? []).filter((row) => row.is_primary);
-  const secondaryAffiliations = (profile.affiliations ?? []).filter((row) => !row.is_primary);
+  const affiliations = [...(profile.affiliations ?? [])].sort(
+    (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order,
+  );
+  const primary = primaryStaffAffiliation(profile);
+  const category = staffCategoryLabel(profile.category);
+  const organizationHref = (id: number) => `${directoryPath}?organization=${encodeURIComponent(String(id))}`;
+  const phoneHref = profile.office_phone ? `tel:${profile.office_phone.replace(/[^\d+]/g, "")}` : "";
+  const academicLinks = [
+    profile.orcid || profile.orcid_url
+      ? { label: "ORCID", href: profile.orcid_url || `https://orcid.org/${profile.orcid}`, text: profile.orcid || "ORCID profile" }
+      : null,
+    profile.google_scholar_url ? { label: "Google Scholar", href: profile.google_scholar_url, text: "Google Scholar profile" } : null,
+    profile.research_url ? { label: "Research profile", href: profile.research_url, text: hostLabel(profile.research_url) } : null,
+  ].filter((item): item is { label: string; href: string; text: string } => item !== null);
+  const hasContact = Boolean(profile.institutional_email || profile.office_phone || profile.office_location || profile.professional_website);
+
   return (
-    <Stack spacing={2} component="article" aria-labelledby="staff-profile-heading">
-      <Box component="nav" aria-label="Staff profile navigation" sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-        <Link href={directoryPath}>Staff Directory</Link>
-      </Box>
-      <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
-        {profile.photo_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={profile.photo_url}
-            alt={profile.photo_alt_text || name}
-            width={120}
-            height={120}
-            style={{ objectFit: "cover", borderRadius: 8 }}
-          />
-        ) : (
-          <FallbackAvatar name={name} />
-        )}
-        <Box>
-          <Typography id="staff-profile-heading" component="h1" variant="h4" sx={{ fontWeight: 700 }}>
-            {name}
-          </Typography>
-          <Typography color="text.secondary">{profile.professional_title}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {profile.category}
-          </Typography>
-          {primaryAffiliations.length ? (
-            <Typography variant="body2" color="text.secondary">
-              {primaryAffiliations
-                .map((row) => row.organization_name || row.organization_code || "Organization")
-                .join(" · ")}
+    <Stack spacing={3} component="article" aria-labelledby="staff-profile-heading">
+      <Paper
+        variant="outlined"
+        sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 2, display: "flex", gap: { xs: 2.5, md: 4 }, flexDirection: { xs: "column", sm: "row" }, alignItems: { xs: "flex-start", sm: "center" } }}
+      >
+        <StaffAvatar name={name} src={profile.photo_url} alt={profile.photo_alt_text || name} size={136} />
+        <Box sx={{ minWidth: 0, flex: 1, display: "grid", gap: 1 }}>
+          {category ? (
+            <Typography variant="overline" color="primary" sx={{ letterSpacing: "0.08em", lineHeight: 1.4, fontWeight: 700 }}>
+              {category}
             </Typography>
           ) : null}
-        </Box>
-      </Box>
-      {profile.biography ? (
-        <Box component="section" aria-labelledby="staff-biography-heading">
-          <Typography id="staff-biography-heading" component="h2" variant="h6">
-            Biography
+          <Typography id="staff-profile-heading" component="h1" variant="h4" sx={{ fontWeight: 700, lineHeight: 1.2, overflowWrap: "anywhere" }}>
+            {name}
           </Typography>
-          <Box component="div" dangerouslySetInnerHTML={{ __html: profile.biography }} />
-        </Box>
-      ) : null}
-      {profile.teaching_interests ? (
-        <Box component="section" aria-labelledby="staff-teaching-heading">
-          <Typography id="staff-teaching-heading" component="h2" variant="h6">
-            Teaching interests
-          </Typography>
-          <Box component="div" dangerouslySetInnerHTML={{ __html: profile.teaching_interests }} />
-        </Box>
-      ) : null}
-      {profile.responsibilities ? (
-        <Box component="section" aria-labelledby="staff-responsibilities-heading">
-          <Typography id="staff-responsibilities-heading" component="h2" variant="h6">
-            Responsibilities
-          </Typography>
-          <Box component="div" dangerouslySetInnerHTML={{ __html: profile.responsibilities }} />
-        </Box>
-      ) : null}
-      {profile.qualifications?.length ? (
-        <Box component="section" aria-labelledby="staff-qualifications-heading">
-          <Typography id="staff-qualifications-heading" component="h2" variant="h6">
-            Qualifications
-          </Typography>
-          <Stack component="ol" spacing={0.5} sx={{ m: 0, pl: 2 }}>
-            {profile.qualifications.map((row, index) => (
-              <li key={`${row.degree}-${row.sort_order}-${index}`}>
-                <Typography component="span" fontWeight={600}>{row.degree}</Typography>
-                {row.field ? ` — ${row.field}` : ""}
-                {(row.institution || row.year_completed) ? (
-                  <Typography component="span" color="text.secondary">
-                    {` (${[row.institution, row.year_completed].filter(Boolean).join(", ")})`}
-                  </Typography>
-                ) : null}
-              </li>
-            ))}
-          </Stack>
-        </Box>
-      ) : null}
-      {profile.experiences?.length ? (
-        <Box component="section" aria-labelledby="staff-experience-heading">
-          <Typography id="staff-experience-heading" component="h2" variant="h6">
-            Experience
-          </Typography>
-          <Stack component="ol" spacing={0.5} sx={{ m: 0, pl: 2 }}>
-            {profile.experiences.map((row, index) => (
-              <li key={`${row.employer}-${row.sort_order}-${index}`}>
-                <Typography component="span" fontWeight={600}>{row.role_title || row.employer}</Typography>
-                {row.role_title && row.employer ? ` — ${row.employer}` : ""}
-                {(row.starts_on || row.ends_on) ? (
-                  <Typography component="span" color="text.secondary">
-                    {` (${[row.starts_on, row.ends_on || "present"].filter(Boolean).join(" – ")})`}
-                  </Typography>
-                ) : null}
-              </li>
-            ))}
-          </Stack>
-        </Box>
-      ) : null}
-      {profile.research_keywords?.length ? (
-        <Box component="section" aria-labelledby="staff-research-keywords-heading">
-          <Typography id="staff-research-keywords-heading" component="h2" variant="h6">
-            Research interests
-          </Typography>
-          <Typography>{profile.research_keywords.join(", ")}</Typography>
-        </Box>
-      ) : null}
-      {profile.publications?.length ? (
-        <Box component="section" aria-labelledby="staff-publications-heading">
-          <Typography id="staff-publications-heading" component="h2" variant="h6">
-            Publications
-          </Typography>
-          <Stack component="ol" spacing={1} sx={{ m: 0, pl: 2 }}>
-            {profile.publications.map((row, index) => (
-              <li key={`${row.title}-${row.sort_order}-${index}`}>
-                <Typography component="span" fontWeight={600}>{row.title}</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {[row.authors, row.year, row.venue].filter(Boolean).join(" · ")}
-                </Typography>
-                {row.description ? (
-                  <Box component="div" dangerouslySetInnerHTML={{ __html: row.description }} />
-                ) : null}
-                <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
-                  {row.doi_url ? (
-                    <Link href={row.doi_url} rel="noopener noreferrer" target="_blank">
-                      DOI{row.doi ? `: ${row.doi}` : ""}
-                    </Link>
-                  ) : null}
-                  {row.url ? (
-                    <Link href={row.url} rel="noopener noreferrer" target="_blank">
-                      Publication link
-                    </Link>
-                  ) : null}
-                </Box>
-              </li>
-            ))}
-          </Stack>
-        </Box>
-      ) : null}
-      <Stack component="dl" spacing={1} sx={{ m: 0 }}>
-        {profile.affiliations?.length ? (
-          <Box>
-            <Typography component="dt" variant="subtitle2">
-              Affiliations
+          {profile.professional_title ? (
+            <Typography variant="h6" component="p" color="text.secondary" sx={{ fontWeight: 500, lineHeight: 1.4 }}>
+              {profile.professional_title}
             </Typography>
-            <Box component="dd" sx={{ m: 0 }}>
-              <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
-                {[...primaryAffiliations, ...secondaryAffiliations].map((row) => (
-                  <li key={`${row.organization}-${row.sort_order}`}>
-                    <Link href={`${directoryPath}?organization=${encodeURIComponent(String(row.organization))}`}>
-                      {row.organization_name || row.organization_code}
-                    </Link>
-                    {row.position ? ` — ${row.position}` : ""}
-                    {row.is_primary ? " (primary)" : ""}
+          ) : null}
+          {primary ? (
+            <Typography color="text.secondary">
+              <Link href={organizationHref(primary.organization)} underline="hover" color="inherit">
+                {primary.organization_name || primary.organization_code}
+              </Link>
+            </Typography>
+          ) : null}
+          {profile.institutional_email || phoneHref ? (
+            <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 1 }}>
+              {profile.institutional_email ? (
+                <Button variant="contained" disableElevation startIcon={<MailOutlineIcon />} href={`mailto:${profile.institutional_email}`}>
+                  Email
+                </Button>
+              ) : null}
+              {phoneHref ? (
+                <Button variant="outlined" startIcon={<CallOutlinedIcon />} href={phoneHref}>
+                  Call
+                </Button>
+              ) : null}
+            </Box>
+          ) : null}
+        </Box>
+      </Paper>
+
+      <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", md: "minmax(0, 2fr) minmax(280px, 1fr)" }, alignItems: "start" }}>
+        <Stack spacing={3} sx={{ minWidth: 0 }}>
+          {profile.biography ? (
+            <Section id="staff-biography-heading" title="About">
+              <Box sx={richText} dangerouslySetInnerHTML={{ __html: profile.biography }} />
+            </Section>
+          ) : null}
+          {profile.research_keywords?.length ? (
+            <Section id="staff-research-keywords-heading" title="Research interests">
+              <Box component="ul" sx={{ display: "flex", flexWrap: "wrap", gap: 1, m: 0, p: 0, listStyle: "none" }}>
+                {profile.research_keywords.map((keyword) => (
+                  <li key={keyword}>
+                    <Chip label={keyword} variant="outlined" color="primary" />
                   </li>
                 ))}
+              </Box>
+            </Section>
+          ) : null}
+          {(profile.about_sections?.length
+            ? profile.about_sections
+            : [
+                ...(profile.teaching_interests ? [{ title: "Teaching interests", body: profile.teaching_interests }] : []),
+                ...(profile.responsibilities ? [{ title: "Responsibilities", body: profile.responsibilities }] : []),
+              ]
+          ).map((section, index) => (
+            section.body ? (
+              <Section key={`${section.title}-${index}`} id={`staff-about-${index}`} title={section.title}>
+                <Box sx={richText} dangerouslySetInnerHTML={{ __html: section.body }} />
+              </Section>
+            ) : null
+          ))}
+          {profile.publications?.length ? (
+            <Section id="staff-publications-heading" title={`Publications (${profile.publications.length})`}>
+              <Stack component="ol" spacing={2} sx={{ m: 0, p: 0, listStyle: "none" }} divider={<Box sx={{ borderTop: 1, borderColor: "divider" }} />}>
+                {profile.publications.map((row, index) => (
+                  <Box component="li" key={`${row.title}-${row.sort_order}-${index}`} sx={{ display: "grid", gap: 0.5 }}>
+                    <Typography sx={{ fontWeight: 600, lineHeight: 1.5 }}>{row.title}</Typography>
+                    {row.authors ? <Typography variant="body2" color="text.secondary">{row.authors}</Typography> : null}
+                    {row.venue || row.year ? (
+                      <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic" }}>
+                        {[row.venue, row.year].filter(Boolean).join(", ")}
+                      </Typography>
+                    ) : null}
+                    {row.description ? <Box sx={{ ...richText, typography: "body2" }} dangerouslySetInnerHTML={{ __html: row.description }} /> : null}
+                    {row.doi_url || row.url ? (
+                      <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", typography: "body2" }}>
+                        {row.doi_url ? <ExternalLink href={row.doi_url}>DOI{row.doi ? ` ${row.doi}` : ""}</ExternalLink> : null}
+                        {row.url ? <ExternalLink href={row.url}>View publication</ExternalLink> : null}
+                      </Box>
+                    ) : null}
+                  </Box>
+                ))}
               </Stack>
-            </Box>
-          </Box>
-        ) : null}
-        {profile.office_location ? (
-          <Box>
-            <Typography component="dt" variant="subtitle2">
-              Office
-            </Typography>
-            <Typography component="dd">{profile.office_location}</Typography>
-          </Box>
-        ) : null}
-        {profile.institutional_email ? (
-          <Box>
-            <Typography component="dt" variant="subtitle2">
-              Email
-            </Typography>
-            <Typography component="dd">
-              <Link href={`mailto:${profile.institutional_email}`}>{profile.institutional_email}</Link>
-            </Typography>
-          </Box>
-        ) : null}
-        {profile.office_phone ? (
-          <Box>
-            <Typography component="dt" variant="subtitle2">
-              Phone
-            </Typography>
-            <Typography component="dd">{profile.office_phone}</Typography>
-          </Box>
-        ) : null}
-        {profile.professional_website ? (
-          <Box>
-            <Typography component="dt" variant="subtitle2">
-              Website
-            </Typography>
-            <Typography component="dd">
-              <Link href={profile.professional_website} rel="noopener noreferrer" target="_blank">
-                {profile.professional_website}
-              </Link>
-            </Typography>
-          </Box>
-        ) : null}
-        {profile.orcid_url || profile.orcid ? (
-          <Box>
-            <Typography component="dt" variant="subtitle2">
-              ORCID
-            </Typography>
-            <Typography component="dd">
-              <Link
-                href={profile.orcid_url || `https://orcid.org/${profile.orcid}`}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                {profile.orcid || profile.orcid_url}
-              </Link>
-            </Typography>
-          </Box>
-        ) : null}
-        {profile.google_scholar_url ? (
-          <Box>
-            <Typography component="dt" variant="subtitle2">
-              Google Scholar
-            </Typography>
-            <Typography component="dd">
-              <Link href={profile.google_scholar_url} rel="noopener noreferrer" target="_blank">
-                Scholar profile
-              </Link>
-            </Typography>
-          </Box>
-        ) : null}
-        {profile.research_url ? (
-          <Box>
-            <Typography component="dt" variant="subtitle2">
-              Research profile
-            </Typography>
-            <Typography component="dd">
-              <Link href={profile.research_url} rel="noopener noreferrer" target="_blank">
-                Research link
-              </Link>
-            </Typography>
-          </Box>
-        ) : null}
-        {profile.approved_external_links?.length ? (
-          <Box>
-            <Typography component="dt" variant="subtitle2">
-              Links
-            </Typography>
-            <Box component="dd" sx={{ m: 0 }}>
-              <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
-                {profile.approved_external_links.map((link) => (
+            </Section>
+          ) : null}
+          {profile.qualifications?.length ? (
+            <Section id="staff-qualifications-heading" title="Education">
+              <Stack component="ol" spacing={1.75} sx={{ m: 0, p: 0, listStyle: "none" }}>
+                {profile.qualifications.map((row, index) => (
+                  <Box component="li" key={`${row.degree}-${row.sort_order}-${index}`} sx={{ display: "flex", gap: 2, justifyContent: "space-between", flexWrap: "wrap" }}>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 600 }}>{[row.degree, row.field].filter(Boolean).join(", ")}</Typography>
+                      {row.institution ? <Typography variant="body2" color="text.secondary">{row.institution}</Typography> : null}
+                    </Box>
+                    {row.year_completed ? <Typography variant="body2" color="text.secondary">{row.year_completed}</Typography> : null}
+                  </Box>
+                ))}
+              </Stack>
+            </Section>
+          ) : null}
+          {profile.experiences?.length ? (
+            <Section id="staff-experience-heading" title="Experience">
+              <Stack component="ol" spacing={1.75} sx={{ m: 0, p: 0, listStyle: "none" }}>
+                {profile.experiences.map((row, index) => {
+                  const period = row.starts_on || row.ends_on
+                    ? `${staffMonthYear(row.starts_on) || "—"} – ${row.ends_on ? staffMonthYear(row.ends_on) : "Present"}`
+                    : "";
+                  return (
+                    <Box component="li" key={`${row.employer}-${row.sort_order}-${index}`} sx={{ display: "flex", gap: 2, justifyContent: "space-between", flexWrap: "wrap" }}>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography sx={{ fontWeight: 600 }}>{row.role_title || row.employer}</Typography>
+                        {row.role_title && row.employer ? <Typography variant="body2" color="text.secondary">{row.employer}</Typography> : null}
+                      </Box>
+                      {period ? <Typography variant="body2" color="text.secondary">{period}</Typography> : null}
+                    </Box>
+                  );
+                })}
+              </Stack>
+            </Section>
+          ) : null}
+        </Stack>
+
+        <Stack spacing={3} component="aside" aria-label="Contact and affiliations" sx={{ minWidth: 0 }}>
+          {hasContact ? (
+            <SideCard id="staff-contact-heading" title="Contact">
+              <Stack spacing={1.75}>
+                {profile.institutional_email ? (
+                  <ContactRow icon={<MailOutlineIcon fontSize="small" />} label="Email">
+                    <Link href={`mailto:${profile.institutional_email}`} underline="hover">{profile.institutional_email}</Link>
+                  </ContactRow>
+                ) : null}
+                {profile.office_phone ? (
+                  <ContactRow icon={<CallOutlinedIcon fontSize="small" />} label="Phone">
+                    <Link href={phoneHref} underline="hover">{profile.office_phone}</Link>
+                  </ContactRow>
+                ) : null}
+                {profile.office_location ? (
+                  <ContactRow icon={<PlaceOutlinedIcon fontSize="small" />} label="Office">{profile.office_location}</ContactRow>
+                ) : null}
+                {profile.professional_website ? (
+                  <ContactRow icon={<LanguageOutlinedIcon fontSize="small" />} label="Website">
+                    <ExternalLink href={profile.professional_website}>{hostLabel(profile.professional_website)}</ExternalLink>
+                  </ContactRow>
+                ) : null}
+              </Stack>
+            </SideCard>
+          ) : null}
+          {affiliations.length ? (
+            <SideCard id="staff-affiliations-heading" title="Affiliations">
+              <Stack component="ul" spacing={1.5} sx={{ m: 0, p: 0, listStyle: "none" }}>
+                {affiliations.map((row) => (
+                  <Box component="li" key={`${row.organization}-${row.sort_order}`} sx={{ display: "grid", gap: 0.25 }}>
+                    <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+                      <Link href={organizationHref(row.organization)} underline="hover" sx={{ fontWeight: 600 }}>
+                        {row.organization_name || row.organization_code}
+                      </Link>
+                      {row.is_primary && affiliations.length > 1 ? <Chip size="small" label="Primary" sx={{ height: 20 }} /> : null}
+                    </Box>
+                    {[row.position, row.rank].filter(Boolean).length ? (
+                      <Typography variant="body2" color="text.secondary">
+                        {[...new Set([row.position, row.rank].filter(Boolean))].join(" · ")}
+                      </Typography>
+                    ) : null}
+                  </Box>
+                ))}
+              </Stack>
+            </SideCard>
+          ) : null}
+          {academicLinks.length || profile.approved_external_links?.length ? (
+            <SideCard id="staff-links-heading" title="Academic profiles and links">
+              <Stack component="ul" spacing={1.25} sx={{ m: 0, p: 0, listStyle: "none" }}>
+                {academicLinks.map((item) => (
+                  <li key={item.label}>
+                    <Typography variant="caption" color="text.secondary" component="div">{item.label}</Typography>
+                    <Typography variant="body2" component="div"><ExternalLink href={item.href}>{item.text}</ExternalLink></Typography>
+                  </li>
+                ))}
+                {(profile.approved_external_links ?? []).map((link) => (
                   <li key={`${link.label}-${link.url}`}>
-                    <Link href={link.url} rel="noopener noreferrer" target="_blank">
-                      {link.label}
-                    </Link>
+                    <Typography variant="body2" component="div"><ExternalLink href={link.url}>{link.label}</ExternalLink></Typography>
                   </li>
                 ))}
               </Stack>
-            </Box>
-          </Box>
-        ) : null}
-      </Stack>
+            </SideCard>
+          ) : null}
+          {profile.social_links?.length ? (
+            <SideCard id="staff-social-heading" title="Social media">
+              <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none", display: "flex", flexWrap: "wrap", gap: 1 }}>
+                {profile.social_links.map((link) => {
+                  const platform = SOCIAL_LABELS.get(link.platform) ?? hostLabel(link.url);
+                  return (
+                    <li key={link.platform}>
+                      <Button
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        size="small"
+                        variant="outlined"
+                        endIcon={<OpenInNewIcon sx={{ fontSize: 14 }} aria-hidden />}
+                        aria-label={`${name} on ${platform} (opens in a new tab)`}
+                      >
+                        {platform}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </Box>
+            </SideCard>
+          ) : null}
+        </Stack>
+      </Box>
+
+      <Box>
+        <Button href={directoryPath} startIcon={<ArrowBackIcon />} color="inherit">
+          Back to Staff Directory
+        </Button>
+      </Box>
     </Stack>
   );
-}
-
-/** @deprecated Prefer PublicStaffProfileView — kept for existing imports. */
-export function PublicStaffDetail({
-  profile,
-}: {
-  site?: unknown;
-  profile: PublicStaffProfile;
-}) {
-  return <PublicStaffProfileView profile={profile} />;
 }
 
 export function PublicStaffDetailPage({
@@ -352,9 +403,9 @@ export function PublicStaffDetailPage({
           if (!cancelled) setPhase("missing");
           return;
         }
-        if (!response.ok) throw new Error("Staff profile is temporarily unavailable.");
+        if (!response.ok) throw new Error("This staff profile can't be shown right now. Please try again later.");
         const body = await response.json();
-        if (!isPublicStaffProfile(body)) throw new Error("Staff profile could not be loaded safely.");
+        if (!isPublicStaffProfile(body)) throw new Error("This staff profile can't be shown right now. Please try again later.");
         if (!cancelled) {
           setProfile(body);
           setPhase("ready");
@@ -362,7 +413,7 @@ export function PublicStaffDetailPage({
       } catch (error) {
         if (!cancelled) {
           setPhase("error");
-          setMessage(error instanceof Error ? error.message : "Staff profile is temporarily unavailable.");
+          setMessage(error instanceof Error ? error.message : "This staff profile can't be shown right now. Please try again later.");
         }
       }
     }
@@ -374,10 +425,10 @@ export function PublicStaffDetailPage({
   }, [site, slug, initialProfile]);
 
   if (phase === "disabled") {
-    return <Typography role="status">Staff Directory is not available on this Site.</Typography>;
+    return <Typography role="status">The staff directory is not available on this site.</Typography>;
   }
   if (phase === "missing") {
-    return <Typography role="status">Staff profile not found.</Typography>;
+    return <Typography role="status">This staff profile could not be found.</Typography>;
   }
   if (phase === "error") {
     return <Typography role="alert">{message}</Typography>;

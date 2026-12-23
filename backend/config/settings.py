@@ -216,69 +216,6 @@ REST_FRAMEWORK = {
 # enabled, in which case all three views require an active staff identity.
 API_DOCS_ENABLED = config("API_DOCS_ENABLED", default=DEBUG, cast=bool)
 ORGANIZATIONS_DEV_WRITES_ENABLED = config("ORGANIZATIONS_DEV_WRITES_ENABLED", default=False, cast=bool)
-SPECTACULAR_SETTINGS = {
-    "TITLE": "University of Gondar Digital Platform API",
-    "VERSION": "1.0.0",
-    "OAS_VERSION": "3.0.3",
-    "DESCRIPTION": (
-        "Live documentation generated from registered DRF endpoints and serializers. "
-        "Use Authorize with a Keycloak access token (paste the JWT without Bearer). "
-        "Backend authentication and permissions always apply. "
-        "Organization administration is platform-admin only; writes require development "
-        "opt-in and remain disabled in production pending scoped IAM/RBAC. "
-        "CMS workflow and revision history require Site-scoped AUTHOR, REVIEWER or PUBLISHER "
-        "assignments or an active database platform-administrator assignment; revision restore "
-        "is AUTHOR-only and assignment management requires that database assignment. "
-        "A Keycloak realm role does not grant CMS access. "
-        "Site, domain, template and module administration is platform-admin only and uses the "
-        "same development write opt-in; production writes remain disabled pending scoped IAM/RBAC. "
-        "Post authoring and taxonomy administration require the POSTS module to be enabled for the Site. "
-        "No scope header grants access. See docs/development/api-documentation.md."
-    ),
-    "SERVE_INCLUDE_SCHEMA": False,
-    "SERVE_PERMISSIONS": ["apps.core.permissions.DocumentationPermission"],
-    "SWAGGER_UI_DIST": "SIDECAR",
-    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
-    "REDOC_DIST": "SIDECAR",
-    "SWAGGER_UI_SETTINGS": {
-        "deepLinking": True,
-        "persistAuthorization": False,
-        "validatorUrl": None,
-    },
-    "REDOC_UI_SETTINGS": {"disableGoogleFont": True},
-    "COMPONENT_SPLIT_REQUEST": True,
-    "ENUM_NAME_OVERRIDES": {
-        "ContentStatusEnum": "apps.cms.models.ContentStatus",
-        "MediaAssetStatusEnum": "apps.media.models.MediaAsset.Status",
-        "MediaUsageScopeEnum": ["DRAFT", "PUBLIC", "MANUAL"],
-        "AssignmentScopeEnum": "apps.authorization.models.UserRoleAssignment.Scope",
-        "PublishedContentStatusEnum": ["PUBLISHED"],
-        "OrganizationStatusEnum": "apps.organizations.models.OrganizationUnit.Status",
-        "SiteStatusEnum": "apps.sites.models.Site.Status",
-        "ActiveInactiveStatusEnum": "apps.sites.models.SiteDomain.Status",
-        "ModuleStatusEnum": "apps.sites.models.Module.Status",
-        "SectionTemplateStatusEnum": [("ACTIVE", "Active"), ("RETIRED", "Retired")],
-        "CMSContentStatusEnum": "apps.cms.models.ContentStatus",
-    },
-    "POSTPROCESSING_HOOKS": [
-        "drf_spectacular.hooks.postprocess_schema_enums",
-        "apps.core.openapi.add_common_contract",
-    ],
-    "TAGS": [
-        {"name": "CMS", "description": "Site-scoped page content primitives; public serving remains disabled."},
-        {"name": "CMS workflow", "description": "Site-scoped roles, review/publishing workflow, immutable revision history and safe restore."},
-        {"name": "Identity", "description": "Keycloak identity and platform administration."},
-        {"name": "Organizations", "description": "Restricted institutional administration; production writes disabled pending scoped IAM/RBAC."},
-        {"name": "Sites", "description": "Restricted Site, configuration and per-site module administration."},
-        {"name": "Domains", "description": "Hostnames for one Site, including an atomic primary-domain switch."},
-        {"name": "Site templates", "description": "Approved starting configurations. Applying one does not rewrite existing Sites."},
-        {"name": "Modules", "description": "Platform capability registry. Planned modules cannot be enabled for a Site."},
-        {"name": "Posts", "description": "Site-scoped post authoring, category and tag administration. Requires a Site CMS authoring role and the POSTS module enabled for the Site."},
-        {"name": "Menus", "description": "Site-scoped menu and item administration, atomic tree operations, inheritance policy and menu-wide ETag concurrency. Permissions: menu.read, menu.write and menu.publish. Inheritance does not grant parent-menu management."},
-        {"name": "Public menus", "description": "Effective navigation for the Site resolved from the trusted Host. Global, inherited and local items follow the Site delivery policy."},
-    ],
-}
-
 # ---------------------------------------------------------------------------
 # Keycloak / OIDC — the API validates the access tokens the frontends obtain
 # from the identity provider (see apps.accounts).
@@ -509,7 +446,6 @@ SPECTACULAR_SETTINGS = {
         "ActiveInactiveStatusEnum": "apps.sites.models.SiteDomain.Status",
         "ModuleStatusEnum": "apps.sites.models.Module.Status",
         "SectionTemplateStatusEnum": [("ACTIVE", "Active"), ("RETIRED", "Retired")],
-        "ContentStatusEnum": "apps.cms.models.ContentStatus",
         "SiteModuleActionEnum": "apps.sites.models.SiteModuleOperation.Action",
         "SiteModuleScopeEnum": "apps.sites.models.SiteModuleOperation.ScopeType",
         "SiteModuleStateEnum": "apps.sites.models.SiteModuleOperationChange.State",
@@ -520,6 +456,15 @@ SPECTACULAR_SETTINGS = {
         "SessionStatusEnum": "apps.cms.event_session_models.SessionStatus",
         "SessionTypeEnum": "apps.cms.event_session_models.SessionType",
         "SessionPersonRoleEnum": "apps.cms.event_person_models.SessionPersonRole",
+        "EventStatusEnum": "apps.cms.event_models.EventStatus",
+        "EventResourceCategoryEnum": "apps.cms.event_resource_models.ResourceCategory",
+        "EventResourceVisibilityEnum": "apps.cms.event_resource_models.ResourceVisibility",
+        "VacancyNoticeCategoryEnum": "apps.cms.job_vacancy_models.VacancyNoticeCategory",
+        "StaffLeadershipRoleEnum": "apps.cms.staff_leadership_models.StaffLeadershipRole",
+        "MenuItemPresentationEnum": ["links", "featured", "cta"],
+        "CatalogRecordStatusEnum": "apps.sites.models.course_catalog.CatalogRecordStatus",
+        "CourseCatalogResourceVisibilityEnum": "apps.sites.models.course_catalog.CourseCatalogResourceVisibility",
+        "CourseCatalogAcademicLevelEnum": "apps.sites.models.course_catalog_settings.CourseCatalogAcademicLevel",
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
@@ -527,9 +472,9 @@ SPECTACULAR_SETTINGS = {
     ],
     "TAGS": [
         {"name": "CMS", "description": "Platform page endpoints authorized by registered application permissions."},
+        {"name": "CMS workflow", "description": "Site-scoped review and publishing workflow, immutable revision history and safe restore."},
         {"name": "Identity", "description": "Keycloak identity and platform administration."},
         {"name": "Authorization", "description": "Database-backed application roles, registered permissions, scoped assignments and authorization audit history."},
-        {"name": "Authorization", "description": "Registered permissions, application roles, scoped user assignments and audit history."},
         {"name": "Organizations", "description": "Institutional administration authorized by scoped application permissions."},
         {"name": "Sites", "description": "Site, configuration and per-site module administration authorized by scoped application permissions."},
         {"name": "Domains", "description": "Hostnames for one Site, including an atomic primary-domain switch."},
@@ -566,3 +511,14 @@ CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
 # Explicit opt-in for controlled performance rehearsals; default deployments do not profile SQL.
 PERF_INSTRUMENTATION_ENABLED = config("PERF_INSTRUMENTATION_ENABLED", default=False, cast=bool)
+
+# Assistant model defaults. The admin provider screen can override these.
+# Chat sends retrieved Site content to the configured model. The key is never returned.
+ASSISTANT_PROVIDER = config("ASSISTANT_PROVIDER", default="groq")
+ASSISTANT_MODEL = config("ASSISTANT_MODEL", default="openai/gpt-oss-120b")
+ASSISTANT_BASE_URL = config("ASSISTANT_BASE_URL", default="https://api.groq.com/openai/v1")
+ASSISTANT_API_KEY = config("ASSISTANT_API_KEY", default="")
+ASSISTANT_EMBEDDING_MODEL = config("ASSISTANT_EMBEDDING_MODEL", default="")
+ASSISTANT_FUSION_KEYWORD = config("ASSISTANT_FUSION_KEYWORD", default=0.55, cast=float)
+ASSISTANT_FUSION_SEMANTIC = config("ASSISTANT_FUSION_SEMANTIC", default=0.45, cast=float)
+ASSISTANT_SEMANTIC_MIN = config("ASSISTANT_SEMANTIC_MIN", default=0.18, cast=float)

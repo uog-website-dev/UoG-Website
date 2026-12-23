@@ -4,6 +4,7 @@ export const SITE_MEMBERSHIP_ROLE_CODES = [
   "editor",
   "publisher",
   "reviewer",
+  "event-manager",
   "viewer",
 ] as const;
 

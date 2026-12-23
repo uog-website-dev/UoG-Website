@@ -7,6 +7,7 @@ import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import {UogThemeProvider} from "@uog/ui/theme-provider";
 import {ToastProvider} from "@uog/ui/toast";
+import {ConfirmHost} from "@uog/ui";
 
 import { redirect } from "next/navigation";
 
@@ -91,7 +92,7 @@ export default async function AdminLayout({
                     borderTop: "4px solid",
                     borderTopColor: "secondary.main",
                     borderRadius: 4,
-                    boxShadow: "0 24px 65px rgba(31, 55, 82, .12), 0 3px 10px rgba(31, 55, 82, .04)",
+                    boxShadow: "0 24px 65px rgba(23, 59, 27, .12), 0 3px 10px rgba(23, 59, 27, .04)",
                     bgcolor: "background.paper",
                   }}
                 >
@@ -155,6 +156,7 @@ export default async function AdminLayout({
           {/* ToastProvider backs useToast() for success/failure notices on
               mutation screens (create/edit/lifecycle). */}
           <ToastProvider>
+            <ConfirmHost />
             {process.env.PERF_INSTRUMENTATION_ENABLED==="1"?<NavigationTiming/>:null}
             <AdminShell identity={cacheIdentity} actions={actions}>{children}</AdminShell>
           </ToastProvider>

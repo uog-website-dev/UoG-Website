@@ -90,6 +90,9 @@ function normalizeNodes(value:unknown,depth=1,budget={remaining:1000}):PublicMen
  return nodes;
 }
 
+function newTab(href:string, context:LinkContext) {
+ return context.openLinksInNewTab || /^\/events\/?(?:[?#]|$)/.test(href);
+}
 interface LinkContext {currentPath:string;siteOrigin?:string;openLinksInNewTab?:boolean;onNavigate?:()=>void;}
 function destination(value:string,origin?:string,path="/"):string|null {
  const safe=safeMenuHref(value);if(!safe)return null;
@@ -110,7 +113,7 @@ function NavigationLink({item,context,children,rootTrigger=false,rootIndex,chrom
  if(!href)return <Box component="span" aria-disabled={item.unavailable||undefined} sx={{overflowWrap:"anywhere"}}>{children??item.label}{item.unavailable?" (unavailable)":""}</Box>;
  const active=current(href,context.currentPath,context.siteOrigin);
  // Header chrome uses a single bottom border for active/hover — never stack text-decoration underlines.
- return <Link data-nav-index={rootIndex} data-nav-trigger={rootTrigger||undefined} href={href} aria-current={active?"page":undefined} target={context.openLinksInNewTab?"_blank":undefined} rel={context.openLinksInNewTab?"noopener noreferrer":undefined} onClick={()=>context.onNavigate?.()} color="inherit" underline="none" sx={{display:"inline-flex",alignItems:"center",minHeight:44,maxWidth:"100%",overflowWrap:"anywhere",fontWeight:active?700:600,px:chrome?0:0.75,textDecoration:"none",...(chrome?{}:{textUnderlineOffset:"5px",textDecorationThickness:"2px","&:hover":{textDecoration:"underline"},...(active?{textDecoration:"underline"}:{})}),"&:focus-visible":{outline:"3px solid currentColor",outlineOffset:2,borderRadius:0.5}}}>{children??item.label}</Link>;
+ return <Link data-nav-index={rootIndex} data-nav-trigger={rootTrigger||undefined} href={href} aria-current={active?"page":undefined} target={newTab(href,context)?"_blank":undefined} rel={newTab(href,context)?"noopener noreferrer":undefined} onClick={()=>context.onNavigate?.()} color="inherit" underline="none" sx={{display:"inline-flex",alignItems:"center",minHeight:44,maxWidth:"100%",overflowWrap:"anywhere",fontWeight:active?700:600,px:chrome?0:0.75,textDecoration:"none",...(chrome?{}:{textUnderlineOffset:"5px",textDecorationThickness:"2px","&:hover":{textDecoration:"underline"},...(active?{textDecoration:"underline"}:{})}),"&:focus-visible":{outline:"3px solid currentColor",outlineOffset:2,borderRadius:0.5}}}>{children??item.label}</Link>;
 }
 function MenuBranch({item,context,depth,collapsible}:{item:PublicMenuNode;context:LinkContext;depth:number;collapsible:boolean}) {
  const [expanded,setExpanded]=useState(false);
@@ -375,7 +378,7 @@ function FeaturedCard({item,context}:{item:PublicMenuNode;context:LinkContext}) 
   {!image?<Typography component="h3" variant="subtitle1" sx={{fontWeight:800,m:0,color:"primary.main",lineHeight:1.3}}>{item.label}</Typography>:null}
   {!image&&description?<Typography variant="body2" color="text.secondary" sx={{lineHeight:1.5}}>{description}</Typography>:null}
   {href?(
-   <Button component="a" href={href} target={context.openLinksInNewTab?"_blank":undefined} rel={context.openLinksInNewTab?"noopener noreferrer":undefined}
+   <Button component="a" href={href} target={newTab(href,context)?"_blank":undefined} rel={newTab(href,context)?"noopener noreferrer":undefined}
     onClick={()=>context.onNavigate?.()}
     variant="contained" color="primary" size="small" endIcon={<ArrowForwardRoundedIcon/>}
     sx={{alignSelf:"flex-start",mt:.5,textTransform:"none",fontWeight:700,px:1.75,borderRadius:1.5,"&:focus-visible":{outline:"3px solid",outlineColor:"secondary.main",outlineOffset:2}}}>
@@ -396,7 +399,7 @@ function CtaCard({item,context}:{item:PublicMenuNode;context:LinkContext}) {
   <Typography component="h3" variant="subtitle1" sx={{fontWeight:800,m:0,color:"primary.main",lineHeight:1.3}}>{item.label}</Typography>
   {item.description?.trim()?<Typography variant="body2" color="text.secondary" sx={{lineHeight:1.5}}>{item.description.trim()}</Typography>:null}
   {href?(
-   <Button component="a" href={href} target={context.openLinksInNewTab?"_blank":undefined} rel={context.openLinksInNewTab?"noopener noreferrer":undefined}
+   <Button component="a" href={href} target={newTab(href,context)?"_blank":undefined} rel={newTab(href,context)?"noopener noreferrer":undefined}
     onClick={()=>context.onNavigate?.()}
     variant="contained" color="primary" size="small" endIcon={<ArrowForwardRoundedIcon/>}
     sx={{alignSelf:"flex-start",mt:.5,textTransform:"none",fontWeight:700,px:1.75,borderRadius:1.5,"&:focus-visible":{outline:"3px solid",outlineColor:"secondary.main",outlineOffset:2}}}>
@@ -411,7 +414,7 @@ function LinkColumn({heading,description,image,items,context,viewAll,showHeading
  return <Box component="section" data-mega-card="links" sx={{minWidth:0}}>
   {showHeading?(
    <Typography component="h3" variant="overline" sx={{display:"block",fontWeight:800,letterSpacing:".06em",mb:.75,pb:1,borderBottom:1,borderColor:"divider",color:"primary.main",fontSize:".75rem"}}>{heading}</Typography>
-  ):<Typography component="h3" sx={{position:"absolute",width:1,height:1,padding:0,margin:-1,overflow:"hidden",clip:"rect(0,0,0,0)",whiteSpace:"nowrap",border:0}}>{heading}</Typography>}
+  ):<Typography component="h3" sx={{position:"absolute",width:"1px",height:"1px",padding:0,margin:-1,overflow:"hidden",clip:"rect(0,0,0,0)",whiteSpace:"nowrap",border:0}}>{heading}</Typography>}
   {thumb?<Box component="img" src={thumb} alt="" loading="lazy" decoding="async" sx={{display:"block",width:"100%",maxHeight:88,objectFit:"cover",borderRadius:1,mb:1}}/>:null}
   {description?.trim()?<Typography variant="body2" color="text.secondary" sx={{mb:1,lineHeight:1.45}}>{description.trim()}</Typography>:null}
   {items.some(link=>link.children?.length)?(

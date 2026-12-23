@@ -27,6 +27,7 @@ import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import MenuBookIcon from "@mui/icons-material/MenuBook";
 import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
+import ChatOutlinedIcon from "@mui/icons-material/ChatOutlined";
 import type { SvgIconComponent } from "@mui/icons-material";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -38,7 +39,8 @@ import ListItemText from "@mui/material/ListItemText";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { usePathname } from "next/navigation";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
+import { keyframes } from "@mui/material/styles";
 
 import {
   hasPlatformWorkspace,
@@ -47,7 +49,7 @@ import {
   siteWorkspaceId,
   visiblePlatformNavItems,
 } from "@/navigation";
-import { siteAdminHref, visibleSiteSections, isSiteSectionActive } from "@/sites/site-admin";
+import { siteAdminHref, groupedVisibleSiteSections, isSiteSectionActive } from "@/sites/site-admin";
 import type { SiteSection } from "@/sites/site-admin";
 import {
   useWorkspace,
@@ -77,29 +79,31 @@ const SITE_SECTION_ICONS: Record<SiteSection["key"], SvgIconComponent> = {
   "staff-directory": GroupIcon,
   "course-catalog": MenuBookIcon,
   "job-notices": WorkOutlineIcon,
+  assistant: ChatOutlinedIcon,
   menus: AccountTreeIcon,
   media: ArticleIcon,
   users: GroupIcon,
 };
 
 const SITE_SECTION_DESCRIPTIONS: Record<SiteSection["key"], string> = {
-  dashboard: "Site content overview",
-  pages: "Site pages and workflow",
-  sidebars: "Reusable Page navigation regions",
-  builder: "Compose a visual Page layout",
-  homepage: "Assign the published Site root",
-  appearance: "Site logo, public title and theme",
-  header: "Header branding, navigation, search and call to action",
-  footer: "Footer content, contact and social links",
+  dashboard: "Site overview",
+  pages: "Create and publish pages",
+  sidebars: "Side menus for pages",
+  builder: "Design page layouts",
+  homepage: "Choose the home page",
+  appearance: "Logo, title and colours",
+  header: "Top of every page",
+  footer: "Bottom of every page",
   posts: "News and announcements",
-  documents: "Official Site documents",
-  events: "Site events, registration defaults and categories",
-  "staff-directory": "Site staff profiles and public directory",
-  "course-catalog": "Academic programs and course catalog",
-  "job-notices": "Vacancies, categories and job board settings",
+  documents: "Official documents",
+  events: "Events and registration",
+  "staff-directory": "Staff profiles",
+  "course-catalog": "Programs and courses",
+  "job-notices": "Vacancies and job board",
+  assistant: "Ask and manage knowledge",
   menus: "Header and footer navigation",
-  media: "Private Site media library",
-  users: "Site members and roles",
+  media: "Images and files",
+  users: "People and roles",
 };
 
 function SidebarBrand({ workspaceName }: { workspaceName?: string | null }) {
@@ -135,6 +139,45 @@ function SidebarBrand({ workspaceName }: { workspaceName?: string | null }) {
         ) : null}
       </Box>
     </Box>
+  );
+}
+
+const pendingReveal = keyframes`
+  from { opacity: 0; }
+  to { opacity: 1; }
+`;
+
+/**
+ * Click feedback for a sidebar link while its navigation is in flight.
+ *
+ * `useLinkStatus` reports the router's real pending state for the enclosing
+ * link, so the clicked item answers at once while the previous section stays
+ * usable. A route `loading.tsx` boundary was measured as the alternative and
+ * rejected: React holds content back for up to ~300 ms after a Suspense
+ * fallback shows, which made the usual 150-250 ms section switch slower in a
+ * production build (docs/qa/admin-navigation-perf-2026-12-21). The bar stays
+ * invisible for the first 120 ms so instant switches do not flicker.
+ */
+function NavPending() {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return (
+    <Box
+      component="span"
+      aria-hidden
+      data-nav-pending=""
+      sx={{
+        position: "absolute",
+        left: 8,
+        right: 8,
+        bottom: 3,
+        height: 2,
+        borderRadius: 1,
+        bgcolor: "primary.main",
+        opacity: 0,
+        animation: `${pendingReveal} 140ms ease-out 120ms both`,
+      }}
+    />
   );
 }
 
@@ -182,10 +225,10 @@ function NavItem({
         color: active ? "primary.dark" : "text.primary",
         transition: "background-color 120ms ease, color 120ms ease",
         "&:hover": {
-          backgroundColor: active ? "rgba(0, 51, 102, 0.1)" : "action.hover",
+          backgroundColor: active ? "rgba(23, 59, 27, 0.1)" : "action.hover",
         },
         "&.Mui-selected": {
-          backgroundColor: "rgba(0, 51, 102, 0.08)",
+          backgroundColor: "rgba(23, 59, 27, 0.08)",
           "&::before": {
             content: '""',
             position: "absolute",
@@ -198,7 +241,7 @@ function NavItem({
           },
         },
         "&.Mui-selected:hover": {
-          backgroundColor: "rgba(0, 51, 102, 0.12)",
+          backgroundColor: "rgba(23, 59, 27, 0.12)",
         },
       }}
     >
@@ -212,6 +255,7 @@ function NavItem({
       >
         <Icon sx={{ fontSize: 20 }} />
       </ListItemIcon>
+      <NavPending />
       {!collapsed ? (
         <ListItemText
           primary={label}
@@ -357,13 +401,13 @@ function SiteNav({
   const data = state.status === "ready" ? state.data : null;
   const site = data?.site?.id === siteId ? data.site : null;
   const access = data?.site;
-  const sections = access ? visibleSiteSections(access) : [];
+  const groups = access ? groupedVisibleSiteSections(access) : [];
 
   return (
     <Box
       component="nav"
       aria-label="Site sections"
-      sx={{ display: "flex", flexDirection: "column", gap: 0.35, px: collapsed ? 1 : 1.25 }}
+      sx={{ display: "flex", flexDirection: "column", gap: collapsed ? 0.5 : 1.1, px: collapsed ? 1 : 1.25 }}
     >
       {state.status !== "ready" ? <NavStatus state={state} /> : null}
       {data && (!site || !access) ? (
@@ -371,22 +415,45 @@ function SiteNav({
           This Site is not available to your account.
         </Typography>
       ) : null}
-      {site && access ? sections.map((section) => {
-        const href = siteAdminHref(siteId, section.segment);
-        const active = isSiteSectionActive(section,siteId,currentPath);
+      {site && access ? groups.map((group, index) => {
+        const headingId = `site-nav-${group.key}`;
         return (
-          <NavItem
-            key={section.key}
-            href={href}
-            label={section.label}
-            description={SITE_SECTION_DESCRIPTIONS[section.key]}
-            icon={SITE_SECTION_ICONS[section.key]}
-            active={active}
-            collapsed={collapsed}
-            onNavigate={onNavigate}
-            onIntent={["pages", "posts", "documents", "menus", "media"].includes(section.key) && !active ? () => prefetch.schedule(section.key) : undefined}
-            onEndIntent={prefetch.cancel}
-          />
+          <Box
+            key={group.key}
+            role="group"
+            aria-labelledby={collapsed ? undefined : headingId}
+            aria-label={collapsed ? group.label : undefined}
+            sx={{ display: "flex", flexDirection: "column", gap: 0.35 }}
+          >
+            {collapsed && index > 0 ? <Box aria-hidden sx={{ borderTop: 1, borderColor: "divider", mx: 0.75, mb: 0.35 }} /> : null}
+            {!collapsed ? (
+              <Typography
+                id={headingId}
+                variant="overline"
+                sx={{ px: 1.25, pb: 0.25, color: "text.secondary", fontWeight: 700, letterSpacing: 1.05, lineHeight: 1.6 }}
+              >
+                {group.label}
+              </Typography>
+            ) : null}
+            {group.sections.map((section) => {
+              const href = siteAdminHref(siteId, section.segment);
+              const active = isSiteSectionActive(section, siteId, currentPath);
+              return (
+                <NavItem
+                  key={section.key}
+                  href={href}
+                  label={section.label}
+                  description={SITE_SECTION_DESCRIPTIONS[section.key]}
+                  icon={SITE_SECTION_ICONS[section.key]}
+                  active={active}
+                  collapsed={collapsed}
+                  onNavigate={onNavigate}
+                  onIntent={["pages", "posts", "documents", "menus", "media"].includes(section.key) && !active ? () => prefetch.schedule(section.key) : undefined}
+                  onEndIntent={prefetch.cancel}
+                />
+              );
+            })}
+          </Box>
         );
       }) : null}
     </Box>
