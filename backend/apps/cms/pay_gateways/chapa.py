@@ -121,9 +121,6 @@ class ChapaGateway(PaymentGateway):
             raise ProviderNotConfigured("Chapa is not configured on this server.")
         if len(transaction.merchant_reference) > MAX_REFERENCE:
             raise ProviderError("The order reference is too long for Chapa.")
-        origin = (self.settings().get("callback_origin") or "").rstrip("/")
-        if return_url.startswith("http://") and origin.startswith("https://"):
-            return_url = origin + urllib.parse.urlsplit(return_url).path
         names = (transaction.customer_name or "").split()
         first = names[0] if names else "Customer"
         last = " ".join(names[1:]) or first
@@ -136,13 +133,15 @@ class ChapaGateway(PaymentGateway):
         cents = int((transaction.amount * 100).to_integral_value())
         if cents < 100:
             raise ProviderError("Chapa requires an amount of at least 1.00.")
+        # Checkout shows customization.description. meta.payment_reason is stored with the payment for the receipt.
+        reason = " ".join((transaction.service_name or "UoGPay payment").split())[:100]
         body = {
             "amount": cents,
             "currency": transaction.currency,
             "merchant_reference": transaction.merchant_reference,
             "customer": customer,
-            "customization": {"title": "UoGPay", "description": transaction.service_name[:100]},
-            "meta": {"order_id": transaction.merchant_reference},
+            "customization": {"title": "UoGPay", "description": reason},
+            "meta": {"order_id": transaction.merchant_reference, "payment_reason": reason},
         }
         if return_url.startswith("https://"):
             body["return_url"] = return_url
@@ -194,7 +193,11 @@ class ChapaGateway(PaymentGateway):
         reply = base.http_json(f"{CHAPA_API}/v2/payments/{reference}/verify", None, self._headers(), method="GET")
         if str(reply.get("status", "")).lower() != "success":
             raise ProviderError(str(reply.get("message") or "Chapa could not verify the payment.")[:200])
-        return self._result(reply.get("data") if isinstance(reply.get("data"), dict) else {}, transaction.merchant_reference)
+        return self._result(
+            reply.get("data") if isinstance(reply.get("data"), dict) else {},
+            transaction.merchant_reference,
+            expected_amount=transaction.amount,
+        )
 
     def check_connection(self) -> str:
         """Confirm the private key is accepted: "payment not found" (404) is the expected answer."""
@@ -233,7 +236,7 @@ class ChapaGateway(PaymentGateway):
             amount=_cents_to_amount(data.get("amount")),
         )
 
-    def _result(self, data: dict, merchant_reference: str) -> ProviderResult:
+    def _result(self, data: dict, merchant_reference: str, expected_amount: Decimal | None = None) -> ProviderResult:
         state = str(data.get("status") or "").upper()
         status = (
             "PAID" if state in CHAPA_PAID else "FAILED" if state in CHAPA_FAILED
@@ -241,11 +244,21 @@ class ChapaGateway(PaymentGateway):
         )
         reference = data.get("chapa_reference") or ""
         return ProviderResult(
-            merchant_reference=str(data.get("merchant_reference") or merchant_reference),
+            merchant_reference=str(data.get("merchant_reference") or ""),
             status=status,
             provider_reference=str(reference).strip()[:80] if type(reference) in (str, int) else "",
             provider_status=state[:40],
-            amount=_cents_to_amount(data.get("amount")),
+            amount=self._settled_amount(data, expected_amount),
             currency=str(data.get("currency") or ""),
-            payload={key: data.get(key) for key in ("chapa_reference", "merchant_reference", "amount", "currency", "status", "payment_method", "processor_reference") if key in data},
+            payload={key: data.get(key) for key in ("chapa_reference", "merchant_reference", "amount", "service_fee", "currency", "status", "payment_method", "processor_reference") if key in data},
         )
+
+    def _settled_amount(self, data: dict, expected_amount: Decimal | None) -> Decimal | None:
+        """Order amount to settle. Docs report the initialized amount; live verify can report that amount plus the customer fee."""
+        charged = _cents_to_amount(data.get("amount"))
+        if charged is None or expected_amount is None or charged == expected_amount:
+            return charged
+        fee = _cents_to_amount(data.get("service_fee")) if "service_fee" in data else None
+        if fee is not None and charged - fee == expected_amount:
+            return expected_amount
+        return charged

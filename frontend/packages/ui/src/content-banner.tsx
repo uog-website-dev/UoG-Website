@@ -121,7 +121,8 @@ export function BannerBreadcrumbs({
             {index > 0 ? (
               <Box component="span" aria-hidden sx={{ opacity: 0.7, fontSize: "1.05em", lineHeight: 1 }}>›</Box>
             ) : null}
-            {item.href && !last ? (
+            {/* A crumb with a link is a parent section; only the link-less crumb is the current page. */}
+            {item.href ? (
               <Link
                 href={item.href}
                 underline="hover"
@@ -193,11 +194,11 @@ export function crumbsFromPagePath(path: string): ContentBannerCrumb[] {
   });
 }
 
-/** Post detail crumbs: News › Detail (title stays in the H1). */
+/** Post detail crumbs: Home › News. The post title is the banner H1 directly below. */
 export function crumbsForPostDetail(): ContentBannerCrumb[] {
   return [
+    { label: "Home", href: "/" },
     { label: "News", href: "/posts" },
-    { label: "Detail" },
   ];
 }
 

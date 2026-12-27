@@ -21,7 +21,7 @@ CUSTOM_PATH = re.compile(r"\A/(?:[a-z0-9][a-z0-9-]{0,63}(?:/[a-z0-9][a-z0-9-]{0,
 MAX_MENU_DEPTH = 6  # Top-level destination plus five submenu levels.
 EXTERNAL_SCHEMES = frozenset({"http", "https"})
 REJECTED_SCHEMES = frozenset({"javascript", "data", "vbscript", "file"})
-MENU_LOCATIONS = ("header", "footer", "sidebar", "secondary")
+MENU_LOCATIONS = ("header", "footer", "sidebar", "secondary", "whoswho")
 LOCAL_PRECEDENCE = ("override", "append")
 MAX_INHERITANCE_HOPS = 8
 
@@ -180,6 +180,8 @@ class MenuItem(MenuRecord):
         STAFF = "staff", "Staff Directory"
         JOBS = "jobs", "Job Notice Board"
         JOB_CATEGORY = "jobcat", "Job category"
+        WHOSWHO = "whoswho", "Who's Who"
+        PAY = "pay", "UoGPay"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     menu = models.ForeignKey(Menu, on_delete=models.PROTECT, related_name="items")
@@ -225,7 +227,7 @@ class MenuItem(MenuRecord):
                 deferrable=models.Deferrable.IMMEDIATE,
             ),
             models.CheckConstraint(condition=Q(label__gt=""), name="menu_item_label_required"),
-            models.CheckConstraint(condition=Q(item_type__in=["page", "post", "external", "custom", "news", "category", "docs", "events", "staff", "jobs", "jobcat"]), name="menu_item_type"),
+            models.CheckConstraint(condition=Q(item_type__in=["page", "post", "external", "custom", "news", "category", "docs", "events", "staff", "jobs", "jobcat", "whoswho", "pay"]), name="menu_item_type"),
             models.CheckConstraint(
                 condition=Q(presentation__in=["", "links", "featured", "cta"]),
                 name="menu_item_presentation",
@@ -290,6 +292,20 @@ class MenuItem(MenuRecord):
                 raise ValidationError({"target": "The STAFF_DIRECTORY module is not enabled for this Site."})
             if self.page_id or self.post_id or self.category_id or self.target:
                 raise ValidationError({"target": "Staff destinations use this Site's public Staff Directory."})
+            return
+        if kind == self.ItemType.PAY:
+            from apps.sites.selectors.modules import module_is_available
+            if not module_is_available(self.site_id, "PAYMENTS"):
+                raise ValidationError({"target": "The PAYMENTS module is not enabled for this Site."})
+            if self.page_id or self.post_id or self.category_id or self.target:
+                raise ValidationError({"target": "UoGPay destinations use this Site's public payment portal."})
+            return
+        if kind == self.ItemType.WHOSWHO:
+            from apps.sites.selectors.modules import module_is_available
+            if not module_is_available(self.site_id, "WHO_IS_WHO"):
+                raise ValidationError({"target": "The WHO_IS_WHO module is not enabled for this Site."})
+            if self.page_id or self.post_id or self.category_id or self.target:
+                raise ValidationError({"target": "Who's Who destinations use this Site's public Who's Who directory."})
             return
         if kind == self.ItemType.JOBS:
             from apps.sites.selectors.modules import module_is_available

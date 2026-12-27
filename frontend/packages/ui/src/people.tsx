@@ -4,7 +4,7 @@
  * Profile / People — authored page-builder cards (not Staff Directory sources).
  * Layout presets + grid / list / carousel display with accessible controls.
  */
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -440,7 +440,10 @@ export function People({
         : config.carousel_desktop ?? Math.min(4, config.columns ?? 3),
   );
   const [query, setQuery] = useState("");
-  const [visible, setVisible] = useState(config.initial_count && config.initial_count > 0 ? config.initial_count : 0);
+  const initialCount = config.initial_count && config.initial_count > 0 ? config.initial_count : 0;
+  const [visible, setVisible] = useState(initialCount);
+  // Follow the builder setting (and reset paging) when the initial count changes.
+  useEffect(() => setVisible(initialCount), [initialCount]);
   const [detail, setDetail] = useState<Person | null>(null);
   const searchId = useId();
 
@@ -508,7 +511,7 @@ export function People({
       ) : null}
 
       {!shown.length ? (
-        <Typography role="status">No profiles to show yet.</Typography>
+        <Typography role="status">{query.trim() ? "No profiles match your search." : "No profiles to show yet."}</Typography>
       ) : display === "list" ? (
         <Box component="ul" sx={{ listStyle: "none", p: 0, m: 0, display: "grid", gap: `${gap}px` }}>
           {cards.map((card, index) => (

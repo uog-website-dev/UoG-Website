@@ -693,7 +693,7 @@ def _add_restricted(candidates, site, query_tokens, *, permissions, user, admin_
         for page in Page.objects.filter(hidden, site_id=site.pk).order_by("-updated_at")[:40]:
             _add(
                 candidates,
-                kind="page",
+                object_key=page.pk, kind="page",
                 title=page.title,
                 href=_answer_href(site, "", admin_links=admin_links, admin_path=_admin_href(site.pk, "page", page.pk)),
                 text=_record_text(page) or page.title,
@@ -706,7 +706,7 @@ def _add_restricted(candidates, site, query_tokens, *, permissions, user, admin_
         for post in Post.objects.filter(hidden, site_id=site.pk).order_by("-updated_at")[:40]:
             _add(
                 candidates,
-                kind="post",
+                object_key=post.pk, kind="post",
                 title=post.title,
                 href=_answer_href(site, "", admin_links=admin_links, admin_path=_admin_href(site.pk, "post", post.pk)),
                 text=_record_text(post) or post.title,
@@ -714,13 +714,15 @@ def _add_restricted(candidates, site, query_tokens, *, permissions, user, admin_
             )
 
     if "content.documents.view" in perms and module_is_available(site.pk, "DOCUMENTS"):
+        from .services.document_access import public_documents_for_site
+
         documents = Document.objects.filter(site_id=site.pk).exclude(status=ContentStatus.ARCHIVED).exclude(
-            status=ContentStatus.PUBLISHED, visibility="PUBLIC", visible_to_public=True,
+            pk__in=public_documents_for_site(site.pk).values("pk"),
         ).order_by("-updated_at")[:40]
         for document in documents:
             _add(
                 candidates,
-                kind="document",
+                object_key=document.pk, kind="document",
                 title=document.title,
                 href=_answer_href(site, "", admin_links=admin_links, admin_path=_admin_href(site.pk, "document", document.pk)),
                 text=_record_text(document) or document.title,
@@ -741,7 +743,7 @@ def _add_restricted(candidates, site, query_tokens, *, permissions, user, admin_
             text = " ".join(part for part in (when, plain(event.venue), plain(event.summary), plain(event.description), plain(event.title)) if part)
             _add(
                 candidates,
-                kind="event",
+                object_key=event.pk, kind="event",
                 title=event.title or "Event",
                 href=_answer_href(site, "", admin_links=admin_links, admin_path=_admin_href(site.pk, "event", event.pk)),
                 text=text or event.title,
@@ -755,7 +757,7 @@ def _add_restricted(candidates, site, query_tokens, *, permissions, user, admin_
             name = profile.display_name or profile.full_name
             _add(
                 candidates,
-                kind="staff",
+                object_key=profile.pk, kind="staff",
                 title=name,
                 href=_answer_href(site, "", admin_links=admin_links, admin_path=_admin_href(site.pk, "staff", profile.pk)),
                 text=_record_text(profile) or name,
@@ -768,7 +770,7 @@ def _add_restricted(candidates, site, query_tokens, *, permissions, user, admin_
         for vacancy in Vacancy.objects.filter(site_id=site.pk).exclude(status="PUBLISHED").exclude(status="ARCHIVED").order_by("-updated_at")[:30]:
             _add(
                 candidates,
-                kind="job",
+                object_key=vacancy.pk, kind="job",
                 title=vacancy.title,
                 href=_answer_href(site, "", admin_links=admin_links, admin_path=_admin_href(site.pk, "job", vacancy.pk)),
                 text=" ".join(plain(getattr(vacancy, field, "")) for field in ("summary", "description", "title")),
@@ -982,7 +984,7 @@ def _inventory_sources(site, query: str, *, permissions, user=None, admin_links:
     return sources
 
 
-def _add(candidates, *, kind, title, href, text, tokens):
+def _add(candidates, *, object_key, kind, title, href, text, tokens):
     full = plain(text)
     if not title or not full:
         return
@@ -995,7 +997,7 @@ def _add(candidates, *, kind, title, href, text, tokens):
     body = _snippet(full, tokens=tokens)
     if not body:
         return
-    candidates.append({"kind": kind, "title": title, "href": href, "text": body, "score": score or 1})
+    candidates.append({"object_key": str(object_key), "kind": kind, "title": title, "href": href, "text": body, "score": score or 1})
 
 
 _TEXT_KEYS = {
@@ -1068,7 +1070,7 @@ def retrieve(site, query: str, *, include_drafts: bool = False, permissions=None
                 body = _snippet(text or title, tokens=tokens)
                 if title and body:
                     candidates.append({
-                        "kind": "post",
+                        "object_key": str(snapshot.content_id), "kind": "post",
                         "title": title,
                         "href": href,
                         "text": body,
@@ -1076,7 +1078,7 @@ def retrieve(site, query: str, *, include_drafts: bool = False, permissions=None
                     })
                     news_rank += 1
                 continue
-            _add(candidates, kind=kind, title=title, href=href, text=text or payload.get("title"), tokens=tokens)
+            _add(candidates, object_key=snapshot.content_id, kind=kind, title=title, href=href, text=text or payload.get("title"), tokens=tokens)
 
     if module_is_available(site.pk, "STAFF_DIRECTORY"):
         from .staff_directory_public import public_staff_directory_base_queryset
@@ -1095,19 +1097,19 @@ def retrieve(site, query: str, *, include_drafts: bool = False, permissions=None
                 body = _snippet(text or name, tokens=tokens)
                 if name and body:
                     candidates.append({
-                        "kind": "staff",
+                        "object_key": str(profile.pk), "kind": "staff",
                         "title": name,
                         "href": staff_href,
                         "text": body,
                         "score": 70,
                     })
                 continue
-            _add(candidates, kind="staff", title=name, href=staff_href, text=text or name, tokens=tokens)
+            _add(candidates, object_key=profile.pk, kind="staff", title=name, href=staff_href, text=text or name, tokens=tokens)
 
     if module_is_available(site.pk, "DOCUMENTS"):
-        documents = Document.objects.filter(
-            site_id=site.pk, status=ContentStatus.PUBLISHED, visibility="PUBLIC", visible_to_public=True,
-        )[:40]
+        from .services.document_access import public_documents_for_site
+
+        documents = public_documents_for_site(site.pk)[:40]
         for document in documents:
             href = _answer_href(site, f"/documents?search={quote(document.title)}", admin_links=admin_links)
             text = f"{document.title}. {plain(document.description)}"
@@ -1115,7 +1117,7 @@ def retrieve(site, query: str, *, include_drafts: bool = False, permissions=None
                 body = _snippet(text)
                 if document.title and body:
                     candidates.append({
-                        "kind": "document",
+                        "object_key": str(document.pk), "kind": "document",
                         "title": document.title,
                         "href": href,
                         "text": body,
@@ -1124,7 +1126,7 @@ def retrieve(site, query: str, *, include_drafts: bool = False, permissions=None
                 continue
             _add(
                 candidates,
-                kind="document",
+                object_key=document.pk, kind="document",
                 title=document.title,
                 href=href,
                 text=text,
@@ -1158,7 +1160,7 @@ def retrieve(site, query: str, *, include_drafts: bool = False, permissions=None
                 body = _snippet(text or event.title)
                 if event.title and body:
                     candidates.append({
-                        "kind": "event",
+                        "object_key": str(event.pk), "kind": "event",
                         "title": event.title,
                         "href": event_href,
                         "text": body,
@@ -1173,7 +1175,7 @@ def retrieve(site, query: str, *, include_drafts: bool = False, permissions=None
                     body = _snippet(text or event.title)
                     if event.title and body:
                         candidates.append({
-                            "kind": "event",
+                            "object_key": str(event.pk), "kind": "event",
                             "title": event.title,
                             "href": event_href,
                             "text": body,
@@ -1182,7 +1184,7 @@ def retrieve(site, query: str, *, include_drafts: bool = False, permissions=None
                 continue
             _add(
                 candidates,
-                kind="event",
+                object_key=event.pk, kind="event",
                 title=event.title,
                 href=event_href,
                 text=text,
@@ -1190,12 +1192,12 @@ def retrieve(site, query: str, *, include_drafts: bool = False, permissions=None
             )
 
     if module_is_available(site.pk, "JOB_NOTICE_BOARD"):
-        from .job_vacancy_models import Vacancy
+        from .job_vacancy_access import public_vacancies_for_site
 
-        for vacancy in Vacancy.objects.filter(site_id=site.pk, status="PUBLISHED").order_by("-updated_at")[:30]:
+        for vacancy in public_vacancies_for_site(site).filter(site_id=site.pk, status="PUBLISHED").order_by("-updated_at")[:30]:
             _add(
                 candidates,
-                kind="job",
+                object_key=vacancy.pk, kind="job",
                 title=vacancy.title,
                 href=_answer_href(site, f"/jobs/{vacancy.slug}", admin_links=admin_links),
                 text=" ".join(plain(getattr(vacancy, field, "")) for field in ("summary", "description", "title")),
@@ -1212,7 +1214,7 @@ def retrieve(site, query: str, *, include_drafts: bool = False, permissions=None
             knowledge_href = _admin_href(site.pk, "knowledge", article.pk)
         _add(
             candidates,
-            kind="knowledge",
+            object_key=article.pk, kind="knowledge",
             title=article.title,
             href=knowledge_href,
             text=f"{article.category.name}. {article.body}",
@@ -1384,7 +1386,7 @@ def _post_chat(provider: dict, payload: dict) -> tuple[str | None, int, str]:
             body = json.loads(response.read().decode())
     except HTTPError as exc:
         detail = exc.read().decode(errors="replace")[:240]
-        logger.warning("Assistant model request failed with HTTP %s: %s", exc.code, detail)
+        logger.warning("Assistant model request failed with HTTP %s", exc.code)
         from .assistant_analytics import _remember_usage
 
         _remember_usage({}, failed=True)
@@ -1468,10 +1470,12 @@ def answer_question(
     from .assistant_conversations import history_for_prompt, remember_turn
 
     _remember_usage({})
-    history = history_for_prompt(site, user, conversation_id, history, permissions=permissions)
+    history = history_for_prompt(site, user, conversation_id, history, permissions=permissions, channel="admin" if admin_links else "public")
     message, sources, guidance, signed_in, messages = _prepare_answer(
         site=site, message=message, history=history, user=user, permissions=permissions, modules=modules, admin_links=admin_links,
     )
+    from .assistant_conversations import _source_refs
+    refs = _source_refs(site, user, permissions, sources) if getattr(user, "is_authenticated", False) else []
     generated = _complete(messages)
     payload = _answer_payload(
         generated, message, sources, guidance, signed_in,
@@ -1485,6 +1489,7 @@ def answer_question(
         site=site, user=user, request_id=request_id, admin_links=admin_links,
         started=started, payload=payload, source_count=len(sources),
     )
+    shown = _shown_sources(sources, payload["answer"])
     payload["conversation_id"] = remember_turn(
         site=site,
         user=user,
@@ -1492,7 +1497,8 @@ def answer_question(
         channel="admin" if admin_links else "public",
         question=message,
         answer=payload["answer"],
-        sources=payload["sources"],
+        sources=shown, permissions=permissions,
+        verified_refs=_shown_refs(sources, refs, shown) if refs else refs,
     )
     return payload
 
@@ -1545,8 +1551,10 @@ def _hidden_markers(site, permissions, user) -> list[str]:
         for post in Post.objects.filter(hidden, site_id=site.pk).order_by("-updated_at")[:40]:
             remember(_record_text(post) or post.title)
     if "content.documents.view" not in perms:
+        from .services.document_access import public_documents_for_site
+
         for document in Document.objects.filter(site_id=site.pk).exclude(status=ContentStatus.ARCHIVED).exclude(
-            status=ContentStatus.PUBLISHED, visibility="PUBLIC", visible_to_public=True,
+            pk__in=public_documents_for_site(site.pk).values("pk"),
         ).order_by("-updated_at")[:40]:
             remember(_record_text(document) or document.title)
     if "sites.update" not in perms:
@@ -1600,6 +1608,28 @@ def _bound_answer(answer: str, *, site, sources, permissions, user) -> str:
     return answer
 
 
+_NO_RESULTS = "I couldn't find relevant information on this Site."
+
+
+def _shown_sources(sources: list[dict], answer: str) -> list[dict]:
+    """The retrieved candidates the user is actually shown as citations.
+
+    Candidates without a linkable href are never displayed, and an answer
+    replaced by the no-results or boundary text cites nothing. Saved history
+    stores refs for exactly this list, so it replays what the user saw.
+    """
+    if answer in {_NO_RESULTS, _BOUNDARY_REFUSAL}:
+        return []
+    shown = {id(row) for row in sources if _public_sources([row])}
+    return [row for row in sources if id(row) in shown]
+
+
+def _shown_refs(sources: list[dict], refs: list[dict], shown: list[dict]) -> list[dict]:
+    # _source_refs returns one ref per candidate, in order.
+    keep = {id(row) for row in shown}
+    return [ref for row, ref in zip(sources, refs) if id(row) in keep]
+
+
 def _answer_payload(generated, message, sources, guidance, signed_in, *, site=None, permissions=None, user=None) -> dict:
     if generated:
         outcome = "answered"
@@ -1617,7 +1647,7 @@ def _answer_payload(generated, message, sources, guidance, signed_in, *, site=No
         answer = _bound_answer(answer, site=site, sources=sources, permissions=permissions, user=user)
     return {
         "answer": answer,
-        "sources": _public_sources(sources),
+        "sources": _public_sources(_shown_sources(sources, answer)),
         "guidance": guidance,
         "used_model": bool(generated),
         "outcome": outcome,
@@ -1802,13 +1832,15 @@ def stream_answer(
     from .assistant_conversations import history_for_prompt
 
     _remember_usage({})
-    history = history_for_prompt(site, user, conversation_id, history, permissions=permissions)
+    history = history_for_prompt(site, user, conversation_id, history, permissions=permissions, channel="admin" if admin_links else "public")
     yield _sse("status", {"state": "working"})
     message, sources, guidance, signed_in, messages = _prepare_answer(
         site=site, message=message, history=history, user=user, permissions=permissions, modules=modules, admin_links=admin_links,
     )
     yield _sse("sources", {"sources": _public_sources(sources)})
     provider = resolved_provider()
+    from .assistant_conversations import _source_refs
+    refs = _source_refs(site, user, permissions, sources) if getattr(user, "is_authenticated", False) else []
     pieces: list[str] = []
     if provider["configured"]:
         payload = {
@@ -1822,8 +1854,9 @@ def stream_answer(
             for chunk in _stream_chat(provider, payload):
                 pieces.append(chunk)
         except HTTPError as exc:
-            detail = exc.read().decode(errors="replace")[:240]
-            logger.warning("Assistant model stream failed with HTTP %s: %s", exc.code, detail)
+            detail = exc.read(1024).decode(errors="replace")
+            pieces.clear()
+            logger.warning("Assistant model stream failed with HTTP %s", exc.code)
             if exc.code == 400 and "max_tokens" in detail.lower():
                 payload.pop("max_tokens", None)
                 payload["max_completion_tokens"] = 900
@@ -1831,9 +1864,12 @@ def stream_answer(
                     for chunk in _stream_chat(provider, payload):
                         pieces.append(chunk)
                 except (HTTPError, URLError, TimeoutError, OSError) as retry_exc:
+                    pieces.clear()
                     logger.warning("Assistant model stream retry failed: %s", retry_exc.__class__.__name__)
         except (URLError, TimeoutError, OSError) as exc:
+            pieces.clear()
             logger.warning("Assistant model stream failed: %s", exc.__class__.__name__)
+    yield _sse("status", {"state": "checking"})
     generated = "".join(pieces).strip() or None
     if not generated:
         generated = _complete(messages)
@@ -1853,6 +1889,7 @@ def stream_answer(
     )
     from .assistant_conversations import remember_turn
 
+    shown = _shown_sources(sources, result["answer"])
     result["conversation_id"] = remember_turn(
         site=site,
         user=user,
@@ -1860,7 +1897,8 @@ def stream_answer(
         channel="admin" if admin_links else "public",
         question=message,
         answer=result["answer"],
-        sources=result["sources"],
+        sources=shown, permissions=permissions,
+        verified_refs=_shown_refs(sources, refs, shown) if refs else refs,
     )
     yield _sse("done", result)
 

@@ -75,22 +75,23 @@ export function apiMessage(body: unknown, fallback: string): string {
   return typeof message === "string" && message ? message : fallback;
 }
 
-export async function payFetch<T>(path: string, init: RequestInit = {}, key?: string): Promise<{ ok: boolean; status: number; body: T | null }> {
+export async function payFetch<T>(path: string, init: RequestInit = {}, key?: string, returnToken?: string): Promise<{ ok: boolean; status: number; body: T | null }> {
   const base = publicFetchInit();
   const headers: Record<string, string> = { ...(base.headers as Record<string, string>), ...(init.headers as Record<string, string> | undefined) };
   if (init.body) headers["Content-Type"] = "application/json";
   if (key) headers["X-UoGPay-Key"] = key;
+  else if (returnToken) headers["X-UoGPay-Return"] = returnToken;
   const response = await fetch(`${PAY_API}${path}`, { ...base, ...init, headers, cache: "no-store" });
   const body = (await response.json().catch(() => null)) as T | null;
   return { ok: response.ok, status: response.status, body };
 }
 
-export interface StoredPayment { reference: string; key: string; service: string; amount: string; currency: string; created: string }
+export interface StoredPayment { reference: string; key: string; returnToken?: string; service: string; amount: string; currency: string; created: string }
 
 export function storedPayments(): StoredPayment[] {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(KEY_STORE) || "[]");
-    return Array.isArray(parsed) ? parsed.filter((row) => row && typeof row.reference === "string" && typeof row.key === "string") : [];
+    return Array.isArray(parsed) ? parsed.filter((row) => row && typeof row.reference === "string" && (typeof row.key === "string" || typeof row.returnToken === "string")) : [];
   } catch {
     return [];
   }
@@ -98,13 +99,24 @@ export function storedPayments(): StoredPayment[] {
 
 export function rememberPayment(row: StoredPayment) {
   try {
-    const rows = [row, ...storedPayments().filter((item) => item.reference !== row.reference)].slice(0, 20);
+    const previous = storedPayments().find((item) => item.reference === row.reference);
+    const saved = {
+      ...row,
+      key: row.key || previous?.key || "",
+      returnToken: row.returnToken || previous?.returnToken,
+    };
+    const rows = [saved, ...storedPayments().filter((item) => item.reference !== row.reference)].slice(0, 20);
     window.localStorage.setItem(KEY_STORE, JSON.stringify(rows));
   } catch { /* storage unavailable: the payment link still works */ }
 }
 
 export function storedKey(reference: string): string | null {
-  return storedPayments().find((row) => row.reference === reference)?.key ?? null;
+  const key = storedPayments().find((row) => row.reference === reference)?.key;
+  return key || null;
+}
+
+export function storedReturnToken(reference: string): string | null {
+  return storedPayments().find((row) => row.reference === reference)?.returnToken || null;
 }
 
 /** Unpredictable URL-safe token from the browser's cryptographic RNG. */

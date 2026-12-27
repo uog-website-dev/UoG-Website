@@ -86,7 +86,7 @@ describe("PublicPostFeed and PublicPostDetail", () => {
     expect(banner.querySelector("h1")?.textContent).toBe("Campus update");
     expect(banner.querySelector("[data-site-branding]")).toBeNull();
     expect(banner.querySelector("[data-banner-breadcrumbs]")?.textContent).toContain("News");
-    expect(banner.querySelector("[data-banner-breadcrumbs]")?.textContent).toContain("Detail");
+    expect(banner.querySelector("[data-banner-breadcrumbs]")?.textContent).toBe("Home›News");
     expect(banner.querySelector('a[href="/posts"]')?.textContent).toBe("News");
   });
 

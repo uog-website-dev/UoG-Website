@@ -60,7 +60,7 @@ def _isolate_external_services(settings):
     }
     settings.STORAGES = {
         "default": {
-            "BACKEND": "django.core.storage.filesystem.FileSystemStorage",
+            "BACKEND": "django.core.files.storage.filesystem.FileSystemStorage",
             "OPTIONS": {"location": str(settings.BASE_DIR / "test_media")},
         },
         "staticfiles": {

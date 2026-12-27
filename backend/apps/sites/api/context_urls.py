@@ -16,8 +16,8 @@ from apps.cms.api.public import (
 from apps.sites.api.course_catalog_resources import PublicSiteCourseCatalogResourceFile
 
 from apps.cms.api.assistant import (
-    AssistantConversationDetail,
-    AssistantConversationList,
+    PublicAssistantConversationDetail,
+    PublicAssistantConversationList,
     PublicAssistantAppearance,
     PublicAssistantChat,
     PublicAssistantFeedback,
@@ -44,6 +44,16 @@ from apps.cms.api.event_resources import (
 from apps.cms.api.event_gallery import PublicSiteEventGallery
 from apps.cms.api.event_updates import PublicSiteEventNotices, PublicSiteEventUpdates
 from apps.cms.api.public_staff import PublicSiteStaffProfiles, PublicSiteStaffProfileDetail
+from apps.cms.api.whoswho import (
+    PublicWhoApplicationDocuments,
+    PublicWhoApplicationDraft,
+    PublicWhoApplicationStatus,
+    PublicWhoApplicationSubmit,
+    PublicWhoApplications,
+    PublicWhoHome,
+    PublicWhoProfileDetail,
+    PublicWhoProfiles,
+)
 from apps.cms.api.job_documents import PublicSiteJobNoticeDocumentFile
 from apps.cms.api.job_notices import (
     PublicSiteJobNoticeFollowUpDocumentFile,
@@ -67,6 +77,20 @@ from .context import SiteContextView
 from apps.media.delivery import PublicMediaImage
 from apps.cms.api.widget_runtime import PublicWidgetData, PublicSiteLogo, PublicContact
 
+from apps.cms.api.pay import (
+    PublicPayCancel,
+    PublicPayCheckout,
+    PublicPayHome,
+    PublicPayReceipt,
+    PublicPayReference,
+    PublicPayServiceDetail,
+    PublicPayServices,
+    PublicPayStart,
+    PublicPayTransaction,
+    PublicPayTestCheckout,
+    PublicPayVerify,
+)
+
 app_name = "site_context"
 urlpatterns = [
     path("search/", PublicSearch.as_view(), name="public-search"),
@@ -82,6 +106,25 @@ urlpatterns = [
     path("documents/categories/", PublicDocumentCategoriesView.as_view(), name="public-document-categories"),
     path("documents/", PublicDocumentListView.as_view(), name="public-document-list"),
     path("documents/<uuid:document_id>/file/", PublicDocumentFileView.as_view(), name="public-document-file"),
+    path("pay/", PublicPayHome.as_view(), name="public-pay-home"),
+    path("pay/services/", PublicPayServices.as_view(), name="public-pay-services"),
+    path("pay/services/<slug:slug>/", PublicPayServiceDetail.as_view(), name="public-pay-service"),
+    path("pay/checkout/", PublicPayCheckout.as_view(), name="public-pay-checkout"),
+    path("pay/payments/<str:reference>/", PublicPayTransaction.as_view(), name="public-pay-transaction"),
+    path("pay/payments/<str:reference>/start/", PublicPayStart.as_view(), name="public-pay-start"),
+    path("pay/payments/<str:reference>/reference/", PublicPayReference.as_view(), name="public-pay-reference"),
+    path("pay/payments/<str:reference>/cancel/", PublicPayCancel.as_view(), name="public-pay-cancel"),
+    path("pay/payments/<str:reference>/receipt/", PublicPayReceipt.as_view(), name="public-pay-receipt"),
+    path("pay/verify/<str:token>/", PublicPayVerify.as_view(), name="public-pay-verify"),
+    path("pay/test-checkout/<str:reference>/", PublicPayTestCheckout.as_view(), name="public-pay-test-checkout"),
+    path("whoswho/", PublicWhoHome.as_view(), name="public-whoswho-home"),
+    path("whoswho/profiles/", PublicWhoProfiles.as_view(), name="public-whoswho-profiles"),
+    path("whoswho/profiles/<slug:slug>/", PublicWhoProfileDetail.as_view(), name="public-whoswho-profile"),
+    path("whoswho/applications/", PublicWhoApplications.as_view(), name="public-whoswho-applications"),
+    path("whoswho/applications/draft/", PublicWhoApplicationDraft.as_view(), name="public-whoswho-application-draft"),
+    path("whoswho/applications/documents/", PublicWhoApplicationDocuments.as_view(), name="public-whoswho-application-documents"),
+    path("whoswho/applications/submit/", PublicWhoApplicationSubmit.as_view(), name="public-whoswho-application-submit"),
+    path("whoswho/applications/status/", PublicWhoApplicationStatus.as_view(), name="public-whoswho-application-status"),
     path("staff/", PublicSiteStaffProfiles.as_view(), name="public-staff-list"),
     path("leadership/", PublicSiteLeadership.as_view(), name="public-leadership-list"),
     path("staff/<slug:slug>/", PublicSiteStaffProfileDetail.as_view(), name="public-staff-detail"),
@@ -141,8 +184,8 @@ urlpatterns = [
     path("assistant/chat/", PublicAssistantChat.as_view(), name="public-assistant-chat"),
     path("assistant/appearance/", PublicAssistantAppearance.as_view(), name="public-assistant-appearance"),
     path("assistant/feedback/", PublicAssistantFeedback.as_view(), name="public-assistant-feedback"),
-    path("assistant/conversations/", AssistantConversationList.as_view(), name="public-assistant-conversations"),
-    path("assistant/conversations/<uuid:conversation_id>/", AssistantConversationDetail.as_view(), name="public-assistant-conversation-detail"),
+    path("assistant/conversations/", PublicAssistantConversationList.as_view(), name="public-assistant-conversations"),
+    path("assistant/conversations/<uuid:conversation_id>/", PublicAssistantConversationDetail.as_view(), name="public-assistant-conversation-detail"),
     path(
         "homepage/",
         PublicHomepageView.as_view(),

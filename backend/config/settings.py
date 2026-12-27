@@ -277,7 +277,7 @@ CORS_ALLOWED_ORIGINS = config(
     cast=Csv(),
 )
 CORS_ALLOW_CREDENTIALS = True
-CORS_ALLOW_HEADERS = [*default_headers, "x-request-id", "if-match"]
+CORS_ALLOW_HEADERS = [*default_headers, "x-request-id", "if-match", "x-uogpay-key", "x-uogpay-return"]
 CORS_EXPOSE_HEADERS = ["X-Request-ID", "ETag", "Location"]
 
 # ---------------------------------------------------------------------------
@@ -465,6 +465,9 @@ SPECTACULAR_SETTINGS = {
         "CatalogRecordStatusEnum": "apps.sites.models.course_catalog.CatalogRecordStatus",
         "CourseCatalogResourceVisibilityEnum": "apps.sites.models.course_catalog.CourseCatalogResourceVisibility",
         "CourseCatalogAcademicLevelEnum": "apps.sites.models.course_catalog_settings.CourseCatalogAcademicLevel",
+        "WhoProfileCategoryEnum": "apps.cms.whoswho_models.WhoProfileCategory",
+        "WhoDocumentTypeEnum": "apps.cms.whoswho_models.WhoDocumentType",
+        "VacancyDocumentTypeEnum": "apps.cms.job_vacancy_models.VacancyDocumentType",
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
@@ -522,3 +525,39 @@ ASSISTANT_EMBEDDING_MODEL = config("ASSISTANT_EMBEDDING_MODEL", default="")
 ASSISTANT_FUSION_KEYWORD = config("ASSISTANT_FUSION_KEYWORD", default=0.55, cast=float)
 ASSISTANT_FUSION_SEMANTIC = config("ASSISTANT_FUSION_SEMANTIC", default=0.45, cast=float)
 ASSISTANT_SEMANTIC_MIN = config("ASSISTANT_SEMANTIC_MIN", default=0.18, cast=float)
+
+# UoGPay payment providers. Credentials come only from the environment and are
+# never stored in the database or returned by any API (docs/uogpay.md).
+UOGPAY = {
+    "TELEBIRR_BASE_URL": config("UOGPAY_TELEBIRR_BASE_URL", default=""),
+    "TELEBIRR_WEB_CHECKOUT_URL": config("UOGPAY_TELEBIRR_WEB_CHECKOUT_URL", default=""),
+    "TELEBIRR_FABRIC_APP_ID": config("UOGPAY_TELEBIRR_FABRIC_APP_ID", default=""),
+    "TELEBIRR_APP_SECRET": config("UOGPAY_TELEBIRR_APP_SECRET", default=""),
+    "TELEBIRR_MERCHANT_APP_ID": config("UOGPAY_TELEBIRR_MERCHANT_APP_ID", default=""),
+    "TELEBIRR_SHORT_CODE": config("UOGPAY_TELEBIRR_SHORT_CODE", default=""),
+    "TELEBIRR_PRIVATE_KEY": config("UOGPAY_TELEBIRR_PRIVATE_KEY", default=""),
+    "TELEBIRR_PUBLIC_KEY": config("UOGPAY_TELEBIRR_PUBLIC_KEY", default=""),
+    "TELEBIRR_SIGN_PADDING": config("UOGPAY_TELEBIRR_SIGN_PADDING", default="PSS"),
+    # Public https origin used to build provider notify URLs (e.g. https://www.uog.edu.et).
+    "PUBLIC_CALLBACK_ORIGIN": config("UOGPAY_PUBLIC_CALLBACK_ORIGIN", default=""),
+    # Public https origin of the customer site. Chapa returns the payer only to an https receipt page.
+    "PUBLIC_RETURN_ORIGIN": config("UOGPAY_PUBLIC_RETURN_ORIGIN", default=""),
+    "CHECKOUT_TTL_MINUTES": config("UOGPAY_CHECKOUT_TTL_MINUTES", default=120, cast=int),
+}
+
+# Proxies allowed to set X-Real-IP (apps/core/client_ip.py). Host names are resolved
+# through DNS each minute; literal IPs and CIDR ranges are also accepted. Include every
+# hop between the internet and Django (ingress nginx and the Next.js servers).
+TRUSTED_PROXY_HOSTS = config(
+    "TRUSTED_PROXY_HOSTS",
+    default="nginx,uog-nginx,frontend,uog-frontend,frontend-public,uog-frontend-public,frontend-admin,uog-frontend-admin",
+    cast=Csv(),
+)
+
+# UoGPay payment gateways: one adapter class per gateway (docs/HOW_TO_ADD_A_GATEWAY.md).
+# Order is the order shown to administrators. Credentials are entered in Modules -> UoGPay settings.
+UOGPAY_GATEWAYS = [
+    "apps.cms.pay_gateways.telebirr.TelebirrGateway",
+    "apps.cms.pay_gateways.chapa.ChapaGateway",
+    "apps.cms.pay_gateways.santimpay.SantimPayGateway",
+]

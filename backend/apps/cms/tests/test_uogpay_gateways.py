@@ -268,6 +268,19 @@ def test_santimpay_live_environment_issues_official_receipts_and_maps_statuses(c
     assert "open SantimPay checkouts" in str(refused.value.detail)
 
 
+def test_santimpay_settles_the_order_when_the_merchant_bears_commission(santimpay):
+    adapter = registry.get("SANTIMPAY")
+    paid = {
+        "Status": "COMPLETED", "amount": "98.85", "totalAmount": "100", "commission": "1.15",
+        "commissionFromCustomer": False, "txnId": "SP-1", "thirdPartyId": "UGP1",
+    }
+    assert adapter._result(paid, "UGP1", expected_amount=Decimal("100.00")).amount == Decimal("100.00")
+    assert adapter._result({**paid, "amount": "100.00", "totalAmount": "101.15"}, "UGP1", expected_amount=Decimal("100.00")).amount == Decimal("100.00")
+    assert adapter._result({**paid, "totalAmount": "90"}, "UGP1", expected_amount=Decimal("100.00")).amount == Decimal("98.85")
+    assert adapter._result({**paid, "commission": "2.00"}, "UGP1", expected_amount=Decimal("100.00")).amount == Decimal("98.85")
+    assert adapter._result(paid, "UGP1").amount == Decimal("98.85")
+
+
 def test_santimpay_refuses_small_amounts_and_needs_https_callback(sites, santimpay):
     site, _other = sites
     adapter = registry.get("SANTIMPAY")
@@ -310,6 +323,10 @@ def test_chapa_statuses_and_amounts_are_strict():
     assert adapter._result({"status": "SUCCESS", "amount": "NaN"}, "UGP1").amount is None
     # processor_reference (e.g. a Telebirr id) is not a Chapa reference: a payment without one is reconciled by hand.
     assert adapter._result({"status": "SUCCESS", "amount": 100, "processor_reference": "TB1"}, "UGP1").provider_reference == ""
+    # Docs: amount is the initialized total. Live verify: amount includes the customer service fee.
+    assert adapter._result({"status": "SUCCESS", "amount": 10000, "service_fee": 250}, "UGP1", expected_amount=Decimal("100.00")).amount == Decimal("100.00")
+    assert adapter._result({"status": "SUCCESS", "amount": 10250, "service_fee": 250}, "UGP1", expected_amount=Decimal("100.00")).amount == Decimal("100.00")
+    assert adapter._result({"status": "SUCCESS", "amount": 10250, "service_fee": 250}, "UGP1", expected_amount=Decimal("90.00")).amount == Decimal("102.50")
 
 
 def test_chapa_key_must_match_its_environment():
@@ -334,6 +351,24 @@ def test_chapa_webhook_from_the_other_environment_is_acknowledged_not_applied(cl
                        HTTP_X_CHAPA_SIGNATURE=hmac.new(b"whsec", payout, hashlib.sha256).hexdigest()).status_code == 200
     # The static "chapa-signature" header alone is not accepted: it does not cover the body.
     assert client.post("/api/v1/uogpay/callbacks/chapa/", raw, content_type="application/json", HTTP_CHAPA_SIGNATURE=signature).status_code == 401
+
+
+def test_chapa_checkout_sends_the_service_as_the_payment_reason(monkeypatch):
+    pay_platform.save({"mode": "LIVE", "chapa_private_key": "CHAPA_TEST_x", "chapa_webhook_secret": "s", "chapa_environment": "TEST"}, actor=None)
+    sent = {}
+
+    def fake(url, body, headers, timeout=20, method="POST"):
+        sent.update(url=url, body=body)
+        return {"status": "success", "data": {"checkout_url": "https://checkout.chapa.global/CHTEST1"}}
+
+    monkeypatch.setattr(gateway_base, "http_json", fake)
+    txn = PayTransaction(merchant_reference="UGP1", amount=Decimal("50.00"), currency="ETB", customer_name="Abebe Kebede", service_name="Library card replacement")
+    started = registry.get("CHAPA").initiate(txn, notify_url="https://x/api/", return_url="http://aau-review.localhost/uogpay")
+    assert started.checkout_url == "https://checkout.chapa.global/CHTEST1"
+    assert sent["url"].endswith("/v2/payments/hosted")
+    assert sent["body"]["customization"]["description"] == "Library card replacement"
+    assert sent["body"]["meta"] == {"order_id": "UGP1", "payment_reason": "Library card replacement"}
+    assert "return_url" not in sent["body"]
 
 
 def test_chapa_refund_request(monkeypatch):
@@ -373,3 +408,10 @@ def test_http_helper_always_returns_a_dict_or_raises(monkeypatch):
     with pytest.raises(ProviderError) as error:
         gateway_base.http_json("https://x.test/", {}, {})
     assert error.value.status_code == 409 and "used before" in str(error.value)
+
+
+def test_paid_results_never_invent_missing_merchant_reference():
+    from apps.cms.pay_gateways.santimpay import SantimPayGateway
+
+    assert not ChapaGateway()._result({"status": "SUCCESS", "chapa_reference": "C1"}, "UGP1").merchant_reference
+    assert not SantimPayGateway()._result({"Status": "COMPLETED", "txnId": "S1"}, "UGP1").merchant_reference

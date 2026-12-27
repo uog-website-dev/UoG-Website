@@ -27,6 +27,19 @@ def document_is_public_eligible(document, *, now=None):
     )
 
 
+def public_documents_for_site(site_id, *, now=None):
+    """Documents the public Site may list: published, dated, public, and visible."""
+    current_now = now or timezone.now()
+    return Document.objects.filter(
+        site_id=site_id,
+        status=ContentStatus.PUBLISHED,
+        published_at__isnull=False,
+        published_at__lte=current_now,
+        visibility=Visibility.PUBLIC,
+        visible_to_public=True,
+    )
+
+
 def actor_can_attach_cross_site_document(actor, document, *, now=None):
     current_now = now or timezone.now()
     if not document_is_public_eligible(document, now=current_now) or document.require_login_to_download:

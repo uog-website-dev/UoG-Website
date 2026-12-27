@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -19,6 +19,7 @@ import { usePublicBreadcrumbTitle } from "@/public-menus";
 import { PublicEventRegistrationForm } from "@/public-event-registration";
 import { EventMetadata } from "./public-event-hero";
 import { EventCountdown, SessionTimingChip } from "@/public-event-countdown";
+import { ArrowIcon, MOTION, PointerLight, ctaOnDark, rise, useHeroPointer, usePrefersReducedMotion } from "@/public-motion";
 
 type DetailTab = "overview" | "schedule" | "speakers" | "gallery" | "resources" | "updates";
 
@@ -175,6 +176,23 @@ function formatDayHeading(date: string) {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+const visuallyHidden = { position: "absolute", width: "1px", height: "1px", margin: "-1px", padding: 0, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" } as const;
+
+/** "IN_PROGRESS" → "In progress"; API enums are never shown raw. */
+function humanizeEnum(value: string) {
+  const text = value.replace(/_/g, " ").trim().toLowerCase();
+  return text ? text[0]!.toUpperCase() + text.slice(1) : "";
+}
+
+function EventFact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Box sx={{ display: "grid", gap: 0.25, minWidth: 0 }}>
+      <Typography component="span" variant="caption" sx={{ fontWeight: 700, color: "text.secondary", textTransform: "uppercase", letterSpacing: ".06em" }}>{label}</Typography>
+      <Typography component="span" sx={{ overflowWrap: "anywhere" }}>{children}</Typography>
+    </Box>
+  );
 }
 
 function registrationLabel(event: SiteEventRecord) {
@@ -464,12 +482,15 @@ export function PublicEventDetailPage({
     router.replace(`/events/${encodeURIComponent(slug)}?${params.toString()}`, { scroll: false });
   }
 
+  const reducedMotion = usePrefersReducedMotion();
+  const pointer = useHeroPointer<HTMLDivElement>(reducedMotion);
+
   if (phase === "disabled") return <Typography role="status">Events are not available for this Site.</Typography>;
   if (phase === "missing") return <Typography role="status">This Event was not found.</Typography>;
   if (phase === "error") return <Alert severity="error">{message}</Alert>;
   if (phase === "loading" || !event) {
     return (
-      <Box data-page-bleed="true" sx={{ display: "flex", flexDirection: "column", gap: 2, px: { xs: 2, sm: 4 }, py: 4 }}>
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         <Typography role="status">Loading Event…</Typography>
         <Skeleton variant="rounded" height={220} />
         <Skeleton variant="text" height={48} />
@@ -493,46 +514,36 @@ export function PublicEventDetailPage({
     : [];
 
   return (
-    <Box data-page-bleed="true" sx={{overflowWrap:"anywhere","& #register":{scrollMarginTop:160}}}>
-      <Box sx={{position:"relative",isolation:"isolate",bgcolor:"primary.dark",color:"#fff",display:"flex",alignItems:"flex-end",
+    <Box data-page-bleed="true" sx={{overflowWrap:"anywhere","& #register":{scrollMarginTop:160},...MOTION}}>
+      <Box ref={pointer.ref} {...pointer.handlers}
+        sx={{position:"relative",isolation:"isolate",overflow:"hidden",bgcolor:"primary.dark",color:"#fff",display:"flex",alignItems:"flex-end",
         minHeight:event.banner_url ? "clamp(380px,56svh,660px)" : 280}}>
         {event.banner_url && <Box component="img" src={event.banner_url} alt="" fetchPriority="high"
           onError={e=>{e.currentTarget.hidden=true;}}
-          sx={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover",zIndex:-2,"&[hidden]":{display:"none"}}}/>}
+          sx={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover",zIndex:-2,"&[hidden]":{display:"none"},
+            "@media (prefers-reduced-motion: no-preference)":{animation:"whoZoom 9s ease-out both"}}}/>}
         <Box aria-hidden sx={{position:"absolute",inset:0,zIndex:-1,
           background:"linear-gradient(90deg, rgba(10,18,32,0.92) 0%, rgba(10,18,32,0.65) 50%, rgba(10,18,32,0.25) 100%)"}}/>
-        <Box sx={{width:"100%",maxWidth:1280,mx:"auto",px:{xs:2,sm:4},py:{xs:4,md:7},display:"grid",gap:2,minWidth:0}}>
-          <Link href="/events" color="inherit" sx={{justifySelf:"start",fontWeight:600,textUnderlineOffset:4}}>&larr; All events</Link>
-          {event.category_name && <Typography variant="overline" sx={{letterSpacing:2,fontWeight:750}}>{event.category_name}</Typography>}
-          <Typography variant="h1" component="h1" sx={{fontSize:"clamp(2.5rem, 5vw, 4.2rem)",maxWidth:"22ch",lineHeight:1.05,fontWeight:800,letterSpacing:"-.025em"}}>
+        <Box aria-hidden sx={{position:"absolute",inset:0,zIndex:-1}}><PointerLight/></Box>
+        <Box sx={{width:"100%",maxWidth:1280,mx:"auto",px:{xs:2,sm:4},py:{xs:4,md:7},display:"grid",gap:2,minWidth:0,
+          "@media (prefers-reduced-motion: no-preference)":{transform:"translate(calc(var(--mx, 0) * -10px), calc(var(--my, 0) * -6px))",transition:"transform .4s ease-out"}}}>
+          <Link href="/events" color="inherit" sx={{justifySelf:"start",fontWeight:600,textUnderlineOffset:4,...rise(0)}}>&larr; All events</Link>
+          {event.category_name && <Typography variant="overline" sx={{letterSpacing:2,fontWeight:750,...rise(1)}}>{event.category_name}</Typography>}
+          <Typography variant="h1" component="h1" sx={{fontSize:"clamp(2.5rem, 5vw, 4.2rem)",maxWidth:"22ch",lineHeight:1.05,fontWeight:800,letterSpacing:"-.025em",...rise(2)}}>
             {event.title}
           </Typography>
-          <EventMetadata date={formatWhen(event)} venue={event.venue}/>
-          {!cancelled && <Box sx={{maxWidth:440,minWidth:0}}><EventCountdown tone="dark" startsAt={event.starts_at} endsAt={event.ends_at}/></Box>}
+          <Box sx={rise(3)}><EventMetadata date={formatWhen(event)} venue={event.venue}/></Box>
+          {!cancelled && <Box sx={{maxWidth:440,minWidth:0,...rise(4)}}><EventCountdown tone="dark" startsAt={event.starts_at} endsAt={event.ends_at}/></Box>}
+          {!cancelled && (showRegistrationCta && (registrationState === "OPEN" || registrationState === "WAITLIST_AVAILABLE")) ? (
+            <Box sx={{display:"flex",gap:1.25,flexWrap:"wrap",...rise(5)}}>
+              <Button href="#register" variant="contained" sx={ctaOnDark.primary}>
+                {registrationState === "WAITLIST_AVAILABLE" ? "Join the waitlist" : "Register now"}<ArrowIcon/>
+              </Button>
+            </Box>
+          ) : null}
         </Box>
       </Box>
       <Box sx={{maxWidth:1280,mx:"auto",px:{xs:2,sm:4},py:{xs:3,md:5},display:"flex",flexDirection:"column",gap:2.5}}>
-      <Box sx={{display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:2}}>
-        {event.format ? (
-          <Typography color="text.secondary" sx={{ textTransform: "capitalize" }}>
-            Format: {event.format.toLowerCase()}
-            {event.online_url ? (
-              <>
-                {" · "}
-                <Link href={event.online_url} target="_blank" rel="noopener noreferrer">
-                  Join online
-                </Link>
-              </>
-            ) : null}
-          </Typography>
-        ) : null}
-        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-          <Chip label={registrationLabel(event)} color={cancelled ? "warning" : "default"} />
-          <Chip variant="outlined" label={(event.lifecycle as EventLifecycle).replace("_", " ")} />
-          {event.timezone ? <Chip variant="outlined" label={event.timezone} /> : null}
-        </Box>
-      </Box>
-
       {cancelled ? (
         <Alert severity="warning">
           This Event has been cancelled.
@@ -560,31 +571,34 @@ export function PublicEventDetailPage({
         </Box>
       ) : null}
 
-      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
+      <Box sx={{display:"grid",gridTemplateColumns:{xs:"minmax(0,1fr)",lg:"minmax(0,1fr) 380px"},gap:{xs:2.5,lg:4},alignItems:"start"}}>
+      {/* Details and registration: first on phones, a sticky sidebar on wide screens. */}
+      <Box component="aside" aria-label="Event details and registration"
+        sx={{gridColumn:{lg:2},gridRow:{lg:1},display:"grid",gap:2.5,minWidth:0,position:{lg:"sticky"},top:{lg:112}}}>
+        <Box sx={{bgcolor:"background.paper",border:"1px solid",borderColor:"divider",borderRadius:3,p:{xs:2.5,md:3},display:"grid",gap:1.75}}>
+          <Box sx={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:1,flexWrap:"wrap"}}>
+            <Typography component="h2" sx={{fontSize:"1.1rem",fontWeight:750,m:0}}>Event details</Typography>
+            <Chip size="small" label={registrationLabel(event)}
+              color={cancelled ? "warning" : event.accepts_registration ? "primary" : "default"}/>
+          </Box>
+          <EventFact label="When">{formatWhen(event)}</EventFact>
+          {event.venue ? <EventFact label="Venue">{event.venue}</EventFact> : null}
+          {event.format ? (
+            <EventFact label="Format">
+              {humanizeEnum(event.format)}
+              {event.online_url ? <>{" · "}<Link href={event.online_url} target="_blank" rel="noopener noreferrer">Join online<Box component="span" sx={visuallyHidden}> (opens in a new tab)</Box></Link></> : null}
+            </EventFact>
+          ) : null}
+          {(event.contact_name || event.organizer_name) ? <EventFact label="Organizer">{event.contact_name || event.organizer_name}</EventFact> : null}
+          <EventFact label="Status">{humanizeEnum(String(event.lifecycle ?? ""))}</EventFact>
+        </Box>
         {showRegistrationCta ? (
-          <Chip
-            color={cancelled || registrationState === "CLOSED" || registrationState === "FULL" ? "warning" : "primary"}
-            label={
-              cancelled
-                ? "Registration unavailable"
-                : registrationState === "WAITLIST_AVAILABLE"
-                  ? "Waitlist available"
-                  : registrationState === "OPEN"
-                    ? "Registration open"
-                    : registrationState === "FULL"
-                      ? "Registration full"
-                      : "Registration closed"
-            }
-          />
-        ) : null}
-        {(event.contact_name || event.organizer_name) ? (
-          <Typography color="text.secondary">
-            Contact: {event.contact_name || event.organizer_name}
-          </Typography>
+          <Box sx={{bgcolor:"background.paper",border:"1px solid",borderColor:"divider",borderRadius:3,p:{xs:2.5,md:3},scrollMarginTop:112}}>
+            <PublicEventRegistrationForm event={event} />
+          </Box>
         ) : null}
       </Box>
-
-      {showRegistrationCta ? <PublicEventRegistrationForm event={event} /> : null}
+      <Box sx={{gridColumn:{lg:1},gridRow:{lg:1},display:"flex",flexDirection:"column",gap:2.5,minWidth:0}}>
 
       <Tabs
         value={activeTab}
@@ -600,10 +614,12 @@ export function PublicEventDetailPage({
       </Tabs>
 
       <Box
+        key={activeTab}
         role="tabpanel"
         id={`event-panel-${activeTab}`}
         aria-labelledby={`event-tab-${activeTab}`}
-        sx={{ display: "flex", flexDirection: "column", gap: 2, bgcolor:"background.paper",p:{xs:2,md:4},borderRadius:3,border:"1px solid",borderColor:"divider" }}
+        sx={{ display: "flex", flexDirection: "column", gap: 2, bgcolor:"background.paper",p:{xs:2,md:4},borderRadius:3,border:"1px solid",borderColor:"divider",
+          "@media (prefers-reduced-motion: no-preference)":{animation:"whoRise .5s cubic-bezier(.22,1,.36,1) both"} }}
       >
         {activeTab === "overview" ? (
           <>
@@ -1002,6 +1018,8 @@ export function PublicEventDetailPage({
             </Box>
           )
         ) : null}
+      </Box>
+      </Box>
       </Box>
       </Box>
     </Box>

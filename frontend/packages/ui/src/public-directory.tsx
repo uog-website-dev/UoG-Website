@@ -193,9 +193,9 @@ export function PublicDirectorySearch({
           <Button
             type="submit"
             variant="contained"
-            color="inherit"
+            color="primary"
             disableElevation
-            sx={{ bgcolor: "grey.900", color: "common.white", "&:hover": { bgcolor: "grey.800" }, minHeight: 40 }}
+            sx={{ minHeight: 40, px: 2.5, fontWeight: 700 }}
           >
             {submitLabel}
           </Button>

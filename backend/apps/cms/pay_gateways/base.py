@@ -164,6 +164,8 @@ def http_json(url: str, body: dict | None, headers: dict, timeout: int = 20, met
     """
     data = None if body is None else json.dumps(body).encode()
     request_headers = {"Content-Type": "application/json", "Accept": "application/json", **headers} if data is not None else {"Accept": "application/json", **headers}
+    # urllib's default User-Agent is refused by some gateway edges (Cloudflare 1010).
+    request_headers.setdefault("User-Agent", "UoGPay")
     request = urllib.request.Request(url, data=data, method=method, headers=request_headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - fixed https base URLs only

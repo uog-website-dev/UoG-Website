@@ -6,7 +6,9 @@ import hashlib
 import hmac
 import ipaddress
 import logging
+import secrets
 import time
+from urllib.parse import urlencode
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -49,6 +51,7 @@ from apps.sites.selectors.modules import module_is_available
 logger = logging.getLogger(__name__)
 MODULE = "PAYMENTS"
 KEY_HEADER = "HTTP_X_UOGPAY_KEY"
+RETURN_HEADER = "HTTP_X_UOGPAY_RETURN"
 QUERY_INTERVAL_SECONDS = 15
 
 
@@ -174,13 +177,13 @@ def serialize_customer_txn(row: PayTransaction) -> dict:
         "service_name": row.service_name, "category_name": row.category_name, "service_slug": row.service.slug,
         "amount": _money(row.amount), "currency": row.currency, "customer_name": row.customer_name,
         "customer_reference": row.customer_reference, "reference_label": row.service.reference_label,
-        "method": serialize_method(row.method) if row.method else None, "flow": row.method.flow if row.method else "",
-        "offline": _offline_details(row.method), "submitted_reference": row.submitted_reference,
+        "method": serialize_method(row.checkout_method) if row.checkout_method else None, "flow": row.checkout_method.flow if row.checkout_method else "",
+        "offline": _offline_details(row.checkout_method), "submitted_reference": row.submitted_reference,
         "receipt_number": row.receipt_number, "paid_at": row.paid_at.isoformat() if row.paid_at else None,
         "expires_at": row.expires_at.isoformat(), "created_at": row.created_at.isoformat(),
         "failure_reason": row.failure_reason if row.status in {PayStatus.FAILED} else "",
         "is_test": row.is_test,
-        "can_cancel": row.status == PayStatus.PENDING and not row.checkout_url,
+        "can_cancel": row.status == PayStatus.PENDING and not row.checkout_url and not domain.initiation_active(row),
     }
 
 
@@ -229,7 +232,7 @@ def serialize_receipt(request, row: PayTransaction, site: Site) -> dict:
         "reference_label": row.service.reference_label or "Reference",
         "category_name": row.category_name, "service_name": row.service_name,
         "amount": _money(row.amount), "currency": row.currency,
-        "method": row.method.display_name if row.method else row.get_provider_display(),
+        "method": row.checkout_method.display_name if row.checkout_method else row.get_provider_display(),
         "provider_reference": row.provider_reference, "merchant_reference": row.merchant_reference,
         "paid_at": row.paid_at.isoformat() if row.paid_at else None,
         "verify_url": verify_url, "qr_svg": domain.receipt_qr_svg(verify_url),
@@ -359,20 +362,53 @@ def _public_methods(site):
     return [row for row in PayMethod.objects.filter(site=site, is_active=True) if pay_gateways.readiness(row.provider, row.flow)["ready"]]
 
 
-def _customer_txn(request, site, reference) -> PayTransaction:
+def _customer_txn(request, site, reference, *, write=False) -> PayTransaction:
     key = request.META.get(KEY_HEADER, "")
+    returned = request.META.get(RETURN_HEADER, "")
     row = PayTransaction.objects.select_related("service", "method").filter(site=site, merchant_reference=reference).first()
-    if row is None or not key or not hmac.compare_digest(row.access_key_hash, domain.hash_key(key)):
+    if row is None:
         raise NotFound()
-    return row
+    if key and hmac.compare_digest(row.access_key_hash, domain.hash_key(key)):
+        return row
+    if not write and returned and row.return_token and hmac.compare_digest(row.return_token, returned):
+        return row
+    raise NotFound()
+
+
+def _customer_return_url(request, reference: str, token: str) -> str:
+    """Receipt page the gateway sends the payer back to. Chapa accepts only an https return URL."""
+    from django.conf import settings
+
+    path = f"/uogpay/payments/{reference}?{urlencode({'r': token})}"
+    built = request.build_absolute_uri(path)
+    if built.startswith("https://"):
+        return built
+    origin = str(settings.UOGPAY.get("PUBLIC_RETURN_ORIGIN") or "").rstrip("/")
+    if origin.startswith("https://"):
+        return origin + path
+    return built
+
+
+def _payment_page(row: PayTransaction) -> str:
+    path = f"/uogpay/payments/{row.merchant_reference}"
+    return f"{path}?{urlencode({'r': row.return_token})}" if row.return_token else path
+
+
+def _issue_return_token(row: PayTransaction) -> str:
+    if row.return_token:
+        return row.return_token
+    token = secrets.token_urlsafe(32)
+    row.return_token = token
+    row.save(update_fields=["return_token", "updated_at"])
+    return token
 
 
 def _refresh_from_provider(row: PayTransaction) -> tuple[PayTransaction, bool]:
     """Ask an online provider for the order status, at most every 15 seconds.
 
-    The second value is true only when this call received a provider answer.
+    The second value is true only for a matching, still-pending order.
     """
-    if row.status == PayStatus.PAID or row.method is None or row.method.flow != PayFlow.ONLINE:
+    if row.status == PayStatus.PAID or row.checkout_method is None or row.checkout_method.flow != PayFlow.ONLINE:
         return row, False
     if row.status not in {PayStatus.PENDING, PayStatus.EXPIRED, PayStatus.CANCELLED, PayStatus.FAILED}:
         return row, False
@@ -387,7 +423,8 @@ def _refresh_from_provider(row: PayTransaction) -> tuple[PayTransaction, bool]:
     except ProviderError as error:
         logger.info("UoGPay status query failed for %s: %s", row.merchant_reference, error)
         return row, False
-    return domain.apply_provider_result(row, result, source="QUERY"), True
+    confirmed_pending = result.merchant_reference == row.merchant_reference and result.status == "PENDING"
+    return domain.apply_provider_result(row, result, source="QUERY"), confirmed_pending
 
 
 def _advance(row: PayTransaction) -> PayTransaction:
@@ -528,23 +565,35 @@ class PublicPayStart(APIView):
                    description="Open the provider checkout for an online payment. Returns the provider checkout URL; the payment stays pending until the provider confirms it server-side.")
     def post(self, request, reference):
         site = _public_site(request)
-        row = _advance(_customer_txn(request, site, reference))
+        row = _advance(_customer_txn(request, site, reference, write=True))
         if row.status != PayStatus.PENDING:
             raise ValidationError({"status": ["This payment is no longer waiting for payment."]})
-        if row.method is None or row.method.flow != PayFlow.ONLINE:
-            return Response({"checkout_url": "", "offline": _offline_details(row.method)})
+        if row.checkout_method is None or row.checkout_method.flow != PayFlow.ONLINE:
+            return Response({"checkout_url": "", "offline": _offline_details(row.checkout_method)})
         adapter = pay_gateways.online(row.provider)
         if adapter is None:
             raise ValidationError({"method": ["This payment method is not available."]})
         if not adapter.settles(row):
             # A simulated checkout is only for test orders, and a sandbox only for sandbox orders.
             raise ValidationError({"method": ["This payment can no longer be completed because UoGPay's payment mode changed. Start a new payment."]})
-        if row.checkout_url:
-            return Response({"checkout_url": row.checkout_url})
-        return_url = request.build_absolute_uri(f"/uogpay/payments/{row.merchant_reference}")
+        # Claim the attempt before making a remote call. A bounded lease
+        # allows retry after a worker crash using the same merchant reference.
+        with transaction.atomic():
+            row = PayTransaction.objects.select_for_update().get(pk=row.pk)
+            attempt = timezone.now()
+            if row.status != PayStatus.PENDING or row.expires_at <= attempt:
+                raise ValidationError({"status": ["This checkout is no longer open."]})
+            if row.checkout_url:
+                return Response({"checkout_url": row.checkout_url})
+            if domain.initiation_active(row):
+                raise ValidationError({"status": ["Checkout is already starting. Please wait and retry."]})
+            row.initiation_started_at = attempt
+            row.save(update_fields=["initiation_started_at"])
+        return_url = _customer_return_url(request, row.merchant_reference, _issue_return_token(row))
         try:
             start = adapter.initiate(row, notify_url=_callback_url(request, adapter.code), return_url=return_url)
         except ProviderNotConfigured:
+            PayTransaction.objects.filter(pk=row.pk, initiation_started_at=attempt).update(initiation_started_at=None)
             raise ValidationError({"method": ["This payment method is temporarily unavailable. Choose another method."]})
         except ProviderError as error:
             logger.warning("UoGPay checkout failed for %s: %s", row.merchant_reference, error)
@@ -552,11 +601,14 @@ class PublicPayStart(APIView):
             raise ValidationError({"method": ["The payment provider could not start the checkout. Try again in a moment."]})
         with transaction.atomic():
             locked = PayTransaction.objects.select_for_update().get(pk=row.pk)
+            if locked.initiation_started_at != attempt or locked.status != PayStatus.PENDING or locked.expires_at <= timezone.now():
+                raise ValidationError({"status": ["This checkout has closed or been replaced. Refresh the payment status."]})
             if not locked.checkout_url:
+                locked.initiation_started_at = None
                 locked.checkout_url = start.checkout_url
                 if start.provider_reference:
                     locked.provider_reference = start.provider_reference
-                locked.save(update_fields=["checkout_url", "provider_reference", "updated_at"])
+                locked.save(update_fields=["checkout_url", "provider_reference", "initiation_started_at", "updated_at"])
                 domain.log(locked, "CHECKOUT_OPENED", f"Redirected to {locked.get_provider_display()}.")
         return Response({"checkout_url": locked.checkout_url})
 
@@ -570,7 +622,7 @@ class PublicPayReference(APIView):
                    description="Report the bank or mobile-money transaction reference for an offline payment. The finance office verifies it before a receipt is issued.")
     def post(self, request, reference):
         site = _public_site(request)
-        row = _advance(_customer_txn(request, site, reference))
+        row = _advance(_customer_txn(request, site, reference, write=True))
         form = PayReferenceInput(data=request.data)
         form.is_valid(raise_exception=True)
         row = domain.submit_offline_reference(row, form.validated_data["reference"])
@@ -587,7 +639,7 @@ class PublicPayCancel(APIView):
                    description="Cancel a payment that has not been made.")
     def post(self, request, reference):
         site = _public_site(request)
-        row = domain.cancel_by_customer(_advance(_customer_txn(request, site, reference)))
+        row = domain.cancel_by_customer(_advance(_customer_txn(request, site, reference, write=True)))
         row.refresh_from_db()
         return Response(serialize_customer_txn(row))
 
@@ -632,7 +684,7 @@ class PublicPayVerify(APIView):
             "payer": domain.mask_name(row.customer_name), "service_name": row.service_name, "category_name": row.category_name,
             "amount": _money(row.amount), "currency": row.currency,
             "paid_at": row.paid_at.isoformat() if row.paid_at else None,
-            "method": row.method.display_name if row.method else row.get_provider_display(),
+            "method": row.checkout_method.display_name if row.checkout_method else row.get_provider_display(),
             "test": row.is_test,
         })
 
@@ -734,8 +786,8 @@ class PublicPayTestCheckout(APIView):
         return Response({
             "merchant_reference": row.merchant_reference, "status": row.status, "status_label": row.get_status_display(),
             "service_name": row.service_name, "amount": _money(row.amount), "currency": row.currency,
-            "method": row.method.display_name if row.method else "Telebirr",
-            "return_url": f"/uogpay/payments/{row.merchant_reference}",
+            "method": row.checkout_method.display_name if row.checkout_method else "Telebirr",
+            "return_url": _payment_page(row),
         })
 
     @extend_schema(operation_id="v1_site_context_pay_test_checkout_complete", tags=["Public UoGPay"], request=TestCheckoutInput, responses={200: dict},
@@ -756,7 +808,7 @@ class PublicPayTestCheckout(APIView):
         )
         domain.log(row, "TEST_OUTCOME", f"Test mode: tester chose {outcome.lower()}. No money moved.")
         row = domain.apply_provider_result(row, result, source="TEST")
-        return Response({"status": row.status, "return_url": f"/uogpay/payments/{row.merchant_reference}"})
+        return Response({"status": row.status, "return_url": _payment_page(row)})
 
 
 # --------------------------------------------------------------------------- platform settings
@@ -1120,7 +1172,7 @@ class SitePayTransactionsExport(_Admin):
             writer.writerow([
                 timezone.localtime(row.created_at, domain.PAY_TIME_ZONE).strftime("%Y-%m-%d %H:%M"), row.merchant_reference, row.receipt_number,
                 row.get_status_display(), _csv_safe(row.customer_name), _csv_safe(row.customer_reference), row.category_name,
-                row.service_name, _money(row.amount), row.currency, row.method.display_name if row.method else row.provider,
+                row.service_name, _money(row.amount), row.currency, row.checkout_method.display_name if row.checkout_method else row.provider,
                 _csv_safe(row.provider_reference), timezone.localtime(row.paid_at, domain.PAY_TIME_ZONE).strftime("%Y-%m-%d %H:%M") if row.paid_at else "",
                 (row.verified_by.get_full_name() or row.verified_by.get_username()) if row.verified_by_id else "",
                 "Yes" if row.is_test else "",
@@ -1170,7 +1222,7 @@ class SitePayTransactionAction(_Admin):
         elif action == "recheck":
             _can_verify(request.user, site)
             adapter = pay_gateways.online(row.provider)
-            if row.status == PayStatus.PAID or row.method is None or row.method.flow != PayFlow.ONLINE or adapter is None:
+            if row.status == PayStatus.PAID or row.checkout_method is None or row.checkout_method.flow != PayFlow.ONLINE or adapter is None:
                 raise ValidationError({"status": ["Only an unpaid online payment can be re-checked with the provider."]})
             if not adapter.is_configured() or not adapter.settles(row):
                 raise ValidationError({"status": ["This payment cannot be checked because UoGPay's payment mode changed."]})

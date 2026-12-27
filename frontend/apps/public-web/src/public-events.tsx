@@ -1,6 +1,7 @@
 "use client";
 
 import { revealOnScroll } from "./event-reveal";
+import { MOTION, rise } from "./public-motion";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -313,7 +314,13 @@ export function PublicEventsPage() {
   const [preview,setPreview] = useState("");
   const [monthError,setMonthError] = useState(false);
   const [monthRetry,setMonthRetry] = useState(0);
-  const today = [now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+  // "Today" depends on the visitor's clock and time zone, so it is set after
+  // hydration; rendering it on the server would not match every browser.
+  const [today, setToday] = useState("");
+  useEffect(() => {
+    const local = new Date();
+    setToday([local.getFullYear(),String(local.getMonth()+1).padStart(2,"0"),String(local.getDate()).padStart(2,"0")].join("-"));
+  }, []);
   const [monthLoading,setMonthLoading] = useState(true);
   const [calendarDays, setCalendarDays] = useState<Record<string, CalendarDay>>({});
   const [attempt, setAttempt] = useState(0);
@@ -496,16 +503,10 @@ export function PublicEventsPage() {
 
   return (
     <Box data-page-bleed="true" sx={{
-      "@media (prefers-reduced-motion: no-preference)": {
-        "@keyframes eventReveal": {
-          from: { opacity: .25, translate: "0 22px" },
-          to: { opacity: 1, translate: "0 0" },
-        },
-        "& [data-event-entered]": {
-          animation: "eventReveal .55s cubic-bezier(.22,1,.36,1) var(--event-delay, 0ms) backwards",
-          "&:focus-within": { animation: "none" },
-        },
-      },
+      // Same motion as the other portal pages (public-motion.tsx).
+      ...MOTION,
+      "& h1": rise(0),
+      "& #program": { scrollMarginTop: 96 },
     }}>
       {site.modules.events && site.id != null && tab === "upcoming" && !q && !category && page === "1" ? (
         <PublicEventHeroSlider />

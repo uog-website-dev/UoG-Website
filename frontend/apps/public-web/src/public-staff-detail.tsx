@@ -137,16 +137,16 @@ export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfil
     <Stack spacing={3} component="article" aria-labelledby="staff-profile-heading">
       <Paper
         variant="outlined"
-        sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 2, display: "flex", gap: { xs: 2.5, md: 4 }, flexDirection: { xs: "column", sm: "row" }, alignItems: { xs: "flex-start", sm: "center" } }}
+        sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 2, borderTop: 4, borderTopColor: "primary.main", display: "flex", gap: { xs: 2.5, md: 4 }, flexDirection: { xs: "column", sm: "row" }, alignItems: { xs: "flex-start", sm: "center" } }}
       >
-        <StaffAvatar name={name} src={profile.photo_url} alt={profile.photo_alt_text || name} size={136} />
+        <StaffAvatar name={name} src={profile.photo_url} alt={profile.photo_alt_text || name} size={152} />
         <Box sx={{ minWidth: 0, flex: 1, display: "grid", gap: 1 }}>
           {category ? (
             <Typography variant="overline" color="primary" sx={{ letterSpacing: "0.08em", lineHeight: 1.4, fontWeight: 700 }}>
               {category}
             </Typography>
           ) : null}
-          <Typography id="staff-profile-heading" component="h1" variant="h4" sx={{ fontWeight: 700, lineHeight: 1.2, overflowWrap: "anywhere" }}>
+          <Typography id="staff-profile-heading" component="h1" variant="h4" sx={{ fontWeight: 800, lineHeight: 1.15, letterSpacing: "-.01em", fontSize: { xs: "1.75rem", md: "2.35rem" }, overflowWrap: "anywhere" }}>
             {name}
           </Typography>
           {profile.professional_title ? (
@@ -196,6 +196,41 @@ export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfil
               </Box>
             </Section>
           ) : null}
+          {profile.qualifications?.length ? (
+            <Section id="staff-qualifications-heading" title="Education">
+              <Stack component="ol" spacing={1.75} sx={{ m: 0, p: 0, listStyle: "none" }}>
+                {profile.qualifications.map((row, index) => (
+                  <Box component="li" key={`${row.degree}-${row.sort_order}-${index}`} sx={{ display: "flex", gap: 2, justifyContent: "space-between", flexWrap: "wrap" }}>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 600 }}>{[row.degree, row.field].filter(Boolean).join(", ")}</Typography>
+                      {row.institution ? <Typography variant="body2" color="text.secondary">{row.institution}</Typography> : null}
+                    </Box>
+                    {row.year_completed ? <Typography variant="body2" color="text.secondary">{row.year_completed}</Typography> : null}
+                  </Box>
+                ))}
+              </Stack>
+            </Section>
+          ) : null}
+          {profile.experiences?.length ? (
+            <Section id="staff-experience-heading" title="Experience">
+              <Stack component="ol" spacing={1.75} sx={{ m: 0, p: 0, listStyle: "none" }}>
+                {profile.experiences.map((row, index) => {
+                  const period = row.starts_on || row.ends_on
+                    ? `${staffMonthYear(row.starts_on) || "—"} – ${row.ends_on ? staffMonthYear(row.ends_on) : "Present"}`
+                    : "";
+                  return (
+                    <Box component="li" key={`${row.employer}-${row.sort_order}-${index}`} sx={{ display: "flex", gap: 2, justifyContent: "space-between", flexWrap: "wrap" }}>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography sx={{ fontWeight: 600 }}>{row.role_title || row.employer}</Typography>
+                        {row.role_title && row.employer ? <Typography variant="body2" color="text.secondary">{row.employer}</Typography> : null}
+                      </Box>
+                      {period ? <Typography variant="body2" color="text.secondary">{period}</Typography> : null}
+                    </Box>
+                  );
+                })}
+              </Stack>
+            </Section>
+          ) : null}
           {(profile.about_sections?.length
             ? profile.about_sections
             : [
@@ -230,41 +265,6 @@ export function PublicStaffProfileView({ profile }: { profile: PublicStaffProfil
                     ) : null}
                   </Box>
                 ))}
-              </Stack>
-            </Section>
-          ) : null}
-          {profile.qualifications?.length ? (
-            <Section id="staff-qualifications-heading" title="Education">
-              <Stack component="ol" spacing={1.75} sx={{ m: 0, p: 0, listStyle: "none" }}>
-                {profile.qualifications.map((row, index) => (
-                  <Box component="li" key={`${row.degree}-${row.sort_order}-${index}`} sx={{ display: "flex", gap: 2, justifyContent: "space-between", flexWrap: "wrap" }}>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: 600 }}>{[row.degree, row.field].filter(Boolean).join(", ")}</Typography>
-                      {row.institution ? <Typography variant="body2" color="text.secondary">{row.institution}</Typography> : null}
-                    </Box>
-                    {row.year_completed ? <Typography variant="body2" color="text.secondary">{row.year_completed}</Typography> : null}
-                  </Box>
-                ))}
-              </Stack>
-            </Section>
-          ) : null}
-          {profile.experiences?.length ? (
-            <Section id="staff-experience-heading" title="Experience">
-              <Stack component="ol" spacing={1.75} sx={{ m: 0, p: 0, listStyle: "none" }}>
-                {profile.experiences.map((row, index) => {
-                  const period = row.starts_on || row.ends_on
-                    ? `${staffMonthYear(row.starts_on) || "—"} – ${row.ends_on ? staffMonthYear(row.ends_on) : "Present"}`
-                    : "";
-                  return (
-                    <Box component="li" key={`${row.employer}-${row.sort_order}-${index}`} sx={{ display: "flex", gap: 2, justifyContent: "space-between", flexWrap: "wrap" }}>
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ fontWeight: 600 }}>{row.role_title || row.employer}</Typography>
-                        {row.role_title && row.employer ? <Typography variant="body2" color="text.secondary">{row.employer}</Typography> : null}
-                      </Box>
-                      {period ? <Typography variant="body2" color="text.secondary">{period}</Typography> : null}
-                    </Box>
-                  );
-                })}
               </Stack>
             </Section>
           ) : null}

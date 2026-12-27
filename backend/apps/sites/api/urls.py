@@ -4,8 +4,8 @@ from apps.cms.api.homepage_templates import HomepageTemplateCatalogue, HomepageT
 from rest_framework.routers import SimpleRouter
 
 from apps.cms.api.assistant import (
-    AssistantConversationDetail,
-    AssistantConversationList,
+    SiteAssistantConversationDetail,
+    SiteAssistantConversationList,
     SiteAssistantAnalytics,
     SiteAssistantAppearanceView,
     SiteAssistantChat,
@@ -24,6 +24,12 @@ from .course_catalog_resources import (
     PublicCourseCatalogResourceFile,
 )
 from apps.cms.api.events import SiteEvents, SiteEventDetail, SiteEventAction, SiteEventPreview, SiteEventStarters
+from apps.cms.api.whoswho import (
+    SiteWhoDocumentFile,
+    SiteWhoProfileAction,
+    SiteWhoProfileDetail,
+    SiteWhoProfiles,
+)
 from apps.cms.api.staff_profiles import (
     SiteStaffProfiles,
     SiteStaffProfileDetail,
@@ -184,6 +190,21 @@ router.register(r"(?P<site_pk>[^/.]+)/tags", TagViewSet, basename="site-tag")
 router.register(r"(?P<site_pk>[^/.]+)/domains", SiteDomainViewSet, basename="sitedomain")
 router.register(r"(?P<site_pk>[^/.]+)/modules", SiteModuleViewSet, basename="sitemodule")
 router.register("", SiteViewSet, basename="site")
+from apps.cms.api.pay import (
+    SitePayCategories,
+    SitePayCategoryDetail,
+    SitePayMethodDetail,
+    SitePayMethods,
+    SitePayProviders,
+    SitePayReport,
+    SitePayServiceDetail,
+    SitePayServices,
+    SitePayTransactionAction,
+    SitePayTransactionDetail,
+    SitePayTransactions,
+    SitePayTransactionsExport,
+)
+
 urlpatterns = [
     path("public/<int:site_pk>/course-catalog/resources/<uuid:resource_id>/file/", PublicCourseCatalogResourceFile.as_view(), name="public-course-catalog-resource-file"),
     path("public/<int:site_pk>/course-catalog/courses/<slug:slug>/", PublicCourseCatalogCourse.as_view(), name="public-course-catalog-course"),
@@ -240,6 +261,22 @@ urlpatterns = [
         SiteStaffPublicationDetail.as_view(),
         name="site-staff-publication-detail",
     ),
+    path("<int:site_pk>/pay/categories/", SitePayCategories.as_view(), name="site-pay-categories"),
+    path("<int:site_pk>/pay/categories/<uuid:category_id>/", SitePayCategoryDetail.as_view(), name="site-pay-category"),
+    path("<int:site_pk>/pay/services/", SitePayServices.as_view(), name="site-pay-services"),
+    path("<int:site_pk>/pay/services/<uuid:service_id>/", SitePayServiceDetail.as_view(), name="site-pay-service"),
+    path("<int:site_pk>/pay/methods/", SitePayMethods.as_view(), name="site-pay-methods"),
+    path("<int:site_pk>/pay/providers/", SitePayProviders.as_view(), name="site-pay-providers"),
+    path("<int:site_pk>/pay/methods/<uuid:method_id>/", SitePayMethodDetail.as_view(), name="site-pay-method"),
+    path("<int:site_pk>/pay/transactions/", SitePayTransactions.as_view(), name="site-pay-transactions"),
+    path("<int:site_pk>/pay/transactions/export/", SitePayTransactionsExport.as_view(), name="site-pay-transactions-export"),
+    path("<int:site_pk>/pay/transactions/<uuid:transaction_id>/", SitePayTransactionDetail.as_view(), name="site-pay-transaction"),
+    path("<int:site_pk>/pay/transactions/<uuid:transaction_id>/<str:action>/", SitePayTransactionAction.as_view(), name="site-pay-transaction-action"),
+    path("<int:site_pk>/pay/report/", SitePayReport.as_view(), name="site-pay-report"),
+    path("<int:site_pk>/whoswho/", SiteWhoProfiles.as_view(), name="site-whoswho-profiles"),
+    path("<int:site_pk>/whoswho/<uuid:profile_id>/", SiteWhoProfileDetail.as_view(), name="site-whoswho-profile-detail"),
+    path("<int:site_pk>/whoswho/<uuid:profile_id>/documents/<uuid:document_id>/file/", SiteWhoDocumentFile.as_view(), name="site-whoswho-document-file"),
+    path("<int:site_pk>/whoswho/<uuid:profile_id>/<str:action>/", SiteWhoProfileAction.as_view(), name="site-whoswho-profile-action"),
     path("<int:site_pk>/staff-profiles/", SiteStaffProfiles.as_view(), name="site-staff-profiles"),
     path("<int:site_pk>/staff-profiles/<uuid:profile_id>/", SiteStaffProfileDetail.as_view(), name="site-staff-profile-detail"),
     path("<int:site_pk>/staff-profiles/<uuid:profile_id>/preview/", SiteStaffProfilePreview.as_view(), name="site-staff-profile-preview"),
@@ -524,8 +561,8 @@ urlpatterns = [
     ),
     path("<int:site_pk>/events/<uuid:event_id>/<str:action>/", SiteEventAction.as_view(), name="site-event-action"),
     path("<int:site_pk>/assistant/chat/", SiteAssistantChat.as_view(), name="site-assistant-chat"),
-    path("<int:site_pk>/assistant/conversations/", AssistantConversationList.as_view(), name="site-assistant-conversations"),
-    path("<int:site_pk>/assistant/conversations/<uuid:conversation_id>/", AssistantConversationDetail.as_view(), name="site-assistant-conversation-detail"),
+    path("<int:site_pk>/assistant/conversations/", SiteAssistantConversationList.as_view(), name="site-assistant-conversations"),
+    path("<int:site_pk>/assistant/conversations/<uuid:conversation_id>/", SiteAssistantConversationDetail.as_view(), name="site-assistant-conversation-detail"),
     path("<int:site_pk>/assistant/analytics/", SiteAssistantAnalytics.as_view(), name="site-assistant-analytics"),
     path("<int:site_pk>/assistant/appearance/", SiteAssistantAppearanceView.as_view(), name="site-assistant-appearance"),
     path("<int:site_pk>/assistant/feedback/", SiteAssistantFeedback.as_view(), name="site-assistant-feedback"),

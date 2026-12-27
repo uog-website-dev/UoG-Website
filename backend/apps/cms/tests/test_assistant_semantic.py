@@ -265,7 +265,7 @@ def test_evaluation_covers_staff_news_events_documents_and_statistics(client, si
     transition_with_site_role(document, "approve", reviewer)
     publisher = get_user_model().objects.create_user(username="assistant-eval-document-publisher")
     transition_with_site_role(document, "publish", publisher)
-    StaffProfile.objects.create(
+    profile = StaffProfile.objects.create(
         home_site=site,
         steward_organization=site.organization_unit,
         slug="eval-faculty",
@@ -277,6 +277,13 @@ def test_evaluation_covers_staff_news_events_documents_and_statistics(client, si
         status=StaffProfileStatus.PUBLISHED,
         published_at=timezone.now(),
     )
+    from apps.cms.staff_affiliation_models import StaffAffiliation, StaffAffiliationType, StaffAffiliationVisibility
+
+    affiliation = StaffAffiliation.objects.create(
+        staff_profile=profile, organization=site.organization_unit, position="Faculty",
+        affiliation_type=StaffAffiliationType.PRIMARY_APPOINTMENT,
+        visibility=StaffAffiliationVisibility.PUBLIC, is_primary=True,
+    )
     refresh_site_embeddings(site)
     report = evaluate_site(site, answers=True)
     scored = {row["id"]: row for row in report["cases"] if not row.get("skipped")}
@@ -285,3 +292,206 @@ def test_evaluation_covers_staff_news_events_documents_and_statistics(client, si
     assert report["security_violations"] == 0
     assert report["average_latency_ms"] >= 0
     assert report["faithfulness"] == 1
+    from apps.cms.assistant_embeddings import semantic_candidates
+
+    affiliation.delete()
+    settings.ASSISTANT_SEMANTIC_MIN = 0
+    assert not any(row["kind"] == "staff" for row in semantic_candidates(site, "Eval Faculty"))
+
+
+def test_stale_index_and_history_require_original_visible_source(sites, settings):
+    from apps.cms.assistant_conversations import get_conversation, remember_turn
+    from apps.cms.assistant_embeddings import semantic_candidates
+
+    site = sites[0]
+    _enable_assistant(site)
+    settings.ASSISTANT_API_KEY = ""
+    settings.ASSISTANT_SEMANTIC_MIN = 0
+    user = get_user_model().objects.create_user(username="assistant-history-owner")
+    category = KnowledgeCategory.objects.create(site=site, name="Office", slug="office")
+    article = KnowledgeArticle.objects.create(
+        site=site, category=category, title="Office hours", body="Thursday",
+        status=KnowledgeArticle.Status.PUBLISHED,
+    )
+    sources = semantic_candidates(site, "Office hours")
+    cid = remember_turn(site=site, user=user, conversation_id="", channel="admin",
+                        question="When?", answer="Thursday", sources=sources)
+    assert get_conversation(site, user, cid, channel="public") is None
+    assert get_conversation(site, user, cid, channel="admin")["messages"][-1]["content"] == "Thursday"
+    article.body = "Monday"
+    article.save()
+    # An edit to a source the user can still read keeps the answer visible,
+    # marked as possibly out of date, instead of blaming permissions.
+    edited = get_conversation(site, user, cid, channel="admin")["messages"][-1]
+    assert edited["content"].startswith("Thursday")
+    assert edited["stale"] is True
+    assert "out of date" in edited["content"]
+    assert "permissions" not in edited["content"]
+    article.status = KnowledgeArticle.Status.DRAFT
+    article.save()
+    assert not semantic_candidates(site, "Office hours")
+    unpublished = get_conversation(site, user, cid, channel="public")
+    assert unpublished is None or "Thursday" not in str(unpublished)
+
+
+def test_future_dated_public_document_stays_out_of_assistant_retrieval(client, sites, settings, monkeypatch):
+    from datetime import timedelta
+    from types import SimpleNamespace
+
+    from apps.cms.assistant_embeddings import semantic_candidates
+    from apps.cms.models import Document
+    from apps.cms.tests.support import transition_with_site_role
+    from apps.sites.models import Module
+    from apps.sites.services.modules import enable_module_for_site
+
+    monkeypatch.setattr(
+        "apps.media.document_references.validate_document_file",
+        lambda *args, **kwargs: SimpleNamespace(detected_mime="application/pdf", original_filename="embargo.pdf", byte_count=42),
+    )
+    monkeypatch.setattr("apps.media.document_references.record_document_file", lambda *args, **kwargs: None)
+    settings.ASSISTANT_API_KEY = ""
+    settings.ASSISTANT_SEMANTIC_MIN = 0
+    site = sites[0]
+    _enable_assistant(site)
+    for code in ("MEDIA", "DOCUMENTS"):
+        module = Module.objects.get(code=code)
+        if not module.is_enabled:
+            module.is_enabled = True
+            module.save(update_fields=("is_enabled",))
+        enable_module_for_site(site.pk, module.pk)
+    author = get_user_model().objects.create_user(username="assistant-embargo-author")
+    document = Document.objects.create(
+        site=site,
+        title="Embargoed admissions circular",
+        slug="embargoed-admissions-circular",
+        description="The scheduled circular code is ORCHID.",
+        file_reference=f"sites/{site.pk}/assets/embargoed-admissions-circular",
+        locale=(site.default_language or "en").strip().lower() or "en",
+        visibility="PUBLIC",
+        visible_to_public=True,
+        created_by=author,
+        updated_by=author,
+    )
+    transition_with_site_role(document, "submit", author)
+    reviewer = get_user_model().objects.create_user(username="assistant-embargo-reviewer")
+    transition_with_site_role(document, "approve", reviewer)
+    publisher = get_user_model().objects.create_user(username="assistant-embargo-publisher")
+    transition_with_site_role(document, "publish", publisher)
+    refresh_site_embeddings(site)
+    document.refresh_from_db()
+    before_publication = document.published_at - timedelta(seconds=1)
+    monkeypatch.setattr("apps.cms.services.document_access.timezone.now", lambda: before_publication)
+    assert all(row["title"] != "Embargoed admissions circular" for row in semantic_candidates(site, "Embargoed admissions circular ORCHID"))
+    response = client.post(
+        "/api/v1/site-context/assistant/chat/",
+        {"message": "What is the scheduled circular code ORCHID?"},
+        content_type="application/json",
+        HTTP_HOST=f"site-{site.pk}.uog.edu.et",
+    )
+    assert response.status_code == 200
+    assert "ORCHID" not in response.json()["answer"]
+    assert all(row["title"] != "Embargoed admissions circular" for row in response.json()["sources"])
+
+
+def test_clearing_history_deletes_only_that_users_channel(client, oidc, sites, settings):
+    from apps.cms.assistant_models import AssistantConversation
+
+    settings.ASSISTANT_API_KEY = ""
+    site = sites[0]
+    _enable_assistant(site)
+    user = _login(client, oidc, username="asst-clear", role="editor", site=site)
+    category = KnowledgeCategory.objects.create(site=site, name="Admissions", slug="admissions")
+    KnowledgeArticle.objects.create(
+        site=site, category=category, title="Campus visit",
+        body="Campus visits start at the registrar office on weekdays.",
+        status=KnowledgeArticle.Status.PUBLISHED,
+    )
+    host = f"site-{site.pk}.uog.edu.et"
+    public_chat = client.post(
+        "/api/v1/site-context/assistant/chat/",
+        {"message": "Where do campus visits start?"},
+        content_type="application/json",
+        HTTP_HOST=host,
+    )
+    admin_chat = client.post(
+        f"/api/v1/sites/{site.pk}/assistant/chat/",
+        {"message": "Where do campus visits start?"},
+        content_type="application/json",
+    )
+    assert public_chat.status_code == 200
+    assert admin_chat.status_code == 200
+    other = get_user_model().objects.create_user(username="asst-clear-other")
+    kept = AssistantConversation.objects.create(site=site, user=other, title="Other visitor", channel="public")
+    cleared = client.delete("/api/v1/site-context/assistant/conversations/", HTTP_HOST=host)
+    assert cleared.status_code == 204
+    assert not AssistantConversation.objects.filter(site=site, user=user, channel="public").exists()
+    assert AssistantConversation.objects.filter(site=site, user=user, channel="admin").exists()
+    assert AssistantConversation.objects.filter(pk=kept.pk).exists()
+    admin_cleared = client.delete(f"/api/v1/sites/{site.pk}/assistant/conversations/")
+    assert admin_cleared.status_code == 204
+    assert not AssistantConversation.objects.filter(site=site, user=user, channel="admin").exists()
+
+
+def test_inventory_history_rechecks_permissions(sites):
+    from apps.cms.assistant_conversations import get_conversation, remember_turn
+    from apps.cms.assistant_tools import admin_tool_sources
+
+    site = sites[0]
+    _enable_assistant(site)
+    user = get_user_model().objects.create_user(username="assistant-tool-owner")
+    permissions = ["content.pages.view"]
+    sources = admin_tool_sources(site, "my permissions", permissions=permissions,
+                                 modules=["ASSISTANT"], user=user, admin_links=True)
+    cid = remember_turn(site=site, user=user, conversation_id="", channel="admin",
+                        question="my permissions", answer="You can view pages.", sources=sources)
+    detail = get_conversation(site, user, cid, channel="admin", permissions=permissions)
+    assert detail["messages"][-1]["content"] == "You can view pages."
+    denied = get_conversation(site, user, cid, channel="admin", permissions=[])
+    assert "You can view pages." not in str(denied)
+
+
+def test_inventory_history_survives_new_publications(sites):
+    """A count or title list changing after the answer only marks it stale."""
+    from apps.cms.assistant_conversations import get_conversation, remember_turn
+    from apps.cms.assistant_domain import _inventory_sources
+    from apps.cms.models import Page
+    from apps.cms.tests.test_page_api import _publish
+    from apps.sites.models import Module
+    from apps.sites.services.modules import enable_module_for_site
+
+    site = sites[0]
+    _enable_assistant(site)
+    user = get_user_model().objects.create_user(username="assistant-inventory-owner")
+    permissions = ["content.pages.view"]
+    enable_module_for_site(site.pk, Module.objects.get(code="PAGES").pk)
+    _publish(Page.objects.create(
+        site=site, title="First inventory page", slug="first-inventory-page",
+        blocks=[{"type": "paragraph", "html": "<p>First page.</p>"}],
+    ))
+    sources = _inventory_sources(site, "Published pages", permissions=permissions, user=user, admin_links=True)
+    assert [row["title"] for row in sources] == ["Published pages"]
+    cid = remember_turn(site=site, user=user, conversation_id="", channel="admin",
+                        question="How many published pages?", answer="There are some published pages.",
+                        sources=sources, permissions=permissions)
+    _publish(Page.objects.create(
+        site=site, title="Brand new page", slug="brand-new-page",
+        blocks=[{"type": "paragraph", "html": "<p>Another page.</p>"}],
+    ))
+    message = get_conversation(site, user, cid, channel="admin", permissions=permissions)["messages"][-1]
+    assert message["content"].startswith("There are some published pages.")
+    assert message["stale"] is True
+
+
+def test_saved_refs_match_the_citations_shown():
+    from apps.cms.assistant_domain import _BOUNDARY_REFUSAL, _NO_RESULTS, _shown_refs, _shown_sources
+
+    linked = {"title": "A", "href": "/a", "kind": "page"}
+    unlinked = {"title": "B", "href": "", "kind": "page"}
+    other = {"title": "C", "href": "https://example.org/c", "kind": "post"}
+    sources = [linked, unlinked, other]
+    refs = [{"ref": "a"}, {"ref": "b"}, {"ref": "c"}]
+    shown = _shown_sources(sources, "An answer")
+    assert shown == [linked, other]
+    assert _shown_refs(sources, refs, shown) == [{"ref": "a"}, {"ref": "c"}]
+    assert _shown_sources(sources, _NO_RESULTS) == []
+    assert _shown_sources(sources, _BOUNDARY_REFUSAL) == []

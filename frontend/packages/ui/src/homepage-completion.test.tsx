@@ -22,7 +22,7 @@ it('builds a Page-local table of contents and focuses its section',async()=>{
  const link=await screen.findByRole('link',{name:'Our research'});fireEvent.click(link);expect(document.activeElement).toBe(screen.getByRole('heading',{name:'Our research'}));
 });
 it('loads only allowlisted video and map frames after visitor consent',()=>{
- const view=render(<VideoPlayer provider="youtube" video_id="abc123" title="Campus tour"/>);expect(view.container.querySelector('iframe')).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Load video'}));expect(view.container.querySelector('iframe')?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/abc123');view.unmount();
+ const view=render(<VideoPlayer provider="youtube" video_id="abc123" title="Campus tour"/>);expect(view.container.querySelector('iframe')).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Play video'}));expect(view.container.querySelector('iframe')?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/abc123?autoplay=1&rel=0');view.unmount();
  const map=render(<LocationMap latitude={12.6} longitude={37.4} zoom={12} title="Campus location"/>);expect(map.container.querySelector('iframe')).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Load map'}));expect(map.container.querySelector('iframe')?.getAttribute('src')).toContain('https://www.google.com/maps?');
 });
 it('shows a completed countdown without noisy live announcements',async()=>{

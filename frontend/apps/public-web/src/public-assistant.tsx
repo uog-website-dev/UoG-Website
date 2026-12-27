@@ -12,22 +12,20 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { usePublicSiteBranding } from "@uog/ui";
 
-import { AssistantMarkdown } from "@/public-assistant-markdown";
+import { AssistantMarkdown } from "./public-assistant-markdown";
 import {
   activeConversation,
   clearStore,
   conversationTitle,
   emptyConversation,
   emptyStore,
-  loadStore,
   newId,
   publicSources,
-  saveStore,
   type AssistantStore,
   type ChatMessage,
   type ChatSource,
   type Feedback,
-} from "@/public-assistant-store";
+} from "./public-assistant-store";
 
 const SUGGESTIONS = [
   "Any upcoming events?",
@@ -36,6 +34,23 @@ const SUGGESTIONS = [
 ];
 const TITLE_ID = "public-assistant-title";
 const DIALOG_ID = "public-assistant-dialog";
+
+function historyWhen(updatedAt: number) {
+  const delta = Math.max(0, Date.now() - updatedAt);
+  if (delta < 60_000) return "Just now";
+  if (delta < 3_600_000) return `${Math.floor(delta / 60_000)} min ago`;
+  if (delta < 86_400_000) return `${Math.floor(delta / 3_600_000)} hr ago`;
+  if (delta < 604_800_000) return `${Math.floor(delta / 86_400_000)} d ago`;
+  return new Date(updatedAt).toLocaleDateString();
+}
+
+function DeleteIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M5 7h14M10 7V5h4v2M8 7l.7 12h6.6L16 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 function assistantErrorMessage(body: unknown, fallback: string) {
   if (!body || typeof body !== "object") return fallback;
@@ -115,7 +130,9 @@ async function readStream(
       const payload = JSON.parse(dataLine.slice(5).trim()) as { text?: string; answer?: string; detail?: string; sources?: unknown; conversation_id?: string };
       if (event === "sources" || event === "done") {
         const next = publicSources(payload.sources);
-        if (next.length) {
+        // "done" carries the final citations, which may be fewer than the
+        // retrieved candidates announced earlier (or none at all).
+        if (next.length || (event === "done" && Array.isArray(payload.sources))) {
           sources = next;
           onSources(next);
         }
@@ -163,43 +180,86 @@ function RelatedLinks({ sources, color }: { sources: ChatSource[]; color: string
 }
 
 export function PublicAssistant() {
+  const { id: siteId } = usePublicSiteBranding();
+  const [viewer, setViewer] = useState<{ id: string; name: string; signedIn: boolean } | null>(null);
+  useEffect(() => {
+    let pending: AbortController | undefined;
+    function refresh() {
+      pending?.abort();
+      const controller = new AbortController();
+      pending = controller;
+      void fetch("/api/assistant/viewer", { cache: "no-store", signal: controller.signal })
+        .then(response => response.ok ? response.json() : null)
+        .catch(() => null)
+        .then(body => {
+          if (controller.signal.aborted) return;
+          if (!body || typeof body !== "object") {
+            // A failed refresh keeps the known viewer, so a timeout on tab
+            // return does not remount (and wipe) the open conversation. Only
+            // the very first lookup falls back to an anonymous visitor.
+            setViewer(current => current ?? { id: "", name: "", signedIn: false });
+            return;
+          }
+          const next = {
+            id: body.identity || body.name || "",
+            name: body.name || "",
+            signedIn: body.signed_in === true,
+          };
+          setViewer(current => (
+            current && current.id === next.id && current.name === next.name && current.signedIn === next.signedIn ? current : next
+          ));
+        });
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      pending?.abort();
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, []);
+  if (!viewer) return null;
+  return <VisitorChat key={JSON.stringify([siteId, viewer.id, viewer.signedIn])} signedIn={viewer.signedIn} viewerName={viewer.name} />;
+}
+
+function VisitorChat({ signedIn, viewerName }: { signedIn: boolean; viewerName: string }) {
   const site = usePublicSiteBranding();
   const theme = useTheme();
-  const host = typeof window === "undefined" ? "site" : window.location.host;
   const [open, setOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const listRef = useRef<AbortController | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [historyQuery, setHistoryQuery] = useState("");
-  const [renameId, setRenameId] = useState("");
-  const [renameTitle, setRenameTitle] = useState("");
   const [question, setQuestion] = useState("");
   const [store, setStore] = useState<AssistantStore>(() => emptyStore());
-  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [streamText, setStreamText] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
   const [appearance, setAppearance] = useState({ display_name: "", color: "", panel_width: 360 });
-  const [viewerName, setViewerName] = useState("");
-  const [signedIn, setSignedIn] = useState(false);
   const scroller = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const launcherRef = useRef<HTMLButtonElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const streamRef = useRef("");
-  const sourcesRef = useRef<ChatSource[]>([]);
+  const detailRef = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    detailRef.current?.abort();
+  }, []);
   const [streamSources, setStreamSources] = useState<ChatSource[]>([]);
   const storeRef = useRef(store);
   storeRef.current = store;
 
   const conversation = activeConversation(store);
+  const historyRows = store.conversations.filter((row) => `${row.title} ${row.messages.map((item) => item.content).join(" ")}`.toLowerCase().includes(historyQuery.trim().toLowerCase()));
   const title = appearance.display_name.trim() || `${site.displayName || "Site"} Assistant`;
   const primary = /^#[0-9A-Fa-f]{6}$/.test(appearance.color) ? appearance.color : theme.palette.primary.main;
   const onPrimary = contrastOn(primary.startsWith("#") ? primary : "#004B87");
   const width = Math.min(520, Math.max(300, appearance.panel_width || 360));
 
   useEffect(() => {
-    setStore(loadStore(window.location.host));
-    setReady(true);
+    clearStore(window.location.host);
     void fetch("/api/assistant/appearance", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((body) => {
@@ -211,26 +271,28 @@ export function PublicAssistant() {
         });
       })
       .catch(() => undefined);
-    void fetch("/api/assistant/viewer", { cache: "no-store", credentials: "same-origin" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body) => {
-        if (!body || typeof body !== "object") return;
-        setSignedIn(body.signed_in === true);
-        setViewerName(typeof body.name === "string" ? body.name.trim() : "");
-      })
-      .catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    if (ready) saveStore(host, store);
-  }, [host, ready, store]);
+
 
   useEffect(() => {
     if (!historyOpen || !signedIn) return;
-    void fetch(`/api/assistant/conversations?q=${encodeURIComponent(historyQuery)}`, { cache: "no-store", credentials: "same-origin" })
-      .then(async (response) => (response.ok ? response.json() : null))
+    const controller = new AbortController();
+    listRef.current = controller;
+    void fetch(`/api/assistant/conversations?q=${encodeURIComponent(historyQuery)}`, { signal: controller.signal, cache: "no-store", credentials: "same-origin" })
+      .then(async response => {
+        if (controller.signal.aborted) return null;
+        if (response.status === 401 || response.status === 403) {
+          stop();
+          setStore(emptyStore());
+          setError("History is unavailable. Check your sign-in and permissions.");
+          return null;
+        }
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
       .then((rows) => {
-        if (!Array.isArray(rows) || !rows.length) return;
+        if (controller.signal.aborted || !Array.isArray(rows) || !rows.length) return;
         setStore((current) => {
           const known = new Set(current.conversations.map((row) => row.id));
           const extra = rows
@@ -244,7 +306,10 @@ export function PublicAssistant() {
           return extra.length ? { ...current, conversations: [...extra, ...current.conversations].slice(0, 20) } : current;
         });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!controller.signal.aborted) setError("Could not load history. Reopen history to retry.");
+      });
+    return () => controller.abort();
   }, [historyOpen, signedIn, historyQuery]);
 
   useEffect(() => {
@@ -320,11 +385,10 @@ export function PublicAssistant() {
     setBusy(true);
     setError("");
     setStreamText("");
-    streamRef.current = "";
-    sourcesRef.current = [];
     setStreamSources([]);
     setHistoryOpen(false);
     const controller = new AbortController();
+    detailRef.current?.abort();
     abortRef.current = controller;
     try {
       const response = await fetch("/api/assistant/chat", {
@@ -335,18 +399,19 @@ export function PublicAssistant() {
         signal: controller.signal,
       });
       const contentType = response.headers.get("content-type") || "";
+      if (controller.signal.aborted) return;
+      if (response.status === 401 || response.status === 403) setStore(emptyStore());
       if (!response.ok || !contentType.includes("text/event-stream")) {
         const body = await response.json().catch(() => null);
         setError(assistantErrorMessage(body, "The assistant could not answer just now."));
         return;
       }
       const result = await readStream(response, (text) => {
-        streamRef.current = text;
         setStreamText(text);
       }, (sources) => {
-        sourcesRef.current = sources;
         setStreamSources(sources);
       }, controller.signal);
+      if (controller.signal.aborted) return;
       if (!result.answer.trim()) {
         setError("The assistant could not answer just now.");
         return;
@@ -359,13 +424,7 @@ export function PublicAssistant() {
         }));
       }
     } catch (cause) {
-      if (controller.signal.aborted) {
-        const partial = streamRef.current.trim();
-        if (partial) {
-          replaceActive([...nextMessages, { id: newId(), role: "assistant", content: partial, feedback: "", sources: sourcesRef.current }], nextTitle);
-        }
-        return;
-      }
+      if (controller.signal.aborted) return;
       setError(cause instanceof Error && cause.message !== "empty" ? cause.message : "The assistant could not answer just now.");
     } finally {
       abortRef.current = null;
@@ -377,6 +436,7 @@ export function PublicAssistant() {
 
   function stop() {
     abortRef.current?.abort();
+    detailRef.current?.abort();
   }
 
   function startNew() {
@@ -391,13 +451,45 @@ export function PublicAssistant() {
     setQuestion("");
   }
 
-  function clearHistory() {
+  async function removeHistory(id?: string) {
+    if (deleting) return;
     stop();
-    clearStore(window.location.host);
-    setStore(emptyStore());
-    setHistoryOpen(false);
+    listRef.current?.abort();
     setError("");
-    setQuestion("");
+    setDeleting(true);
+    try {
+      if (signedIn) {
+        const base = "/api/assistant/conversations";
+        const response = await fetch(id ? base + "/" + encodeURIComponent(id) : base, {
+          method: "DELETE", credentials: "same-origin",
+        });
+        if (response.status === 401 || response.status === 403) {
+          setStore(emptyStore());
+          setError("Deletion was denied. Check your sign-in and permissions.");
+          return;
+        }
+        // A conversation the server never saved (or already removed) answers
+        // 404; for a single row that is the outcome the user asked for.
+        if (response.status !== 204 && !(id && response.status === 404)) throw new Error();
+      }
+      if (id) {
+        setStore(current => {
+          const remaining = current.conversations.filter(row => row.id !== id);
+          if (current.activeId !== id) return { ...current, conversations: remaining };
+          const next = emptyStore();
+          return { ...next, conversations: [...next.conversations, ...remaining] };
+        });
+      } else {
+        setStore(emptyStore());
+        setHistoryOpen(false);
+        setHistoryQuery("");
+        setQuestion("");
+      }
+    } catch {
+      setError("Could not confirm deletion. Try again.");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   function openConversation(id: string) {
@@ -408,12 +500,33 @@ export function PublicAssistant() {
       setStore((current) => ({ ...current, activeId: id }));
       return;
     }
-    void fetch(`/api/assistant/conversations/${id}`, { cache: "no-store", credentials: "same-origin" })
-      .then(async (response) => (response.ok ? response.json() : null))
+    const controller = new AbortController();
+    detailRef.current = controller;
+    void fetch(`/api/assistant/conversations/${id}`, { signal: controller.signal, cache: "no-store", credentials: "same-origin" })
+      .then(async (response) => {
+        if (controller.signal.aborted) return null;
+        if (response.status === 401 || response.status === 403) {
+          setStore(emptyStore());
+          setError("History is unavailable. Check your sign-in and permissions.");
+          return null;
+        }
+        if (response.status === 404) {
+          setStore((current) => {
+            const remaining = current.conversations.filter((row) => row.id !== id);
+            if (current.activeId !== id && remaining.length) return { ...current, conversations: remaining };
+            const next = emptyStore();
+            return { ...next, conversations: [...next.conversations, ...remaining] };
+          });
+          setError("That conversation is no longer available.");
+          return null;
+        }
+        if (!response.ok) throw new Error("Unavailable");
+        return response.json();
+      })
       .then((body) => {
+        if (controller.signal.aborted || body === null) return;
         if (!body || !Array.isArray(body.messages)) {
-          setStore((current) => ({ ...current, activeId: id }));
-          return;
+          throw new Error("Unavailable");
         }
         setStore((current) => ({
           activeId: id,
@@ -433,36 +546,11 @@ export function PublicAssistant() {
           )),
         }));
       })
-      .catch(() => setStore((current) => ({ ...current, activeId: id })));
-  }
-
-  function deleteConversation(id: string) {
-    if (signedIn) {
-      void fetch(`/api/assistant/conversations/${id}`, { method: "DELETE", credentials: "same-origin" }).catch(() => undefined);
-    }
-    setStore((current) => {
-      const conversations = current.conversations.filter((row) => row.id !== id);
-      if (!conversations.length) return emptyStore();
-      return { activeId: current.activeId === id ? conversations[0].id : current.activeId, conversations };
-    });
-  }
-
-  function renameConversation(id: string) {
-    const title = renameTitle.trim();
-    if (!title) return;
-    setStore((current) => ({
-      ...current,
-      conversations: current.conversations.map((row) => (row.id === id ? { ...row, title } : row)),
-    }));
-    setRenameId("");
-    if (signedIn) {
-      void fetch(`/api/assistant/conversations/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ title }),
-      }).catch(() => undefined);
-    }
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        // A transient failure must not discard the list or the open chat.
+        setError("Could not load this conversation. Reopen history to retry.");
+      });
   }
 
   async function rate(message: ChatMessage, rating: Feedback) {
@@ -557,8 +645,9 @@ export function PublicAssistant() {
             <Box sx={{ flex: 1, overflow: "auto", px: 1.5, py: 1.5 }}>
               <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
                 <Typography sx={{ fontWeight: 700 }}>Conversations</Typography>
-                <Button size="small" onClick={clearHistory} sx={{ textTransform: "none" }}>Clear history</Button>
+                <Button size="small" disabled={deleting} onClick={() => void removeHistory()} sx={{ textTransform: "none" }}>Clear history</Button>
               </Stack>
+              {error && <Typography role="alert" color="error" variant="body2">{error}</Typography>}
               <Box
                 component="input"
                 value={historyQuery}
@@ -567,27 +656,44 @@ export function PublicAssistant() {
                 aria-label="Search conversations"
                 sx={{ width: "100%", mb: 1, minHeight: 40, border: "1px solid", borderColor: "divider", borderRadius: 1, px: 1.25, font: "inherit", "&:focus-visible": { outline: "3px solid", outlineColor: primary, outlineOffset: 2 } }}
               />
-              <Stack spacing={1}>
-                {store.conversations.filter((row) => `${row.title} ${row.messages.map((item) => item.content).join(" ")}`.toLowerCase().includes(historyQuery.trim().toLowerCase())).length === 0 ? (
+              <Stack spacing={0.25} component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
+                {historyRows.length === 0 ? (
                   <Typography variant="body2" color="text.secondary">{signedIn ? "No saved conversations match this search." : "No saved conversations in this browser session."}</Typography>
                 ) : null}
-                {store.conversations.filter((row) => `${row.title} ${row.messages.map((item) => item.content).join(" ")}`.toLowerCase().includes(historyQuery.trim().toLowerCase())).map((row) => (
-                  <Paper key={row.id} variant="outlined" sx={{ p: 1, borderColor: row.id === store.activeId ? primary : "divider" }}>
-                    <Button onClick={() => openConversation(row.id)} sx={{ display: "block", width: "100%", textAlign: "left", textTransform: "none", color: "text.primary" }}>
-                      <Typography sx={{ fontWeight: 700 }} noWrap>{row.title}</Typography>
-                      <Typography variant="caption" color="text.secondary">{row.messages.length} messages</Typography>
-                    </Button>
-                    {renameId === row.id ? (
-                      <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
-                        <Box component="input" value={renameTitle} onChange={(event) => setRenameTitle(event.target.value)} aria-label="Conversation title" sx={{ flex: 1, minHeight: 40, border: "1px solid", borderColor: "divider", borderRadius: 1, px: 1, font: "inherit" }} />
-                        <Button size="small" onClick={() => renameConversation(row.id)} sx={{ textTransform: "none" }}>Save title</Button>
-                      </Stack>
-                    ) : (
-                      <Button size="small" onClick={() => { setRenameId(row.id); setRenameTitle(row.title); }} sx={{ textTransform: "none" }}>Rename</Button>
-                    )}
-                    <Button size="small" color="error" onClick={() => deleteConversation(row.id)} sx={{ textTransform: "none" }}>Delete</Button>
-                  </Paper>
-                ))}
+                {historyRows.map((row) => {
+                  const active = row.id === store.activeId;
+                  return (
+                    <Stack
+                      key={row.id}
+                      component="li"
+                      direction="row"
+                      alignItems="center"
+                      sx={{
+                        borderRadius: 1.5,
+                        bgcolor: active ? "action.selected" : "transparent",
+                        "&:hover": { bgcolor: active ? "action.selected" : "action.hover" },
+                      }}
+                    >
+                      <Button
+                        disabled={deleting} onClick={() => openConversation(row.id)}
+                        aria-current={active ? "true" : undefined}
+                        sx={{ flex: 1, minWidth: 0, justifyContent: "flex-start", textAlign: "left", textTransform: "none", color: "text.primary", px: 1.25, py: 1, borderRadius: 1.5 }}
+                      >
+                        <Box sx={{ minWidth: 0, width: "100%" }}>
+                          <Typography sx={{ fontWeight: active ? 700 : 600 }} noWrap>{row.title}</Typography>
+                          <Typography variant="caption" color="text.secondary">{historyWhen(row.updatedAt)}</Typography>
+                        </Box>
+                      </Button>
+                      <IconButton
+                        aria-label={`Delete ${row.title}`}
+                        disabled={deleting} onClick={() => void removeHistory(row.id)}
+                        sx={{ ...iconTarget, color: "text.secondary", mr: 0.25, "&:hover": { color: "error.main" } }}
+                      >
+                        <DeleteIcon />
+                      </IconButton>
+                    </Stack>
+                  );
+                })}
               </Stack>
             </Box>
           ) : (

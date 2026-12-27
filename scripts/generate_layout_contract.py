@@ -110,7 +110,8 @@ PROFILES["source"]["properties"]["presentation"] = {"enum": ["grid", "list", "fe
 PROFILES["source"]["properties"].update({
     "organization": {"type": "integer", "minimum": 1},
     "role": {"enum": ["DEAN", "VICE_DEAN", "DIRECTOR", "DEPARTMENT_HEAD", "CHAIR", "COORDINATOR", "OTHER"]},
-    "sort": {"enum": ["NAME_ASC", "NAME_DESC", "TITLE_ASC", "DEPARTMENT_ASC"]},
+    # Staff orders plus the Job Notice Board orders; the renderer sends each source only its own.
+    "sort": {"enum": ["NAME_ASC", "NAME_DESC", "TITLE_ASC", "DEPARTMENT_ASC", "CLOSING_SOONEST", "PUBLISHED_DESC"]},
     "profile_ids": {
         "type": "array",
         "maxItems": 20,
@@ -587,7 +588,7 @@ def main():
                 path.write_text(content, encoding="utf-8")
 
     if args.check:
-        frozen = ROOT / "backend/apps/cms/migrations/0102_layout_schema.json"
+        frozen = ROOT / "backend/apps/cms/migrations/0117_layout_schema.json"
         if json.loads(frozen.read_text(encoding="utf-8")) != build_schema(): raise SystemExit("Frozen migration schema drift")
     types_path=ROOT / "frontend/packages/types/src/layout/generated.ts"
     content=types_source()

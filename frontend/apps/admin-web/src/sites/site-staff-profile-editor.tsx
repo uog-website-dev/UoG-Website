@@ -106,7 +106,7 @@ export function SiteStaffProfileEditorPage({
   const toast = useToast();
   const { permissions } = useSiteAdmin();
   const canUploadMedia = permissions.includes("content.media.upload");
-  const [values, setValues] = useState<SiteStaffProfileInput>(() => initialProfile ? fromRecord(initialProfile) : emptyStaffProfileInput);
+  const [values, setValues] = useState<SiteStaffProfileInput>(() => initialProfile ? fromRecord(initialProfile) : emptyStaffProfileInput());
   const [record, setRecord] = useState<SiteStaffProfile | null>(initialProfile);
   const [etag, setEtag] = useState<string | null>(initialEtag);
   const [busy, setBusy] = useState(false);

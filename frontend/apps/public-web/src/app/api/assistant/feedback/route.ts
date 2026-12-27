@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { backendRequest, readBody, validHost } from "@/assistant-backend";
+import { backendRequest, clientAddress, readBody, validHost } from "@/assistant-backend";
 
 export async function POST(request: NextRequest) {
   const host = request.headers.get("host") ?? "";
@@ -16,6 +16,7 @@ export async function POST(request: NextRequest) {
       path: "/api/v1/site-context/assistant/feedback/",
       method: "POST",
       body: JSON.stringify(payload),
+      clientIp: clientAddress(request),
       timeoutMs: 12_000,
     });
     const text = await readBody(upstream.stream);

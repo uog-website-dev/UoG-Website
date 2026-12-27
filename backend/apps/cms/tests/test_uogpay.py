@@ -389,3 +389,143 @@ def test_canonical_signing_string_flattens_biz_content():
     text = pay_providers.telebirr_canonical({"method": "payment.preorder", "sign": "x", "sign_type": "y",
                                              "biz_content": {"b": "2", "a": "1", "empty": ""}, "nonce_str": "n"})
     assert text == "a=1&b=2&method=payment.preorder&nonce_str=n"
+
+
+def test_payment_method_is_frozen(client, sites):
+    from apps.cms.api.pay import serialize_customer_txn
+    from apps.cms.pay_domain import submit_offline_reference
+
+    site, _ = sites
+    host = _enable(site)
+    _, _, bank = _catalog(site)
+    ref = _checkout(client, host, bank).json()["merchant_reference"]
+    PayMethod.objects.filter(pk=bank.pk).update(flow="ONLINE", provider="CHAPA", display_name="Changed", account_number="999")
+    order = PayTransaction.objects.get(merchant_reference=ref)
+    data = serialize_customer_txn(order)
+    assert data["method"]["provider"] == bank.provider
+    assert data["method"]["display_name"] == bank.display_name
+    assert data["offline"]["account_number"] == bank.account_number
+    submit_offline_reference(order, "PAYMENT12345")
+
+
+@pytest.mark.parametrize("close", [False, True])
+def test_overlapping_starts_and_late_response(client, sites, telebirr, monkeypatch, close):
+    from rest_framework.exceptions import ValidationError
+    from apps.cms.pay_domain import cancel_by_customer
+    from apps.cms.pay_gateways.telebirr import TelebirrGateway
+
+    site, _ = sites
+    host = _enable(site)
+    _catalog(site)
+    method = PayMethod.objects.create(site=site, provider="TELEBIRR", flow="ONLINE", display_name="Telebirr", is_active=True)
+    ref = _checkout(client, host, method).json()["merchant_reference"]
+    monkeypatch.setattr(gateway_base, "http_json", _telebirr_http({"trade_status": "Paying"}, []))
+    calls = []
+
+    def start():
+        return client.post(f"/api/v1/site-context/pay/payments/{ref}/start/", HTTP_HOST=host, HTTP_X_UOGPAY_KEY=ACCESS)
+
+    def initiate(self, order, **kwargs):
+        calls.append(order.pk)
+        assert len(calls) == 1
+        assert start().status_code == 400
+        with pytest.raises(ValidationError):
+            cancel_by_customer(order)
+        if close:
+            PayTransaction.objects.filter(pk=order.pk).update(status=PayStatus.EXPIRED)
+        return gateway_base.CheckoutStart(checkout_url="https://example.org/pay", provider_reference="")
+
+    monkeypatch.setattr(TelebirrGateway, "initiate", initiate)
+    response = start()
+    assert response.status_code == (400 if close else 200)
+    assert len(calls) == 1
+    assert bool(PayTransaction.objects.get(merchant_reference=ref).checkout_url) == (not close)
+
+
+def test_reconciliation_rotates_past_failing_and_offline_orders(client, sites, telebirr, monkeypatch):
+    from apps.cms.pay_domain import reconcile_pending
+
+    site, _ = sites
+    host = _enable(site)
+    _, _, bank = _catalog(site)
+    _checkout(client, host, bank)
+    method = PayMethod.objects.create(site=site, provider="TELEBIRR", flow="ONLINE", display_name="Telebirr", is_active=True)
+    for index in range(3):
+        ref = _checkout(client, host, method, key=f"new-payment-key-{index:06d}", reference=f"APP-{index}").json()["merchant_reference"]
+        if index:
+            PayTransaction.objects.filter(merchant_reference=ref).update(checkout_url="https://example.org/pay")
+    monkeypatch.setattr(gateway_base, "http_json", _telebirr_http({}, [], fail_query=True))
+    assert reconcile_pending(1)["errors"] == 1
+    assert reconcile_pending(1)["errors"] == 1
+    assert reconcile_pending(1)["checked"] == 0
+    assert reconcile_pending(1)["errors"] == 0
+
+
+def test_overdue_checkout_needs_a_matching_pending_answer(client, sites, telebirr, monkeypatch):
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.cms.pay_domain import reconcile_pending
+    from apps.cms.pay_gateways.telebirr import TelebirrGateway
+
+    site, _ = sites
+    host = _enable(site)
+    _catalog(site)
+    method = PayMethod.objects.create(site=site, provider="TELEBIRR", flow="ONLINE", display_name="Telebirr", is_active=True)
+    ref = _checkout(client, host, method).json()["merchant_reference"]
+    orders = PayTransaction.objects.filter(merchant_reference=ref)
+    past = timezone.now() - timedelta(minutes=10)
+    orders.update(checkout_url="https://example.org/pay", expires_at=past)
+    for returned, status in [("", "PENDING"), (ref, "PAID"), (ref, "PENDING")]:
+        answer = gateway_base.ProviderResult(merchant_reference=returned, status=status)
+        monkeypatch.setattr(TelebirrGateway, "query", lambda self, transaction: answer)
+        orders.update(next_check_at=past)
+        result = reconcile_pending()
+        if not returned or status == "PAID":
+            assert result["errors"] == 1
+            assert orders.get().status == PayStatus.PENDING
+        else:
+            assert result["expired"] == 1
+            assert orders.get().status == PayStatus.EXPIRED
+
+
+def test_provider_return_opens_the_receipt(client, sites, settings, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    from apps.cms.pay_gateways.mock import MockGateway
+
+    settings.UOGPAY = {**settings.UOGPAY, "PUBLIC_RETURN_ORIGIN": "https://pay.example"}
+    site, _other = sites
+    PayPlatformConfig.objects.create(mode="MOCK")
+    host = _enable(site)
+    _catalog(site)
+    method = PayMethod.objects.create(site=site, provider="TELEBIRR", flow="ONLINE", display_name="Telebirr", is_active=True)
+    ref = _checkout(client, host, method, reference="APP-4001").json()["merchant_reference"]
+    seen = {}
+    original = MockGateway.initiate
+
+    def capture(self, transaction, *, notify_url, return_url):
+        seen["return_url"] = return_url
+        return original(self, transaction, notify_url=notify_url, return_url=return_url)
+
+    monkeypatch.setattr(MockGateway, "initiate", capture)
+    started = client.post(f"/api/v1/site-context/pay/payments/{ref}/start/", HTTP_HOST=host, HTTP_X_UOGPAY_KEY=ACCESS)
+    assert started.status_code == 200
+    order = PayTransaction.objects.get(merchant_reference=ref)
+    assert order.return_token
+    assert seen["return_url"] == f"https://pay.example/uogpay/payments/{ref}?r={order.return_token}"
+
+    status = client.get(f"/api/v1/site-context/pay/payments/{ref}/", HTTP_HOST=host, HTTP_X_UOGPAY_RETURN=order.return_token)
+    assert status.status_code == 200 and status.json()["status"] == PayStatus.PENDING
+    assert client.post(f"/api/v1/site-context/pay/payments/{ref}/cancel/", HTTP_HOST=host, HTTP_X_UOGPAY_RETURN=order.return_token).status_code == 404
+    assert client.get(f"/api/v1/site-context/pay/payments/{ref}/", HTTP_HOST=host).status_code == 404
+
+    checkout = parse_qs(urlsplit(started.json()["checkout_url"]).query)["t"][0]
+    paid = client.post(
+        f"/api/v1/site-context/pay/test-checkout/{ref}/",
+        {"t": checkout, "outcome": "PAID"}, content_type="application/json", HTTP_HOST=host,
+    )
+    assert paid.status_code == 200 and f"r={order.return_token}" in paid.json()["return_url"]
+    receipt = client.get(f"/api/v1/site-context/pay/payments/{ref}/receipt/", HTTP_HOST=host, HTTP_X_UOGPAY_RETURN=order.return_token)
+    assert receipt.status_code == 200
+    body = receipt.json()
+    assert body["receipt_number"] and body["issuer"] and body["qr_svg"] and body["verify_code"]

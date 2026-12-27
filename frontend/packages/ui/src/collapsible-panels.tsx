@@ -215,6 +215,7 @@ function PanelList({config, variant}:{config: CollapsibleConfig; variant: "faq" 
               {...(variant === "faq" ? {itemScope: true, itemProp: "mainEntity", itemType: "https://schema.org/Question"} : {})}
               sx={{minWidth: 0, borderRadius: `${radius}px`, overflow: "hidden", ...panelSx}}
             >
+              <Box component="h3" sx={{m: 0, font: "inherit"}}>
               <Box
                 component="button"
                 type="button"
@@ -247,6 +248,7 @@ function PanelList({config, variant}:{config: CollapsibleConfig; variant: "faq" 
                   {item.title}
                 </Typography>
                 {iconPosition === "right" ? icon : null}
+              </Box>
               </Box>
               <Box
                 id={panelId}

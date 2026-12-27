@@ -33,8 +33,9 @@ def ship_job_notice_board(apps, schema_editor):
 
 def unship_job_notice_board(apps, schema_editor):
     Module = apps.get_model("sites", "Module")
-    Module.objects.filter(code="JOB_NOTICE_BOARD").update(
-        status="PLANNED",
+    # The status guard allows IMPLEMENTED -> DEPRECATED (and back on reapply), not -> PLANNED.
+    Module.objects.filter(code="JOB_NOTICE_BOARD", status="IMPLEMENTED").update(
+        status="DEPRECATED",
         is_enabled=False,
         description=(
             "Registered job-notice capability. It is not implemented and cannot be "

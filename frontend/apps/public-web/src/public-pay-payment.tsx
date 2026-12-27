@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { usePublicSiteBranding, SiteBrandingMark } from "@uog/ui";
 import { qrImageSrc, wrapLines } from "@/public-event-badge";
 import {
-  PayPage, apiMessage, cardSx, formatDateTime, formatMoney, payFetch, rememberPayment, storedKey, storedPayments,
+  PayPage, apiMessage, cardSx, formatDateTime, formatMoney, payFetch, rememberPayment, storedKey, storedPayments, storedReturnToken,
   StatusPill, type PayReceipt, type PayTransaction, type StoredPayment,
 } from "@/public-pay-shared";
 
@@ -57,8 +57,8 @@ export function receiptSvgDocument(receipt: PayReceipt, accent: string): string 
   const rows: [string, string][] = [
     ["Paid by", receipt.customer_name],
     [receipt.reference_label, receipt.customer_reference],
-    ["Category", receipt.category_name],
-    ["Service", receipt.service_name],
+    ["Service category", receipt.category_name],
+    ["Service name", receipt.service_name],
     ["Amount paid", formatMoney(receipt.amount, receipt.currency)],
     ["Payment method", receipt.method],
     ["Provider reference", receipt.provider_reference],
@@ -160,14 +160,16 @@ export function ReceiptCard({ receipt }: { receipt: PayReceipt }) {
             <Box>
               <Typography variant="body2" color="text.secondary">Receipt number</Typography>
               <Typography id="receipt-title" component="h2" sx={{ fontWeight: 800, fontSize: 26, letterSpacing: ".02em" }}>{receipt.receipt_number}</Typography>
+              <Typography sx={{ mt: .75, fontWeight: 700 }}>{receipt.service_name}</Typography>
+              <Typography variant="body2" color="text.secondary">{receipt.category_name}</Typography>
             </Box>
             <StatusPill status={receipt.status} label={receipt.status_label} />
           </Box>
           <Box component="dl" sx={{ m: 0 }}>
             <Row label="Paid by" value={receipt.customer_name} />
             <Row label={receipt.reference_label} value={receipt.customer_reference} />
-            <Row label="Category" value={receipt.category_name} />
-            <Row label="Service" value={receipt.service_name} />
+            <Row label="Service category" value={receipt.category_name} />
+            <Row label="Service name" value={receipt.service_name} />
             <Row label="Amount paid" value={<Box component="span" sx={{ fontSize: 20, fontWeight: 800 }}>{formatMoney(receipt.amount, receipt.currency)}</Box>} />
             <Row label="Payment method" value={receipt.method} />
             <Row label="Provider reference" value={receipt.provider_reference} />
@@ -196,20 +198,27 @@ export function ReceiptCard({ receipt }: { receipt: PayReceipt }) {
   );
 }
 
-function readKey(reference: string): string | null {
+function readAccess(reference: string): { key: string | null; returnToken: string | null } {
   const hash = typeof window !== "undefined" ? new URLSearchParams(window.location.hash.slice(1)).get("k") : null;
+  const returned = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("r") : null;
   if (hash && /^[A-Za-z0-9_-]{32,128}$/.test(hash)) {
     // Keep the key on this device, then drop it from the address bar.
     if (!storedKey(reference)) rememberPayment({ reference, key: hash, service: "", amount: "", currency: "ETB", created: new Date().toISOString() });
     window.history.replaceState(null, "", window.location.pathname);
-    return hash;
+    return { key: hash, returnToken: storedReturnToken(reference) };
   }
-  return storedKey(reference);
+  if (returned && /^[A-Za-z0-9_-]{32,128}$/.test(returned)) {
+    rememberPayment({ reference, key: storedKey(reference) || "", returnToken: returned, service: "", amount: "", currency: "ETB", created: new Date().toISOString() });
+    window.history.replaceState(null, "", window.location.pathname);
+    return { key: storedKey(reference), returnToken: returned };
+  }
+  return { key: storedKey(reference), returnToken: storedReturnToken(reference) };
 }
 
 export function PublicPayPayment({ reference }: { reference: string }) {
   const router = useRouter();
   const [key, setKey] = useState<string | null | undefined>(undefined);
+  const [returnToken, setReturnToken] = useState<string | null>(null);
   const [txn, setTxn] = useState<PayTransaction | null>(null);
   const [receipt, setReceipt] = useState<PayReceipt | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
@@ -220,17 +229,21 @@ export function PublicPayPayment({ reference }: { reference: string }) {
   const statusRef = useRef<HTMLDivElement>(null);
   const previous = useRef<string>("");
 
-  useEffect(() => { setKey(readKey(reference)); }, [reference]);
+  useEffect(() => {
+    const access = readAccess(reference);
+    setKey(access.key);
+    setReturnToken(access.returnToken);
+  }, [reference]);
 
-  const load = useCallback(async (accessKey: string) => {
+  const load = useCallback(async (accessKey: string | null, grant: string | null) => {
     try {
-      const reply = await payFetch<PayTransaction>(`/payments/${encodeURIComponent(reference)}/`, {}, accessKey);
+      const reply = await payFetch<PayTransaction>(`/payments/${encodeURIComponent(reference)}/`, {}, accessKey ?? undefined, grant ?? undefined);
       if (reply.status === 404) { setState("missing"); return; }
       if (!reply.ok || !reply.body) { setState("error"); return; }
       setTxn(reply.body);
       setState("ready");
       if (reply.body.status === "PAID") {
-        const paid = await payFetch<PayReceipt>(`/payments/${encodeURIComponent(reference)}/receipt/`, {}, accessKey);
+        const paid = await payFetch<PayReceipt>(`/payments/${encodeURIComponent(reference)}/receipt/`, {}, accessKey ?? undefined, grant ?? undefined);
         if (paid.ok && paid.body) setReceipt(paid.body);
         else setReceipt(null);
       }
@@ -241,18 +254,18 @@ export function PublicPayPayment({ reference }: { reference: string }) {
 
   useEffect(() => {
     if (key === undefined) return;
-    if (!key) { setState("missing"); return; }
-    void load(key);
-  }, [key, load]);
+    if (!key && !returnToken) { setState("missing"); return; }
+    void load(key, returnToken);
+  }, [key, returnToken, load]);
 
   // Keep checking while the provider or the finance office has not decided.
   useEffect(() => {
-    if (!key || !txn) return;
+    if ((!key && !returnToken) || !txn) return;
     const wait = txn.status === "PAID" && !receipt ? 5000 : POLL_MS[txn.status as keyof typeof POLL_MS];
     if (!wait) return;
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(key); }, wait);
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(key ?? null, returnToken); }, wait);
     return () => window.clearInterval(timer);
-  }, [key, txn, receipt, load]);
+  }, [key, returnToken, txn, receipt, load]);
 
   useEffect(() => {
     if (txn && previous.current && previous.current !== txn.status) statusRef.current?.focus();
@@ -329,7 +342,7 @@ export function PublicPayPayment({ reference }: { reference: string }) {
 
   const amount = formatMoney(txn.amount, txn.currency);
   const headline: Record<string, string> = {
-    PENDING: txn.flow === "ONLINE" ? "Complete your payment" : "Make your transfer",
+    PENDING: txn.flow === "ONLINE" ? (txn.can_cancel ? "Complete your payment" : "Confirming your payment") : "Make your transfer",
     AWAITING_VERIFICATION: "Payment received for verification",
     PAID: "Payment successful",
     FAILED: "Payment not completed",
@@ -365,7 +378,7 @@ export function PublicPayPayment({ reference }: { reference: string }) {
           {txn.status === "PAID" && !receipt ? (
             <Box sx={cardSx}>
               <Typography sx={{ mb: 1.5 }}>The payment is confirmed. The receipt could not be loaded yet.</Typography>
-              <Button variant="outlined" onClick={() => key && void load(key)}>Try the receipt again</Button>
+              <Button variant="outlined" onClick={() => (key || returnToken) && void load(key ?? null, returnToken)}>Try the receipt again</Button>
             </Box>
           ) : null}
 
@@ -373,14 +386,20 @@ export function PublicPayPayment({ reference }: { reference: string }) {
             <Box sx={cardSx}>
               <Typography sx={{ fontWeight: 800, fontSize: 18, mb: 1 }}>Pay {amount} with {txn.method?.display_name}</Typography>
               <Typography color="text.secondary" sx={{ mb: 2 }}>
-                You will approve the payment in {txn.method?.provider_label}. When you return, this page shows the result as soon as the provider confirms it — usually within a minute.
+                {txn.can_cancel
+                  ? `Open ${txn.method?.provider_label ?? "the provider"} to approve this payment. When you return, this page shows the receipt as soon as the provider confirms it.`
+                  : `Waiting for ${txn.method?.provider_label ?? "the provider"} to confirm the payment. Your receipt, with the site logo, name and QR code, appears here as soon as it is confirmed.`}
               </Typography>
-              <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-                <Button variant="contained" size="large" onClick={() => void startOnline()} disabled={Boolean(action)} startIcon={action === "start" ? <CircularProgress size={18} color="inherit" /> : null}>
-                  {action === "start" ? "Opening…" : `Continue to ${txn.method?.provider_label ?? "the provider"}`}
-                </Button>
-                {txn.can_cancel ? <Button onClick={() => void cancel()} disabled={Boolean(action)}>Cancel payment</Button> : null}
-              </Box>
+              {key ? (
+                <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                  <Button variant="contained" size="large" onClick={() => void startOnline()} disabled={Boolean(action)} startIcon={action === "start" ? <CircularProgress size={18} color="inherit" /> : null}>
+                    {action === "start" ? "Opening…" : `Continue to ${txn.method?.provider_label ?? "the provider"}`}
+                  </Button>
+                  {txn.can_cancel ? <Button onClick={() => void cancel()} disabled={Boolean(action)}>Cancel payment</Button> : null}
+                </Box>
+              ) : (
+                <Typography variant="body2" color="text.secondary">To continue this checkout, open the payment on the device that started it.</Typography>
+              )}
               {txn.can_cancel ? null : <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>This checkout is already open with the provider, so it stays open until the payment is confirmed or the window closes.</Typography>}
               <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>Pay before {formatDateTime(txn.expires_at)}.</Typography>
             </Box>
@@ -431,10 +450,12 @@ export function PublicPayPayment({ reference }: { reference: string }) {
             <Row label="Amount" value={<strong>{amount}</strong>} />
             <Row label="Started" value={formatDateTime(txn.created_at)} />
           </Box>
-          <Box sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: "divider" }}>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Keep a private link to this payment to open it on another device. Anyone with the link can see it.</Typography>
-            <Button size="small" variant="outlined" onClick={() => void copyLink()}>{copied ? "Link copied" : "Copy private link"}</Button>
-          </Box>
+          {key ? (
+            <Box sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: "divider" }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Keep a private link to this payment to open it on another device. Anyone with the link can see it.</Typography>
+              <Button size="small" variant="outlined" onClick={() => void copyLink()}>{copied ? "Link copied" : "Copy private link"}</Button>
+            </Box>
+          ) : null}
         </Box>
       </Box>
       <Box sx={{ mt: 3, "@media print": { display: "none" } }}>
@@ -634,7 +655,8 @@ export function PublicPayVerify({ token }: { token: string }) {
           </Typography>
           <Box component="dl" sx={{ m: 0 }}>
             <Row label="Receipt number" value={result.receipt_number} />
-            <Row label="Service" value={`${result.service_name} (${result.category_name})`} />
+            <Row label="Service category" value={result.category_name} />
+            <Row label="Service name" value={result.service_name} />
             <Row label="Amount" value={formatMoney(result.amount, result.currency)} />
           </Box>
         </Box>
@@ -652,7 +674,8 @@ export function PublicPayVerify({ token }: { token: string }) {
             <Row label="Receipt number" value={result.receipt_number} />
             <Row label="Status" value={result.status_label} />
             <Row label="Paid by" value={result.payer} />
-            <Row label="Service" value={`${result.service_name} (${result.category_name})`} />
+            <Row label="Service category" value={result.category_name} />
+            <Row label="Service name" value={result.service_name} />
             <Row label="Amount" value={formatMoney(result.amount, result.currency)} />
             <Row label="Payment method" value={result.method} />
             <Row label="Paid on" value={formatDateTime(result.paid_at)} />

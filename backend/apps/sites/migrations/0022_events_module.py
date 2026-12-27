@@ -30,8 +30,9 @@ def ship_events(apps, schema_editor):
 
 def unship_events(apps, schema_editor):
     Module = apps.get_model("sites", "Module")
-    Module.objects.filter(code="EVENTS").update(
-        status="PLANNED",
+    # The status guard allows IMPLEMENTED -> DEPRECATED (and back on reapply), not -> PLANNED.
+    Module.objects.filter(code="EVENTS", status="IMPLEMENTED").update(
+        status="DEPRECATED",
         is_enabled=False,
         description="Registered events capability. It is not implemented and cannot be enabled for a Site.",
     )

@@ -30,13 +30,21 @@ export async function GET(request: NextRequest) {
       timeoutMs: 12_000,
     });
     const text = await readBody(upstream.stream);
-    const body = upstream.status === 200 ? JSON.parse(text) as { name?: unknown; username?: unknown } : null;
+    if (upstream.status === 401 || upstream.status === 403) {
+      const response = NextResponse.json({ signed_in: false, name: "" });
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
+    }
+    if (upstream.status !== 200) throw new Error("Identity unavailable");
+    const body = JSON.parse(text) as { name?: unknown; username?: unknown };
     const name = cleanName(body?.name) || cleanName(body?.username);
-    const response = NextResponse.json({ signed_in: Boolean(name) || upstream.status === 200, name });
+    const response = NextResponse.json({ signed_in: true, name, identity: cleanName(body?.username) });
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   } catch {
-    const response = NextResponse.json({ signed_in: false, name: "" });
+    // The identity could not be confirmed (timeout, backend error). Say so
+    // instead of reporting "signed out", so the client keeps its known viewer.
+    const response = NextResponse.json({ detail: "Identity unavailable." }, { status: 503 });
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   }

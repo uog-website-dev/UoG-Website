@@ -19,5 +19,5 @@ export function ApprovedAnimation({animation_code,loop}:WidgetPropsMap['lottie_p
   const reduce=()=>{if(motion?.matches){player.current?.pause();setPlaying(false);}};motion?.addEventListener?.('change',reduce);
   return()=>{active=false;motion?.removeEventListener?.('change',reduce);player.current?.destroy();player.current=null;};
  },[code,loop]);
- return <Box sx={{display:'grid',justifyItems:'center',gap:1}}><Box ref={host} role="img" aria-label={`${code} connections animation`} sx={{width:'100%',maxWidth:360,aspectRatio:'3/2'}}/>{error?<Typography>Animation could not be loaded.</Typography>:<Button onClick={()=>{if(playing)player.current?.pause();else player.current?.play();setPlaying(!playing);}}>{playing?'Pause animation':'Play animation'}</Button>}</Box>;
+ return <Box sx={{display:'grid',justifyItems:'center',gap:1}}><Box ref={host} role="img" aria-label={`${code} connections animation`} sx={{width:'100%',maxWidth:360,aspectRatio:'3/2'}}/>{error?<Typography>Animation could not be loaded.</Typography>:<Button onClick={()=>{const item=player.current;if(!item)return;if(playing)item.pause();else if(item.currentFrame>=item.totalFrames-1)item.goToAndPlay(0,true);else item.play();setPlaying(!playing);}}>{playing?'Pause animation':'Play animation'}</Button>}</Box>;
 }

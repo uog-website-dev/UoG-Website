@@ -113,7 +113,6 @@ const FEATURES_GROUPS: { title: string; keys: string[]; modes?: Array<"statistic
       "title_size",
       "title_weight",
       "body_size",
-      "label_color",
     ],
     modes: ["showcase"],
   },
@@ -122,6 +121,7 @@ const FEATURES_GROUPS: { title: string; keys: string[]; modes?: Array<"statistic
     keys: [
       "background_color",
       "gradient_end",
+      "label_color",
       "asset_id",
       "pattern",
       "overlay_color",
@@ -305,6 +305,109 @@ function TokenColourField({label, fieldKey, value, choice, optional, disabled, m
   </Box>;
 }
 
+const UTC_INSTANT = "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$";
+
+/** Stored instants are UTC (YYYY-MM-DDTHH:MM:SSZ); editors pick in their own time zone. */
+function utcToLocalInput(value: unknown) {
+  if (typeof value !== "string") return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function localInputToUtc(value: string) {
+  if (!value) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : `${date.toISOString().slice(0, 19)}Z`;
+}
+
+/** Plain-language rules for restricted text fields, shown before validation fails. */
+const FIELD_HINTS: Record<string, string> = {
+  anchor: "Lowercase letters, numbers and hyphens, starting with a letter. Link to it with #name.",
+  video_id: "The video ID or the full YouTube or Vimeo link.",
+  animation_code: "The code of an approved animation for this Site.",
+  form_code: "A short code that labels submissions from this form, e.g. contact or admissions.",
+  menu_code: "The code of a published menu on this Site.",
+};
+
+const STAFF_CATEGORIES = { FACULTY: "Faculty", ACADEMIC_STAFF: "Academic staff", ADMINISTRATIVE: "Administrative", RESEARCH: "Research", OTHER: "Other" };
+const STAFF_SORT_LABELS: Record<string, string> = { NAME_ASC: "Name (A–Z)", NAME_DESC: "Name (Z–A)", TITLE_ASC: "Title (A–Z)", DEPARTMENT_ASC: "Department (A–Z)" };
+const JOB_SORT_LABELS: Record<string, string> = { CLOSING_SOONEST: "Closing soonest", PUBLISHED_DESC: "Newest published", TITLE_ASC: "Title (A–Z)", DEPARTMENT_ASC: "Department (A–Z)" };
+const CATEGORY_HINTS: Record<string, string> = {
+  posts: "Optional. The slug of a Post category, e.g. research-news.",
+  events: "Optional. The slug of an Event category.",
+  jobs: "Optional. The code of a vacancy category.",
+};
+const HERO_SHAPED_MASKS = new Set(["circle", "oval", "rounded", "soft"]);
+const PEOPLE_CAROUSEL_KEYS = ["carousel_desktop", "carousel_tablet", "carousel_mobile", "autoplay_seconds", "loop", "show_arrows", "show_dots"];
+
+/**
+ * Hides props the public renderer ignores for the current settings, so editors
+ * only see controls that change the output. Stored values are kept untouched.
+ */
+export function relevantWidgetKeys(widgetType: string | undefined, record: Record<string, unknown>, keys: string[]): string[] {
+  const hide = new Set<string>();
+  if (keys.includes("source") && keys.includes("profile_ids")) {
+    const source = String(record.source ?? "posts");
+    const carousel = widgetType === "post_carousel" || widgetType === "loop_carousel";
+    if (source !== "jobs") { hide.add("status"); hide.add("featured"); }
+    if (source !== "staff" && source !== "leadership") { hide.add("profile_ids"); hide.add("organization"); }
+    if (source !== "leadership") hide.add("role");
+    if (source !== "staff" && source !== "jobs") hide.add("sort");
+    if (!["posts", "events", "staff", "jobs"].includes(source)) hide.add("category");
+    if (source === "pages" || source === "jobs") hide.add("image_hover");
+    const fixedColumns = record.presentation === "list" || record.presentation === "featured" || carousel;
+    if (fixedColumns && record.display !== "slider") hide.add("columns");
+  }
+  if (widgetType === "hero_image") {
+    const preset = Boolean(record.design) && record.design !== "custom";
+    const cards = Array.isArray(record.items) && record.items.length > 0;
+    if (preset) for (const key of ["layout", "mask", "media_inset", "panel_tone"]) hide.add(key);
+    if (cards) hide.add("layout"); else hide.add("cards_label");
+    const layout = preset ? "split" : cards ? "overlay" : String(record.layout ?? "stacked");
+    const mask = preset ? "" : String(record.mask ?? "none");
+    const split = layout === "split" || layout === "split_reverse" || (layout === "overlay" && HERO_SHAPED_MASKS.has(mask));
+    if (!split) hide.add("media_ratio");
+    if (!split || mask !== "curve") { hide.add("curve_border"); hide.add("curve_border_width"); }
+    else if (!record.curve_border || record.curve_border === "none") hide.add("curve_border_width");
+  }
+  if (widgetType === "people") {
+    const display = String(record.display ?? "grid");
+    if (display !== "carousel") for (const key of PEOPLE_CAROUSEL_KEYS) hide.add(key);
+    if (display !== "grid") for (const key of ["columns", "tablet_columns", "mobile_columns"]) hide.add(key);
+    if (record.layout !== "horizontal" && record.layout !== "featured") hide.add("reverse");
+    if (record.show_social === false) hide.add("social_labels");
+    if (record.show_images === false) for (const key of ["image_shape", "image_ratio", "image_fit", "image_size"]) hide.add(key);
+  }
+  return keys.filter((key) => !hide.has(key));
+}
+
+/** Per-source choices for loop widgets: real Staff categories and the sort orders a source accepts. */
+function widgetFieldOverride(widgetType: string | undefined, record: Record<string, unknown>, key: string, child: PropertySchema): PropertySchema {
+  if (!widgetType || record.source === undefined) return child;
+  const source = String(record.source);
+  if (key === "category") {
+    if (source === "staff") return { type: "string", enum: Object.keys(STAFF_CATEGORIES), enumLabels: STAFF_CATEGORIES };
+    return { ...child, description: CATEGORY_HINTS[source] ?? child.description };
+  }
+  if (key === "sort" && child.enum && (source === "jobs" || source === "staff")) {
+    const allowed = source === "jobs" ? JOB_SORT_LABELS : STAFF_SORT_LABELS;
+    return { ...child, enum: child.enum.filter((value) => String(value) in allowed), enumLabels: allowed };
+  }
+  return child;
+}
+
+/** Accepts a pasted YouTube/Vimeo link where only the video ID is stored. */
+export function videoFromInput(value: string): { id: string; provider?: "youtube" | "vimeo" } {
+  const text = value.trim();
+  const youtube = /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,64})/u.exec(text);
+  if (youtube) return { id: youtube[1]!, provider: "youtube" };
+  const vimeo = /vimeo\.com\/(?:video\/)?(\d{6,12})(?:[/?#]|$)/u.exec(text);
+  if (vimeo) return { id: vimeo[1]!, provider: "vimeo" };
+  return { id: text };
+}
+
 export interface InspectorFieldsProps {
   schema: PropertySchema;
   value: unknown;
@@ -316,6 +419,8 @@ export interface InspectorFieldsProps {
   errors?: Record<string, string[]>;
   documentCategories?: Array<{id:string;name:string}>;
   documentLanguage?: string;
+  /** Top-level widget type; enables per-widget field relevance. */
+  widgetType?: string;
 }
 
 /**
@@ -334,6 +439,7 @@ export function InspectorFields({
   errors = {},
   documentCategories = [],
   documentLanguage="en",
+  widgetType,
 }: InspectorFieldsProps) {
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   if (schema.type === "object") {
@@ -348,14 +454,14 @@ export function InspectorFields({
           propertyEntries.map(([key]) => key),
           record,
         )
-      : propertyEntries
+      : relevantWidgetKeys(widgetType, record, propertyEntries
           .map(([key]) => key)
-          .sort((a, b) => Number(a === "items") - Number(b === "items"));
+          .sort((a, b) => Number(a === "items") - Number(b === "items")));
     const propertyMap = Object.fromEntries(propertyEntries);
     return (
       <Box sx={{ display: "grid", gap: 2 }}>
         {orderedKeys.map((key) => {
-            const child = propertyMap[key]!;
+            const child = widgetFieldOverride(widgetType, record, key, propertyMap[key]!);
             const isDocumentWidget=Boolean(schema.properties?.categories);
             const documentCopy=documentsCopy(documentLanguage);
             const documentLabels:Record<string,string>={categories:documentCopy.categoryLabel,limit:documentCopy.limitLabel,display:documentCopy.displayLabel,sort:documentCopy.sortLabel,title:documentCopy.titleLabel};
@@ -653,14 +759,61 @@ export function InspectorFields({
                 );
               }
               return wrap(
-                <Button
+                <FormControlLabel
+                  sx={{ m: 0, gap: 1 }}
+                  control={
+                    <Switch
+                      size="small"
+                      checked={Boolean(record[key])}
+                      disabled={disabled}
+                      onChange={(event) => update(event.target.checked)}
+                    />
+                  }
+                  label={
+                    <Box>
+                      <Typography variant="body2" fontWeight={600}>{label}</Typography>
+                      {child.description ? <Typography variant="caption" color="text.secondary" display="block">{child.description}</Typography> : null}
+                    </Box>
+                  }
+                />,
+              );
+            }
+
+            if (child.pattern === UTC_INSTANT) {
+              const stored = typeof record[key] === "string" ? record[key] as string : "";
+              const utcText = stored ? `${stored.slice(0, 10)} ${stored.slice(11, 16)} UTC` : "";
+              return wrap(
+                <TextField
                   size="small"
-                  aria-pressed={Boolean(record[key])}
+                  type="datetime-local"
+                  label={label}
+                  value={utcToLocalInput(stored)}
                   disabled={disabled}
-                  onClick={() => update(!record[key])}
-                >
-                  {label}: {record[key] ? "On" : "Off"}
-                </Button>,
+                  error={messages.length > 0}
+                  helperText={messages.join(" ") || (utcText ? `Saved as ${utcText}. Pick the time in your own time zone.` : "Pick the date and time in your own time zone.")}
+                  slotProps={{ inputLabel: { shrink: true }, htmlInput: { "aria-label": label } }}
+                  onChange={(event) => update(localInputToUtc(event.target.value))}
+                />,
+              );
+            }
+
+            if (key === "video_id" && child.pattern) {
+              return wrap(
+                <TextField
+                  size="small"
+                  label="Video ID"
+                  value={String(record[key] ?? "")}
+                  disabled={disabled}
+                  error={messages.length > 0}
+                  helperText={messages.join(" ") || "Paste the YouTube or Vimeo link, or just the video ID."}
+                  slotProps={{ htmlInput: { maxLength: 2000, "aria-label": "Video ID" } }}
+                  onChange={(event) => {
+                    const video = videoFromInput(event.target.value);
+                    const next: Record<string, unknown> = { ...record, video_id: video.id };
+                    if (video.provider && schema.properties?.provider) next.provider = video.provider;
+                    onChange(next);
+                  }}
+                />,
               );
             }
 
@@ -675,7 +828,7 @@ export function InspectorFields({
                 minRows={key === "html" ? 3 : undefined}
                 type={child.type === "integer" || child.type === "number" ? "number" : "text"}
                 error={messages.length > 0}
-                helperText={messages.join(" ") || child.description || (statItem && key==="value" ? "Example: 45,000 or 97.50. Leave empty to show only the title and text." : key === "html" ? "Approved Editor HTML only. Scripts and CSS are not accepted outside this field." : undefined)}
+                helperText={messages.join(" ") || child.description || FIELD_HINTS[key] || (statItem && key==="value" ? "Example: 45,000 or 97.50. Leave empty to show only the title and text." : key === "html" ? "Approved Editor HTML only. Scripts and CSS are not accepted outside this field." : undefined)}
                 slotProps={{ htmlInput: { maxLength: child.maxLength, step: child.type === "number" ? "any" : undefined, min: child.minimum, max: child.maximum, "aria-label": label } }}
                 onChange={(event) => update(
                   child.type === "integer" || child.type === "number"

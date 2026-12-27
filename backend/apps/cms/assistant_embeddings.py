@@ -144,28 +144,31 @@ def semantic_candidates(site, query: str, *, permissions=None, user=None, admin_
         refresh_site_embeddings(site)
     query_vector = embed_text(query)
     minimum = float(getattr(settings, "ASSISTANT_SEMANTIC_MIN", 0.18))
-    rows = []
+    # Index rows are ranking hints only. Never serve cached text or permissions.
+    ranked = []
     embeddings = AssistantEmbedding.objects.filter(site_id=site.pk)
     if not permissions:
         embeddings = embeddings.filter(published=True)
-    for embedding in embeddings:
-        if not _embedding_allowed(embedding, site, permissions=permissions, user=user):
-            continue
-        score = cosine(query_vector, embedding.embedding or [])
-        if score < minimum:
-            continue
-        href = embedding.public_href
-        if admin_links and not embedding.published:
-            href = embedding.public_href
-        rows.append({
-            "kind": embedding.kind,
-            "title": embedding.title,
-            "href": href,
-            "text": embedding.body[:1400],
-            "score": int(score * 100),
-            "semantic": score,
-            "object_key": embedding.object_key,
-        })
+    for kind, key, vector in embeddings.values_list("kind", "object_key", "embedding").iterator():
+        score = cosine(query_vector, vector or [])
+        if score >= minimum:
+            ranked.append((score, kind, key))
+    ranked.sort(reverse=True)
+    rows = []
+    for offset in range(0, len(ranked), 48):
+        batch = ranked[offset:offset + 48]
+        current = live_records(site, {(kind, key) for _, kind, key in batch}, permissions, user)
+        for score, kind, key in batch:
+            row = current.get((kind, key))
+            if row is None:
+                continue
+            rows.append({
+                "kind": kind, "object_key": key, "title": row["title"],
+                "href": row["public_href"] if row["published"] or admin_links else "",
+                "text": row["body"][:1400], "score": int(score * 100), "semantic": score,
+            })
+        if len(rows) >= 12:
+            break
     rows.sort(key=lambda row: (-row["semantic"], row["title"]))
     return rows[:12]
 
@@ -174,10 +177,10 @@ def fuse_candidates(lexical: list[dict], semantic: list[dict], query: str) -> li
     keyword_weight, semantic_weight = fusion_weights()
     merged: dict[tuple[str, str], dict] = {}
     for row in lexical:
-        key = (row.get("kind") or "", row.get("title") or "")
+        key = (row.get("kind") or "", row.get("object_key") or row.get("title") or "")
         merged[key] = {**row, "lexical": int(row.get("score") or 0), "semantic": float(row.get("semantic") or 0)}
     for row in semantic:
-        key = (row.get("kind") or "", row.get("title") or "")
+        key = (row.get("kind") or "", row.get("object_key") or row.get("title") or "")
         current = merged.get(key)
         if current is None:
             merged[key] = {**row, "lexical": 0, "semantic": float(row.get("semantic") or 0)}
@@ -222,55 +225,57 @@ def _embedding_allowed(embedding, site, *, permissions, user) -> bool:
     return bool(embedding.permission_code)
 
 
-def _eligible_records(site) -> list[dict]:
+def live_records(site, keys, permissions, user):
+    from types import SimpleNamespace
+
+    if not keys:
+        return {}
+    return {
+        (row["kind"], row["object_key"]): row
+        for row in _eligible_records(site, keys)
+        if _embedding_allowed(SimpleNamespace(**row), site, permissions=permissions, user=user)
+    }
+
+
+def _eligible_records(site, keys=None) -> list[dict]:
     from apps.api.models import Post
     from apps.sites.selectors.modules import module_is_available
 
     from .assistant_domain import _page_href, _payload_text, _record_text, plain
     from .models import ContentStatus, Document, Page, PublishedContentSnapshot
-    from .selectors.pages import homepage_of, public_pages
+    from .selectors.pages import public_pages
     from .selectors.posts import published_posts
 
     rows = []
     locale = (site.default_language or "").strip().lower() or None
-    homepage = homepage_of(site.pk)
-    homepage_id = homepage.pk if homepage else None
-    if module_is_available(site.pk, "PAGES"):
-        published_ids = set(public_pages(site.pk, locale).values_list("pk", flat=True))
-        for page in Page.objects.filter(site_id=site.pk).exclude(status=ContentStatus.ARCHIVED):
-            published = page.pk in published_ids or page.status == ContentStatus.PUBLISHED
-            href = "/" if homepage_id and page.pk == homepage_id else _page_href(page.path)
+    def scoped(rows, kind):
+        if keys is None:
+            return rows
+        return rows.filter(pk__in=[key for typ, key in keys if typ == kind])
+
+    def enabled(kind, module):
+        return (keys is None or any(typ == kind for typ, _ in keys)) and module_is_available(site.pk, module)
+
+    pages = enabled("page", "PAGES")
+    posts = enabled("post", "POSTS")
+    # Only a current public snapshot can supply published Page/Post wording.
+    for kind, model, available in (("page", Page, pages), ("post", Post, posts)):
+        if not available:
+            continue
+        drafts = model.objects.filter(site_id=site.pk).exclude(status__in=[ContentStatus.ARCHIVED, ContentStatus.PUBLISHED])
+        for obj in scoped(drafts, kind):
             rows.append({
-                "kind": "page",
-                "object_key": str(page.pk),
-                "title": page.title,
-                "body": _record_text(page) or page.title,
-                "public_href": href if published else f"/admin/sites/{site.pk}/admin/pages/{page.pk}",
-                "published": published,
-                "permission_code": "" if published else "content.pages.view",
-                "requires_cms_grant": not published,
+                "kind": kind, "object_key": str(obj.pk), "title": obj.title,
+                "body": _record_text(obj) or obj.title,
+                "public_href": f"/admin/sites/{site.pk}/admin/{kind}s/{obj.pk}",
+                "published": False, "permission_code": f"content.{kind}s.view",
+                "requires_cms_grant": True,
             })
-    if module_is_available(site.pk, "POSTS"):
-        published_ids = set(published_posts(site.pk, locale).values_list("pk", flat=True))
-        for post in Post.objects.filter(site_id=site.pk).exclude(status=ContentStatus.ARCHIVED):
-            published = post.pk in published_ids or post.status == ContentStatus.PUBLISHED
-            rows.append({
-                "kind": "post",
-                "object_key": str(post.pk),
-                "title": post.title,
-                "body": _record_text(post) or post.title,
-                "public_href": f"/posts/{post.slug}" if published else f"/admin/sites/{site.pk}/admin/posts/{post.pk}",
-                "published": published,
-                "permission_code": "" if published else "content.posts.view",
-                "requires_cms_grant": not published,
-            })
-    if module_is_available(site.pk, "DOCUMENTS"):
-        for document in Document.objects.filter(site_id=site.pk).exclude(status=ContentStatus.ARCHIVED):
-            published = (
-                document.status == ContentStatus.PUBLISHED
-                and document.visibility == "PUBLIC"
-                and document.visible_to_public
-            )
+    if enabled("document", "DOCUMENTS"):
+        from .services.document_access import document_is_public_eligible
+
+        for document in scoped(Document.objects.filter(site_id=site.pk).exclude(status=ContentStatus.ARCHIVED), "document"):
+            published = document_is_public_eligible(document)
             rows.append({
                 "kind": "document",
                 "object_key": str(document.pk),
@@ -281,11 +286,13 @@ def _eligible_records(site) -> list[dict]:
                 "permission_code": "" if published else "content.documents.view",
                 "requires_cms_grant": False,
             })
-    if module_is_available(site.pk, "STAFF_DIRECTORY"):
+    if enabled("staff", "STAFF_DIRECTORY"):
         from .staff_profile_models import StaffProfile
 
-        for profile in StaffProfile.objects.filter(home_site_id=site.pk).exclude(status="ARCHIVED"):
-            published = profile.status == "PUBLISHED"
+        from .staff_directory_public import public_staff_directory_base_queryset
+        visible = set(scoped(public_staff_directory_base_queryset(site, {}), "staff").values_list("pk", flat=True))
+        for profile in scoped(StaffProfile.objects.filter(home_site_id=site.pk).exclude(status="ARCHIVED"), "staff"):
+            published = profile.pk in visible
             name = profile.display_name or profile.full_name
             rows.append({
                 "kind": "staff",
@@ -297,10 +304,10 @@ def _eligible_records(site) -> list[dict]:
                 "permission_code": "" if published else "sites.update",
                 "requires_cms_grant": False,
             })
-    if module_is_available(site.pk, "EVENTS"):
+    if enabled("event", "EVENTS"):
         from .event_models import Event
 
-        for event in Event.objects.filter(site_id=site.pk).exclude(status="ARCHIVED"):
+        for event in scoped(Event.objects.filter(site_id=site.pk).exclude(status="ARCHIVED"), "event"):
             published = event.status == "PUBLISHED"
             text = " ".join(part for part in (plain(event.title), plain(event.summary), plain(event.description), plain(event.venue)) if part)
             rows.append({
@@ -313,11 +320,13 @@ def _eligible_records(site) -> list[dict]:
                 "permission_code": "",
                 "requires_cms_grant": False,
             })
-    if module_is_available(site.pk, "JOB_NOTICE_BOARD"):
+    if enabled("job", "JOB_NOTICE_BOARD"):
         from .job_vacancy_models import Vacancy
 
-        for vacancy in Vacancy.objects.filter(site_id=site.pk).exclude(status="ARCHIVED"):
-            published = vacancy.status == "PUBLISHED"
+        from .job_vacancy_access import public_vacancies_for_site
+        visible = set(scoped(public_vacancies_for_site(site), "job").values_list("pk", flat=True))
+        for vacancy in scoped(Vacancy.objects.filter(site_id=site.pk).exclude(status="ARCHIVED"), "job"):
+            published = vacancy.pk in visible
             rows.append({
                 "kind": "job",
                 "object_key": str(vacancy.pk),
@@ -330,7 +339,7 @@ def _eligible_records(site) -> list[dict]:
             })
     from .assistant_models import KnowledgeArticle
 
-    for article in KnowledgeArticle.objects.filter(site_id=site.pk).select_related("category"):
+    for article in scoped(KnowledgeArticle.objects.filter(site_id=site.pk).select_related("category"), "knowledge"):
         published = article.status == KnowledgeArticle.Status.PUBLISHED
         rows.append({
             "kind": "knowledge",
@@ -343,10 +352,12 @@ def _eligible_records(site) -> list[dict]:
             "requires_cms_grant": False,
         })
     # Published snapshots remain the public source of truth for page and post wording.
-    if module_is_available(site.pk, "PAGES") or module_is_available(site.pk, "POSTS"):
-        snapshots = PublishedContentSnapshot.objects.filter(content__site_id=site.pk).order_by("content_id", "-version")
-        public_page_ids = set(public_pages(site.pk, locale).values_list("pk", flat=True)) if module_is_available(site.pk, "PAGES") else set()
-        public_post_ids = set(published_posts(site.pk, locale).values_list("pk", flat=True)) if module_is_available(site.pk, "POSTS") else set()
+    if pages or posts:
+        public_page_ids = set(scoped(public_pages(site.pk, locale), "page").values_list("pk", flat=True)) if pages else set()
+        public_post_ids = set(scoped(published_posts(site.pk, locale), "post").values_list("pk", flat=True)) if posts else set()
+        snapshots = PublishedContentSnapshot.objects.filter(
+            content__site_id=site.pk, content_id__in=public_page_ids | public_post_ids,
+        ).order_by("content_id", "-version")
         seen = set()
         for snapshot in snapshots:
             if snapshot.content_id in seen:

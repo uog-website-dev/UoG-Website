@@ -108,3 +108,80 @@ export async function listModuleOperations(
 export async function getModuleOperation(id: string): Promise<ActionResult<ModuleOperationDetail>> {
   return attempt(async () => (await client()).get<ModuleOperationDetail>(`/v1/site-modules/operations/${encodeURIComponent(id)}/`));
 }
+
+// --------------------------------------------------------------------------- UoGPay platform settings
+
+export type UoGPayMode = "LIVE" | "MOCK" | "OFFLINE";
+
+/** One setting of a generic gateway, described by the server so new gateways need no UI code. */
+export interface UoGPayGatewayField {
+  key: string; label: string; secret: boolean; required: boolean; kind: "text" | "textarea" | "choice";
+  choices: { value: string; label: string }[]; default: string; help: string; max_length: number;
+  /** Always "" for secrets; ``set`` says whether one is saved. */
+  value: string; set: boolean;
+}
+
+export interface UoGPayGateway {
+  code: string; label: string;
+  /** Telebirr and Chapa have their own form sections; other gateways are rendered from ``fields``. */
+  dedicated: boolean;
+  supports_refund: boolean; ready: boolean; missing: string[]; test_environment: boolean; webhook_url: string;
+  fields: UoGPayGatewayField[];
+}
+
+export interface UoGPayPlatformSettings {
+  mode: UoGPayMode | null;
+  source: "platform" | "environment" | "none";
+  ready: boolean;
+  telebirr: { base_url: string; web_checkout_url: string; fabric_app_id: string; merchant_app_id: string; short_code: string; public_key: string };
+  app_secret_set: boolean;
+  private_key_set: boolean;
+  sign_padding: "PSS" | "PKCS1";
+  callback_origin: string;
+  chapa_private_key_set: boolean;
+  chapa_webhook_secret_set: boolean;
+  chapa_environment: "TEST" | "LIVE";
+  chapa_webhook_url: string;
+  gateways: UoGPayGateway[];
+  missing: string[];
+  updated_at: string | null;
+  updated_by: string;
+  sites_enabled: number;
+  test_payments: number;
+}
+
+export interface UoGPayPlatformSettingsInput {
+  mode: UoGPayMode;
+  base_url?: string;
+  web_checkout_url?: string;
+  fabric_app_id?: string;
+  app_secret?: string;
+  merchant_app_id?: string;
+  short_code?: string;
+  private_key?: string;
+  public_key?: string;
+  sign_padding?: "PSS" | "PKCS1";
+  callback_origin?: string;
+  chapa_private_key?: string;
+  chapa_webhook_secret?: string;
+  chapa_environment?: "TEST" | "LIVE";
+  clear_app_secret?: boolean;
+  clear_private_key?: boolean;
+  clear_chapa_private_key?: boolean;
+  clear_chapa_webhook_secret?: boolean;
+  /** Generic gateways: { SANTIMPAY: { merchant_id: "...", private_key: "...", clear_private_key: true } } */
+  gateways?: Record<string, Record<string, string | boolean>>;
+  expected_updated_at?: string;
+}
+
+export async function getUoGPayPlatformSettings(): Promise<ActionResult<UoGPayPlatformSettings>> {
+  return attempt(async () => (await client()).get<UoGPayPlatformSettings>("/v1/uogpay/platform-settings/"));
+}
+
+export async function saveUoGPayPlatformSettings(input: UoGPayPlatformSettingsInput): Promise<ActionResult<UoGPayPlatformSettings>> {
+  return attempt(async () => (await client()).put<UoGPayPlatformSettings>("/v1/uogpay/platform-settings/", input));
+}
+
+export async function testUoGPayPlatformConnection(): Promise<ActionResult<{ ok: boolean; message: string }>> {
+  return attempt(async () => (await client(30_000)).post<{ ok: boolean; message: string }>("/v1/uogpay/platform-settings/test/", {}));
+}

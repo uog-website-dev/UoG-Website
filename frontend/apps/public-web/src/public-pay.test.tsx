@@ -113,6 +113,34 @@ describe("UoGPay portal", () => {
     expect(body.access_key).toMatch(/^[0-9a-f]{48}$/);
     const stored = JSON.parse(window.localStorage.getItem("uogpay.payments")!);
     expect(stored[0]).toMatchObject({ reference: "UGP261226ABCDEFGH", key: body.access_key });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/start/"))).toBe(false);
+  });
+
+  it("opens the selected gateway as soon as an online payment is confirmed", async () => {
+    const online = { ...service, methods: [{ id: "m2", provider: "CHAPA", provider_label: "Chapa", flow: "ONLINE", display_name: "Chapa", description: "" }] };
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    const fetchMock = vi.fn(async (input: RequestInfo) => {
+      if (String(input).endsWith("/checkout/")) return reply({ merchant_reference: "UGP261226ABCDEFGH", status: "PENDING" }, 201);
+      if (String(input).endsWith("/start/")) return reply({ checkout_url: "https://checkout.chapa.global/CHTEST1" });
+      return reply(online);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    wrap(<PublicPayService slug="application-fee" />);
+    await screen.findByRole("heading", { name: "Pay for this service" });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: /Full name/ }), { target: { value: "Abebe Kebede" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Application ID/ }), { target: { value: "APP-1001" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByText("How would you like to pay?");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByText("Review and confirm");
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /Confirm and pay ETB 250.00/ }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.chapa.global/CHTEST1"));
+    expect(push).not.toHaveBeenCalled();
+    const start = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/start/"))!;
+    expect((start[1]!.headers as Record<string, string>)["X-UoGPay-Key"]).toMatch(/^[0-9a-f]{48}$/);
   });
 });
 
@@ -153,6 +181,18 @@ describe("UoGPay payment page", () => {
     expect(await screen.findByText(/The finance office will check it/)).toBeTruthy();
   });
 
+  it("opens the receipt from the gateway return link", async () => {
+    const token = "r".repeat(43);
+    window.history.replaceState(null, "", `/uogpay/payments/UGP261226ABCDEFGH?r=${token}`);
+    const fetchMock = vi.fn(async (input: RequestInfo, init?: RequestInit) => String(input).endsWith("/receipt/") ? reply(receipt)
+      : reply({ ...pending, status: "PAID", status_label: "Paid", receipt_number: "UOG-2026-000001", paid_at: receipt.paid_at }));
+    vi.stubGlobal("fetch", fetchMock);
+    wrap(<PublicPayPayment reference="UGP261226ABCDEFGH" />);
+    expect(await screen.findByRole("article", { name: "UOG-2026-000001" })).toBeTruthy();
+    expect((fetchMock.mock.calls[0]![1]!.headers as Record<string, string>)["X-UoGPay-Return"]).toBe(token);
+    expect(window.location.search).toBe("");
+  });
+
   it("shows the receipt with QR verification once paid", async () => {
     window.localStorage.setItem("uogpay.payments", JSON.stringify([{ reference: "UGP261226ABCDEFGH", key: "k".repeat(48), service: "", amount: "", currency: "ETB", created: "" }]));
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo) => String(input).endsWith("/receipt/") ? reply(receipt)
@@ -160,7 +200,13 @@ describe("UoGPay payment page", () => {
     wrap(<PublicPayPayment reference="UGP261226ABCDEFGH" />);
     const article = await screen.findByRole("article", { name: "UOG-2026-000001" });
     expect(within(article).getByText("FT26360ABC12")).toBeTruthy();
+    expect(within(article).getByText("Service category")).toBeTruthy();
+    expect(within(article).getAllByText("Admissions").length).toBeGreaterThan(0);
+    expect(within(article).getByText("Service name")).toBeTruthy();
+    expect(within(article).getAllByText("Application Fee").length).toBeGreaterThan(0);
     expect(within(article).getByRole("img", { name: /QR code to verify receipt/ })).toBeTruthy();
+    expect(receiptSvgDocument(receipt, "#003a70")).toContain("Service category");
+    expect(receiptSvgDocument(receipt, "#003a70")).toContain("Service name");
     expect(within(article).getByText("7KQ4-M2XR-9PDA")).toBeTruthy();
     expect(within(article).getByText(/enter the verification code at uog\.example\/uogpay\/verify/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Print or save as PDF" })).toBeTruthy();
@@ -182,6 +228,10 @@ describe("UoGPay receipt verification", () => {
     wrap(<PublicPayVerify token="tok_abcdefghijklmnop" />);
     expect(await screen.findByText("Genuine UoGPay receipt")).toBeTruthy();
     expect(screen.getByText("Abebe K.")).toBeTruthy();
+    expect(screen.getByText("Service category")).toBeTruthy();
+    expect(screen.getByText("Admissions")).toBeTruthy();
+    expect(screen.getByText("Service name")).toBeTruthy();
+    expect(screen.getByText("Application Fee")).toBeTruthy();
   });
 
   it("reads a scanned link, a link token or a typed code", () => {
@@ -233,6 +283,10 @@ describe("UoGPay test mode", () => {
       category_name: "Admissions", amount: "250.00", currency: "ETB", paid_at: receipt.paid_at, method: "Telebirr" })));
     wrap(<PublicPayVerify token="7KQ4-M2XR-9PDA" />);
     expect(await screen.findByText("Test receipt: not a real payment")).toBeTruthy();
+    expect(screen.getByText("Service category")).toBeTruthy();
+    expect(screen.getByText("Admissions")).toBeTruthy();
+    expect(screen.getByText("Service name")).toBeTruthy();
+    expect(screen.getByText("Application Fee")).toBeTruthy();
     expect(screen.queryByText("Genuine UoGPay receipt")).toBeNull();
   });
 

@@ -23,10 +23,10 @@ from ..menu_models import Menu, MenuInheritance
 
 
 def compose_location(site_id, location):
-    from apps.sites.menu_locations import locations_for_site, MENU_SLOTS
+    from apps.sites.menu_locations import locations_for_site, ALL_MENU_SLOTS
 
     site = Site.objects.select_related("template").get(pk=site_id)
-    if location in MENU_SLOTS and location not in locations_for_site(site):
+    if location in ALL_MENU_SLOTS and location not in locations_for_site(site):
         return []
     if not _site_serves(site_id):
         return []

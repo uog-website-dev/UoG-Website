@@ -17,12 +17,14 @@ import type { ModuleActivationSummary } from "@/modules/bulk-contract";
 import { ModuleRegistry } from "@/modules/module-registry";
 import { OperationHistory } from "@/modules/operation-history";
 import { SiteModuleManagement } from "@/modules/site-module-management";
+import { UoGPayPlatformSettingsPanel } from "@/modules/uogpay-platform-settings";
 import { unwrap } from "@/organizations/contract";
 
 const TABS = [
   { value: "registry", label: "Modules" },
   { value: "sites", label: "Sites" },
   { value: "history", label: "History" },
+  { value: "uogpay", label: "UoGPay settings" },
 ] as const;
 
 type TabValue = (typeof TABS)[number]["value"];
@@ -75,7 +77,8 @@ export function ModulesWorkspace() {
           hidden={tab !== item.value}
         >
           {tab === item.value && item.value === "registry" ? <ModuleRegistry refreshKey={refreshKey} onChanged={() => setRefreshKey((key) => key + 1)} /> : null}
-          {tab === item.value && item.value !== "registry" && summary.error ? (
+          {tab === item.value && item.value === "uogpay" ? <UoGPayPlatformSettingsPanel /> : null}
+          {tab === item.value && item.value !== "registry" && item.value !== "uogpay" && summary.error ? (
             <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => summary.reload()}>Try again</Button>}>
               Modules could not be loaded. {summary.error.message}
             </Alert>

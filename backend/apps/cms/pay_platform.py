@@ -26,6 +26,7 @@ import urllib.parse
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.writer import record_event
@@ -396,7 +397,8 @@ def save(data: dict, *, actor) -> PayPlatformConfig:
             from apps.cms.pay_models import PayFlow, PayStatus, PayTransaction
 
             open_checkout = PayTransaction.objects.filter(
-                status=PayStatus.PENDING, checkout_url__gt="", method__flow=PayFlow.ONLINE,
+                Q(checkout_url__gt="") | Q(initiation_started_at__isnull=False),
+                status=PayStatus.PENDING, method_snapshot__flow=PayFlow.ONLINE,
             ).exists()
             if open_checkout:
                 raise ValidationError({"mode": ["Finish or wait out the open online checkouts before changing the payment mode."]})
@@ -404,7 +406,8 @@ def save(data: dict, *, actor) -> PayPlatformConfig:
             from apps.cms.pay_models import PayStatus, PayTransaction
 
             open_chapa = PayTransaction.objects.filter(
-                status=PayStatus.PENDING, provider="CHAPA", checkout_url__gt="",
+                Q(checkout_url__gt="") | Q(initiation_started_at__isnull=False),
+                status=PayStatus.PENDING, provider="CHAPA",
             ).exists()
             if open_chapa:
                 raise ValidationError({"chapa_environment": ["Finish or wait out the open Chapa checkouts before changing the Chapa key environment."]})
@@ -543,7 +546,10 @@ def _refuse_locked_changes(row, generic: dict) -> None:
         for item in gateway.settings_fields:
             if not item.locks_open_checkouts or before[item.key] == generic[gateway.code][item.key]:
                 continue
-            if PayTransaction.objects.filter(status=PayStatus.PENDING, provider=gateway.code, checkout_url__gt="").exists():
+            if PayTransaction.objects.filter(
+                Q(checkout_url__gt="") | Q(initiation_started_at__isnull=False),
+                status=PayStatus.PENDING, provider=gateway.code,
+            ).exists():
                 raise ValidationError({"gateways": {gateway.code: {item.key: [
                     f"Finish or wait out the open {gateway.label} checkouts before changing this setting."]}}})
 

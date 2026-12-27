@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.writer import record_event
@@ -130,6 +131,9 @@ def create_transaction(*, site, service: PayService, method: PayMethod, customer
                     ]})
                 txn = PayTransaction.objects.create(
                     site=site, service=service, method=method, provider=method.provider,
+                    method_snapshot={field: getattr(method, field) for field in (
+                        "flow", "display_name", "description", "instructions", "account_name", "account_number",
+                    )},
                     service_name=service.name, category_name=service.category.name,
                     amount=service.amount, currency=service.currency,
                     customer_name=" ".join(customer_name.split())[:160], customer_reference=reference,
@@ -165,17 +169,17 @@ def expire_if_overdue(txn: PayTransaction, *, provider_checked: bool = False) ->
     """
     if txn.status != PayStatus.PENDING or txn.expires_at > timezone.now():
         return txn
-    method = txn.method if txn.method_id else None
+    method = txn.checkout_method if txn.method_id else None
     if method is not None and method.flow == PayFlow.OFFLINE:
         return txn
     if txn.checkout_url and not provider_checked:
         return txn
     if txn.status == PayStatus.PENDING and txn.expires_at <= timezone.now():
         with transaction.atomic():
-            locked = PayTransaction.objects.select_for_update().select_related("method").get(pk=txn.pk)
+            locked = PayTransaction.objects.select_for_update(of=("self",)).select_related("method").get(pk=txn.pk)
             if locked.status != PayStatus.PENDING or locked.expires_at > timezone.now():
                 return locked
-            if locked.method_id and locked.method.flow == PayFlow.OFFLINE:
+            if locked.method_id and locked.checkout_method.flow == PayFlow.OFFLINE:
                 return locked
             if locked.checkout_url and not provider_checked:
                 return locked
@@ -187,12 +191,16 @@ def expire_if_overdue(txn: PayTransaction, *, provider_checked: bool = False) ->
     return txn
 
 
+def initiation_active(txn: PayTransaction) -> bool:
+    return bool(txn.initiation_started_at and txn.initiation_started_at > timezone.now() - timedelta(minutes=2))
+
+
 def cancel_by_customer(txn: PayTransaction) -> PayTransaction:
     with transaction.atomic():
         locked = PayTransaction.objects.select_for_update().get(pk=txn.pk)
         if locked.status != PayStatus.PENDING:
             raise ValidationError({"status": ["Only a payment that has not been made can be cancelled."]})
-        if locked.checkout_url:
+        if locked.checkout_url or initiation_active(locked):
             raise ValidationError({"status": ["This payment was already sent to the provider. Wait for the result instead of cancelling it."]})
         locked.status = PayStatus.CANCELLED
         locked.save(update_fields=["status", "updated_at"])
@@ -206,7 +214,7 @@ def submit_offline_reference(txn: PayTransaction, reference: str) -> PayTransact
         raise ValidationError({"reference": ["Enter the transaction reference from your bank or mobile money receipt."]})
     with transaction.atomic():
         locked = PayTransaction.objects.select_for_update(of=("self",)).select_related("method").get(pk=txn.pk)
-        if locked.method is None or locked.method.flow != PayFlow.OFFLINE:
+        if locked.checkout_method is None or locked.checkout_method.flow != PayFlow.OFFLINE:
             raise ValidationError({"reference": ["This payment is confirmed by the provider automatically."]})
         if locked.status not in OPEN_STATUSES:
             raise ValidationError({"status": ["This payment is already closed."]})
@@ -341,7 +349,7 @@ def staff_verify(txn: PayTransaction, *, actor, provider_reference: str, notes: 
         raise ValidationError({"provider_reference": ["Enter the bank or provider transaction reference you checked."]})
     with transaction.atomic():
         locked = PayTransaction.objects.select_for_update().get(pk=txn.pk)
-        if locked.method is None or locked.method.flow != PayFlow.OFFLINE:
+        if locked.checkout_method is None or locked.checkout_method.flow != PayFlow.OFFLINE:
             raise ValidationError({"status": ["Online payments are confirmed by the provider. Re-check the payment instead of verifying it by hand."]})
         if locked.status not in (*OPEN_STATUSES, PayStatus.EXPIRED):
             raise ValidationError({"status": ["Only an open transfer can be verified."]})
@@ -363,7 +371,7 @@ def staff_reject(txn: PayTransaction, *, actor, reason: str) -> PayTransaction:
         raise ValidationError({"reason": ["Explain why the payment could not be verified."]})
     with transaction.atomic():
         locked = PayTransaction.objects.select_for_update().get(pk=txn.pk)
-        if locked.method is None or locked.method.flow != PayFlow.OFFLINE:
+        if locked.checkout_method is None or locked.checkout_method.flow != PayFlow.OFFLINE:
             raise ValidationError({"status": ["Online payments are closed by the provider. Re-check the payment instead of rejecting it by hand."]})
         if locked.status not in (*OPEN_STATUSES, PayStatus.EXPIRED):
             raise ValidationError({"status": ["Only an open transfer can be rejected."]})
@@ -396,18 +404,32 @@ def reconcile_pending(limit: int = 500) -> dict:
     from .pay_gateways import ProviderError, online
 
     checked = settled = expired = errors = 0
-    pending = PayTransaction.objects.filter(status=PayStatus.PENDING).select_related("method").order_by("created_at")[:limit]
+    now = timezone.now()
+    # Only schedule opened checkouts and expired unstarted orders. Advance
+    # each due time before network I/O so errors cannot monopolize a batch.
+    pending = PayTransaction.objects.filter(
+        status=PayStatus.PENDING, method_snapshot__flow=PayFlow.ONLINE, next_check_at__lte=now,
+    ).filter(~Q(checkout_url="") | Q(expires_at__lte=now)).order_by("next_check_at", "id")[:limit]
     for row in pending:
+        claimed = PayTransaction.objects.filter(
+            pk=row.pk, status=PayStatus.PENDING, next_check_at=row.next_check_at,
+        ).update(next_check_at=timezone.now() + timedelta(minutes=5))
+        if not claimed:
+            continue
         adapter = online(row.provider)
         checked_provider = False
-        if row.method and row.method.flow == PayFlow.ONLINE and adapter and adapter.is_configured() and row.checkout_url:
-            if not adapter.settles(row):
+        if row.checkout_url:
+            if not adapter or not adapter.is_configured() or not adapter.settles(row):
                 errors += 1
                 continue
             checked += 1
             try:
-                row = apply_provider_result(row, adapter.query(row), source="QUERY")
-                checked_provider = True
+                result = adapter.query(row)
+                row = apply_provider_result(row, result, source="QUERY")
+                checked_provider = result.merchant_reference == row.merchant_reference and result.status == "PENDING"
+                if row.status == PayStatus.PENDING and not checked_provider:
+                    errors += 1
+                    continue
             except ProviderError:
                 errors += 1
                 continue

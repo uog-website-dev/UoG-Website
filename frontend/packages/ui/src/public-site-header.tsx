@@ -208,7 +208,7 @@ export function PublicSiteHeader({
           sx={{
             minHeight: { xs: 40, md: 44 },
             // Natural one-line width; do not flex-shrink beside menus.
-            flex: { xs: "1 1 240px", md: "0 1 auto" },
+            flex: { xs: "1 1 240px", md: "0 1 auto", lg: "0 0 auto" },
             minWidth: 0,
             maxWidth: "100%",
             display: "inline-flex",
@@ -235,7 +235,7 @@ export function PublicSiteHeader({
             </Box>
           ) : null}
         </Link>
-        <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0, ml: "auto", gap: { xs: 0.5, md: 1 } }}>
+        <Box sx={{ display: "flex", alignItems: "center", flexShrink: { xs: 0, lg: 1 }, minWidth: 0, ml: "auto", gap: { xs: 0.5, md: 1 } }}>
           <SiteNavigation items={headerItems} label="Site header" mobile currentPath={currentPath} drawerSections={[
             ...(utilityItems.length ? [{ label: "Site utility", items: utilityItems }] : []),
             ...(cta ? [{ label: "Quick links", items: [], action: { label: config.cta_label, href: cta } }] : []),

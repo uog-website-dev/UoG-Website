@@ -1051,6 +1051,9 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
                   borderRadius:1.5,
                   boxShadow:"0 8px 40px rgba(32,51,73,.12)",
                   overflowWrap:"anywhere",
+                  // Canvas only: widgets with nothing to show yet (or invisible anchors) stay visible and selectable.
+                  "& [data-widget-type]:empty":{minHeight:48,display:"grid",placeItems:"center",border:"1px dashed",borderColor:"divider",borderRadius:1,"&::before":{content:'"Empty widget · add content in Properties"',fontSize:13,color:"text.secondary"}},
+                  "& [data-menu-anchor]":{minHeight:28,display:"flex",alignItems:"center",borderTop:"1px dashed",borderColor:"divider","&::before":{content:'"Menu anchor #" attr(id)',fontSize:12,color:"text.secondary"}},
                   ...(dropHoverColumn && dropEdge ? {[`& [data-node-id="${dropEdge.id}"]`]:{
                     boxShadow:`inset 0 ${dropEdge.edge==="top"?"3px":"-3px"} 0 #1976d2`
                   }}:{}),
@@ -1131,6 +1134,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
             {entry.kind==="widget"?<Box key={entry.id} sx={{mt:2}}>
               <InspectorFields
                 schema={schemaFor((entry.node as WidgetNode).type)}
+                widgetType={(entry.node as WidgetNode).type}
                 value={(entry.node as WidgetNode).props}
                 documentCategories={documentCategories}
                 documentLanguage={defaultLanguage}

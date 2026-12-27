@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getAccessToken } from "@/access-token";
 
+function clientAddress(request: NextRequest) {
+  const real = request.headers.get("x-real-ip")?.trim() ?? "";
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(real) || real.includes(":")) return real;
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(forwarded) || forwarded.includes(":") ? forwarded : "";
+}
+
 export async function POST(request: NextRequest, { params }: { params: Promise<{ siteId: string }> }) {
   const { siteId: raw } = await params;
   const siteId = Number(raw);
@@ -21,6 +28,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
+        ...(clientAddress(request) ? { "X-Real-IP": clientAddress(request) } : {}),
       },
       body: JSON.stringify(payload),
       cache: "no-store",

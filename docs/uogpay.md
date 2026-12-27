@@ -7,7 +7,7 @@ UoGPay is the University of Gondar's online payment portal. It is a site module 
 1. The customer picks a service, enters their full name and any reference the service asks for (for example an application ID), reviews the details and chooses a payment method.
 2. The browser makes two random values: an idempotency key and a private access key. The server stores only a SHA-256 hash of the access key. If the same request is sent twice, the server returns the same payment and does not create a second one. A replay needs the same access key.
 3. The customer pays through the method they chose:
-   - **Online (Telebirr, Chapa, SantimPay or any other installed gateway):** the server creates the order with the gateway and sends the customer to the gateway's checkout page.
+   - **Online (Telebirr, Chapa, SantimPay or any other installed gateway):** Confirm and pay creates the order and opens the selected gateway immediately. If the gateway cannot be opened, the payment page offers Continue so the customer can resume the same order. After payment, the gateway returns the customer to `/uogpay/payments/<order>?r=<return token>`. That page confirms the payment with the provider and, once it is paid, shows the receipt with the site logo, site name, receipt number and QR code. The return token can open that payment's status and receipt. It cannot start, cancel or change the payment. The private access key stays in the browser.
    - **Transfer (CBE, other bank):** the customer pays the account shown on screen, then types in the provider's transaction reference. The payment moves to *Awaiting verification*.
 4. A payment becomes **Paid** only through one of these paths:
    - A gateway notification that passes the gateway's authentication (signature or signed token), followed by a server-side query of the order that confirms it is completed and that the amount and currency match.
@@ -38,7 +38,7 @@ A successful check, by token or by code, shows:
 - whether the receipt is genuine,
 - the receipt number and status,
 - the payer's name, masked (for example "Abebe K."),
-- the service, amount, payment method and date paid.
+- the service category, service name, amount, payment method and date paid.
 
 It never shows the phone number, email or reference.
 
@@ -50,7 +50,7 @@ It never shows the phone number, email or reference.
   - A late or repeated callback does not issue a second receipt.
   - If a second payment for the same reference still gets through, it is flagged as a duplicate in admin and in the reports.
 - **Amount checks:** Settlement requires the matching merchant order, a nonempty provider transaction reference (up to 80 characters), an exact finite amount and matching currency. Missing, malformed or mismatched confirmation data leaves the order unsettled. Check REJECTED_RESULT and AMOUNT_MISMATCH in the transaction history and reconcile with the provider before taking action.
-- **Customer access:** a payment is opened with the private access key, sent in the `X-UoGPay-Key` header. The key is kept in this browser and in the "private link" (`#k=…`), which the customer can copy. The link's fragment never reaches the server.
+- **Customer access:** a payment is opened with the private access key, sent in the `X-UoGPay-Key` header. The key is kept in this browser and in the "private link" (`#k=…`), which the customer can copy. The link's fragment never reaches the server. A gateway return may also open the status and receipt with the return token in `X-UoGPay-Return`.
 - **Rate limits:** checkout is limited to 12 requests a minute and lookups to 60 a minute, counted per site and per visitor address. Behind nginx the visitor address is taken from `X-Real-IP`.
 - **Audit trail:**
   - Changes to the catalogue, verify, reject, notes and CSV exports are written to the platform audit log (`UOGPAY_*` actions).
@@ -131,6 +131,7 @@ The adapter is in `backend/apps/cms/pay_gateways/telebirr.py`. Enter the credent
 | `UOGPAY_TELEBIRR_PUBLIC_KEY` | Telebirr's RSA public key, used to verify callbacks |
 | `UOGPAY_TELEBIRR_SIGN_PADDING` | `PSS` (default) or `PKCS1` |
 | `UOGPAY_PUBLIC_CALLBACK_ORIGIN` | Public https origin of the API. The notify URL is `<origin>/api/v1/uogpay/callbacks/telebirr/` |
+| `UOGPAY_PUBLIC_RETURN_ORIGIN` | Public https origin of the customer site, used when the checkout request itself is only http. Chapa sends the payer back only to an https receipt URL. |
 
 Before going live:
 
@@ -159,11 +160,11 @@ Chapa is collected with hosted checkout on `https://api.chapa.global`. The dashb
 1. In the Chapa dashboard, open **Settings → API Keys** and copy the private key. Start with the test key.
 2. In **Modules → UoGPay settings**, choose **Live**, set **Chapa key environment** to **Test key**, and paste the private key and the webhook secret. Leave a field blank later to keep the saved value.
 3. In the Chapa dashboard, add a payment webhook for `<public https origin>/api/v1/uogpay/callbacks/chapa/` and choose **Chapa Signature**. The settings screen shows this URL once the public callback origin is saved.
-4. On the site, add a Chapa payment method and turn it on. The customer is sent to the `checkout_url` returned by `POST /v2/payments/hosted`.
-5. UoGPay marks the order paid only after the webhook signature matches the raw body and `GET /v2/payments/{merchant_reference}/verify` returns `data.status` `SUCCESS` with the same amount, currency and merchant reference. The browser return does not mark the order paid.
+4. On the site, add a Chapa payment method and turn it on. The customer is sent to the `checkout_url` returned by `POST /v2/payments/hosted`. Chapa accepts only an https `return_url`, so a local http site needs `UOGPAY_PUBLIC_RETURN_ORIGIN` set to the public https address of that site. After the Chapa receipt, the customer returns to the UoGPay receipt page.
+5. UoGPay marks the order paid only after the webhook signature matches the raw body and `GET /v2/payments/{merchant_reference}/verify` returns `data.status` `SUCCESS` with the same currency and merchant reference. The verified amount must equal the order. When Chapa reports the customer service fee separately and `amount` is the order plus that fee, UoGPay settles the order amount. The browser return does not mark the order paid.
 6. After a test payment produces a TEST receipt, replace the key with the live private key and set the environment to **Live key**.
 
-Amounts are sent to Chapa in cents. `250.00` ETB is `25000`. The merchant reference is the UoGPay order number, which is at most 20 characters.
+Amounts are sent to Chapa in cents. `250.00` ETB is `25000`. The merchant reference is the UoGPay order number, which is at most 20 characters. The service name is sent as the checkout description and stored as the payment reason. Chapa's hosted checkout shows that service name. The university receipt is the UoGPay receipt, which prints the service category and service name.
 
 Chapa refunds are available in the adapter (`ChapaGateway.refund`, `POST /v2/refunds`) but are not yet offered in the admin screens.
 
@@ -174,7 +175,7 @@ The adapter is `backend/apps/cms/pay_gateways/santimpay.py`, written against San
 1. Generate a key pair: `openssl ecparam -name prime256v1 -genkey -noout -out santimpay.pem`, then `openssl ec -in santimpay.pem -pubout`. Register the public key with SantimPay and keep the private key out of git.
 2. In **Modules → UoGPay settings**, choose **Live**. In the SantimPay section, choose **Sandbox**, then enter the merchant ID, the private key and SantimPay's **callback signing public key** (Developers → Callback signing key). Save the **public callback origin**: SantimPay only calls a public `https` notify URL.
 3. On the site, add a SantimPay payment method and turn it on.
-4. UoGPay marks an order paid only after a callback whose `Signed-Token` verifies with the callback key (ES256 only, `merId` must match), followed by `fetch-transaction-status` returning `COMPLETED` with the same amount, currency and order id. SantimPay does not retry callbacks, so the status page and the reconcile job keep querying.
+4. UoGPay marks an order paid only after a callback whose `Signed-Token` verifies with the callback key (ES256 only, `merId` must match), followed by `fetch-transaction-status` returning `COMPLETED` with the same currency and order id. The verified amount must equal the order. When SantimPay reports the merchant commission separately and `totalAmount` equals the order while `amount` is the order minus that commission, UoGPay settles the order amount. SantimPay does not retry callbacks, so the status page and the reconcile job keep querying.
 5. After a sandbox payment produces a TEST receipt, switch the environment to **Live**.
 
 The minimum amount is 5.00. SantimPay's refund endpoint is disabled, so refunds are not offered.
@@ -186,3 +187,18 @@ Gateways are pluggable: one adapter module plus one entry in `UOGPAY_GATEWAYS` (
 ## CBE and other banks
 
 CBE does not publish a merchant API, so CBE and other banks use the transfer flow: the customer transfers the money and finance verifies it. If CBE provides API documentation and credentials, add a gateway adapter for it as described in [HOW_TO_ADD_A_GATEWAY.md](HOW_TO_ADD_A_GATEWAY.md).
+
+## Checkout integrity and deployment
+
+Deploy the payment code together with the Site payment module migration, CMS model imports, Site administration and public API routes, gateway settings, callback URLs, Celery task and beat schedule. A checkout of the gateway commit alone is incomplete. Include the preceding CMS and Sites migrations in the release branch. Check the migration graph in a clean checkout before deployment.
+
+1. Pause new checkouts and drain running payment jobs. Back up the database using the normal infrastructure procedure.
+2. Run `python manage.py migrate --plan` and `python manage.py migrate` with the migration role. CMS 0125 adds method snapshots, an initiation timestamp and an indexed reconciliation schedule. Allow for the existing transaction backfill and index build.
+3. Restart Django and the Celery worker and scheduler together. Verify the public catalogue, staff settings, callback routing and a sandbox checkout through receipt verification. Check `python manage.py uogpay_reconcile` and the next scheduled run.
+4. Rehearse rollback only on a disposable database. Reversing to CMS 0124 drops snapshot and scheduling fields. Prefer a forward fix after new orders exist. Never restore a payment database without reconciling intervening provider activity.
+
+New orders freeze the payment method label, flow, description, account and instructions. Existing orders use method details available at migration time. Historical edits cannot be reconstructed from the live method. Finance should review outstanding orders for methods whose banking instructions changed before migration.
+
+A checkout start claims the order for two minutes before gateway I/O. Overlapping starts are refused. After an ambiguous provider failure, check status first and retry the same order after the lease. The original merchant reference is reused. Check gateway-specific duplicate handling during sandbox acceptance.
+
+Every five minutes the worker selects due, pending online orders with a checkout URL or an elapsed payment window. Each claimed order moves to the back of the queue before network I/O. Offline transfers stay in the finance workflow. An incomplete or mismatched confirmation cannot issue a receipt or establish that an opened order is unpaid. Investigate repeated errors, reference mismatches and overdue pending orders with the provider.

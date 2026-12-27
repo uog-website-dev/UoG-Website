@@ -172,7 +172,7 @@ class SantimPayGateway(PaymentGateway):
             "id": transaction.merchant_reference, "merchantId": values["merchant_id"], "signedToken": token, "fullParams": True,
         }, {})
         data = reply.get("data") if isinstance(reply.get("data"), dict) else reply
-        return self._result(data, transaction.merchant_reference)
+        return self._result(data, transaction.merchant_reference, expected_amount=transaction.amount)
 
     def parse_webhook(self, request: WebhookRequest) -> WebhookClaim:
         import jwt
@@ -209,24 +209,38 @@ class SantimPayGateway(PaymentGateway):
             raise
         return "SantimPay accepted the merchant key."
 
-    def _result(self, data: dict, merchant_reference: str) -> ProviderResult:
+    def _result(self, data: dict, merchant_reference: str, expected_amount=None) -> ProviderResult:
         state = str(data.get("Status") or data.get("status") or "").upper()
         status = (
             "PAID" if state in SANTIMPAY_PAID else "FAILED" if state in SANTIMPAY_FAILED
             else "CANCELLED" if state in SANTIMPAY_CANCELLED else "PENDING"
         )
         reference = data.get("santimPayTxnId") or data.get("txnId") or ""
-        returned = data.get("thirdPartyId") or data.get("id") or merchant_reference
+        returned = data.get("thirdPartyId") or data.get("id") or ""
         safe_keys = ("txnId", "santimPayTxnId", "thirdPartyId", "id", "Status", "status", "amount", "totalAmount",
-                     "commission", "commissionAmount", "currency", "paymentVia", "paymentMethod", "refId")
+                     "commission", "commissionAmount", "commissionFromCustomer", "currency", "paymentVia", "paymentMethod", "refId")
         return ProviderResult(
             merchant_reference=str(returned),
             status=status,
             provider_reference=str(reference).strip()[:80] if type(reference) in (str, int) else "",
             provider_status=state[:40],
-            # ``amount`` is the order amount we asked for; ``totalAmount`` may add a customer-paid commission.
-            amount=base.money(data.get("amount")),
+            amount=self._settled_amount(data, expected_amount),
             # SantimPay's default currency is ETB, and the default status reply omits the currency.
             currency=str(data.get("currency") or "ETB"),
             payload={key: data.get(key) for key in safe_keys if key in data},
         )
+
+    def _settled_amount(self, data: dict, expected_amount):
+        """Order amount to settle.
+
+        The customer pays ``totalAmount``. When the merchant bears the commission, status
+        reports ``amount`` as the net credit and ``totalAmount`` as the order amount.
+        """
+        charged = base.money(data.get("amount"))
+        if charged is None or expected_amount is None or charged == expected_amount:
+            return charged
+        total = base.money(data.get("totalAmount"))
+        commission = base.money(data.get("commission") if "commission" in data else data.get("commissionAmount"))
+        if total == expected_amount and commission is not None and charged + commission == expected_amount:
+            return expected_amount
+        return charged

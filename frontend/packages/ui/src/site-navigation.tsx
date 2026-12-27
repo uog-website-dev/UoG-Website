@@ -49,6 +49,16 @@ export function safeMenuHref(value:string):string|null {
  try {const url=new URL(href);return !url.username&&!url.password&&["http:","https:"].includes(url.protocol)?url.toString():null;}catch{return null;}
 }
 
+const MAILTO=/^mailto:[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}$/;
+
+/** Widget links: the menu policy plus a plain mailto: address, which the layout schema permits. */
+export function safeWidgetHref(value:string):string|null {
+ if(typeof value!=="string")return null;
+ const href=value.trim();
+ if(href.length<=320&&MAILTO.test(href))return href;
+ return safeMenuHref(href);
+}
+
 /** Allow only public site-context media paths or absolute http(s) image URLs. */
 export function safeMenuImage(value:string):string|null {
  if(typeof value!=="string")return null;
@@ -59,11 +69,11 @@ export function safeMenuImage(value:string):string|null {
  try{const url=new URL(src);return !url.username&&!url.password&&["http:","https:"].includes(url.protocol)?url.toString():null;}catch{return null;}
 }
 
-export function menusFromResponse(status:number,body:unknown):{header:PublicMenuNode[];footer:PublicMenuNode[];utility?:PublicMenuNode[]} {
+export function menusFromResponse(status:number,body:unknown):{header:PublicMenuNode[];footer:PublicMenuNode[];utility?:PublicMenuNode[];whoswho?:PublicMenuNode[]} {
  if(status<200||status>=300||!body||typeof body!=="object")return {header:[],footer:[]};
  const locations=(body as {locations?:unknown}).locations;
  const record=locations&&typeof locations==="object"?locations as Record<string,unknown>:{};
- return {...(Array.isArray(record.secondary)?{utility:normalizeNodes(record.secondary)}:{}),header:normalizeNodes(record.header),footer:normalizeNodes(record.footer)};
+ return {...(Array.isArray(record.secondary)?{utility:normalizeNodes(record.secondary)}:{}),...(Array.isArray(record.whoswho)?{whoswho:normalizeNodes(record.whoswho)}:{}),header:normalizeNodes(record.header),footer:normalizeNodes(record.footer)};
 }
 function normalizeNodes(value:unknown,depth=1,budget={remaining:1000}):PublicMenuNode[] {
  if(!Array.isArray(value)||depth>MAX_MENU_DEPTH)return [];
@@ -285,7 +295,7 @@ function DropdownNavigation({items,label,context}:{items:PublicMenuNode[];label:
   }
  }
  const triggerSx={
-  minHeight:44,px:1.25,gap:.5,color:"inherit",font:"inherit",fontWeight:650,
+  minHeight:44,px:{lg:.75,xl:1.25},gap:.5,color:"inherit",font:"inherit",fontWeight:650,
   borderBottom:"3px solid",borderColor: "transparent" as const,
   bgcolor:"transparent","&:hover":{bgcolor:"action.hover"},
   "&:focus-visible":{outline:"3px solid",outlineColor:"secondary.main",outlineOffset:-4},
@@ -295,7 +305,7 @@ function DropdownNavigation({items,label,context}:{items:PublicMenuNode[];label:
   onPointerEnter={()=>{if(closeTimer.current!=null){window.clearTimeout(closeTimer.current);closeTimer.current=null;}}}
   onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null)){clearTimers();setActive(null);}}}
   onKeyDown={event=>{if(event.key==="Escape"&&active!==null){event.preventDefault();event.stopPropagation();const index=active;clearTimers();setActive(null);triggerAt(index)?.focus();}}}
-  sx={{position:"relative",minWidth:0,overflowWrap:"anywhere","& [data-nav-trigger]":{minHeight:44,px:1.25,borderBottomWidth:3,"&:focus-visible":{outlineColor:"secondary.main",outlineOffset:-4}}}}>
+  sx={{position:"relative",minWidth:0,overflowWrap:"anywhere","& [data-nav-trigger]":{minHeight:44,px:{lg:.75,xl:1.25},borderBottomWidth:3,"&:focus-visible":{outlineColor:"secondary.main",outlineOffset:-4}}}}>
   <Box component="ul" sx={{display:"flex",flexWrap:"wrap",gap:0,listStyle:"none",m:0,p:0}}>
    {items.map((item,index)=>{
     const expanded=active===index;
@@ -307,10 +317,10 @@ function DropdownNavigation({items,label,context}:{items:PublicMenuNode[];label:
       <Box sx={{display:"inline-flex",alignItems:"stretch",borderBottom:"3px solid",borderColor:expanded?"secondary.main":"transparent",bgcolor:expanded?"action.selected":"transparent","&:hover":{borderColor:expanded?"secondary.main":"rgba(255,255,255,.55)"}}}>
        {hasHref?(
         <NavigationLink item={item} context={panelContext} chrome>
-         <Box component="span" sx={{display:"inline-flex",alignItems:"center",minHeight:44,px:1.25,fontWeight:650}}>{item.label}</Box>
+         <Box component="span" sx={{display:"inline-flex",alignItems:"center",minHeight:44,px:{lg:.75,xl:1.25},fontWeight:650}}>{item.label}</Box>
         </NavigationLink>
        ):(
-        <Box component="span" sx={{display:"inline-flex",alignItems:"center",minHeight:44,px:1.25,fontWeight:650}}>{item.label}</Box>
+        <Box component="span" sx={{display:"inline-flex",alignItems:"center",minHeight:44,px:{lg:.75,xl:1.25},fontWeight:650}}>{item.label}</Box>
        )}
        <ButtonBase type="button" data-nav-trigger data-nav-index={index} aria-label={`${expanded?"Hide":"Show"} ${item.label} menu`} aria-expanded={expanded} aria-controls={expanded?`${id}-${index}`:undefined}
         onClick={()=>{clearTimers();if(hoverOpened.current){hoverOpened.current=false;activate(index);}else expanded?setActive(null):activate(index);}}

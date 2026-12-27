@@ -9,6 +9,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 
 class PayProvider(models.TextChoices):
@@ -130,6 +131,16 @@ class PayTransaction(models.Model):
     service = models.ForeignKey(PayService, on_delete=models.PROTECT, related_name="transactions")
     method = models.ForeignKey(PayMethod, on_delete=models.PROTECT, related_name="transactions", null=True, blank=True)
     provider = models.CharField(max_length=16, choices=provider_choices, blank=True, default="")
+    method_snapshot = models.JSONField(default=dict, editable=False)
+    initiation_started_at = models.DateTimeField(null=True, editable=False)
+    next_check_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    @property
+    def checkout_method(self):
+        if not self.method_snapshot:
+            return self.method
+        return PayMethod(id=self.method_id, site_id=self.site_id, provider=self.provider, **self.method_snapshot)
+
     # Snapshot at creation: what the customer agreed to pay for.
     service_name = models.CharField(max_length=160)
     category_name = models.CharField(max_length=120)
@@ -143,6 +154,8 @@ class PayTransaction(models.Model):
     merchant_reference = models.CharField(max_length=32, unique=True)
     idempotency_key = models.CharField(max_length=64)
     access_key_hash = models.CharField(max_length=64)
+    # Lets the gateway return page open this payment. The private access key stays in the browser.
+    return_token = models.CharField(max_length=64, blank=True, default="", editable=False)
     provider_reference = models.CharField(max_length=80, blank=True, default="")
     provider_status = models.CharField(max_length=40, blank=True, default="")
     provider_payload = models.JSONField(default=dict, blank=True)
@@ -169,6 +182,7 @@ class PayTransaction(models.Model):
         ordering = ("-created_at", "id")
         indexes = [
             models.Index(fields=["site", "status", "created_at"], name="pay_txn_site_status_idx"),
+            models.Index(fields=["status", "next_check_at", "id"], name="pay_due_idx"),
             models.Index(fields=["site", "service", "customer_reference"], name="pay_txn_reference_idx"),
         ]
         constraints = [

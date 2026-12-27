@@ -235,7 +235,7 @@ export function SiteEventSchedule({
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
           <Typography variant="subtitle1">{editingId === "new" ? "New session" : "Edit session"}</Typography>
           <TextField label="Title" value={draft.title ?? ""} onChange={(e) => set("title", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.title)} helperText={fields.title} fullWidth />
-          <TextField label="Description" value={draft.description ?? ""} onChange={(e) => set("description", e.target.value)} disabled={busy || readOnly} multiline minRows={3} fullWidth helperText={fields.description ?? "HTML is sanitized on save"} />
+          <TextField label="Description" value={draft.description ?? ""} onChange={(e) => set("description", e.target.value)} disabled={busy || readOnly} multiline minRows={3} fullWidth helperText={fields.description} />
           <TextField select label="Type" value={draft.session_type ?? "OTHER"} onChange={(e) => set("session_type", e.target.value as SessionType)} disabled={busy || readOnly} fullWidth>
             {(["KEYNOTE", "PANEL", "WORKSHOP", "BREAK", "OTHER"] as SessionType[]).map((value) => (
               <MenuItem key={value} value={value}>{value}</MenuItem>

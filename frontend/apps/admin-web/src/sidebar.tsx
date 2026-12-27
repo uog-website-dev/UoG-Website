@@ -20,6 +20,8 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import ArticleIcon from "@mui/icons-material/Article";
 import GroupIcon from "@mui/icons-material/Group";
+import EmojiEventsOutlinedIcon from "@mui/icons-material/EmojiEventsOutlined";
+import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import DescriptionIcon from "@mui/icons-material/Description";
 import ViewQuiltIcon from "@mui/icons-material/ViewQuilt";
@@ -77,6 +79,8 @@ const SITE_SECTION_ICONS: Record<SiteSection["key"], SvgIconComponent> = {
   documents: DescriptionIcon,
   events: EventOutlinedIcon,
   "staff-directory": GroupIcon,
+  whoswho: EmojiEventsOutlinedIcon,
+  pay: PaymentsOutlinedIcon,
   "course-catalog": MenuBookIcon,
   "job-notices": WorkOutlineIcon,
   assistant: ChatOutlinedIcon,
@@ -98,6 +102,8 @@ const SITE_SECTION_DESCRIPTIONS: Record<SiteSection["key"], string> = {
   documents: "Official documents",
   events: "Events and registration",
   "staff-directory": "Staff profiles",
+  whoswho: "Distinguished contributors",
+  pay: "Online payments and receipts",
   "course-catalog": "Programs and courses",
   "job-notices": "Vacancies and job board",
   assistant: "Ask and manage knowledge",

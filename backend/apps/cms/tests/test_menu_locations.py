@@ -276,3 +276,22 @@ def test_extra_footer_menu_mutation_invalidates_the_assigned_slot(api):
     menu=Menu.objects.get(pk=second)
     menu.name='Updated resources';menu.save()
     assert public(api,host,'footer')[1]['label']=='Updated resources'
+
+def test_whoswho_portal_location_follows_the_module(api):
+    from apps.sites.models import Module
+    from apps.sites.services.modules import disable_module_for_site, enable_module_for_site
+    menu=create(api,'Portal');host=_host(api.site)
+    assert call(api,'whoswho',{'version':0,'menu':menu}).status_code==400
+    module=Module.objects.get(code='WHO_IS_WHO')
+    if not module.is_enabled:
+        module.is_enabled=True;module.save(update_fields=('is_enabled',))
+    enable_module_for_site(api.site.pk,module.pk)
+    slots=api.client.get(api.base+'locations/',**api.header).json()
+    assert slots[-1]['location']=='whoswho' and slots[-1]['label']=="Who's Who Portal"
+    saved=call(api,'whoswho',{'version':0,'menu':menu});assert saved.status_code==200,saved.content
+    assert call(api,'whoswho',{'version':saved.json()['version']},'publish').status_code==200
+    assert public(api,host,'whoswho')[0]['label']=='Portal' and public(api,host)==[]
+    assert call(api,'whoswho',{'version':2,'menus':[menu]}).status_code==400
+    disable_module_for_site(api.site.pk,module.pk)
+    assert public(api,host,'whoswho')==[]
+    assert [r['location'] for r in api.client.get(api.base+'locations/',**api.header).json()]==['header','secondary','footer','sidebar']
