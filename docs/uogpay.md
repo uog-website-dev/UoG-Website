@@ -87,7 +87,7 @@ In test mode:
 
 A simulated checkout is used only for orders created in test mode, and a real gateway only settles orders created for its current environment (`PaymentGateway.settles`): a test order never reaches a live adapter. The platform will not change mode while an online checkout is still open. Test mode marks bank transfers as tests as well, so they do not receive an official receipt or enter the paid totals.
 
-A gateway sandbox can be used while the platform is live: a Chapa **test** key, or SantimPay's **Sandbox** environment. Those payments are marked as tests and receive a `TEST-` receipt. Switch to the live key or environment only after that check. The platform will not change a gateway's environment while one of its checkouts is still open. A Chapa key whose prefix (`CHAPA_TEST_`, `CHAPA_LIVE_`) contradicts the chosen environment is refused, and a test-prefixed key always marks payments as tests.
+A gateway sandbox can be used while the platform is live: a Chapa **test** key, SantimPay's **Sandbox** environment, or Telebirr's sandbox API host `developerportal.ethiotelebirr.et`. Those payments are marked as tests and receive a `TEST-` receipt. Switch to the live key or environment only after that check. The platform will not change a gateway's environment while one of its checkouts is still open. A Chapa key whose prefix (`CHAPA_TEST_`, `CHAPA_LIVE_`) contradicts the chosen environment is refused, and a test-prefixed key always marks payments as tests.
 
 Settings are stored in `PayPlatformConfig`:
 
@@ -121,8 +121,8 @@ The adapter is in `backend/apps/cms/pay_gateways/telebirr.py`. Enter the credent
 
 | Setting (environment variable) | Value |
 | --- | --- |
-| `UOGPAY_TELEBIRR_BASE_URL` | Telebirr API gateway base URL, which must use https (sandbox first, then production) |
-| `UOGPAY_TELEBIRR_WEB_CHECKOUT_URL` | Telebirr web checkout page URL |
+| `UOGPAY_TELEBIRR_BASE_URL` | Telebirr API gateway base URL, which must use https. Sandbox: `https://developerportal.ethiotelebirr.et:38443/apiaccess/payment/gateway`. Production: `https://superapp.ethiomobilemoney.et:38443/apiaccess/payment/gateway` |
+| `UOGPAY_TELEBIRR_WEB_CHECKOUT_URL` | Telebirr web checkout page URL. Sandbox: `https://developerportal.ethiotelebirr.et:38443/payment/web/paygate`. Production: `https://superapp.ethiomobilemoney.et:38443/payment/web/paygate` |
 | `UOGPAY_TELEBIRR_FABRIC_APP_ID` | Fabric App ID (sent as `X-APP-Key`) |
 | `UOGPAY_TELEBIRR_APP_SECRET` | Fabric App secret |
 | `UOGPAY_TELEBIRR_MERCHANT_APP_ID` | Merchant App ID |
@@ -136,17 +136,13 @@ The adapter is in `backend/apps/cms/pay_gateways/telebirr.py`. Enter the credent
 Before going live:
 
 1. **Merchant onboarding:** complete merchant onboarding with Ethio Telecom and get the sandbox credentials.
-2. **Specification:** get Ethio Telecom's official integration specification. This adapter was written from public third-party integrations, because the official document is not public:
-   - github.com/MelakuDemeke/telebirr-js
-   - pkg.go.dev/github.com/Robotech-Org/GolangTelebirrIntegration
-   - packagist bekambeyene/telebirr
-   - github.com/tsenatz/TapBirr
-3. **Sandbox check:** in the sandbox, confirm each of the following and correct the adapter if any of them differ:
+2. **Specification:** Ethio Telecom publishes the H5 C2B web checkout guide at `https://developer.ethiotelecom.et/docs/`. The adapter follows that guide: token, preOrder, signed checkout URL, queryOrder, and a signed notify. Request signing uses RSA-PSS, which the official guide calls `SHA256withRSAandMGF1`.
+3. **Sandbox check:** sandbox credentials and Telebirr's public key come from the developer portal after login. The public key is required because sandbox preOrder and query replies are signed. Confirm each of the following and correct the adapter if any of them differ:
    - the endpoint paths (`/payment/v1/token`, `/payment/v1/merchant/preOrder`, `/payment/v1/merchant/queryOrder`),
    - the field names,
    - the signing-string rules,
    - the padding,
-   - the `trade_status` values.
+   - the `trade_status` values (`WAIT_PAY`, `PAYING`, `PAY_SUCCESS`, `PAY_FAILED`, `ORDER_CLOSED`).
 4. **Callback reachability:** make sure the callback URL can be reached from Telebirr's network. If they require it, allow-list their source IPs.
 5. **End-to-end test:** with a small real amount, confirm all of the following:
    - a completed payment produces a receipt,

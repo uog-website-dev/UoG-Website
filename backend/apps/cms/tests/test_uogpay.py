@@ -385,6 +385,30 @@ def test_reconcile_does_not_expire_when_the_provider_query_fails(client, sites, 
     assert PayTransaction.objects.get(merchant_reference=ref).status == PayStatus.PENDING
 
 
+def test_telebirr_sandbox_host_marks_tests_and_builds_one_checkout_query(telebirr, monkeypatch):
+    from apps.cms.pay_gateways.telebirr import TelebirrGateway
+
+    adapter = TelebirrGateway()
+    values = {
+        **adapter.settings(),
+        "base_url": "https://developerportal.ethiotelebirr.et:38443/apiaccess/payment/gateway",
+        "web_checkout_url": "https://developerportal.ethiotelebirr.et:38443/payment/web/paygate?",
+        "padding": "PSS",
+    }
+    monkeypatch.setattr(adapter, "settings", lambda: values)
+    monkeypatch.setattr(adapter, "is_configured", lambda: True)
+    monkeypatch.setattr(adapter, "_request", lambda *args, **kwargs: {"biz_content": {"prepay_id": "prepay-sandbox"}})
+    assert adapter.uses_test_environment() is True
+    order = PayTransaction(merchant_reference="UGP1", amount=Decimal("50.00"), currency="ETB", service_name="Library card replacement")
+    started = adapter.initiate(order, notify_url="https://pay.example/notify", return_url="https://pay.example/return")
+    assert started.checkout_url.startswith("https://developerportal.ethiotelebirr.et:38443/payment/web/paygate?prepay_id=") or "prepay_id=prepay-sandbox" in started.checkout_url
+    assert started.checkout_url.count("?") == 1
+    values["base_url"] = "https://superapp.ethiomobilemoney.et:38443/apiaccess/payment/gateway"
+    assert adapter.uses_test_environment() is False
+    assert adapter._result({"trade_status": "WAIT_PAY"}).status == "PENDING"
+    assert adapter._result({"trade_status": "ORDER_CLOSED"}).status == "EXPIRED"
+
+
 def test_canonical_signing_string_flattens_biz_content():
     text = pay_providers.telebirr_canonical({"method": "payment.preorder", "sign": "x", "sign_type": "y",
                                              "biz_content": {"b": "2", "a": "1", "empty": ""}, "nonce_str": "n"})

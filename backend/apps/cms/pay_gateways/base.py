@@ -156,7 +156,7 @@ class SettingField:
 
 # --------------------------------------------------------------------------- HTTP
 
-def http_json(url: str, body: dict | None, headers: dict, timeout: int = 20, method: str = "POST") -> dict:
+def http_json(url: str, body: dict | None, headers: dict, timeout: int = 20, method: str = "POST", context=None) -> dict:
     """JSON request to a gateway. Always returns a dict or raises ProviderError.
 
     The gateway's own error code/message (never our credentials) is kept in the
@@ -168,7 +168,7 @@ def http_json(url: str, body: dict | None, headers: dict, timeout: int = 20, met
     request_headers.setdefault("User-Agent", "UoGPay")
     request = urllib.request.Request(url, data=data, method=method, headers=request_headers)
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - fixed https base URLs only
+        with urllib.request.urlopen(request, timeout=timeout, context=context) as response:  # noqa: S310 - fixed https base URLs only
             raw = response.read(1_000_000)
     except urllib.error.HTTPError as error:
         detail = _error_detail(error)

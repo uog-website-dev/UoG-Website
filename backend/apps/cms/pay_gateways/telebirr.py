@@ -9,8 +9,10 @@ from __future__ import annotations
 import base64
 import logging
 import secrets
+import ssl
 import time
 import urllib.parse
+from pathlib import Path
 
 from . import base
 from .base import CheckoutStart, PaymentGateway, ProviderError, ProviderNotConfigured, ProviderResult, WebhookClaim, WebhookRejected, WebhookRequest
@@ -20,7 +22,12 @@ logger = logging.getLogger(__name__)
 TELEBIRR_PAID = {"Completed", "SUCCESS", "PAY_SUCCESS"}
 TELEBIRR_FAILED = {"Failure", "FAILED", "PAY_FAILED"}
 TELEBIRR_CANCELLED = {"Cancelled", "CANCEL"}
-TELEBIRR_EXPIRED = {"Expired", "TIMEOUT"}
+TELEBIRR_EXPIRED = {"Expired", "TIMEOUT", "ORDER_CLOSED"}
+# Official H5 C2B docs: the test gateway is developerportal.ethiotelebirr.et.
+# Production is superapp.ethiomobilemoney.et and must keep issuing official receipts.
+TELEBIRR_SANDBOX_HOSTS = {"developerportal.ethiotelebirr.et"}
+# The sandbox certificate is issued by GlobalSign, but that host does not send the intermediate.
+_SANDBOX_INTERMEDIATE = Path(__file__).with_name("globalsign_gcc_r3_ev_tls_ca_2025.pem")
 
 
 def telebirr_canonical(fields: dict) -> str:
@@ -59,6 +66,18 @@ class TelebirrGateway(PaymentGateway):
 
         return pay_platform.missing_live_fields(values)
 
+    def uses_test_environment(self) -> bool:
+        host = (urllib.parse.urlsplit(self.settings().get("base_url") or "").hostname or "").lower()
+        return host in TELEBIRR_SANDBOX_HOSTS
+
+    def _http(self, url: str, body: dict | None, headers: dict) -> dict:
+        host = (urllib.parse.urlsplit(url).hostname or "").lower()
+        if host not in TELEBIRR_SANDBOX_HOSTS:
+            return base.http_json(url, body, headers)
+        context = ssl.create_default_context()
+        context.load_verify_locations(cafile=str(_SANDBOX_INTERMEDIATE))
+        return base.http_json(url, body, headers, context=context)
+
     # -- crypto
     def _padding(self, hashes, padding):
         if self.settings()["padding"] == "PKCS1":
@@ -91,7 +110,7 @@ class TelebirrGateway(PaymentGateway):
     # -- API
     def _token(self) -> str:
         config = self.settings()
-        reply = base.http_json(f"{config['base_url']}/payment/v1/token", {"appSecret": config["app_secret"]}, {"X-APP-Key": config["fabric_app_id"]})
+        reply = self._http(f"{config['base_url']}/payment/v1/token", {"appSecret": config["app_secret"]}, {"X-APP-Key": config["fabric_app_id"]})
         token = reply.get("token")
         if not token:
             raise ProviderError("Telebirr did not issue an access token.")
@@ -112,7 +131,7 @@ class TelebirrGateway(PaymentGateway):
         }
         body["sign"] = self.sign(body)
         body["sign_type"] = "SHA256WithRSA"
-        reply = base.http_json(f"{config['base_url']}{path}", body, {"X-APP-Key": config["fabric_app_id"], "Authorization": self._token()})
+        reply = self._http(f"{config['base_url']}{path}", body, {"X-APP-Key": config["fabric_app_id"], "Authorization": self._token()})
         if str(reply.get("result", "")).upper() not in {"SUCCESS", ""} or str(reply.get("code", "0")) not in {"0", ""}:
             logger.warning("Telebirr %s refused: code=%s", method, reply.get("code"))
             raise ProviderError(str(reply.get("msg") or "Telebirr refused the request."))
@@ -157,7 +176,8 @@ class TelebirrGateway(PaymentGateway):
         signature = self.sign(raw)
         query = "&".join(f"{key}={raw[key]}" for key in sorted(raw))
         query += f"&sign={urllib.parse.quote(signature, safe='')}&sign_type=SHA256WithRSA&version=1.0&trade_type=Checkout"
-        return CheckoutStart(checkout_url=f"{config['web_checkout_url']}?{query}", provider_reference="")
+        checkout = config["web_checkout_url"].rstrip("?")
+        return CheckoutStart(checkout_url=f"{checkout}?{query}", provider_reference="")
 
     def parse_webhook(self, request: WebhookRequest) -> WebhookClaim:
         payload = request.json()
