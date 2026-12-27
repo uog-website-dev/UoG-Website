@@ -11,6 +11,16 @@ Site Administration > Menus now has a **Template menu locations** panel. Create 
 
 The registry is declared by `SiteTemplate.menu_locations`, an ordered, unique subset of these four identifiers. The platform template API exposes it under existing `platform.sites.manage_registry` authorization. Invalid, duplicate and unknown entries are rejected by API/model validation and a database trigger. An empty registry intentionally supports no slots. Sites without a template and existing templates default to all four shared-renderer slots. Existing Sites retain their assigned template's renderer capabilities even when its catalogue entry becomes inactive; that status prevents new selection, not existing rendering.
 
+## Module portal locations
+
+Module portals replace the Site header and footer with their own chrome, so they have their own slot. Templates do not declare portal slots: a portal slot is offered while its module is enabled for the Site, and the database guard applies the same rule.
+
+| Slot | Identifier | Module | Rendering |
+| --- | --- | --- | --- |
+| Who's Who Portal | `whoswho` | `WHO_IS_WHO` | Links in the `/whoswho` portal header and footer |
+
+The portal slot takes one menu. Top-level links render in order. A top-level item without a link contributes its child links instead. With no published assignment, the portal shows Home, Directory, About, Apply and Track. Disabling the module hides the slot and its public delivery. Rolling back `cms.0116_whoswho_portal_menu_location` is refused while a Who's Who Portal assignment row exists.
+
 This capability field is separate from the template configuration defaults copied once at Site provisioning. Changing the registry affects slot availability for Sites using that template. Removing support hides the slot publicly and retains its mapping for reconciliation; it does not silently reassign or delete menus. Registry changes therefore require platform review.
 
 ## Assignment and publication policy

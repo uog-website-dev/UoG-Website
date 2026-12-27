@@ -2,7 +2,7 @@
 from django.core.exceptions import ValidationError
 from apps.audit.writer import record_event
 from apps.sites.models import Site
-from apps.sites.menu_locations import MENU_SLOTS,locations_for_site
+from apps.sites.menu_locations import ALL_MENU_SLOTS,locations_for_site
 from ..menu_location_limits import MAX_LOCATION_MENUS, MULTI_MENU_LOCATIONS
 from ..menu_models import Menu
 from ..menu_assignment_models import MenuLocationAssignment
@@ -17,7 +17,7 @@ def location_state(site):
         legacy=Menu.objects.filter(site=site,location=location,is_active=True,is_global=False).first()
         public=row.published_menu_id if row and row.is_published else legacy.pk if legacy else None
         draft=row.draft_menu_id if row else public
-        result.append({'location':location,'label':MENU_SLOTS[location],'version':row.version if row else 0,'draft_menu':str(draft) if draft else None,'published_menu':str(public) if public else None,'is_published':bool(row and row.is_published),'draft_menus':row.draft_menus if row else [],'published_menus':row.published_menus if row and row.is_published else [],'has_changes':draft!=public or bool(row and (not row.is_published or row.draft_menus!=row.published_menus))})
+        result.append({'location':location,'label':ALL_MENU_SLOTS[location],'version':row.version if row else 0,'draft_menu':str(draft) if draft else None,'published_menu':str(public) if public else None,'is_published':bool(row and row.is_published),'draft_menus':row.draft_menus if row else [],'published_menus':row.published_menus if row and row.is_published else [],'has_changes':draft!=public or bool(row and (not row.is_published or row.draft_menus!=row.published_menus))})
     return result
 
 def write_location(site_id,location,*,actor,expected,menu_id=None,replace=False,publish=False,menu_ids=None):

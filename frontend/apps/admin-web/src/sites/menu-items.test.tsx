@@ -29,6 +29,7 @@ const TARGETS: MenuTargets = {
   eventsAvailable: true,
   staffAvailable: true,
   jobsAvailable: true,
+  whoswhoAvailable: true,
   jobCategories: [{ id: "job-cat-1", label: "Academic" }],
 };
 

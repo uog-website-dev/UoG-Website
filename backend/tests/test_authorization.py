@@ -300,7 +300,12 @@ def test_site_user_directory_and_identity_search_are_site_scoped(actor):
         "editor",
         "publisher",
         "reviewer",
+        "whoswho-reviewer",
+        "whoswho-approver",
+        "whoswho-publisher",
         "event-manager",
+        "payments-officer",
+        "payments-administrator",
         "viewer",
     }
     assert "platform-administrator" not in role_options

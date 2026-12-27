@@ -41,6 +41,29 @@ import { SiteEventUpdates } from "@/sites/site-event-updates";
 import { SiteEventManagersPanel } from "@/sites/site-event-managers";
 import { SiteEventSessionCheckIn } from "@/sites/site-event-session-checkin";
 
+const SECTION_SX = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+  p: { xs: 2, sm: 3 },
+  border: 1,
+  borderColor: "divider",
+  borderRadius: 3,
+  bgcolor: "background.paper",
+  maxWidth: 960,
+} as const;
+
+const PAIR_SX = { display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" } } as const;
+
+function SectionHeading({ id, title, description }: { id: string; title: string; description?: string }) {
+  return (
+    <Box>
+      <Typography id={id} variant="h6" component="h2">{title}</Typography>
+      {description ? <Typography variant="body2" color="text.secondary">{description}</Typography> : null}
+    </Box>
+  );
+}
+
 function unwrap<T>(result: { ok: true; data: T } | { ok: false; error: unknown }): T {
   if (!result.ok) throw result.error;
   return result.data;
@@ -207,12 +230,12 @@ export function SiteEventEditorPage({
           ? <FormErrorSummary errors={fields} />
           : <Alert severity="error">{error.message}</Alert>
       ) : null}
-      <Box component="section" aria-labelledby="event-identity" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
-        <Typography id="event-identity" variant="h6" component="h2">Identity</Typography>
+      <Box component="section" aria-labelledby="event-identity" sx={SECTION_SX}>
+        <SectionHeading id="event-identity" title="Event details" description="Title, summary and description are required before publishing." />
         <TextField label="Title" value={values.title ?? ""} onChange={(e) => set("title", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.title)} helperText={fields.title} fullWidth />
-        <TextField label="Slug" value={values.slug ?? ""} onChange={(e) => set("slug", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.slug)} helperText={fields.slug ?? "Unique within this Site"} fullWidth />
-        <TextField label="Summary" value={values.summary ?? ""} onChange={(e) => set("summary", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.summary)} helperText={fields.summary} fullWidth multiline minRows={2} />
-        <TextField label="Description" value={values.description ?? ""} onChange={(e) => set("description", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.description)} helperText={fields.description ?? "HTML is sanitized on save"} fullWidth multiline minRows={5} />
+        <TextField label="Slug" value={values.slug ?? ""} onChange={(e) => set("slug", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.slug)} helperText={fields.slug ?? "Leave blank to generate from the title."} fullWidth />
+        <TextField label="Summary" value={values.summary ?? ""} onChange={(e) => set("summary", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.summary)} helperText={fields.summary ?? "One or two sentences shown on event cards (max 500 characters)."} fullWidth multiline minRows={2} />
+        <TextField label="Description" value={values.description ?? ""} onChange={(e) => set("description", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.description)} helperText={fields.description ?? "Full details shown on the event page."} fullWidth multiline minRows={5} />
         <TextField select label="Category" value={values.category ?? ""} onChange={(e) => set("category", e.target.value || null)} disabled={busy || readOnly} fullWidth>
           <MenuItem value="">No category</MenuItem>
           {categories.filter((row) => row.is_active).map((row) => <MenuItem key={row.id} value={row.id}>{row.name}</MenuItem>)}
@@ -224,38 +247,46 @@ export function SiteEventEditorPage({
           />
         ) : null}
       </Box>
-      <Box component="section" aria-labelledby="event-timing" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
-        <Typography id="event-timing" variant="h6" component="h2">Timing</Typography>
-        <TextField label="Timezone" value={values.timezone ?? ""} onChange={(e) => set("timezone", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.timezone)} helperText={fields.timezone} fullWidth />
-        <TextField label="Starts" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.starts_at)} onChange={(e) => set("starts_at", fromLocalInput(e.target.value))} disabled={busy || readOnly} error={Boolean(fields.starts_at)} helperText={fields.starts_at} fullWidth />
-        <TextField label="Ends" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.ends_at)} onChange={(e) => set("ends_at", fromLocalInput(e.target.value))} disabled={busy || readOnly} error={Boolean(fields.ends_at)} helperText={fields.ends_at} fullWidth />
+      <Box component="section" aria-labelledby="event-timing" sx={SECTION_SX}>
+        <SectionHeading id="event-timing" title="Date and time" />
+        <TextField label="Timezone" value={values.timezone ?? ""} onChange={(e) => set("timezone", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.timezone)} helperText={fields.timezone ?? "Start and end times are in this time zone, e.g. Africa/Addis_Ababa."} fullWidth />
+        <Box sx={PAIR_SX}>
+          <TextField label="Starts" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.starts_at)} onChange={(e) => set("starts_at", fromLocalInput(e.target.value))} disabled={busy || readOnly} error={Boolean(fields.starts_at)} helperText={fields.starts_at} fullWidth />
+          <TextField label="Ends" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.ends_at)} onChange={(e) => set("ends_at", fromLocalInput(e.target.value))} disabled={busy || readOnly} error={Boolean(fields.ends_at)} helperText={fields.ends_at} fullWidth />
+        </Box>
       </Box>
-      <Box component="section" aria-labelledby="event-location" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
-        <Typography id="event-location" variant="h6" component="h2">Location and format</Typography>
+      <Box component="section" aria-labelledby="event-location" sx={SECTION_SX}>
+        <SectionHeading id="event-location" title="Location and format" />
         <TextField select label="Format" value={values.format ?? "PHYSICAL"} onChange={(e) => set("format", e.target.value as EventFormat)} disabled={busy || readOnly} fullWidth>
           <MenuItem value="PHYSICAL">Physical</MenuItem>
           <MenuItem value="ONLINE">Online</MenuItem>
           <MenuItem value="HYBRID">Hybrid</MenuItem>
         </TextField>
-        <TextField label="Venue" value={values.venue ?? ""} onChange={(e) => set("venue", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.venue)} helperText={fields.venue} fullWidth />
-        <TextField label="Online URL" value={values.online_url ?? ""} onChange={(e) => set("online_url", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.online_url)} helperText={fields.online_url} fullWidth />
+        <Box sx={PAIR_SX}>
+          <TextField label="Venue" value={values.venue ?? ""} onChange={(e) => set("venue", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.venue)} helperText={fields.venue} fullWidth />
+          <TextField label="Online URL" value={values.online_url ?? ""} onChange={(e) => set("online_url", e.target.value)} disabled={busy || readOnly} error={Boolean(fields.online_url)} helperText={fields.online_url ?? "Required for online and hybrid events."} fullWidth />
+        </Box>
         <SiteImageField siteId={siteId} label="Banner image" optional canUpload={permissions.includes("content.media.upload")} editAltText={false} disabled={busy || readOnly}
           value={{ assetId: values.banner_asset ?? null, alt: values.title ?? "" }}
           onChange={(next) => set("banner_asset", next.assetId)}
           helperText={fields.banner_asset ?? "Shown at the top of the event page."} />
       </Box>
-      <Box component="section" aria-labelledby="event-organizer" sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 720 }}>
-        <Typography id="event-organizer" variant="h6" component="h2">Organizer and registration</Typography>
+      <Box component="section" aria-labelledby="event-organizer" sx={SECTION_SX}>
+        <SectionHeading id="event-organizer" title="Organizer and registration" />
         <TextField label="Organizer name" value={values.organizer_name ?? ""} onChange={(e) => set("organizer_name", e.target.value)} disabled={busy || readOnly} fullWidth />
-        <TextField label="Organizer email" value={values.organizer_email ?? ""} onChange={(e) => set("organizer_email", e.target.value)} disabled={busy || readOnly} fullWidth />
-        <TextField label="Organizer phone" value={values.organizer_phone ?? ""} onChange={(e) => set("organizer_phone", e.target.value)} disabled={busy || readOnly} fullWidth />
+        <Box sx={PAIR_SX}>
+          <TextField label="Organizer email" value={values.organizer_email ?? ""} onChange={(e) => set("organizer_email", e.target.value)} disabled={busy || readOnly} fullWidth />
+          <TextField label="Organizer phone" value={values.organizer_phone ?? ""} onChange={(e) => set("organizer_phone", e.target.value)} disabled={busy || readOnly} fullWidth />
+        </Box>
         <FormControlLabel control={<Switch checked={Boolean(values.registration_required)} onChange={(e) => set("registration_required", e.target.checked)} disabled={busy || readOnly} />} label="Enable registration" />
         <FormControlLabel control={<Switch checked={values.registration_open !== false} onChange={(e) => set("registration_open", e.target.checked)} disabled={busy || readOnly || !values.registration_required} />} label="Registration open" />
         <FormControlLabel control={<Switch checked={Boolean(values.waitlist_enabled)} onChange={(e) => set("waitlist_enabled", e.target.checked)} disabled={busy || readOnly || !values.registration_required} />} label="Enable waitlist when full" />
-        <TextField label="Registration capacity" type="number" value={values.registration_capacity ?? ""} onChange={(e) => set("registration_capacity", e.target.value === "" ? null : Number(e.target.value))} disabled={busy || readOnly || !values.registration_required} fullWidth inputProps={{ min: 1 }} helperText="Leave blank for unlimited confirmed seats" />
-        <TextField label="Registration opens" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.registration_opens_at ?? null)} onChange={(e) => set("registration_opens_at", fromLocalInput(e.target.value))} disabled={busy || readOnly || !values.registration_required} fullWidth />
-        <TextField label="Registration closes" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.registration_closes_at ?? null)} onChange={(e) => set("registration_closes_at", fromLocalInput(e.target.value))} disabled={busy || readOnly || !values.registration_required} fullWidth />
-        <TextField label="Registration category label" value={values.registration_category ?? ""} onChange={(e) => set("registration_category", e.target.value)} disabled={busy || readOnly || !values.registration_required} fullWidth helperText="Optional public label such as General admission" />
+        <TextField label="Registration capacity" type="number" value={values.registration_capacity ?? ""} onChange={(e) => set("registration_capacity", e.target.value === "" ? null : Number(e.target.value))} disabled={busy || readOnly || !values.registration_required} fullWidth inputProps={{ min: 1 }} helperText="Leave blank for unlimited seats." />
+        <Box sx={PAIR_SX}>
+          <TextField label="Registration opens" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.registration_opens_at ?? null)} onChange={(e) => set("registration_opens_at", fromLocalInput(e.target.value))} disabled={busy || readOnly || !values.registration_required} fullWidth />
+          <TextField label="Registration closes" type="datetime-local" InputLabelProps={{ shrink: true }} value={toLocalInput(values.registration_closes_at ?? null)} onChange={(e) => set("registration_closes_at", fromLocalInput(e.target.value))} disabled={busy || readOnly || !values.registration_required} fullWidth />
+        </Box>
+        <TextField label="Registration category label" value={values.registration_category ?? ""} onChange={(e) => set("registration_category", e.target.value)} disabled={busy || readOnly || !values.registration_required} fullWidth helperText="Optional public label, e.g. General admission." />
         <TextField label="Registration notice" value={values.registration_notice ?? ""} onChange={(e) => set("registration_notice", e.target.value)} disabled={busy || readOnly || !values.registration_required} fullWidth multiline minRows={2} />
       </Box>
       {mode !== "create" && eventId ? (
@@ -282,7 +313,7 @@ export function SiteEventEditorPage({
         <Alert severity="info">Save the Event draft first to manage speakers, schedule, resources, gallery, updates, and reports.</Alert>
       )}
       {!readOnly ? (
-        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+        <Box sx={{ ...SECTION_SX, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 1, py: 1.5, position: "sticky", bottom: 0, zIndex: 2, boxShadow: 3 }}>
           <Button variant="contained" disabled={busy} onClick={() => void save(false)}>Save draft</Button>
           <Button variant="outlined" disabled={busy} onClick={() => void save(true)}>Save and publish</Button>
           <Button component={Link} href={eventAdminHref(siteId)} disabled={busy}>{isAdmin ? "Back to All Events" : "Back to My Events"}</Button>

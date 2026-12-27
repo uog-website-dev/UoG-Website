@@ -20,7 +20,7 @@ import Globe from "@mui/icons-material/Public";
 import type { WidgetPropsMap } from "@uog/types";
 import { BlockView } from "./public-page";
 import { HorizontalCards, containedImageHover } from "./horizontal-cards";
-import { safeMenuHref } from "./site-navigation";
+import { safeWidgetHref } from "./site-navigation";
 import { icons } from "./utility-widgets";
 
 type Config = WidgetPropsMap["features"];
@@ -80,7 +80,7 @@ function SectionHeader({ config, ink, muted, accent }: { config: Config; ink: st
   const heading = config.heading?.trim();
   const subtitle = config.subtitle?.trim();
   const intro = config.intro?.trim();
-  const sectionHref = config.section_href && safeMenuHref(config.section_href);
+  const sectionHref = config.section_href && safeWidgetHref(config.section_href);
   const sectionLabel = config.section_label?.trim();
   if (!heading && !subtitle && !intro && !(sectionHref && sectionLabel)) return null;
   const align = config.heading_align ?? "center";
@@ -241,7 +241,7 @@ function FeatureImage({
 
 function FeatureCta({ item, config, ink, centered }: { item: Item; config: Config; ink: string; centered?: boolean }) {
   if (config.show_cta === false) return null;
-  const href = item.href && safeMenuHref(item.href);
+  const href = item.href && safeWidgetHref(item.href);
   const label = item.label?.trim();
   if (!href || !label) return null;
   const style = config.cta_style ?? "outline";
@@ -287,7 +287,7 @@ function FeatureCard({
   const mode = item.media_mode ?? "auto";
   const showImage = Boolean(item.asset_id) && mode !== "none" && mode !== "icon";
   const showIcon = Boolean(item.icon) && mode !== "none" && (!showImage || mode === "both");
-  const cardLink = !item.label && item.href ? safeMenuHref(item.href) : null;
+  const cardLink = !item.label && item.href ? safeWidgetHref(item.href) : null;
   const media = showImage || showIcon ? (
     <Box sx={{display:"grid", minWidth:0, width:horizontal ? "32%" : "100%", gap:1,
               justifyItems:centered ? "center" : "start", "& [data-features-image]":{maxWidth:"100%"}}}>
@@ -448,7 +448,7 @@ function PartnersFocusCarousel({
     return ((raw % items.length) + items.length) % items.length;
   });
 
-  const sectionHref = config.section_href && safeMenuHref(config.section_href);
+  const sectionHref = config.section_href && safeWidgetHref(config.section_href);
   const sectionLabel = config.section_label?.trim() || "View all";
 
   return (
@@ -494,7 +494,7 @@ function PartnersFocusCarousel({
                 const distance = Math.abs(slot - Math.floor(slots.length / 2));
                 const scale = width < 420 ? [76, 56, 44] : width < 640 ? [96, 72, 56] : [128, 96, 72];
                 const size = selected ? scale[0] : distance === 1 ? scale[1] : scale[2];
-                const href = item.href && safeMenuHref(item.href);
+                const href = item.href && safeWidgetHref(item.href);
                 return (
                   <Box
                     key={`${item.id}-${slot}`}
@@ -615,7 +615,7 @@ function CampusesCoverflowCarousel({
   const muted = palette.muted;
   const windowSize = width < 720 ? 3 : 5;
   const active = items.length ? items[Math.min(index, items.length - 1)] : undefined;
-  const sectionHref = config.section_href && safeMenuHref(config.section_href);
+  const sectionHref = config.section_href && safeWidgetHref(config.section_href);
   const sectionLabel = config.section_label?.trim() || "Explore this campus";
 
   useEffect(() => {
@@ -706,10 +706,10 @@ function CampusesCoverflowCarousel({
                     {active.text}
                   </Typography>
                 ) : null}
-                {(active.href && safeMenuHref(active.href)) || sectionHref ? (
+                {(active.href && safeWidgetHref(active.href)) || sectionHref ? (
                   <Button
                     component="a"
-                    href={(active.href && safeMenuHref(active.href)) || sectionHref || undefined}
+                    href={(active.href && safeWidgetHref(active.href)) || sectionHref || undefined}
                     endIcon={<ArrowOutwardRounded sx={{ fontSize: 18 }} />}
                     sx={{
                       mt: 1,
@@ -849,11 +849,33 @@ export function FeaturesShowcase({
   if (design === "campuses") {
     return <CampusesCoverflowCarousel config={config} siteId={siteId} width={width} palette={palette} />;
   }
+  // Separate component: switching design in the builder must not change this hook order.
+  return <FeaturesCollection config={config} siteId={siteId} width={width} background={background} palette={palette} design={design} />;
+}
+
+function FeaturesCollection({
+  config,
+  siteId,
+  width,
+  background,
+  palette,
+  design,
+}: {
+  config: Config;
+  siteId: number | null;
+  width: number;
+  background?: ReactNode;
+  palette: (typeof presets)[keyof typeof presets];
+  design: NonNullable<Config["design"]>;
+}) {
   const display = config.display ?? "grid";
   const searchId = useId();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
-  const [visible, setVisible] = useState(config.initial_count && config.initial_count > 0 ? config.initial_count : 0);
+  const initialCount = config.initial_count && config.initial_count > 0 ? config.initial_count : 0;
+  const [visible, setVisible] = useState(initialCount);
+  // Follow the builder setting (and reset paging) when the initial count changes.
+  useEffect(() => setVisible(initialCount), [initialCount]);
 
   const enabled = useMemo(
     () => (config.items ?? []).filter((item) => item.enabled !== false),
@@ -1056,7 +1078,7 @@ export function FeaturesShowcase({
       ) : null}
 
       {!items.length ? (
-        <Typography role="status">No items to show yet.</Typography>
+        <Typography role="status">{query.trim() || category ? "No items match your search." : "No items to show yet."}</Typography>
       ) : (
         body
       )}

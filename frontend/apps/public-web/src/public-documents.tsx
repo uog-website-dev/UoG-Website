@@ -25,7 +25,6 @@ import {
   parsePublicDirectoryPresentation,
 } from "@uog/ui";
 import type { PublicDirectoryPresentation } from "@uog/ui";
-import { PublicShareButton } from "@/public-share";
 
 interface PublicCategory { id: string; name: string; slug: string }
 interface PublicDocument {
@@ -241,12 +240,6 @@ function DocumentRow({
               Download PDF
             </Link>
           ) : null}
-          <PublicShareButton
-            url={attachmentUrl}
-            title={document.title}
-            label="Share"
-            ariaLabel={`Share ${document.title}`}
-          />
           {error ? (
             <Alert severity="error" role="alert" variant="outlined" sx={{ width: "100%" }}>
               {error}

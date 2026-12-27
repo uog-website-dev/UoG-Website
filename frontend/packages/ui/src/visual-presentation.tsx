@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import Box from "@mui/material/Box";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import CloseRounded from "@mui/icons-material/CloseRounded";
@@ -31,7 +31,7 @@ import Typography from "@mui/material/Typography";
 import type { LayoutStyle, WidgetPropsMap } from "@uog/types";
 import { BlockView } from "./public-page";
 import { contentWidthStyle } from "./page-width";
-import { safeMenuHref } from "./site-navigation";
+import { safeWidgetHref } from "./site-navigation";
 
 type HeroCard = NonNullable<WidgetPropsMap["hero_image"]["items"]>[number];
 type HeroChipIcon = NonNullable<HeroCard["chip_icon"]>;
@@ -116,11 +116,23 @@ export function decorativeStyle(style:LayoutStyle={}) {
 }
 
 export function PresentationLink({href,label,variant="text",inverse=false,showArrow=false,textColor}:{href:string;label:string;variant?:"text"|"solid"|"outline";inverse?:boolean;showArrow?:boolean;textColor?:LayoutStyle["text_color"]}) {
-  const safe=safeMenuHref(href);
+  const safe=safeWidgetHref(href);
   if(!safe)return <Typography component="span">{label}</Typography>;
   return <Button component="a" href={safe} variant={variant==="solid"?"contained":variant==="outline"?"outlined":"text"} endIcon={showArrow?<ArrowOutwardRounded sx={{fontSize:18}}/>:undefined}
     sx={{...(inverse?{bgcolor:variant==="solid"?"white":"transparent",color:variant==="solid"?"primary.dark":"white",borderColor:"white","&:hover":{color:variant==="solid"?"primary.dark":"white",bgcolor:variant==="solid"?"grey.100":"rgba(255,255,255,.12)",borderColor:"white"}}:{}),...(textColor&&textColor!=="default"?{color:"inherit","&:hover":{color:"inherit"}}:{}),minHeight:44,maxWidth:"100%",overflowWrap:"anywhere",textAlign:"inherit","&:focus-visible":{outline:"3px solid currentColor",outlineOffset:3}}}>{label}</Button>;
 }
+
+// Calls to action lift and nudge their arrow on hover, as in the Events and Who's Who heroes.
+const HERO_ACTION_MOTION={
+  "@media (prefers-reduced-motion: no-preference)":{
+    "& a":{transition:"transform .25s ease, box-shadow .25s ease"},
+    "& a .MuiButton-endIcon":{transition:"transform .25s ease"},
+    "@media (hover:hover) and (pointer:fine)":{
+      "& a:hover":{transform:"translateY(-2px)",boxShadow:"0 10px 24px rgba(0,22,52,.22)"},
+      "& a:hover .MuiButton-endIcon":{transform:"translate(3px,-3px)"},
+    },
+  },
+} as const;
 
 export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsMap["hero_image"];siteId:number|null;width:number;demoteH1?:boolean}) {
   // Start closed so chip icons pulse for attention; visitors expand a card when ready.
@@ -300,9 +312,9 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
       <Box sx={hasCards?{display:"grid",gridTemplateColumns:wide?"minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr)":"minmax(0,1fr)",gap:3,alignItems:"center",width:"100%"}:undefined}>
       {hasCards&&wide?card(props.items![0]!):null}
       <Box sx={{display:"grid",gap:3,minWidth:0,textAlign:hasCards?"center":props.text_align}}>
-      <Typography component={headingComponent} sx={{fontSize:props.heading_size?sizes[props.heading_size]:"clamp(1.75rem,4cqi,3.5rem)",fontWeight:{regular:400,medium:500,bold:700,heavy:800}[props.heading_weight??"bold"],color:customColour(props.heading_color) ?? (props.heading_color==="white"?"white":props.heading_color==="gold"?"#FBD632":props.heading_color==="brand"?"primary.main":props.heading_color==="dark"?"#172536":"inherit"),textTransform:props.heading_case==="uppercase"?"uppercase":"none",lineHeight:1.12,m:0,overflowWrap:"anywhere"}}>{props.title}</Typography>
-      {props.text?<Typography sx={{maxWidth:"60ch",fontSize:{sm:".95rem",md:"1.1rem",lg:"1.3rem"}[props.body_size??"md"],lineHeight:1.7}}>{props.text}</Typography>:null}
-      {props.actions?.length?<Box sx={{display:"flex",gap:1.5,flexWrap:"wrap"}}>{props.actions.map((action,index)=><PresentationLink key={action.id} {...action} inverse={inverse} showArrow variant={index===0?"solid":"outline"}/>)}</Box>:null}
+      <Typography data-hero-title="" component={headingComponent} sx={{fontSize:props.heading_size?sizes[props.heading_size]:"clamp(1.75rem,4cqi,3.5rem)",fontWeight:{regular:400,medium:500,bold:700,heavy:800}[props.heading_weight??"bold"],color:customColour(props.heading_color) ?? (props.heading_color==="white"?"white":props.heading_color==="gold"?"#FBD632":props.heading_color==="brand"?"primary.main":props.heading_color==="dark"?"#172536":"inherit"),textTransform:props.heading_case==="uppercase"?"uppercase":"none",lineHeight:1.12,m:0,overflowWrap:"anywhere"}}>{props.title}</Typography>
+      {props.text?<Typography data-hero-text="" sx={{maxWidth:"60ch",fontSize:{sm:".95rem",md:"1.1rem",lg:"1.3rem"}[props.body_size??"md"],lineHeight:1.7}}>{props.text}</Typography>:null}
+      {props.actions?.length?<Box data-hero-actions="" sx={{display:"flex",gap:1.5,flexWrap:"wrap",...HERO_ACTION_MOTION}}>{props.actions.map((action,index)=><PresentationLink key={action.id} {...action} inverse={inverse} showArrow variant={index===0?"solid":"outline"}/>)}</Box>:null}
       </Box>
       {hasCards&&!wide?card(props.items![0]!):null}
       {hasCards&&props.items![1]?card(props.items![1]):null}
@@ -311,7 +323,27 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
   </Box>;
 }
 
-export function ContentCarousel({items,label="Content carousel",navigation="standard",autoplaySeconds=0,frameHeight,frameStacked=false}:{items:{id:string;content:ReactNode;thumbnail?:ReactNode}[];label?:string;navigation?:"standard"|"overlay"|"thumbnails";autoplaySeconds?:number;frameHeight?:"compact"|"medium"|"tall"|"screen";frameStacked?:boolean}) {
+const SLIDE_EASE="cubic-bezier(.22,1,.36,1)";
+// Hero slides enter like the Events and Who's Who heroes: the image settles from a
+// slight zoom while the heading, text and actions rise in sequence.
+const HERO_SLIDE_MOTION={
+  "@keyframes heroSlideZoom":{from:{transform:"scale(1.08)"},to:{transform:"scale(1)"}},
+  "@keyframes heroSlideRise":{from:{opacity:0,translate:"0 22px"},to:{opacity:1,translate:"0 0"}},
+  "@media (prefers-reduced-motion: no-preference)":{
+    animation:"slideAppear 420ms ease-out",
+    '& [data-hero-animation="none"] img, & [data-hero-animation="hover"] img':{animation:`heroSlideZoom 1.8s ${SLIDE_EASE} backwards`},
+    "& [data-hero-title]":{animation:`heroSlideRise .8s ${SLIDE_EASE} 120ms backwards`},
+    "& [data-hero-text]":{animation:`heroSlideRise .8s ${SLIDE_EASE} 220ms backwards`},
+    "& [data-hero-actions]":{animation:`heroSlideRise .8s ${SLIDE_EASE} 320ms backwards`},
+    "& [data-hero-chip-style]":{animation:`heroSlideRise .8s ${SLIDE_EASE} 420ms backwards`},
+  },
+} as const;
+
+function typingTarget(target:EventTarget|null){
+  return target instanceof HTMLElement&&(target.isContentEditable||["INPUT","TEXTAREA","SELECT"].includes(target.tagName));
+}
+
+export function ContentCarousel({items,label="Content carousel",navigation="standard",autoplaySeconds=0,frameHeight,frameStacked=false,heroMotion=false}:{items:{id:string;content:ReactNode;thumbnail?:ReactNode}[];label?:string;navigation?:"standard"|"overlay"|"thumbnails";autoplaySeconds?:number;frameHeight?:"compact"|"medium"|"tall"|"screen";frameStacked?:boolean;heroMotion?:boolean}) {
   const [selected,setSelected]=useState(0),[paused,setPaused]=useState(false),[hovered,setHovered]=useState(false),[focused,setFocused]=useState(false),[hidden,setHidden]=useState(false);
   // Match server markup during hydration, then apply the browser preference.
   const reducedMotion=useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -324,20 +356,38 @@ export function ContentCarousel({items,label="Content carousel",navigation="stan
   useEffect(()=>{const change=()=>setHidden(document.hidden);change();document.addEventListener("visibilitychange",change);return()=>document.removeEventListener("visibilitychange",change);},[]);
   const interval=[5,8,10].includes(autoplaySeconds)?autoplaySeconds:0;
   const running=interval>0&&items.length>1&&!paused&&!hovered&&!focused&&!hidden&&!reducedMotion;
-  useEffect(()=>{if(!running)return;const timer=setInterval(()=>setSelected(index=>(index+1)%items.length),interval*1000);return()=>clearInterval(timer);},[running,interval,items.length]);
   const position=Math.min(selected,Math.max(0,items.length-1));
+  // Restart the countdown on every slide change so manual navigation gets a full interval.
+  useEffect(()=>{if(!running)return;const timer=setTimeout(()=>setSelected(index=>(index+1)%items.length),interval*1000);return()=>clearTimeout(timer);},[running,interval,items.length,position]);
+  const swipeStart=useRef<number|null>(null);
+  const go=(delta:number)=>setSelected(current=>{const index=Math.min(current,items.length-1)+delta;return interval?(index+items.length)%items.length:Math.max(0,Math.min(items.length-1,index));});
   if(!items.length)return <Typography role="status">No slides are available.</Typography>;
   const overlay=navigation==="overlay";
   const controlStyle={minWidth:44,minHeight:44,color:overlay?"white":undefined,borderColor:overlay?"rgba(255,255,255,.65)":undefined,"&:focus-visible":{outline:"3px solid currentColor",outlineOffset:2}};
-  return <Box ref={carouselRoot} component="section" aria-label={label} aria-roledescription="carousel" onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>setHovered(false)} onFocusCapture={()=>setFocused(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setFocused(false);}} sx={{display:"grid",gap:2,minWidth:0,position:"relative"}}>
-    <Box tabIndex={fixedHeight?0:undefined} sx={{height:fixedHeight,minHeight:0,overflowY:fixedHeight?"auto":undefined,overflowX:"hidden","& > *":fixedHeight?{minHeight:"100%"}:undefined,"@keyframes slideAppear":{from:{opacity:.4},to:{opacity:1}},"@media (prefers-reduced-motion: no-preference)":{animation:"slideAppear 220ms ease-out"}}} id={panelId} role="group" aria-roledescription="slide" aria-label={`${position+1} of ${items.length}`} key={items[position]!.id}>{items[position]!.content}</Box>
+  const heroHandlers=heroMotion&&items.length>1?{
+    onKeyDown:(event:ReactKeyboardEvent<HTMLElement>)=>{if(typingTarget(event.target)||event.altKey||event.ctrlKey||event.metaKey)return;if(event.key==="ArrowLeft"){event.preventDefault();go(-1);}else if(event.key==="ArrowRight"){event.preventDefault();go(1);}},
+    onPointerDown:(event:ReactPointerEvent<HTMLElement>)=>{swipeStart.current=event.pointerType==="mouse"?null:event.clientX;},
+    onPointerUp:(event:ReactPointerEvent<HTMLElement>)=>{const start=swipeStart.current;swipeStart.current=null;if(start==null)return;const dx=event.clientX-start;if(Math.abs(dx)>50)go(dx<0?1:-1);},
+    onPointerCancel:()=>{swipeStart.current=null;},
+  }:{};
+  const pointerLight=heroMotion&&!reducedMotion?{
+    onPointerMove:(event:ReactPointerEvent<HTMLElement>)=>{if(event.pointerType!=="mouse")return;const box=event.currentTarget.getBoundingClientRect();event.currentTarget.style.setProperty("--mx",`${event.clientX-box.left}px`);event.currentTarget.style.setProperty("--my",`${event.clientY-box.top}px`);},
+  }:{};
+  return <Box ref={carouselRoot} component="section" aria-label={label} aria-roledescription="carousel" {...heroHandlers} onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>setHovered(false)} onFocusCapture={()=>setFocused(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setFocused(false);}} sx={{display:"grid",gap:2,minWidth:0,position:"relative"}}>
+    <Box key={items[position]!.id} tabIndex={fixedHeight?0:undefined} {...pointerLight} sx={{height:fixedHeight,minHeight:0,overflowY:fixedHeight?"auto":undefined,overflowX:"hidden","& > *":fixedHeight?{minHeight:"100%"}:undefined,"@keyframes slideAppear":{from:{opacity:.4},to:{opacity:1}},"@media (prefers-reduced-motion: no-preference)":{animation:"slideAppear 220ms ease-out"},
+      ...(heroMotion?{...HERO_SLIDE_MOTION,position:"relative",touchAction:"pan-y","&:hover > [data-carousel-light]":{opacity:1}}:{})}} id={panelId} role="group" aria-roledescription="slide" aria-label={`${position+1} of ${items.length}`}>{items[position]!.content}
+      {heroMotion&&!reducedMotion?<Box aria-hidden="true" data-carousel-light="" sx={{position:"absolute",inset:0,minHeight:0,pointerEvents:"none",zIndex:2,opacity:0,transition:"opacity .4s ease",mixBlendMode:"soft-light",background:"radial-gradient(420px circle at var(--mx,50%) var(--my,40%),rgba(255,255,255,.45),transparent 65%)"}}/>:null}
+    </Box>
+    {heroMotion&&interval>0&&items.length>1&&!reducedMotion?<Box aria-hidden="true" data-carousel-progress="" sx={{height:3,borderRadius:2,overflow:"hidden",bgcolor:"action.hover",mt:-1}}>
+      <Box key={`${position}-${running}`} sx={{height:"100%",bgcolor:"secondary.main",transformOrigin:"left center",transform:"scaleX(0)","@keyframes heroSlideProgress":{from:{transform:"scaleX(0)"},to:{transform:"scaleX(1)"}},...(running?{animation:`heroSlideProgress ${interval}s linear forwards`}:{})}}/>
+    </Box>:null}
     {items.length>1?<Box sx={{display:"flex",gap:1,alignItems:"center",justifyContent:"center",flexWrap:"wrap",order:navigation==="thumbnails"?-1:undefined,...(overlay?{position:{xs:"static",md:"absolute"},bottom:12,right:12,left:{xs:12,md:"auto"},zIndex:2,bgcolor:"rgba(0,25,50,.78)",color:"white",p:0.5,borderRadius:8}:{} )}}>
-      <Button type="button" variant="text" aria-controls={panelId} disabled={!interval&&position===0} onClick={()=>setSelected((position-1+items.length)%items.length)} sx={controlStyle} aria-label="Previous slide"><ArrowBackRounded/></Button>
+      <Button type="button" variant="text" aria-controls={panelId} disabled={!interval&&position===0} onClick={()=>go(-1)} sx={controlStyle} aria-label="Previous slide"><ArrowBackRounded/></Button>
       <Box sx={{display:"flex",gap:1,flexWrap:"wrap",justifyContent:"center"}}>{items.map((item,index)=><Button key={item.id} type="button" aria-label={`Go to slide ${index+1}`} aria-current={position===index?"true":undefined} aria-controls={panelId} onClick={()=>{setSelected(index);setPaused(true);}} sx={{...controlStyle,minWidth:navigation==="thumbnails"?64:44,p:navigation==="thumbnails"?0.5:0,border:navigation==="thumbnails"?2:0,borderColor:position===index?"primary.main":"transparent",borderRadius:navigation==="thumbnails"?2:8}}>
        {navigation==="thumbnails"&&item.thumbnail?<Box aria-hidden sx={{width:56,height:56,overflow:"hidden","& picture":{display:"block",height:"100%"},"& img":{width:"100%",height:56,objectFit:"contain"}}}>{item.thumbnail}</Box>:<Box aria-hidden sx={{width:position===index?22:9,height:9,borderRadius:8,bgcolor:overlay?"white":position===index?"primary.main":"action.disabled",opacity:position===index?1:.55}}/>}
       </Button>)}</Box>
       <Typography sx={{position:"absolute",width:"1px",height:"1px",p:0,m:-1,overflow:"hidden",clipPath:"inset(50%)",whiteSpace:"nowrap"}} aria-live={running?"off":"polite"} aria-atomic="true">{position+1} of {items.length}</Typography>
-      <Button type="button" variant="text" aria-controls={panelId} disabled={!interval&&position===items.length-1} onClick={()=>setSelected((position+1)%items.length)} sx={controlStyle} aria-label="Next slide"><ArrowForwardRounded/></Button>
+      <Button type="button" variant="text" aria-controls={panelId} disabled={!interval&&position===items.length-1} onClick={()=>go(1)} sx={controlStyle} aria-label="Next slide"><ArrowForwardRounded/></Button>
       {interval>0?<Button type="button" aria-label={paused?"Play carousel":"Pause carousel"} disabled={reducedMotion} onClick={()=>setPaused(!paused)} sx={{...controlStyle,position:"absolute",width:"1px",height:"1px",minWidth:0,minHeight:0,p:0,m:-1,overflow:"hidden",clipPath:"inset(50%)","&:focus-visible":{position:"relative",width:44,height:44,m:0,clipPath:"none",outline:"3px solid currentColor"}}}>{paused?<PlayArrowRounded/>:<PauseRounded/>}</Button>:null}
     </Box>:null}
   </Box>;

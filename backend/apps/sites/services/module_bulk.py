@@ -41,6 +41,7 @@ REASONS = {
     "module_deprecated": "The module is deprecated and cannot be enabled.",
     "module_not_shipped": "This deployment does not include the module's implementation.",
     "module_platform_disabled": "The module is turned off platform-wide.",
+    "payments_setup_required": "UoGPay payment settings are not set up yet. Save them in Modules → UoGPay settings first.",
     "configuration_required": "The module needs Site settings. Enable it from the Site's Modules page first.",
     "site_archived": "Archived Sites are frozen. Restore the Site before changing its modules.",
     "missing_dependency": "A required module is not enabled for this Site and is not part of this operation.",
@@ -116,6 +117,11 @@ class Registry:
             return ["module_not_shipped"]
         if not module.is_enabled:
             return ["module_platform_disabled"]
+        if module.code == "PAYMENTS":
+            from apps.cms import pay_platform
+
+            if not pay_platform.ready():
+                return ["payments_setup_required"]
         return []
 
     def codes(self, ids):

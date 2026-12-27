@@ -2,6 +2,7 @@
 from uuid import uuid4
 
 import pytest
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.utils import timezone
@@ -1005,6 +1006,35 @@ def test_chat_throttle_uses_the_standard_error_envelope(client, sites, monkeypat
     assert response["X-Request-ID"] == "1ea47c51-f2d7-402b-ad9a-4df619d03055"
 
 
+def test_assistant_throttle_is_isolated_by_trusted_client(sites, monkeypatch):
+    from django.core.cache import cache
+    from django.test import RequestFactory
+
+    from apps.cms.api.assistant import _throttle
+
+    cache.clear()
+    site = sites[0]
+    factory = RequestFactory()
+
+    def hit(peer, forwarded=""):
+        request = factory.post("/api/v1/site-context/assistant/chat/")
+        request.META["REMOTE_ADDR"] = peer
+        if forwarded:
+            request.META["HTTP_X_REAL_IP"] = forwarded
+        return _throttle(request, limit=2, site=site)
+
+    assert hit("198.51.100.10")
+    assert hit("198.51.100.10")
+    assert not hit("198.51.100.10")
+    assert hit("198.51.100.11")
+    assert hit("203.0.113.9", "198.51.100.10")
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_HOSTS", ["10.0.0.8"])
+    assert hit("10.0.0.8", "198.51.100.20")
+    assert hit("10.0.0.8", "198.51.100.20")
+    assert not hit("10.0.0.8", "198.51.100.20")
+    assert hit("10.0.0.8", "198.51.100.21")
+
+
 def test_disabled_assistant_is_hidden(client, sites):
     site = sites[0]
     _enable_assistant(site)
@@ -1016,3 +1046,24 @@ def test_disabled_assistant_is_hidden(client, sites):
         HTTP_HOST=f"site-{site.pk}.uog.edu.et",
     )
     assert response.status_code == 404
+
+
+def test_rejected_attempt_does_not_extend_chat_window(monkeypatch):
+    from django.core.cache.backends.locmem import LocMemCache
+    from django.test import RequestFactory
+
+    from apps.cms.api import assistant
+
+    cache = LocMemCache("assistant-window-test", {})
+    monkeypatch.setattr(assistant, "cache", cache)
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_HOSTS", [])
+    request = RequestFactory().post("/")
+    now = 1000
+    monkeypatch.setattr("time.time", lambda: now)
+    assert assistant._throttle(request, limit=1)
+    now += 59
+    assert not assistant._throttle(request, limit=1)
+    assert assistant._throttle(request, "assistant-feedback", limit=1)
+    now += 2
+    assert assistant._throttle(request, limit=1)
+    assert not assistant._throttle(request, "assistant-feedback", limit=1)

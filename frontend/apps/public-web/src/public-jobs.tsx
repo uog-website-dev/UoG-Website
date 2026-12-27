@@ -202,6 +202,8 @@ function publicMimeLabel(mime: string | null | undefined): string {
   return mime;
 }
 
+const ZONE_ABBREVIATIONS: Record<string, string> = { "Africa/Addis_Ababa": "EAT", "Africa/Nairobi": "EAT", "Africa/Kampala": "EAT", "Africa/Dar_es_Salaam": "EAT" };
+
 function formatFallbackTimezoneDate(iso: string | null | undefined, tz: string): string | null {
   if (!iso) return null;
   const d = new Date(iso);
@@ -217,7 +219,9 @@ function formatFallbackTimezoneDate(iso: string | null | undefined, tz: string):
       hour12: false,
       timeZoneName: "short",
     }).format(d);
-    return `${formatted} (${tz})`;
+    // Match the server-formatted dates ("EAT"), not the browser's generic "GMT+3".
+    const abbreviation = ZONE_ABBREVIATIONS[tz];
+    return `${abbreviation ? formatted.replace(/\b(?:GMT|UTC)[+-]\d{1,2}(?::\d{2})?$/, abbreviation) : formatted} (${tz})`;
   } catch {
     return d.toISOString();
   }
@@ -973,7 +977,7 @@ export function PublicJobNoticeDetailPage({
 
   if (loading) {
     return (
-      <Container maxWidth="md" sx={{ py: 5 }}>
+      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
         <Stack spacing={2} role="status" aria-live="polite" aria-busy="true" aria-label="Loading vacancy notice">
           <Skeleton variant="text" width={320} height={48} />
           <Skeleton variant="rectangular" height={180} />

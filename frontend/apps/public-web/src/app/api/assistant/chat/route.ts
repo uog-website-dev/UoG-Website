@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { backendRequest, readBody, validHost } from "@/assistant-backend";
+import { backendRequest, clientAddress, readBody, validHost } from "@/assistant-backend";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,6 +41,7 @@ export async function POST(request: NextRequest) {
       accessToken: await accessToken(request),
       accept: stream ? "text/event-stream" : "application/json",
       requestId,
+      clientIp: clientAddress(request),
       timeoutMs: 45_000,
     });
     const returnedId = String(upstream.headers["x-request-id"] || "");

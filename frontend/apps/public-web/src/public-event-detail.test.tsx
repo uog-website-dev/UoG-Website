@@ -74,7 +74,9 @@ describe("PublicEventDetailPage", () => {
   it("renders brand-critical Event identity and hides empty section tabs", () => {
     render(<PublicEventDetailPage slug={event.slug} initialEvent={event} />);
     expect(screen.getByRole("heading", { level: 1, name: "Research Symposium" })).toBeTruthy();
-    expect(screen.getByText(/Innovation Hall/)).toBeTruthy();
+    // Venue shows in the hero and in the Event details sidebar.
+    expect(screen.getAllByText(/Innovation Hall/).length).toBeGreaterThanOrEqual(2);
+    expect(within(screen.getByRole("complementary", { name: "Event details and registration" })).getByText("Venue")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Submit registration|Register/i })).toBeNull();
     expect(screen.getByRole("tab", { name: "Overview" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Schedule & Sessions" })).toBeTruthy();

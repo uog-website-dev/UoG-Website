@@ -147,9 +147,9 @@ Streaming collects the model text, runs this check, and then sends the checked a
 
 ## Conversations
 
-Anonymous visitors keep conversations in the browser session, keyed by Site host. A signed-in user can save conversations on the server for that Site, search them, rename them, delete them, and continue an earlier conversation.
+Chat panels keep transcripts in memory only. Reloading the page clears anonymous chats. Clear history removes all saved chats for the current account, Site and channel. The delete button removes one conversation. A failed deletion shows a retry message. Access denial clears the local view. A signed-in user can save conversations on the server for that Site, search them, rename them, delete them, and continue an earlier conversation.
 
-A conversation belongs to one user and one Site. Opening it on another Site returns HTTP 404. The automatic title comes from the first question and is shortened after 42 characters. After 16 messages, earlier user questions are kept as a short summary. At most 40 messages are retained.
+A conversation belongs to one user, one Site and one channel (administrative or public). Saved answers are withheld if their sources have changed, are no longer accessible or cannot be verified, including legacy citations without stable identifiers. Inventory answers are checked against fresh counts, permissions, module settings or user lists before display. Opening it on another Site returns HTTP 404. The automatic title comes from the first question and is shortened after 42 characters. After 16 messages, earlier user questions are kept as a short summary. At most 40 messages are retained.
 
 The prompt uses earlier user questions only. It does not use earlier assistant replies as facts. Client history cannot inject a system or assistant message into the model prompt.
 
@@ -248,7 +248,7 @@ A visitor can like or dislike a reply. The same Site, conversation, and message 
 
 ## Limits and errors
 
-Chat is limited to 30 requests per minute for each IP address and each signed-in user, and to at least 300 requests per minute for each Site. A limited request returns HTTP 429 with code `throttled` and the message "Please wait a moment before asking again." Feedback is limited to 40 requests.
+Django uses independent 60-second windows from the first request in each bucket. Rejected requests do not extend the expiry. Chat allows 30 requests per Site/client IP and per authenticated account, with 300 per Site. Feedback allows 40 per Site/client IP and 400 per Site, with a 40-request account limit on authenticated admin feedback. Nginx separately limits ingress per IP across Sites with independent chat and feedback buckets. A full burst permits 30 chats or 40 ratings, then refills one slot every 2 or 1.5 seconds respectively. Either layer can return HTTP 429 with error code `throttled`. Wait for both layers before retrying. Run `nginx -t` before reloading changed ingress configuration.
 
 If the assistant module is off, chat and appearance return HTTP 404. Administration chat without a signed-in user returns HTTP 401 or 403. A missing conversation returns HTTP 404.
 
@@ -313,3 +313,9 @@ The chat panel is a labelled dialog. Opening it moves focus to the message field
 | Administration widget | `frontend/apps/admin-web/src/admin-assistant.tsx` |
 | Site Assistant screen | `frontend/apps/admin-web/src/sites/site-assistant.tsx` |
 | Provider screen | `frontend/apps/admin-web/src/app/assistant/page.tsx` |
+
+### Chat history regression checks
+
+Run `pytest apps/cms/tests/test_assistant*.py` from the backend test environment. The suite covers source eligibility, channel separation, permission changes and independent rate windows.
+
+With Chrome installed and `playwright-core` available to Node, run `node scripts/qa-assistant-history.cjs` from the repository root. The script defaults to localhost and aau-review.localhost over HTTP. Set `ASSISTANT_MAIN` and `ASSISTANT_CHILD` to override both origins. Both Sites must have the assistant enabled. The test uses the public application with intercepted assistant API calls for deletion retries, switching hosts, cancellation and session expiry. It does not exercise a live Keycloak login or delete saved conversations.

@@ -33,8 +33,9 @@ def ship_staff_directory(apps, schema_editor):
 
 def unship_staff_directory(apps, schema_editor):
     Module = apps.get_model("sites", "Module")
-    Module.objects.filter(code="STAFF_DIRECTORY").update(
-        status="PLANNED",
+    # The status guard allows IMPLEMENTED -> DEPRECATED (and back on reapply), not -> PLANNED.
+    Module.objects.filter(code="STAFF_DIRECTORY", status="IMPLEMENTED").update(
+        status="DEPRECATED",
         is_enabled=False,
         description=(
             "Registered staff-directory capability. It is not implemented and cannot be "

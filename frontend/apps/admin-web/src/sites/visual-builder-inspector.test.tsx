@@ -265,3 +265,70 @@ describe("palette property inspector smoke matrix",()=>{
     expect(screen.getByText("No image selected.")).toBeTruthy();
   });
 });
+
+describe("inspector field controls", () => {
+  it("edits the countdown end in local time and stores UTC", () => {
+    const onChange = vi.fn();
+    render(<InspectorFields schema={schemaFor("countdown")} value={{ ends_at: "2030-05-01T09:30:00Z", label: "Open day" }} onChange={onChange} />);
+    const field = screen.getByLabelText("Ends at") as HTMLInputElement;
+    expect(field.type).toBe("datetime-local");
+    expect(screen.getByText(/Saved as 2030-05-01 09:30 UTC/)).toBeTruthy();
+    fireEvent.change(field, { target: { value: "2031-01-02T03:04" } });
+    const saved = onChange.mock.calls.at(-1)?.[0] as { ends_at: string };
+    expect(saved.ends_at).toBe(`${new Date("2031-01-02T03:04").toISOString().slice(0, 19)}Z`);
+    expect(saved.ends_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  });
+
+  it("uses switches for on/off settings", () => {
+    const onChange = vi.fn();
+    render(<InspectorFields schema={schemaFor("lottie_player")} value={{ animation_code: "campus", loop: false }} onChange={onChange} />);
+    const loop = screen.getByRole("checkbox", { name: /Loop/ }) as HTMLInputElement;
+    expect(loop.checked).toBe(false);
+    fireEvent.click(loop);
+    expect((onChange.mock.calls.at(-1)?.[0] as { loop: boolean }).loop).toBe(true);
+  });
+
+  it("explains restricted formats before validation fails", () => {
+    render(<Harness schema={schemaFor("menu_anchor")} initial={{ anchor: "" }} />);
+    expect(screen.getByText(/Lowercase letters, numbers and hyphens/)).toBeTruthy();
+  });
+});
+
+describe("widget field relevance", () => {
+  const loopKeys = ["source","limit","category","featured","status","sort","display","columns","image_hover","presentation","organization","role","profile_ids"];
+  it("shows only the filters a loop source supports", async () => {
+    const { relevantWidgetKeys } = await import("./visual-builder-inspector");
+    const jobs = relevantWidgetKeys("loop_grid", { source: "jobs" }, loopKeys);
+    expect(jobs).toEqual(expect.arrayContaining(["status","featured","sort","category"]));
+    expect(jobs).not.toEqual(expect.arrayContaining(["role"]));
+    expect(jobs).not.toContain("profile_ids");
+    expect(jobs).not.toContain("image_hover");
+    const pages = relevantWidgetKeys("blog", { source: "pages" }, loopKeys);
+    expect(pages).not.toContain("category");
+    expect(pages).not.toContain("sort");
+    expect(relevantWidgetKeys("loop_grid", { source: "leadership" }, loopKeys)).toEqual(expect.arrayContaining(["role","organization","profile_ids"]));
+    expect(relevantWidgetKeys("loop_grid", { source: "posts", presentation: "list" }, loopKeys)).not.toContain("columns");
+  });
+  it("hides hero controls that a design preset or layout overrides", async () => {
+    const { relevantWidgetKeys } = await import("./visual-builder-inspector");
+    const keys = ["layout","mask","media_inset","panel_tone","media_ratio","curve_border","curve_border_width","cards_label","items"];
+    expect(relevantWidgetKeys("hero_image", { design: "circle_panel" }, keys)).not.toContain("mask");
+    expect(relevantWidgetKeys("hero_image", { design: "custom", layout: "stacked" }, keys)).not.toContain("media_ratio");
+    const curve = relevantWidgetKeys("hero_image", { design: "custom", layout: "split", mask: "curve", curve_border: "gold" }, keys);
+    expect(curve).toEqual(expect.arrayContaining(["media_ratio","curve_border","curve_border_width"]));
+    expect(relevantWidgetKeys("hero_image", { layout: "split", mask: "none" }, keys)).not.toContain("curve_border");
+  });
+  it("hides people carousel and column controls that the display mode ignores", async () => {
+    const { relevantWidgetKeys } = await import("./visual-builder-inspector");
+    const keys = ["display","columns","carousel_desktop","autoplay_seconds","reverse","layout"];
+    expect(relevantWidgetKeys("people", { display: "grid", layout: "vertical" }, keys)).toEqual(["display","columns","layout"]);
+    expect(relevantWidgetKeys("people", { display: "carousel", layout: "horizontal" }, keys)).toEqual(["display","carousel_desktop","autoplay_seconds","reverse","layout"]);
+  });
+  it("takes the video ID from a pasted YouTube or Vimeo link", async () => {
+    const { videoFromInput } = await import("./visual-builder-inspector");
+    expect(videoFromInput("https://www.youtube.com/watch?v=g6_titbqeFg&t=10")).toEqual({ id: "g6_titbqeFg", provider: "youtube" });
+    expect(videoFromInput("https://youtu.be/g6_titbqeFg")).toEqual({ id: "g6_titbqeFg", provider: "youtube" });
+    expect(videoFromInput("https://vimeo.com/76979871")).toEqual({ id: "76979871", provider: "vimeo" });
+    expect(videoFromInput(" abc_123 ")).toEqual({ id: "abc_123" });
+  });
+});

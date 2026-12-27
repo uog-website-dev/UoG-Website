@@ -1266,6 +1266,22 @@ from apps.cms.staff_profile_models import (  # noqa: E402,F401
     StaffProfileCategory,
     StaffProfileStatus,
 )
+from apps.cms.pay_models import (  # noqa: E402,F401
+    PayCategory,
+    PayMethod,
+    PayPlatformConfig,
+    PayReceiptCounter,
+    PayService,
+    PayTransaction,
+    PayTransactionEvent,
+)
+from apps.cms.whoswho_models import (  # noqa: E402,F401
+    WhoDocument,
+    WhoDocumentType,
+    WhoProfile,
+    WhoProfileCategory,
+    WhoProfileStatus,
+)
 from apps.cms.staff_affiliation_models import (  # noqa: E402,F401
     StaffAffiliation,
     StaffAffiliationType,

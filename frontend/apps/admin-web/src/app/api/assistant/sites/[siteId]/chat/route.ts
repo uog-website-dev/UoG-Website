@@ -14,6 +14,17 @@ function requestIdOf(request: NextRequest) {
   return UUID.test(supplied) ? supplied : crypto.randomUUID();
 }
 
+function clientAddress(request: NextRequest) {
+  const real = request.headers.get("x-real-ip")?.trim() ?? "";
+  if (isIp(real)) return real;
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  return isIp(forwarded) ? forwarded : "";
+}
+
+function isIp(value: string) {
+  return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(value) || value.includes(":");
+}
+
 export async function POST(request: NextRequest, { params }: { params: Promise<{ siteId: string }> }) {
   const requestId = requestIdOf(request);
   const { siteId: raw } = await params;
@@ -41,6 +52,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         "Content-Type": "application/json",
         Accept: stream ? "text/event-stream" : "application/json",
         "X-Request-ID": requestId,
+        ...(clientAddress(request) ? { "X-Real-IP": clientAddress(request) } : {}),
       },
       body,
       cache: "no-store",

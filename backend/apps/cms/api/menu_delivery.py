@@ -74,13 +74,15 @@ class PublicMenusView(APIView):
         query.is_valid(raise_exception=True)
         locations = (query.validated_data["location"],) if "location" in query.validated_data else MENU_LOCATIONS
         from django.core.exceptions import ValidationError as DjangoValidationError
-        try:
-            payload = {location: _cached_location(site.pk, location) for location in locations}
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(getattr(exc, "message_dict", None) or exc.messages)
         from ..menu_assignment_models import MenuLocationAssignment
         from apps.sites.menu_locations import locations_for_site
-        configured=list(MenuLocationAssignment.objects.filter(site=site,is_published=True,location__in=locations_for_site(site)).values_list('location',flat=True))
+        supported = locations_for_site(site)
+        try:
+            # Locations this Site does not offer are always empty; skip their cache state.
+            payload = {location: _cached_location(site.pk, location) if location in supported else [] for location in locations}
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(getattr(exc, "message_dict", None) or exc.messages)
+        configured=list(MenuLocationAssignment.objects.filter(site=site,is_published=True,location__in=supported).values_list('location',flat=True))
         response = Response({"site": site.pk, "locations": payload, "configured_locations": configured})
         response["Cache-Control"] = "public, max-age=0, must-revalidate"
         response["Vary"] = "Host"

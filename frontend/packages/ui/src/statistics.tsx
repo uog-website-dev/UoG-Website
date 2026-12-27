@@ -11,7 +11,7 @@ import SportsSoccerOutlined from "@mui/icons-material/SportsSoccerOutlined";
 import PaletteOutlined from "@mui/icons-material/PaletteOutlined";
 import type {WidgetPropsMap} from "@uog/types";
 import {icons} from "./utility-widgets";
-import {safeMenuHref} from "./site-navigation";
+import { safeWidgetHref } from "./site-navigation";
 
 type Config = WidgetPropsMap["features"];
 const symbols = {
@@ -228,7 +228,7 @@ export function Statistics({
       >
         {c.items.map((item, index) => {
           const Icon = item.icon && symbols[item.icon];
-          const href = item.href && safeMenuHref(item.href);
+          const href = item.href && safeWidgetHref(item.href);
           const legacy = item.value === undefined;
           const value = item.value ?? item.title;
           const title = legacy ? item.text : item.title;

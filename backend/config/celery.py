@@ -57,6 +57,10 @@ def _celery_app():
             "task": "cms.rebuild_assistant_embeddings",
             "schedule": 3600.0,
         },
+        "uogpay-reconcile": {
+            "task": "cms.uogpay_reconcile",
+            "schedule": 300.0,
+        },
     }
     return app
 

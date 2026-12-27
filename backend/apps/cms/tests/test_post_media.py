@@ -152,6 +152,28 @@ def test_post_public_media_eligibility_and_foreign_host(client, site_editor, sit
     assert not is_published(image)
 
 
+def test_images_stay_public_after_a_published_post_is_edited_in_place(client, site_editor, sites, article_media):
+    from apps.cms.models import PublishedContentSnapshot
+    site = sites[0]
+    image = article_media[0]
+    created = site_editor.post(POSTS.format(site=site.pk), payload(site, image), content_type="application/json")
+    assert created.status_code == 201, created.content
+    post = Post.objects.get(pk=created.json()["id"])
+    _publish(post)
+    post.refresh_from_db()
+    edited = site_editor.patch(
+        created["Location"], {"title": "Media article, updated"}, content_type="application/json",
+        HTTP_IF_MATCH=f'"cms-content-{post.pk}-r{post.revision_number}"',
+    )
+    assert edited.status_code == 200, edited.content
+    latest = PublishedContentSnapshot.objects.filter(content_id=post.pk).order_by("-version").first()
+    assert latest.version == 2 and latest.approved_revision_id is None
+    from apps.media.delivery import is_published
+    assert is_published(image)
+    # An image that is not in the live version stays private.
+    assert not is_published(article_media[1])
+
+
 def test_reference_endpoint_cannot_detach_retained_article_uses(site_editor, author, sites, article_media):
     from apps.media.services import detach_reference
     site = sites[0]

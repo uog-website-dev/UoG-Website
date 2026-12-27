@@ -133,3 +133,4 @@ export {
   parsePublicDirectoryPresentation,
 } from "./public-directory";
 export type { PublicDirectoryTab, PublicDirectoryPresentation } from "./public-directory";
+export { SocialMediaBar, socialTiles } from "./social-share";

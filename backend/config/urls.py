@@ -14,8 +14,13 @@ from apps.cms.api.assistant import (
     AssistantProviderSettingsView,
 )
 from apps.core.dashboard import DashboardSummary, DashboardActivity
+from apps.cms.api.pay import GatewayCallback, PlatformPaySettings, PlatformPaySettingsTest
 
 urlpatterns = [
+    # One route for every gateway: /api/v1/uogpay/callbacks/telebirr/, .../chapa/, .../santimpay/
+    path("api/v1/uogpay/callbacks/<slug:gateway>/", GatewayCallback.as_view(), name="uogpay-gateway-callback"),
+    path("api/v1/uogpay/platform-settings/", PlatformPaySettings.as_view(), name="uogpay-platform-settings"),
+    path("api/v1/uogpay/platform-settings/test/", PlatformPaySettingsTest.as_view(), name="uogpay-platform-settings-test"),
     path("api/workspace/dashboard/", DashboardSummary.as_view(), name="workspace-dashboard"),
     path("api/workspace/dashboard/activity/", DashboardActivity.as_view(), name="workspace-dashboard-activity"),
     path("api/workspace/", WorkspaceBootstrap.as_view(), name="workspace-bootstrap"),

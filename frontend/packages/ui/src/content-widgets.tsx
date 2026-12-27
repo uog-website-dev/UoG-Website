@@ -2,6 +2,10 @@
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
+import CheckCircleOutline from "@mui/icons-material/CheckCircleOutline";
+import ErrorOutline from "@mui/icons-material/ErrorOutline";
+import InfoOutlined from "@mui/icons-material/InfoOutlined";
+import WarningAmberRounded from "@mui/icons-material/WarningAmberRounded";
 import type { WidgetPropsMap } from "@uog/types";
 import { BlockView } from "./public-page";
 import { PresentationLink } from "./visual-presentation";
@@ -51,7 +55,7 @@ export function CallToActionWidget({ props }: { props: WidgetPropsMap["call_to_a
           {props.title}
         </Typography>
       ) : null}
-      {hasText(props.text) ? <Typography sx={{ color: "text.secondary" }}>{props.text}</Typography> : null}
+      {hasText(props.text) ? <Typography sx={{ color: "text.secondary", whiteSpace: "pre-line" }}>{props.text}</Typography> : null}
       {hasText(props.href) && hasText(props.label) ? (
         <Box sx={{ pt: 0.5 }}>
           <PresentationLink href={props.href} label={props.label} variant="solid" />
@@ -75,7 +79,7 @@ export function AuthorBoxWidget({ props }: { props: WidgetPropsMap["author_box"]
             {props.title}
           </Typography>
         ) : null}
-        {hasText(props.text) ? <Typography sx={{ color: "text.secondary" }}>{props.text}</Typography> : null}
+        {hasText(props.text) ? <Typography sx={{ color: "text.secondary", whiteSpace: "pre-line" }}>{props.text}</Typography> : null}
         {hasText(props.href) && hasText(props.label) ? (
           <Box>
             <PresentationLink href={props.href} label={props.label} />
@@ -95,7 +99,7 @@ export function TestimonialWidget({ props }: { props: WidgetPropsMap["testimonia
       sx={{ ...cardSx, m: 0, borderLeft: 4, borderLeftColor: "secondary.main", display: "grid", gap: 1.5 }}
     >
       <Box component="blockquote" sx={{ m: 0 }}>
-        <Typography sx={{ fontSize: { xs: "1.05rem", md: "1.2rem" }, fontStyle: "italic", lineHeight: 1.6 }}>
+        <Typography sx={{ fontSize: { xs: "1.05rem", md: "1.2rem" }, fontStyle: "italic", lineHeight: 1.6, whiteSpace: "pre-line" }}>
           “{props.text}”
         </Typography>
       </Box>
@@ -115,15 +119,22 @@ const ALERT_TONES = {
   error: "error",
 } as const;
 
+const ALERT_ICONS = { info: InfoOutlined, success: CheckCircleOutline, warning: WarningAmberRounded, error: ErrorOutline } as const;
+const ALERT_LABELS = { info: "Information", success: "Success", warning: "Warning", error: "Important" } as const;
+
 export function AlertWidget({ props }: { props: WidgetPropsMap["alert"] }) {
   if (!hasText(props.text)) return null;
   const tone = ALERT_TONES[props.severity] ?? "info";
+  const Icon = ALERT_ICONS[tone];
   return (
-    <Typography
+    <Box
       role="note"
       data-widget="alert"
       data-severity={tone}
       sx={{
+        display: "flex",
+        gap: 1.5,
+        alignItems: "flex-start",
         borderLeft: 4,
         borderColor: `${tone}.main`,
         bgcolor: (theme) => `color-mix(in srgb, ${theme.palette[tone].main} 10%, ${theme.palette.background.paper})`,
@@ -134,8 +145,12 @@ export function AlertWidget({ props }: { props: WidgetPropsMap["alert"] }) {
         textAlign: "start",
       }}
     >
-      {props.text}
-    </Typography>
+      <Icon aria-hidden sx={{ color: `${tone}.main`, fontSize: 22, mt: "1px", flex: "0 0 auto" }} />
+      <Typography component="p" sx={{ m: 0, minWidth: 0, whiteSpace: "pre-line" }}>
+        <Box component="span" sx={{ position: "absolute", width: "1px", height: "1px", margin: "-1px", padding: 0, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }}>{ALERT_LABELS[tone]}: </Box>
+        {props.text}
+      </Typography>
+    </Box>
   );
 }
 

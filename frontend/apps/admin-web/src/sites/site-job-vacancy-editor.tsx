@@ -632,7 +632,7 @@ export function SiteJobVacancyEditor({
                 onChange={(e) => setForm({ ...form, reference_number: e.target.value })}
                 error={Boolean(fieldErrors.reference_number)}
                 helperText={
-                  fieldErrors.reference_number ?? "Unique within this Site (e.g. UOG-CS-2026-01)."
+                  fieldErrors.reference_number ?? "Must be unique on this site, e.g. UOG-CS-2026-01."
                 }
                 fullWidth
               />
@@ -669,7 +669,7 @@ export function SiteJobVacancyEditor({
 
             <Box>
               <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
-                <Typography variant="subtitle2">Site Vacancy Categories</Typography>
+                <Typography variant="subtitle2">Categories</Typography>
                 <Button
                   component={Link}
                   href={jobNoticesAdminHref(site.id, "/categories")}
@@ -712,7 +712,7 @@ export function SiteJobVacancyEditor({
                 onChange={(e) => setForm({ ...form, slug: e.target.value })}
                 error={Boolean(fieldErrors.slug)}
                 helperText={
-                  fieldErrors.slug ?? "Optional on create; lowercase letters, digits, and hyphens."
+                  fieldErrors.slug ?? "Leave blank to generate from the title."
                 }
                 fullWidth
               />
@@ -748,7 +748,7 @@ export function SiteJobVacancyEditor({
                 value={form.positions_count}
                 onChange={(e) => setForm({ ...form, positions_count: e.target.value })}
                 error={Boolean(fieldErrors.positions_count)}
-                helperText={fieldErrors.positions_count ?? "Nonnegative integer."}
+                helperText={fieldErrors.positions_count ?? "Number of openings."}
                 sx={{ minWidth: 150 }}
               />
               <FormControlLabel
@@ -758,8 +758,8 @@ export function SiteJobVacancyEditor({
                     onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
                   />
                 }
-                label="Featured on Job widgets"
-                sx={{ alignSelf: { xs: "flex-start", md: "center" } }}
+                label="Featured"
+                sx={{ alignSelf: { xs: "flex-start", md: "flex-start" }, mt: { md: 1 }, whiteSpace: "nowrap" }}
               />
             </Stack>
 
@@ -804,7 +804,7 @@ export function SiteJobVacancyEditor({
             </Stack>
 
             <Divider />
-            <Typography variant="subtitle2">Experience &amp; Optional Salary Disclosure</Typography>
+            <Typography variant="subtitle2">Experience and salary</Typography>
 
             <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
               <TextField
@@ -929,7 +929,7 @@ export function SiteJobVacancyEditor({
 
             <Divider />
             <Typography variant="subtitle2">
-              Application Instructions, External Link &amp; Deadlines
+              How to apply and deadlines
             </Typography>
             <Alert severity="info">
               This platform publishes notices only and never collects applications, CVs, or applicant

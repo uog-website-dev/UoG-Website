@@ -38,7 +38,8 @@ def ship_course_catalog(apps, schema_editor):
 
 def unship_course_catalog(apps, schema_editor):
     Module = apps.get_model("sites", "Module")
-    Module.objects.filter(code="COURSE_CATALOG").update(status="PLANNED", is_enabled=False)
+    # The status guard allows IMPLEMENTED -> DEPRECATED (and back on reapply), not -> PLANNED.
+    Module.objects.filter(code="COURSE_CATALOG", status="IMPLEMENTED").update(status="DEPRECATED", is_enabled=False)
     with schema_editor.connection.cursor() as cursor:
         cursor.execute("DELETE FROM sites_module_implementation WHERE code = 'COURSE_CATALOG'")
 

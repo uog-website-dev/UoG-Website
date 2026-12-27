@@ -93,12 +93,27 @@ def is_published(asset):
     ).exists():
         return True
     if module_is_available(asset.site_id, "POSTS"):
+        from django.db.models import Q
+        from django.db.models.fields.json import KT
         latest = PublishedContentSnapshot.objects.filter(content_id=OuterRef("content_id")).order_by("-version").values("pk")[:1]
-        if PublishedContentSnapshot.objects.filter(
+        live = PublishedContentSnapshot.objects.filter(
             pk=Subquery(latest), content__site_id=asset.site_id,
             content__status="PUBLISHED", content__post__isnull=False,
-            approved_revision__media_references__asset=asset,
+        )
+        if live.filter(approved_revision__media_references__asset=asset).exists():
+            return True
+        # In-place edits of a published post write a snapshot without an
+        # approval revision. The snapshot payload is exactly what is public,
+        # so an image it shows (featured or inline) is published media.
+        asset_id = str(asset.pk)
+        if live.annotate(featured=KT("payload__featured_media"), body=KT("payload__content")).filter(
+            Q(featured__in=[f"sites/{asset.site_id}/assets/{asset_id}", f"sites/{asset.site_id}/assets/{asset.pk.hex}"])
+            | Q(body__contains=f'data-asset-id="{asset_id}"')
         ).exists():
+            return True
+    if asset.who_portraits.filter(site_id=asset.site_id, status="PUBLISHED", published_at__isnull=False).exists():
+        from apps.sites.selectors.modules import module_is_available
+        if module_is_available(asset.site_id, "WHO_IS_WHO"):
             return True
     return is_event_public_media(asset) or is_staff_public_media(asset) or is_menu_public_media(asset)
 

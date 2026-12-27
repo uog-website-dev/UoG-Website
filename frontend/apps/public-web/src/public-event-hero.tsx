@@ -9,6 +9,10 @@ import { useTheme } from "@mui/material/styles";
 import { publicFetchInit } from "@uog/ui";
 import type { SiteEventRecord } from "@uog/types";
 import { EventCountdown } from "@/public-event-countdown";
+import {
+  ArrowIcon, MOTION, PointerLight, ScrollCue, SlideProgress, carouselControls, ctaOnDark, rise,
+  useHeroPointer, usePrefersReducedMotion,
+} from "@/public-motion";
 
 const ROTATE_MS = 7000;
 
@@ -42,19 +46,6 @@ export function heroWhen(event: SiteEventRecord): string {
   }
 }
 
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    if (!query) return;
-    setReduced(query.matches);
-    const listener = (change: MediaQueryListEvent) => setReduced(change.matches);
-    query.addEventListener?.("change", listener);
-    return () => query.removeEventListener?.("change", listener);
-  }, []);
-  return reduced;
-}
-
 /** Featured Events slider. Falls back to the next upcoming Events when none are featured. */
 export function PublicEventHeroSlider() {
   const theme = useTheme();
@@ -66,6 +57,7 @@ export function PublicEventHeroSlider() {
   const [focused,setFocused] = useState(false);
   const paused = manualPause || hover || focused;
   const reducedMotion = usePrefersReducedMotion();
+  const pointer = useHeroPointer<HTMLElement>(reducedMotion);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,24 +84,30 @@ export function PublicEventHeroSlider() {
   }, []);
 
   const count = slides?.length ?? 0;
+  // The progress bar advances slides; this timer only covers browsers that
+  // never fire animationend.
   useEffect(() => {
     if (count < 2 || paused || reducedMotion) return;
-    const id = window.setInterval(() => setIndex((value) => (value + 1) % count), ROTATE_MS);
-    return () => window.clearInterval(id);
-  }, [count, paused, reducedMotion]);
+    const id = window.setTimeout(() => setIndex((value) => (value + 1) % count), ROTATE_MS + 1500);
+    return () => window.clearTimeout(id);
+  }, [count, paused, reducedMotion, index]);
 
   if (!slides || slides.length === 0) return null;
 
   const go = (next: number) => setIndex((next + slides.length) % slides.length);
   const accent = theme.palette.primary.main;
+  const controls = carouselControls((delta) => go(index + delta));
 
   return (
     <Box
       component="section"
       aria-roledescription="carousel"
       aria-label={featured ? "Featured events" : "Coming up"}
+      ref={pointer.ref}
       onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      onMouseLeave={() => { setHover(false); pointer.handlers.onPointerLeave(); }}
+      onPointerMove={pointer.handlers.onPointerMove}
+      {...controls}
       onFocus={() => setFocused(true)}
       onBlur={(blur) => { if (!blur.currentTarget.contains(blur.relatedTarget as Node)) setFocused(false); }}
       sx={{
@@ -122,6 +120,8 @@ export function PublicEventHeroSlider() {
         color: "#fff",
         bgcolor: accent,
         isolation: "isolate",
+        touchAction: "pan-y",
+        ...MOTION,
       }}
     >
       {slides.map((slide, slideIndex) => (
@@ -152,8 +152,11 @@ export function PublicEventHeroSlider() {
           }}
         />
       ))}
+      <Box aria-hidden sx={{ position: "absolute", inset: 0, zIndex: -1 }}><PointerLight /></Box>
       {/* Overlap slides in a shared grid track so the longest copy sets the height. */}
-      {slides.map((active,position)=>(
+      {slides.map((active,position)=>{
+      const enter = (step: number) => (position === index ? rise(step) : {});
+      return (
       <Box
         key={active.id}
         inert={position!==index}
@@ -174,47 +177,49 @@ export function PublicEventHeroSlider() {
           pb: { xs: "calc(168px + env(safe-area-inset-bottom))", sm: 12 },
           maxWidth: 900,
           minWidth: 0,
+          "@media (prefers-reduced-motion: no-preference)": {
+            transform: "translate(calc(var(--mx, 0) * -10px), calc(var(--my, 0) * -6px))",
+            transition: "transform .4s ease-out",
+          },
         }}
       >
-        <Typography variant="overline" sx={{ fontWeight: 700, letterSpacing: ".12em", color: "rgba(255,255,255,.85)" }}>
+        <Typography variant="overline" sx={{ fontWeight: 700, letterSpacing: ".12em", color: "rgba(255,255,255,.85)", ...enter(0) }}>
           {featured ? "Featured event" : "Coming up"}
           {active.category_name ? ` · ${active.category_name}` : ""}
         </Typography>
         <Typography
           component="h2"
-          sx={{ fontSize:"clamp(2.5rem, 5vw, 4.2rem)", fontWeight: 800, lineHeight: 1.12, my: {xs: .5, md: 1}, wordSpacing: ".04em", textWrap: "balance", overflowWrap: "anywhere" }}
+          sx={{ fontSize:"clamp(2.5rem, 5vw, 4.2rem)", fontWeight: 800, lineHeight: 1.12, my: {xs: .5, md: 1}, wordSpacing: ".04em", textWrap: "balance", overflowWrap: "anywhere", ...enter(1) }}
         >
           {active.title}
         </Typography>
-        <EventMetadata date={heroWhen(active)} venue={active.venue}/>
+        <Box sx={enter(2)}><EventMetadata date={heroWhen(active)} venue={active.venue}/></Box>
         {active.summary ? (
-          <Typography sx={{ color: "rgba(255,255,255,.85)", display: { xs: "none", sm: "block" }, maxWidth: 600 }}>
+          <Typography sx={{ color: "rgba(255,255,255,.85)", display: { xs: "none", sm: "block" }, maxWidth: 600, ...enter(3) }}>
             {active.summary}
           </Typography>
         ) : null}
         {active.status !== "CANCELLED" ? (
-          <Box sx={{minHeight:96}}>
+          <Box sx={{minHeight:96, ...enter(4)}}>
             {position===index && <EventCountdown startsAt={active.starts_at} endsAt={active.ends_at} tone="dark" />}
           </Box>
         ) : null}
-        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 0.5 }}>
+        <Box sx={{ display: "flex", gap: 1.25, flexWrap: "wrap", mt: 0.5, ...enter(5) }}>
           {active.registration_required && active.accepts_registration && active.status !== "CANCELLED" && (
-            <Button href={`/events/${encodeURIComponent(active.slug)}#register`} variant="contained"
-              sx={{bgcolor:"#fff",color:accent,fontWeight:750,px:3,minHeight:44,"&:hover":{bgcolor:"#e6eff8"}}}>
-              Register
+            <Button href={`/events/${encodeURIComponent(active.slug)}#register`} variant="contained" sx={{...ctaOnDark.primary, color: accent}}>
+              Register<ArrowIcon />
             </Button>
           )}
-          <Button href={`/events/${encodeURIComponent(active.slug)}`} variant="outlined"
-            sx={{color:"#fff",minHeight:44,borderColor:"rgba(255,255,255,.7)","&:hover":{borderColor:"#fff",bgcolor:"#ffffff18"}}}>
-            View event
+          <Button href={`/events/${encodeURIComponent(active.slug)}`} variant="outlined" sx={ctaOnDark.secondary}>
+            View event<ArrowIcon />
           </Button>
           {active.sections?.schedule && <Button href={"/events/"+encodeURIComponent(active.slug)+"?tab=schedule"} variant="outlined"
-            sx={{color:"#fff",minHeight:44,fontWeight:700,bgcolor:"#142b42",borderColor:"#cedae5",
+            sx={{...ctaOnDark.secondary,bgcolor:"rgba(20,43,66,.7)",borderColor:"#cedae5",
               "&:hover, &:focus-visible":{bgcolor:"#244967",color:"#fff",borderColor:"#fff"},
               "&:focus-visible":{outline:"3px solid #fff",outlineOffset:3}}}>View schedule</Button>}
         </Box>
       </Box>
-      ))}
+      );})}
       {slides.length > 1 && (
         <Box sx={{
           position:"absolute",right:{xs:12,sm:"calc(156px + env(safe-area-inset-right))"},
@@ -246,11 +251,15 @@ export function PublicEventHeroSlider() {
             ))}
             <IconButton aria-label="Next event" onClick={()=>go(index+1)}><SlideArrow/></IconButton>
           </Box>
-          <Box role="status" sx={{position:"absolute",width:1,height:1,overflow:"hidden",clipPath:"inset(50%)"}}>
+          <Box role="status" sx={{position: "absolute", width: "1px", height: "1px", margin: "-1px", padding: 0, overflow: "hidden",clipPath:"inset(50%)"}}>
             {(paused || reducedMotion) && `${index+1} of ${count}: ${slides[index]?.title}`}
           </Box>
         </Box>
       )}
+      {slides.length > 1 && !reducedMotion && (
+        <SlideProgress slideKey={`${slides[index]?.id}-${index}`} paused={paused} durationMs={ROTATE_MS} onDone={() => go(index + 1)} />
+      )}
+      <ScrollCue href="#program" label="Browse all events" />
     </Box>
   );
 }

@@ -76,7 +76,7 @@ function Slot({site,row,menus,enabled,canWrite,canPublish,onChanged,serverError}
    </Box>)}
    {canWrite?<Button variant="outlined" sx={{justifySelf:"start"}} disabled={!enabled||busy||columns.length>=MAX_LOCATION_MENUS} onClick={()=>setColumns([...columns,""])}>Add {row.location==="footer"?"footer column":"header menu"}</Button>:null}
   </Box>:<>
-
+  {row.location==="whoswho"?<Typography variant="body2" color="text.secondary">Links in the Who&apos;s Who portal header and footer. Leave unassigned to show Home, Directory, About, Apply and Track.</Typography>:null}
   <TextField select label={`${row.label} draft menu`} size="small" value={selected} onChange={event=>{setSelected(event.target.value);setReplace(false);}} disabled={!enabled||!canWrite||busy} slotProps={{select:{native:true},inputLabel:{shrink:true}}}>
    <option value="">Unassigned</option>{selected && !menus.some(m=>m.id===selected)?<option value={selected}>Unavailable menu</option>:null}
    {menus.map(m=><option key={m.id} value={m.id}>{m.name}{m.is_active?" (published)":" (not published)"}</option>)}

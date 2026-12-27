@@ -108,8 +108,8 @@ it("renders banner breadcrumbs above the title", () => {
     />,
   );
   const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
-  expect(crumbs.textContent).toContain("News");
-  expect(crumbs.textContent).toContain("Detail");
+  expect(crumbs.textContent).toBe("Home›News");
+  expect(crumbs.textContent).not.toContain("Detail");
   expect(screen.getByRole("link", { name: "News" }).getAttribute("href")).toBe("/posts");
 });
 

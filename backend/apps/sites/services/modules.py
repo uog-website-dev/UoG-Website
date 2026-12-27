@@ -11,6 +11,11 @@ def _reject_blocked_switch(site_id, module, action, *, using):
 
     if Site.objects.using(using).filter(pk=site_id, status=Site.Status.ARCHIVED).exists():
         raise ValidationError({"site": "Archived Sites are frozen. Restore the Site before changing its modules."})
+    if action == "ENABLE" and module.code == "PAYMENTS":
+        from apps.cms import pay_platform
+
+        if not pay_platform.ready():
+            raise ValidationError({"module": pay_platform.not_ready_message()})
     reasons = dependency_blockers(site_id, module, action, using=using)
     if reasons:
         names = ", ".join(sorted({reason["module"] for reason in reasons}))
@@ -69,7 +74,7 @@ def _disable(site_id, module_id, *, operation, using):
 
 
 _MENU_DESTINATION_MODULES = frozenset(
-    {"MENUS", "PAGES", "POSTS", "DOCUMENTS", "EVENTS", "STAFF_DIRECTORY", "JOB_NOTICE_BOARD"}
+    {"MENUS", "PAGES", "POSTS", "DOCUMENTS", "EVENTS", "STAFF_DIRECTORY", "JOB_NOTICE_BOARD", "WHO_IS_WHO", "PAYMENTS"}
 )
 
 

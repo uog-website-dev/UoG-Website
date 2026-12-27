@@ -16,6 +16,13 @@ def refresh_assistant_embedding(site_id: int, kind: str = "", object_key: str = 
     return refresh_site_embeddings(site)
 
 
+@shared_task(name="cms.uogpay_reconcile", soft_time_limit=240, time_limit=300)
+def uogpay_reconcile(limit: int = 500) -> dict:
+    from .pay_domain import reconcile_pending
+
+    return reconcile_pending(limit)
+
+
 @shared_task(name="cms.rebuild_assistant_embeddings", soft_time_limit=240, time_limit=300)
 def rebuild_assistant_embeddings() -> int:
     from apps.sites.models import Site

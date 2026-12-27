@@ -86,6 +86,10 @@ class AssignmentCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError({"scope": ["Platform Administrator can only be given for the whole platform."]})
         if role.code == "organization-administrator" and scope != UserRoleAssignment.Scope.ORGANIZATION:
             raise serializers.ValidationError({"scope": ["Organization Administrator can only be given for an organization."]})
+        if role.code in {"whoswho-reviewer", "whoswho-approver", "whoswho-publisher"} and scope != UserRoleAssignment.Scope.SITE:
+            raise serializers.ValidationError({"scope": ["Who's Who roles require a Site."]})
+        if role.code in {"payments-officer", "payments-administrator"} and scope != UserRoleAssignment.Scope.SITE:
+            raise serializers.ValidationError({"scope": ["UoGPay roles require a Site."]})
         if role.code == "site-administrator" and scope != UserRoleAssignment.Scope.SITE:
             raise serializers.ValidationError({"scope": ["Site Administrator can only be given for a site."]})
         if scope == UserRoleAssignment.Scope.PLATFORM:

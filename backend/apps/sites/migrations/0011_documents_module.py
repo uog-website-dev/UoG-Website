@@ -12,7 +12,8 @@ def enable_documents(apps, schema_editor):
     Module.objects.filter(code='DOCUMENTS').update(status='IMPLEMENTED',is_enabled=True)
     Dependency = apps.get_model('sites', 'ModuleDependency')
     documents = Module.objects.get(code='DOCUMENTS')
-    media = Module.objects.get(code='MEDIA')
+    # A flushed registry (transactional tests) may lack the MEDIA row seeded by 0005.
+    media, _ = Module.objects.get_or_create(code='MEDIA', defaults={'name':'Media','description':'Registered media capability.','status':'PLANNED','is_enabled':False,'configuration_schema':{'schema_version':1,'properties':[]}})
     Dependency.objects.get_or_create(module_id=documents.pk, requires_id=media.pk)
 
 class Migration(migrations.Migration):

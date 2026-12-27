@@ -7,14 +7,14 @@ from apps.sites.selectors.modules import enabled_modules_for_site
 def classify_intent(query: str) -> dict:
     text = (query or "").lower()
     intent = "search"
-    if any(word in text for word in ("how many", "published pages", "published posts", "site users", "what users")):
+    if any(word in text for word in ("unpublished", "draft pages", "draft posts", "drafts")):
+        intent = "unpublished"
+    elif any(word in text for word in ("how many", "published pages", "published posts", "site users", "what users")):
         intent = "statistics"
     elif any(phrase in text for phrase in ("my permissions", "what can i", "what can my role", "explain my permissions")):
         intent = "permissions"
     elif "module" in text and any(word in text for word in ("enabled", "available", "which")):
         intent = "modules"
-    elif any(word in text for word in ("unpublished", "draft pages", "draft posts", "drafts")):
-        intent = "unpublished"
     elif any(word in text for word in ("how do i", "how can i", "create a", "publish a")):
         intent = "guidance"
     elif any(word in text for word in ("event", "events", "upcoming")):

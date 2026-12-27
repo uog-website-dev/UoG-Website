@@ -12,19 +12,42 @@ import { Box, Breadcrumbs as MuiBreadcrumbs, Button, Link, Typography } from "@m
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { SiteBrandingMark, PublicSiteHeader, PublicSiteFooter, usePublicSiteBranding, menusFromResponse, publicFetchInit } from "@uog/ui";
+import { SiteBrandingMark, PublicSiteHeader, PublicSiteFooter, usePublicSiteBranding, menusFromResponse, publicFetchInit, SocialMediaBar } from "@uog/ui";
 import type { PublicMenuNode } from "@uog/ui";
 import { menuPayloadForSite } from "@uog/ui/public-site";
-import { PublicAssistant } from "@/public-assistant";
-import { PublicShareBar, PublicShareButton, shareAllowed } from "@/public-share";
+import { PublicAssistant } from "./public-assistant";
 import type { PublicMenusPayload } from "@uog/ui/public-site";
 
-const EMPTY: { header: PublicMenuNode[]; footer: PublicMenuNode[]; utility?: PublicMenuNode[] } = {
+const EMPTY: { header: PublicMenuNode[]; footer: PublicMenuNode[]; utility?: PublicMenuNode[]; whoswho?: PublicMenuNode[] } = {
   header: [],
   footer: [],
 };
 
 export const PUBLIC_MENUS_PATH = "/api/v1/site-context/menus/";
+
+const WHOSWHO_DEFAULT_LINKS: (readonly [string, string])[] = [
+  ["/whoswho", "Home"], ["/whoswho/directory", "Directory"], ["/whoswho/about", "About"], ["/whoswho/apply", "Apply"], ["/whoswho/track", "Track"],
+];
+
+const PAY_PORTAL_LINKS: (readonly [string, string])[] = [
+  ["/uogpay", "Home"], ["/uogpay/services", "Services"], ["/uogpay/payments", "My payment"], ["/uogpay/verify", "Verify receipt"],
+];
+
+/** Flat portal links from the assigned menu: top-level links, or a group's child links. */
+export function whoswhoMenuLinks(items: PublicMenuNode[] | undefined): (readonly [string, string])[] | null {
+  const links = (items ?? [])
+    .flatMap((node): PublicMenuNode[] => (node.href ? [node] : node.children ?? []))
+    .filter((node) => Boolean(node?.href) && !node.unavailable)
+    .slice(0, 12)
+    .map((node) => [node.href, node.label] as const);
+  return links.length ? links : null;
+}
+
+function portalPathMatches(pathname: string, href: string) {
+  if (!href.startsWith("/")) return false;
+  const path = href.split(/[?#]/)[0].replace(/\/$/, "") || "/";
+  return path === "/whoswho" || path === "/uogpay" ? pathname === path : pathname === path || pathname.startsWith(`${path}/`);
+}
 
 const BreadcrumbTitleContext = createContext<((title: string | null) => void) | null>(null);
 
@@ -59,8 +82,7 @@ function Breadcrumbs({ detailTitle }: { detailTitle: string | null }) {
         'main:has([data-content-banner]) &, main:has([data-page-loading]) &': { display: "none" },
       }}
     >
-      <Box sx={{ maxWidth: 1120, width: "100%", mx: "auto", px: { xs: 2, sm: 3, md: 4 }, py: 1.25, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
-        <Box sx={{ minWidth: 0, flex: 1, overflow: "hidden" }}>
+      <Box sx={{ maxWidth: 1120, width: "100%", mx: "auto", px: { xs: 2, sm: 3, md: 4 }, py: 1.25 }}>
         <MuiBreadcrumbs
           aria-label="Breadcrumb"
           separator={<Box component="span" aria-hidden sx={{ color: "text.disabled", fontSize: "1.1rem", lineHeight: 1 }}>›</Box>}
@@ -108,8 +130,6 @@ function Breadcrumbs({ detailTitle }: { detailTitle: string | null }) {
           );
         })}
         </MuiBreadcrumbs>
-        </Box>
-        {shareAllowed(pathname) ? <Box data-public-share="" sx={{ flexShrink: 0 }}><PublicShareButton ariaLabel="Share this page" /></Box> : null}
       </Box>
     </Box>
   );
@@ -224,31 +244,61 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
     };
   }, [site.id, site.modules.menus]);
 
-  const portal = site.modules.events && site.id != null && /^\/events(?:\/|$)/.test(pathname);
+  const eventsPortal = site.modules.events && site.id != null && /^\/events(?:\/|$)/.test(pathname);
+  const whoswhoPortal = Boolean(site.modules.whoswho) && site.id != null && /^\/whoswho(?:\/|$)/.test(pathname);
+  const payPortal = Boolean(site.modules.pay) && site.id != null && /^\/uogpay(?:\/|$)/.test(pathname);
+  const portal = eventsPortal || whoswhoPortal || payPortal;
+  const portalId = whoswhoPortal ? "whoswho" : payPortal ? "pay" : "event";
   const [menuOpen,setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(()=>setMenuOpen(false),[pathname]);
+  // A published "Who's Who Portal" menu replaces the default portal links.
+  const portalLinks: (readonly [string, string])[] | null = whoswhoPortal
+    ? whoswhoMenuLinks(menus.whoswho) ?? WHOSWHO_DEFAULT_LINKS
+    : payPortal ? PAY_PORTAL_LINKS : null;
   const eventNavigation = (footer=false) => (
-    <Box component="nav" aria-label={footer ? "Event shortcuts" : "Event services"}
-      id={footer ? undefined : "event-navigation"}
+    <Box component="nav" aria-label={footer ? (whoswhoPortal ? "Who's Who shortcuts" : payPortal ? "UoGPay shortcuts" : "Event shortcuts") : (whoswhoPortal ? "Who's Who" : payPortal ? "UoGPay" : "Event services")}
+      id={footer ? undefined : `${portalId}-navigation`}
       sx={{display:footer?"flex":{xs:menuOpen?"flex":"none",md:"flex"},
         gridColumn:{xs:"1 / -1",md:"auto"},width:"100%",justifyContent:"center",
         flexDirection:footer?"row":{xs:"column",md:"row"},flexWrap:"wrap",columnGap:{xs:1.5,sm:3},minWidth:0,
         ...(!footer && {"& a":{px:{xs:2,md:0},minHeight:44,display:"flex",alignItems:"center"},
           "& a:hover, & a:focus-visible":{textDecoration:"underline"}})}}>
-      {Object.entries({program:"Events",calendar:"Calendar",gallery:"Gallery",registration:footer?"Registration":"Register",badges:"Badges"}).map(([id,label])=>(
+      {portalLinks
+        ? portalLinks.map(([href, label]) => (
+          <Link key={`${href}|${label}`} onClick={()=>setMenuOpen(false)} href={href} color="inherit" underline="hover"
+            aria-current={!footer && portalPathMatches(pathname, href) ? "page" : undefined}
+            sx={{py:1,fontWeight:600,fontSize:{xs:14,md:16},textUnderlineOffset:6,
+              "&[aria-current=page]":{textDecoration:"underline",textDecorationColor:"#ffce54",textDecorationThickness:3}}}>{label}</Link>
+        ))
+        : Object.entries({program:"Events",calendar:"Calendar",gallery:"Gallery",registration:footer?"Registration":"Register",badges:"Badges"}).map(([id,label])=>(
         <Link key={id} onClick={()=>setMenuOpen(false)} href={(pathname==="/events"?"#":"/events#")+id} color="inherit" underline="hover"
           sx={{py:1,fontWeight:600,fontSize:{xs:14,md:16},textUnderlineOffset:6}}>{label}</Link>
       ))}
     </Box>
   );
+  // The portal title sits under the site name and links to the portal's own home.
+  const portalTitle = whoswhoPortal ? "Who's Who" : payPortal ? "UoGPay" : "Events";
+  const portalHome = whoswhoPortal ? "/whoswho" : payPortal ? "/uogpay" : "/events";
   const eventBrand = (
-    <Link href="/" color="inherit" underline="none" sx={{display:"flex",alignItems:"center",gap:1.5,minWidth:0,
-      fontWeight:800,fontSize:{xs:16,lg:18},lineHeight:1.25,overflowWrap:"anywhere",
-      "& [data-site-branding-mark]":{m:0,height:{xs:44,md:56}}}}>
-      <SiteBrandingMark site={site} size={56} width={84}/>
-      {site.displayName}
-    </Link>
+    <Box sx={{display:"flex",alignItems:"center",gap:1.5,minWidth:0}}>
+      <Link href="/" color="inherit" underline="none" aria-label={`${site.displayName} home`} sx={{display:"flex",flex:"0 0 auto",
+        "& [data-site-branding-mark]":{m:0,height:{xs:44,md:56}}}}>
+        <SiteBrandingMark site={site} size={56} width={84}/>
+      </Link>
+      <Box sx={{display:"grid",minWidth:0,lineHeight:1.2}}>
+        <Link href="/" color="inherit" underline="hover" sx={{fontWeight:800,fontSize:{xs:15,lg:18},overflowWrap:"anywhere"}}>
+          {site.displayName}
+        </Link>
+        <Link href={portalHome} color="inherit" underline="none" sx={{display:"inline-flex",alignItems:"center",gap:.75,mt:.25,
+          fontWeight:800,fontSize:{xs:11,md:12},letterSpacing:".16em",textTransform:"uppercase",color:"inherit",opacity:.9,
+          "&:hover":{opacity:1},
+          "&::before":{content:'""',width:18,height:2,borderRadius:2,bgcolor:"#ffce54",flex:"0 0 auto",transition:"width .3s ease"},
+          "&:hover::before":{width:28}}}>
+          {portalTitle}
+        </Link>
+      </Box>
+    </Box>
   );
   return (
     <BreadcrumbTitleContext.Provider value={setDetailTitle}>
@@ -261,8 +311,8 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
           <Box sx={{maxWidth:1520,mx:"auto",px:{xs:1.5,md:4},py:1,minHeight:76,display:"grid",
             gridTemplateColumns:{xs:"minmax(0,1fr) auto",md:"1fr auto",lg:"1fr auto 1fr"},alignItems:"center",columnGap:{xs:1,md:3}}}>
             {eventBrand}
-            <Button ref={menuButton} color="inherit" aria-expanded={menuOpen} aria-controls="event-navigation"
-              aria-label={menuOpen?"Close event menu":"Open event menu"} onClick={()=>setMenuOpen(!menuOpen)}
+            <Button ref={menuButton} color="inherit" aria-expanded={menuOpen} aria-controls={`${portalId}-navigation`}
+              aria-label={`${menuOpen ? "Close" : "Open"} ${whoswhoPortal ? "Who's Who" : payPortal ? "UoGPay" : "event"} menu`} onClick={()=>setMenuOpen(!menuOpen)}
               sx={{display:{xs:"flex",md:"none"},minWidth:44,height:44,border:"1px solid currentColor"}}>
               <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <path d={menuOpen?"M5 5l14 14M5 19L19 5":"M3 5h18M3 12h18M3 19h18"}/>
@@ -272,9 +322,8 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
           </Box>
         </Box>
       ) : <PublicSiteHeader site={site} headerItems={menus.header} utilityItems={menus.utility ?? []} currentPath={pathname} />}
-      <Box component="main" id="main-content" tabIndex={-1} sx={{ position: "relative" }}>
+      <Box component="main" id="main-content" tabIndex={-1}>
         {!portal && <Breadcrumbs detailTitle={detailTitle} />}
-        <PublicShareBar />
         {children}
       </Box>
       {portal ? (
@@ -290,6 +339,7 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
           </Box>
         </Box>
       ) : <PublicSiteFooter site={site} items={menus.footer} />}
+      <SocialMediaBar links={site.footer?.social_links ?? []} email={site.footer?.email ?? ""} siteName={site.displayName} />
       <PublicAssistant />
       <BackToTop />
     </BreadcrumbTitleContext.Provider>

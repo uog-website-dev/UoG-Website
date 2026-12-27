@@ -4,6 +4,17 @@ import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Link from "@mui/material/Link";
+import Button from "@mui/material/Button";
+import Facebook from "@mui/icons-material/Facebook";
+import XIcon from "@mui/icons-material/X";
+import LinkedIn from "@mui/icons-material/LinkedIn";
+import YouTube from "@mui/icons-material/YouTube";
+import Instagram from "@mui/icons-material/Instagram";
+import Telegram from "@mui/icons-material/Telegram";
+import GitHub from "@mui/icons-material/GitHub";
+import WhatsApp from "@mui/icons-material/WhatsApp";
+import Email from "@mui/icons-material/Email";
+import Language from "@mui/icons-material/Language";
 import {
   LAYOUT_BREAKPOINT_WIDTHS,
   resolveSectionPresentation,
@@ -24,6 +35,7 @@ import { BlockView } from "./public-page";
 import { normalizePageWidthToken } from "./page-width";
 import { AlertWidget, AuthorBoxWidget, CallToActionWidget, ImageWidget, PriceTableWidget, TestimonialWidget } from "./content-widgets";
 import { ContentCarousel, decorativeStyle, HeroView, PresentationLink } from "./visual-presentation";
+import { safeWidgetHref } from "./site-navigation";
 import {WidgetRuntimeProvider, PublishedPostScope, SiteTitleWidget, SiteLogoWidget, LoopGridWidget, TaxonomyFilterWidget,
   BreadcrumbsWidget, TaxonomyWidget, PostTitleWidget, PostExcerptWidget, FeaturedImageWidget, ContactFormWidget, PostPreviewSelector, MenuWidget, DocumentListWidget} from "./widget-runtime";
 
@@ -85,6 +97,53 @@ function ShapeView({ props }: { props: WidgetPropsMap["shape"] }) {
       }}
     />
   );
+}
+
+const SOCIAL_NETWORKS = [
+  { pattern: /(^|\.)facebook\.com$|(^|\.)fb\.com$/u, Icon: Facebook, name: "Facebook" },
+  { pattern: /(^|\.)(x|twitter)\.com$/u, Icon: XIcon, name: "X" },
+  { pattern: /(^|\.)linkedin\.com$/u, Icon: LinkedIn, name: "LinkedIn" },
+  { pattern: /(^|\.)(youtube\.com|youtu\.be)$/u, Icon: YouTube, name: "YouTube" },
+  { pattern: /(^|\.)instagram\.com$/u, Icon: Instagram, name: "Instagram" },
+  { pattern: /(^|\.)(t\.me|telegram\.me|telegram\.org)$/u, Icon: Telegram, name: "Telegram" },
+  { pattern: /(^|\.)github\.com$/u, Icon: GitHub, name: "GitHub" },
+  { pattern: /(^|\.)(wa\.me|whatsapp\.com)$/u, Icon: WhatsApp, name: "WhatsApp" },
+] as const;
+
+/** Recognise the network from the link host, never from the author's label. */
+function socialNetwork(href: string) {
+  if (href.startsWith("mailto:")) return { Icon: Email, name: "Email", external: false };
+  try {
+    const url = new URL(href);
+    const host = url.hostname.toLowerCase();
+    const match = SOCIAL_NETWORKS.find(network => network.pattern.test(host));
+    return { Icon: match?.Icon ?? Language, name: match?.name ?? "Website", external: true };
+  } catch {
+    return { Icon: Language, name: "Website", external: false };
+  }
+}
+
+function SocialLinks({ items, justify }: { items: WidgetPropsMap["social_media_buttons"]["items"]; justify: string }) {
+  const links = items.flatMap(item => {
+    const href = safeWidgetHref(item.href);
+    return href && item.label.trim() ? [{ ...item, href, network: socialNetwork(href) }] : [];
+  });
+  if (!links.length) return null;
+  return <Box component="ul" aria-label="Social media" sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", m: 0, p: 0, listStyle: "none", justifyContent: justify }}>
+    {links.map(({ id, label, href, network }) => {
+      const { Icon } = network;
+      return <Box component="li" key={id}>
+        <Button component="a" href={href} variant="outlined" startIcon={<Icon aria-hidden />}
+          {...(network.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          aria-label={network.external ? `${label} (opens in a new tab)` : label}
+          sx={{ minHeight: 44, borderRadius: 999, px: 2, textTransform: "none", fontWeight: 700, color: "inherit", borderColor: "currentColor",
+            transition: "transform .2s ease, background-color .2s ease",
+            "&:hover": { bgcolor: "action.hover", borderColor: "currentColor" },
+            "@media (hover:hover) and (prefers-reduced-motion: no-preference)": { "&:hover": { transform: "translateY(-2px)" } },
+            ...focusRing }}>{label}</Button>
+      </Box>;
+    })}
+  </Box>;
 }
 
 function presentationStyle(resolved:{align:string;tone:string;gap:"none"|"sm"|"md"|"lg"},inheritAlign=false) {
@@ -195,7 +254,7 @@ export function VisualLayoutView({layout,siteId,pageTitle,pageId,preview=false,m
   return <WidgetRuntimeProvider siteId={siteId} pageId={pageId} preview={preview} mediaBase={mediaBase}>
     <PublishedPostScope enabled={!preview && postBindings}>
     {preview && postBindings?<PostPreviewSelector/>:null}
-    <Box ref={rootRef} data-layout-version="1" data-viewport-width={width} sx={{display:"grid",gap:width<900?4:6,"--builder-row-gap":(theme:Theme)=>theme.spacing(width<900?4:6),minWidth:0,width:"100%",overflowWrap:"anywhere",containerType:"inline-size",containerName:"visual-layout"}}>
+    <Box ref={rootRef} data-layout-version="1" data-viewport-width={width} sx={{display:"grid",gap:width<900?4:6,"--builder-row-gap":(theme:Theme)=>theme.spacing(width<900?4:6),minWidth:0,width:"100%",overflowWrap:"anywhere",containerType:"inline-size",containerName:"visual-layout","& :is(h2,h3,h4)[id]":{scrollMarginTop:96}}}>
       {checked.value.rows.map((row) => (
         <SectionRow key={row.id} row={row} siteId={siteId} pageTitle={pageTitle} width={width} demoteH1={demoteH1} contentMaxWidth={contentMaxWidth}/>
       ))}
@@ -269,7 +328,7 @@ function TabsWidget({items}:{items:Array<{id:string;title:string;text:string}>})
         tabIndex={0}
         sx={{minWidth:0,overflowWrap:"anywhere",...focusRing}}
         hidden={!selectedTab}
-      >{selectedTab?<Typography sx={{overflowWrap:"anywhere"}}>{item.text}</Typography>:null}</Box>;
+      >{selectedTab?<Typography sx={{overflowWrap:"anywhere",whiteSpace:"pre-line"}}>{item.text}</Typography>:null}</Box>;
     })}
   </Box>;
 }
@@ -277,6 +336,8 @@ function TabsWidget({items}:{items:Array<{id:string;title:string;text:string}>})
 function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:WidgetNode;siteId:number|null;pageTitle:string;viewportWidth:number;demoteH1:boolean}):ReactNode {
   if (widget.style?.hidden) return null;
   const resolved = resolveWidgetPresentation(widget.style, widget.responsive, viewportWidth);
+  // Flex rows follow the widget's alignment, which text-align alone cannot position.
+  const justify = resolved.align === "center" ? "center" : resolved.align === "end" ? "flex-end" : "flex-start";
   let body:ReactNode;
   switch(widget.type) {
     case "site_title":body=<SiteTitleWidget/>;break;
@@ -302,8 +363,9 @@ function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:W
     case "image_slider":body=<ContentCarousel label="Image slider" items={widget.props.items.map(item=>({id:item.id,content:<Box component="figure" sx={{m:0,"& img":{width:"100%",maxHeight:560,objectFit:"cover",borderRadius:2}}}><BlockView block={{type:"image",ref:`sites/${siteId}/assets/${item.asset_id}`,alt:item.alt}} siteId={siteId}/>{item.caption?<Typography component="figcaption" sx={{mt:1,color:"text.secondary"}}>{item.caption}</Typography>:null}</Box>}))}/>;break;
     case "image_grid":body=<BlockView block={{type:"gallery",images:widget.props.items}} siteId={siteId}/>;break;
     case "button":body=<PresentationLink {...widget.props} textColor={widget.style?.text_color}/>;break;
-    case "button_grid":case "social_media_buttons":body=<Box sx={{display:"flex",gap:2,flexWrap:"wrap"}}>{widget.props.items.map(item=><PresentationLink key={item.id} label={item.label} href={item.href} variant={widget.type==="button_grid"?"solid":"text"} textColor={widget.style?.text_color}/>)}</Box>;break;
-    case "layout_slider":case "anything_carousel":body=<ContentCarousel frameHeight={widget.type==="layout_slider"?widget.props.height??widget.props.items.flatMap(slide=>slide.children).find(node=>node.type==="hero_image")?.props.height??"medium":undefined} frameStacked={widget.type==="layout_slider"} navigation={widget.props.navigation} autoplaySeconds={widget.props.autoplay_seconds} items={widget.props.items.map(item=>({id:item.id,thumbnail:(()=>{const image=item.children.find(child=>child.type==="image"||child.type==="hero_image");return image&&(image.type==="image"||image.type==="hero_image")?<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${image.props.asset_id}`,alt:""}} siteId={siteId}/>:undefined;})(),content:<Box sx={{display:"grid",gap:2,alignContent:"center"}}>{item.children.map(child=><VisualWidget key={child.id} widget={child.type==="hero_image"?{...child,props:{...child.props,height:widget.props.height??widget.props.items.flatMap(slide=>slide.children).find(node=>node.type==="hero_image")?.props.height??"medium"}}:child} siteId={siteId} pageTitle={pageTitle} viewportWidth={viewportWidth} demoteH1={demoteH1}/>)}</Box>}))}/>;break;
+    case "button_grid":body=<Box sx={{display:"flex",gap:2,flexWrap:"wrap",justifyContent:justify}}>{widget.props.items.map(item=><PresentationLink key={item.id} label={item.label} href={item.href} variant="solid" textColor={widget.style?.text_color}/>)}</Box>;break;
+    case "social_media_buttons":body=<SocialLinks items={widget.props.items} justify={justify}/>;break;
+    case "layout_slider":case "anything_carousel":body=<ContentCarousel frameHeight={widget.type==="layout_slider"?widget.props.height??widget.props.items.flatMap(slide=>slide.children).find(node=>node.type==="hero_image")?.props.height??"medium":undefined} frameStacked={widget.type==="layout_slider"} heroMotion={widget.type==="layout_slider"} navigation={widget.props.navigation} autoplaySeconds={widget.props.autoplay_seconds} items={widget.props.items.map(item=>({id:item.id,thumbnail:(()=>{const image=item.children.find(child=>child.type==="image"||child.type==="hero_image");return image&&(image.type==="image"||image.type==="hero_image")?<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${image.props.asset_id}`,alt:""}} siteId={siteId}/>:undefined;})(),content:<Box sx={{display:"grid",gap:2,alignContent:"center"}}>{item.children.map(child=><VisualWidget key={child.id} widget={child.type==="hero_image"?{...child,props:{...child.props,height:widget.props.height??widget.props.items.flatMap(slide=>slide.children).find(node=>node.type==="hero_image")?.props.height??"medium"}}:child} siteId={siteId} pageTitle={pageTitle} viewportWidth={viewportWidth} demoteH1={demoteH1}/>)}</Box>}))}/>;break;
     case "simple_masonry":body=<Box data-widget="simple_masonry" sx={{columns:viewportWidth>=900?3:viewportWidth>=600?2:1,columnGap:2}}>{widget.props.items.map(item=><Box key={item.id} sx={{breakInside:"avoid",mb:2,display:"grid",gap:2}}>{item.children.map(child=><VisualWidget key={child.id} widget={child} siteId={siteId} pageTitle={pageTitle} viewportWidth={viewportWidth} demoteH1={demoteH1}/>)}</Box>)}</Box>;break;
     case "tabs":body=<TabsWidget items={widget.props.items}/>;break;
     case "accordion":body=<CollapsibleWidget items={widget.props.items} open_first expand_mode="multiple"/>;break;
@@ -324,7 +386,7 @@ function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:W
     case "testimonials":body=<TestimonialWidget props={widget.props}/>;break;
     case "page_title":body=<Typography variant="h2">{pageTitle}</Typography>;break;
     case "alert":body=<AlertWidget props={widget.props}/>;break;
-    case "menu_anchor":body=<Box id={widget.props.anchor}/>;break;
+    case "menu_anchor":body=<Box id={widget.props.anchor} data-menu-anchor="" sx={{scrollMarginTop:96}}/>;break;
     case "countdown":body=<Countdown {...widget.props}/>;break;
     case "video_player":body=<VideoPlayer {...widget.props}/>;break;
     case "video_showcase":body=<VideoShowcase {...widget.props} siteId={siteId}/>;break;

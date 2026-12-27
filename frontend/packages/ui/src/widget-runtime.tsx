@@ -1,6 +1,6 @@
 "use client";
 
-import {createContext, useCallback, useContext, useEffect, useId, useRef, useState} from "react";
+import {createContext, useCallback, useContext, useEffect, useRef, useState} from "react";
 import type {ReactNode, FormEvent} from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
@@ -135,14 +135,29 @@ export function DocumentListWidget({categories,limit,display,sort,title}:{catego
   const rows=state.data.results.filter(row=>typeof row.id==="string"&&typeof row.title==="string"&&typeof row.download_url==="string"&&row.download_url.startsWith("/api/v1/site-context/documents/"));
   return <Box component="section" aria-label={title||copy.sectionLabel} sx={{display:"grid",gap:2,minWidth:0}}>
     {title?<Typography component="h2" variant="h5">{title}</Typography>:null}
-    {rows.length?<Box component="ul" aria-label={title||copy.sectionLabel} sx={{listStyle:"none",m:0,p:0,display:"grid",gridTemplateColumns:display==="grid"?{xs:"minmax(0,1fr)",sm:"repeat(2,minmax(0,1fr))",lg:"repeat(3,minmax(0,1fr))"}:"minmax(0,1fr)",gap:2}}>
+    {rows.length?<Box component="ul" sx={{listStyle:"none",m:0,p:0,display:"grid",gridTemplateColumns:display==="grid"?{xs:"minmax(0,1fr)",sm:"repeat(2,minmax(0,1fr))",lg:"repeat(3,minmax(0,1fr))"}:"minmax(0,1fr)",gap:2}}>
       {rows.map(row=><Box component="li" key={String(row.id)} sx={{minWidth:0,p:2,border:1,borderColor:"divider",borderRadius:2,display:"grid",gap:1,alignContent:"start"}}>
         <Typography component="h3" variant="subtitle1" sx={{overflowWrap:"anywhere",m:0}}>{String(row.title)}</Typography>
         {typeof row.description==="string"&&row.description?<Typography variant="body2" color="text.secondary">{row.description}</Typography>:null}
-        <Link href={String(row.download_url)}>{row.require_login_to_download?copy.signInDownload:copy.download}{typeof row.file_type==="string"?` · ${row.file_type.split("/").pop()?.toUpperCase()}`:""}</Link>
+        <Link href={String(row.download_url)}>{row.require_login_to_download?copy.signInDownload:copy.download}{typeof row.file_type==="string"&&fileTypeLabel(row.file_type)?` · ${fileTypeLabel(row.file_type)}`:""}</Link>
       </Box>)}
     </Box>:<Typography role="status" color="text.secondary">{copy.empty}</Typography>}
   </Box>;
+}
+
+/** Short, readable format name for a document MIME type (e.g. DOCX, not the full Office type). */
+const FILE_TYPE_LABELS:Record<string,string>={
+  "application/pdf":"PDF","application/msword":"DOC","application/vnd.openxmlformats-officedocument.wordprocessingml.document":"DOCX",
+  "application/vnd.ms-excel":"XLS","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"XLSX",
+  "application/vnd.ms-powerpoint":"PPT","application/vnd.openxmlformats-officedocument.presentationml.presentation":"PPTX",
+  "application/vnd.oasis.opendocument.text":"ODT","application/vnd.oasis.opendocument.spreadsheet":"ODS","application/vnd.oasis.opendocument.presentation":"ODP",
+  "text/plain":"TXT","text/csv":"CSV","application/rtf":"RTF","application/zip":"ZIP",
+};
+export function fileTypeLabel(mime:string):string {
+  const type=mime.split(";")[0]!.trim().toLowerCase();
+  if(FILE_TYPE_LABELS[type])return FILE_TYPE_LABELS[type]!;
+  const subtype=type.split("/")[1]??"";
+  return /^[a-z0-9]{1,5}$/.test(subtype)?subtype.toUpperCase():"";
 }
 
 function libraryBase(scope:WidgetScope) {
@@ -168,7 +183,7 @@ export function SiteLogoWidget() {
     src=base?`${base.endsWith("/media")?base:`${base}/media`}/${asset}/image?variant=display`:null;
   }
   if(!src || failed)return <SiteBrandingMark site={{...branding,displayName:name,logoUrl:null}} width={100} size={75}/>;
-  return <Box component="img" src={src} alt={name} onError={()=>setFailed(true)} sx={{width:100,minWidth:80,height:75,m:"33px",objectFit:"contain"}}/>;
+  return <Box component="img" src={src} alt={name} onError={()=>setFailed(true)} sx={{display:"block",width:100,minWidth:80,height:75,maxWidth:"100%",objectFit:"contain"}}/>;
 }
 
 export function VisualPostProvider({post,siteId,children}:{post:WidgetPost|null;siteId:number|null;children:ReactNode}) {
@@ -235,6 +250,10 @@ export function FeaturedImageWidget({compact=false,variant="inline"}:{compact?:b
       : {maxWidth:"100%",height:"auto"}}
   />;
 }
+
+/** Sort orders each directory accepts; an order meant for the other source is not sent. */
+const JOB_SORTS=new Set(["CLOSING_SOONEST","PUBLISHED_DESC","TITLE_ASC","DEPARTMENT_ASC"]);
+const STAFF_SORTS=new Set(["NAME_ASC","NAME_DESC","TITLE_ASC","DEPARTMENT_ASC"]);
 
 const EMPTY_LOOP_TEXT:Record<"posts"|"pages"|"events"|"staff"|"leadership"|"jobs"|"programs"|"courses",string>={
   posts:"No published posts match these filters.",
@@ -315,18 +334,25 @@ function asJobCard(row:Record<string,unknown>,siteId:number|null){
 
 export function LoopGridWidget({source,limit,category,presentation="grid",carousel=false,display="grid",columns,image_hover="zoom",organization,degree_level,program,role,sort,profile_ids,featured,status}:{source:"posts"|"pages"|"events"|"staff"|"leadership"|"jobs"|"programs"|"courses";limit:number;category?:string;presentation?:"grid"|"list"|"featured";carousel?:boolean;display?:"grid"|"slider";columns?:number;image_hover?:"none"|"zoom";organization?:number;degree_level?:string;program?:string;role?:string;sort?:string;profile_ids?:string[];featured?:boolean;status?:string}) {
   const scope=useContext(ScopeContext);
+  // Send only the filters each source accepts. Props left over after switching
+  // source (e.g. a leadership role on a Jobs grid) would otherwise fail the request.
   const query:Record<string,string>={source,limit:String(limit)};
-  if(category || scope?.filters.category)query.category=category || scope!.filters.category;
-  if(scope?.filters.tag && source!=="events" && source!=="staff" && source!=="leadership" && source!=="jobs")query.tag=scope.filters.tag;
+  if(source==="posts"){
+    // The Taxonomy Filter widget lists Post terms, so it only narrows Post loops.
+    if(category || scope?.filters.category)query.category=category || scope!.filters.category;
+    if(scope?.filters.tag)query.tag=scope.filters.tag;
+  }else if(category && (source==="events"||source==="staff"||source==="jobs")){
+    query.category=category;
+  }
   if(source==="events")query.lifecycle="upcoming";
   if(source==="jobs" && status)query.status=status;
   if(source==="jobs" && featured)query.featured="true";
-  if(organization!=null)query.organization=String(organization);
+  if(organization!=null && (source==="staff"||source==="leadership"||source==="programs"||source==="courses"))query.organization=String(organization);
   if(degree_level)query.degree_level=degree_level;
   if(program)query.program=program;
-  if(role)query.role=role;
-  if(sort)query.sort=sort;
-  if(profile_ids?.length)query.profile_ids=profile_ids.join(",");
+  if(role && source==="leadership")query.role=role;
+  if(sort && ((source==="staff"&&STAFF_SORTS.has(sort))||(source==="jobs"&&JOB_SORTS.has(sort))||source==="programs"||source==="courses"))query.sort=sort;
+  if(profile_ids?.length && (source==="staff"||source==="leadership"))query.profile_ids=profile_ids.join(",");
   const state=useWidgetData(query);
   if(scope?.siteId===null){
     const preview=source==="posts"?"Site news preview: published articles will appear here."
@@ -356,7 +382,7 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
     });
     if(display==="slider")return <HorizontalCards items={cards} columns={columns??3} label={`${label} slider`}/>;
     if(carousel)return <ContentCarousel items={cards} label={`${label} carousel`}/>;
-    return <Box aria-label={`${label} content grid`} sx={{display:"grid",gridTemplateColumns:presentation==="list"?"minmax(0,1fr)":{xs:"minmax(0,1fr)",md:`repeat(${presentation==="featured"?2:columns??2},minmax(0,1fr))`},gap:3}}>{cards.map(card=><Box key={card.id} sx={{minWidth:0}}>{card.content}</Box>)}</Box>;
+    return <Box role="list" aria-label={label} sx={{display:"grid",gridTemplateColumns:presentation==="list"?"minmax(0,1fr)":{xs:"minmax(0,1fr)",md:`repeat(${presentation==="featured"?2:columns??2},minmax(0,1fr))`},gap:3}}>{cards.map(card=><Box role="listitem" key={card.id} sx={{minWidth:0}}>{card.content}</Box>)}</Box>;
   }
   const cards=state.data.results.flatMap((row,index)=>{
     if(source==="pages"){
@@ -433,7 +459,7 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
   const label=source==='posts'?'News':source==='events'?'Events':source==='staff'?'Staff':source==='leadership'?'Leadership':source==='jobs'?'Jobs':'Pages';
   if(display==='slider')return <HorizontalCards items={cards} columns={columns??3} label={`${label} slider`}/>;
   if(carousel)return <ContentCarousel items={cards} label={`${label} carousel`}/>;
-  return <Box aria-label={`${label} content grid`} data-news-presentation={presentation} sx={{display:'grid',gridTemplateColumns:presentation==='list'?'minmax(0,1fr)':{xs:'minmax(0,1fr)',md:`repeat(${presentation==='featured'?2:columns??2},minmax(0,1fr))`},gap:3}}>{cards.map((card,index)=><Box key={card.id} sx={{minWidth:0,...(presentation==='featured'&&index===0?{gridRow:{md:`span ${Math.max(1,cards.length-1)}`}}:{})}}>{card.content}</Box>)}</Box>;
+  return <Box role="list" aria-label={label} data-news-presentation={presentation} sx={{display:'grid',gridTemplateColumns:presentation==='list'?'minmax(0,1fr)':{xs:'minmax(0,1fr)',md:`repeat(${presentation==='featured'?2:columns??2},minmax(0,1fr))`},gap:3}}>{cards.map((card,index)=><Box role="listitem" key={card.id} sx={{minWidth:0,...(presentation==='featured'&&index===0?{gridRow:{md:`span ${Math.max(1,cards.length-1)}`}}:{})}}>{card.content}</Box>)}</Box>;
 }
 
 export function TaxonomyWidget({taxonomy_code,limit}:{taxonomy_code:string;limit:number}) {
@@ -441,21 +467,21 @@ export function TaxonomyWidget({taxonomy_code,limit}:{taxonomy_code:string;limit
  if(scope?.siteId===null)return <Typography>Categories from this Site appear here.</Typography>;
  if(!state.data)return <DataState {...state}/>;
  const terms=state.data.results.filter(row=>typeof row.slug==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug));
- return <Box component="nav" aria-label={taxonomy_code==='tags'?'Tags':'Categories'} sx={{display:'flex',gap:1,flexWrap:'wrap'}}>{terms.length?terms.map(term=><Link key={String(term.id)} href={taxonomy_code==='tags'||taxonomy_code==='tag'?`/posts?tag=${term.slug}`:`/posts/categories/${term.slug}`} sx={{py:1,px:2,minHeight:44,border:1,borderColor:'divider',borderRadius:2}}>{String(term.name)}</Link>):<Typography>No published categories are available.</Typography>}</Box>;
+ return <Box component="nav" aria-label={taxonomy_code==='tags'||taxonomy_code==='tag'?'Tags':'Categories'} sx={{display:'flex',gap:1,flexWrap:'wrap'}}>{terms.length?terms.map(term=><Link key={String(term.id)} href={taxonomy_code==='tags'||taxonomy_code==='tag'?`/posts?tag=${term.slug}`:`/posts/categories/${term.slug}`} underline="none" sx={{py:1,px:2,minHeight:44,display:'inline-flex',alignItems:'center',border:1,borderColor:'divider',borderRadius:999,fontWeight:600,transition:'background-color .2s ease, border-color .2s ease, color .2s ease','&:hover':{borderColor:'primary.main',bgcolor:'action.hover'},'&:focus-visible':{outline:'3px solid',outlineColor:'primary.main',outlineOffset:2}}}>{String(term.name)}</Link>):<Typography role="status" color="text.secondary">{taxonomy_code==='tags'||taxonomy_code==='tag'?'No published tags are available.':'No published categories are available.'}</Typography>}</Box>;
 }
 
 export function TaxonomyFilterWidget({taxonomy_code,limit}:{taxonomy_code:string;limit:number}) {
   const scope=useContext(ScopeContext);
-  const id=useId();
-  const state=useWidgetData({source:"taxonomy",taxonomy_code,limit:String(limit)});
   const key=taxonomy_code==="tags"||taxonomy_code==="tag"?"tag":"category";
+  const state=useWidgetData({source:"taxonomy",taxonomy_code,limit:String(limit)},scope?.siteId!==null);
+  if(scope?.siteId===null)return <Typography role="status" color="text.secondary">Filter by {key} · lists this Site’s published {key==="tag"?"tags":"categories"}</Typography>;
   if(!state.data)return <DataState {...state}/>;
-  return <Box component="label" htmlFor={id} sx={{display:"grid",gap:1}}>Filter by {key}
-    <Box component="select" id={id} value={scope?.filters[key]??""} onChange={event=>scope?.setFilter(key,event.target.value)} sx={{p:1,borderRadius:1,maxWidth:"100%"}}>
-      <option value="">All {key==="tag"?"tags":"categories"}</option>
-      {state.data.results.map(term=>typeof term.slug==="string"?<option key={String(term.id)} value={term.slug}>{String(term.name)}</option>:null)}
-    </Box>
-  </Box>;
+  return <TextField select size="small" label={`Filter by ${key}`} value={scope?.filters[key]??""}
+    onChange={event=>scope?.setFilter(key,event.target.value)}
+    slotProps={{select:{native:true},inputLabel:{shrink:true}}} sx={{minWidth:{xs:"100%",sm:240},maxWidth:"100%"}}>
+    <option value="">All {key==="tag"?"tags":"categories"}</option>
+    {state.data.results.map(term=>typeof term.slug==="string"?<option key={String(term.id)} value={term.slug}>{String(term.name)}</option>:null)}
+  </TextField>;
 }
 
 export function PostPreviewSelector() {
@@ -505,7 +531,7 @@ export function ContactFormWidget({form_code,submit_label}:{form_code:string;sub
   }
   if(complete)return <Alert severity="success" role="status">Your message has been received.</Alert>;
   const disabled=Boolean(scope?.preview || !scope?.pageId || sending);
-  return <Box component="form" aria-label={`Contact ${form_code}`} noValidate onSubmit={submit} sx={{display:"grid",gap:2}}>
+  return <Box component="form" aria-label="Contact form" noValidate onSubmit={submit} sx={{display:"grid",gap:2}}>
     {([{key:"name",label:"Name",type:"text",max:200},{key:"email",label:"Email",type:"email",max:254},{key:"message",label:"Message",type:"text",max:5000}] as const).map(field=><TextField
       key={field.key} label={field.label} name={field.key} required type={field.type} value={values[field.key]}
       disabled={disabled} multiline={field.key==="message"} minRows={field.key==="message"?4:undefined}

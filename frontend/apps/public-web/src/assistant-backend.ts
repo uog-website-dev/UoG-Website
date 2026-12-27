@@ -8,6 +8,7 @@ export function backendRequest(options: {
   accessToken?: string | null;
   accept?: string;
   requestId?: string;
+  clientIp?: string;
   timeoutMs?: number;
 }) {
   const body = options.body ?? "";
@@ -24,6 +25,7 @@ export function backendRequest(options: {
           ...(body ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) } : {}),
           ...(options.accessToken ? { Authorization: `Bearer ${options.accessToken}` } : {}),
           ...(options.requestId ? { "X-Request-ID": options.requestId } : {}),
+          ...(options.clientIp ? { "X-Real-IP": options.clientIp } : {}),
         },
         timeout: options.timeoutMs ?? 35_000,
       },
@@ -47,4 +49,15 @@ export function readBody(stream: http.IncomingMessage) {
 
 export function validHost(host: string) {
   return /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host);
+}
+
+export function clientAddress(request: { headers: { get(name: string): string | null } }) {
+  const real = request.headers.get("x-real-ip")?.trim() ?? "";
+  if (isIp(real)) return real;
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  return isIp(forwarded) ? forwarded : "";
+}
+
+function isIp(value: string) {
+  return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(value) || value.includes(":");
 }
