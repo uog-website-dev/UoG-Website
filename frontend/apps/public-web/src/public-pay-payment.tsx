@@ -200,7 +200,7 @@ export function ReceiptCard({ receipt }: { receipt: PayReceipt }) {
 
 function readAccess(reference: string): { key: string | null; returnToken: string | null } {
   const hash = typeof window !== "undefined" ? new URLSearchParams(window.location.hash.slice(1)).get("k") : null;
-  const returned = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("r") : null;
+  const returned = typeof window !== "undefined" ? new URLSearchParams(window.location.hash.slice(1)).get("r") : null;
   if (hash && /^[A-Za-z0-9_-]{32,128}$/.test(hash)) {
     // Keep the key on this device, then drop it from the address bar.
     if (!storedKey(reference)) rememberPayment({ reference, key: hash, service: "", amount: "", currency: "ETB", created: new Date().toISOString() });
@@ -208,7 +208,9 @@ function readAccess(reference: string): { key: string | null; returnToken: strin
     return { key: hash, returnToken: storedReturnToken(reference) };
   }
   if (returned && /^[A-Za-z0-9_-]{32,128}$/.test(returned)) {
-    rememberPayment({ reference, key: storedKey(reference) || "", returnToken: returned, service: "", amount: "", currency: "ETB", created: new Date().toISOString() });
+    try {
+      window.sessionStorage.setItem("uogpay.return." + reference, returned);
+    } catch { /* The grant remains available in memory. */ }
     window.history.replaceState(null, "", window.location.pathname);
     return { key: storedKey(reference), returnToken: returned };
   }
@@ -382,7 +384,12 @@ export function PublicPayPayment({ reference }: { reference: string }) {
             </Box>
           ) : null}
 
-          {txn.status === "PENDING" && txn.flow === "ONLINE" ? (
+          {txn.status === "PENDING" && txn.awaiting_provider ? (
+            <Box sx={cardSx} role="status">
+              <Typography sx={{ fontWeight: 800 }}>Checking with the payment provider</Typography>
+              <Typography>Keep this reference and avoid paying again. If confirmation is delayed, contact finance with reference {reference}.</Typography>
+            </Box>
+          ) : txn.status === "PENDING" && txn.flow === "ONLINE" ? (
             <Box sx={cardSx}>
               <Typography sx={{ fontWeight: 800, fontSize: 18, mb: 1 }}>Pay {amount} with {txn.method?.display_name}</Typography>
               <Typography color="text.secondary" sx={{ mb: 2 }}>

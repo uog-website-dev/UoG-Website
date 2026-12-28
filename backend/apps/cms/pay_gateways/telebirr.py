@@ -75,7 +75,10 @@ class TelebirrGateway(PaymentGateway):
         if host not in TELEBIRR_SANDBOX_HOSTS:
             return base.http_json(url, body, headers)
         context = ssl.create_default_context()
-        context.load_verify_locations(cafile=str(_SANDBOX_INTERMEDIATE))
+        try:
+            context.load_verify_locations(cafile=str(_SANDBOX_INTERMEDIATE))
+        except OSError as exc:
+            raise ProviderNotConfigured("Telebirr sandbox certificate is unavailable.") from exc
         return base.http_json(url, body, headers, context=context)
 
     # -- crypto

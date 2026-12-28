@@ -51,6 +51,7 @@ const EMPTY_TARGETS: MenuTargets = {
   jobsAvailable: true,
   whoswhoAvailable: true,
   payAvailable: true,
+  gebeyaAvailable: true,
   jobCategories: [],
 };
 
@@ -126,6 +127,7 @@ function targetText(item: MenuItemRecord, targets: MenuTargets, language="en"): 
   if (item.item_type === "jobs") return "Site Job Notice Board";
   if (item.item_type === "whoswho") return "Site Who's Who directory";
   if (item.item_type === "pay") return "Site UoGPay payment portal";
+  if (item.item_type === "gebeya") return "Site UoGGebeya shop";
   if (item.item_type === "jobcat") return (targets.jobCategories ?? []).find(row => row.id === item.category)?.label ?? "Unavailable Job category";
   if (item.item_type === "category") return (targets.categories ?? []).find(row => row.id === item.category)?.label ?? "Unavailable category";
   if (item.item_type === "page") {
@@ -146,6 +148,7 @@ function targetError(kind: MenuItemKind, value: string, targets: MenuTargets, la
   if (kind === "jobs") return targets.jobsAvailable ? null : "Job Notice Board is not available for this Site.";
   if (kind === "whoswho") return targets.whoswhoAvailable ? null : "Who's Who is not available for this Site.";
   if (kind === "pay") return targets.payAvailable === false ? "UoGPay is not available for this Site." : null;
+  if (kind === "gebeya") return targets.gebeyaAvailable === false ? "UoGGebeya is not available for this Site." : null;
   if (kind === "jobcat") {
     if (!targets.jobsAvailable) return "Job Notice Board is not available for this Site.";
     return (targets.jobCategories ?? []).some((row) => row.id === value) ? null : "Choose a Job category from this Site.";
@@ -491,7 +494,7 @@ function ItemForm({
   onSubmit: (input: MenuItemInput) => void;
   language?: string;
 }) {
-  const initialKind: MenuItemKind = initial?.item_type === "page" || initial?.item_type === "post" || initial?.item_type === "category" || initial?.item_type === "news" || initial?.item_type === "external" || initial?.item_type === "docs" || initial?.item_type === "events" || initial?.item_type === "staff" || initial?.item_type === "jobs" || initial?.item_type === "jobcat" || initial?.item_type === "whoswho" || initial?.item_type === "pay"
+  const initialKind: MenuItemKind = initial?.item_type === "page" || initial?.item_type === "post" || initial?.item_type === "category" || initial?.item_type === "news" || initial?.item_type === "external" || initial?.item_type === "docs" || initial?.item_type === "events" || initial?.item_type === "staff" || initial?.item_type === "jobs" || initial?.item_type === "jobcat" || initial?.item_type === "whoswho" || initial?.item_type === "pay" || initial?.item_type === "gebeya"
     ? initial.item_type
     : "custom";
   const [label, setLabel] = useState(initial?.label ?? "");
@@ -581,6 +584,7 @@ function ItemForm({
         <option value="staff" disabled={!targets.staffAvailable}>Staff Directory</option>
         <option value="whoswho" disabled={!targets.whoswhoAvailable}>Who's Who</option>
         <option value="pay" disabled={targets.payAvailable === false}>UoGPay</option>
+        <option value="gebeya" disabled={targets.gebeyaAvailable === false}>UoGGebeya</option>
         <option value="jobs" disabled={!targets.jobsAvailable}>Job Notice Board</option>
         <option value="jobcat" disabled={!targets.jobsAvailable}>Job category</option>
         <option value="category" disabled={!targets.postsAvailable}>News category</option>

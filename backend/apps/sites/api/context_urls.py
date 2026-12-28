@@ -77,6 +77,16 @@ from .context import SiteContextView
 from apps.media.delivery import PublicMediaImage
 from apps.cms.api.widget_runtime import PublicWidgetData, PublicSiteLogo, PublicContact
 
+from apps.cms.api.gebeya import (
+    PublicGebeyaCheckout,
+    PublicGebeyaHome,
+    PublicGebeyaDownload,
+    PublicGebeyaOrder,
+    PublicGebeyaOrderCancel,
+    PublicGebeyaOrderReference,
+    PublicGebeyaProductDetail,
+    PublicGebeyaProducts,
+)
 from apps.cms.api.pay import (
     PublicPayCancel,
     PublicPayCheckout,
@@ -117,6 +127,14 @@ urlpatterns = [
     path("pay/payments/<str:reference>/receipt/", PublicPayReceipt.as_view(), name="public-pay-receipt"),
     path("pay/verify/<str:token>/", PublicPayVerify.as_view(), name="public-pay-verify"),
     path("pay/test-checkout/<str:reference>/", PublicPayTestCheckout.as_view(), name="public-pay-test-checkout"),
+    path("gebeya/", PublicGebeyaHome.as_view(), name="public-gebeya-home"),
+    path("gebeya/products/", PublicGebeyaProducts.as_view(), name="public-gebeya-products"),
+    path("gebeya/products/<slug:slug>/", PublicGebeyaProductDetail.as_view(), name="public-gebeya-product"),
+    path("gebeya/checkout/", PublicGebeyaCheckout.as_view(), name="public-gebeya-checkout"),
+    path("gebeya/download/<str:token>/", PublicGebeyaDownload.as_view(), name="public-gebeya-download"),
+    path("gebeya/orders/<str:reference>/", PublicGebeyaOrder.as_view(), name="public-gebeya-order"),
+    path("gebeya/orders/<str:reference>/reference/", PublicGebeyaOrderReference.as_view(), name="public-gebeya-order-reference"),
+    path("gebeya/orders/<str:reference>/cancel/", PublicGebeyaOrderCancel.as_view(), name="public-gebeya-order-cancel"),
     path("whoswho/", PublicWhoHome.as_view(), name="public-whoswho-home"),
     path("whoswho/profiles/", PublicWhoProfiles.as_view(), name="public-whoswho-profiles"),
     path("whoswho/profiles/<slug:slug>/", PublicWhoProfileDetail.as_view(), name="public-whoswho-profile"),

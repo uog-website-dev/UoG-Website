@@ -190,6 +190,18 @@ router.register(r"(?P<site_pk>[^/.]+)/tags", TagViewSet, basename="site-tag")
 router.register(r"(?P<site_pk>[^/.]+)/domains", SiteDomainViewSet, basename="sitedomain")
 router.register(r"(?P<site_pk>[^/.]+)/modules", SiteModuleViewSet, basename="sitemodule")
 router.register("", SiteViewSet, basename="site")
+from apps.cms.api.gebeya import (
+    SiteGebeyaCategories,
+    SiteGebeyaCategoryDetail,
+    SiteGebeyaOrderAction,
+    SiteGebeyaOrderDetail,
+    SiteGebeyaOrders,
+    SiteGebeyaOverview,
+    SiteGebeyaProductDetail,
+    SiteGebeyaProducts,
+    SiteGebeyaReport,
+    SiteGebeyaSettings,
+)
 from apps.cms.api.pay import (
     SitePayCategories,
     SitePayCategoryDetail,
@@ -273,6 +285,16 @@ urlpatterns = [
     path("<int:site_pk>/pay/transactions/<uuid:transaction_id>/", SitePayTransactionDetail.as_view(), name="site-pay-transaction"),
     path("<int:site_pk>/pay/transactions/<uuid:transaction_id>/<str:action>/", SitePayTransactionAction.as_view(), name="site-pay-transaction-action"),
     path("<int:site_pk>/pay/report/", SitePayReport.as_view(), name="site-pay-report"),
+    path("<int:site_pk>/gebeya/", SiteGebeyaOverview.as_view(), name="site-gebeya-overview"),
+    path("<int:site_pk>/gebeya/settings/", SiteGebeyaSettings.as_view(), name="site-gebeya-settings"),
+    path("<int:site_pk>/gebeya/categories/", SiteGebeyaCategories.as_view(), name="site-gebeya-categories"),
+    path("<int:site_pk>/gebeya/categories/<uuid:category_id>/", SiteGebeyaCategoryDetail.as_view(), name="site-gebeya-category"),
+    path("<int:site_pk>/gebeya/products/", SiteGebeyaProducts.as_view(), name="site-gebeya-products"),
+    path("<int:site_pk>/gebeya/products/<uuid:product_id>/", SiteGebeyaProductDetail.as_view(), name="site-gebeya-product"),
+    path("<int:site_pk>/gebeya/orders/", SiteGebeyaOrders.as_view(), name="site-gebeya-orders"),
+    path("<int:site_pk>/gebeya/orders/<uuid:order_id>/", SiteGebeyaOrderDetail.as_view(), name="site-gebeya-order"),
+    path("<int:site_pk>/gebeya/orders/<uuid:order_id>/<str:action>/", SiteGebeyaOrderAction.as_view(), name="site-gebeya-order-action"),
+    path("<int:site_pk>/gebeya/report/", SiteGebeyaReport.as_view(), name="site-gebeya-report"),
     path("<int:site_pk>/whoswho/", SiteWhoProfiles.as_view(), name="site-whoswho-profiles"),
     path("<int:site_pk>/whoswho/<uuid:profile_id>/", SiteWhoProfileDetail.as_view(), name="site-whoswho-profile-detail"),
     path("<int:site_pk>/whoswho/<uuid:profile_id>/documents/<uuid:document_id>/file/", SiteWhoDocumentFile.as_view(), name="site-whoswho-document-file"),

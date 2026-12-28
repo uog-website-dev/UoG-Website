@@ -74,7 +74,7 @@ def _disable(site_id, module_id, *, operation, using):
 
 
 _MENU_DESTINATION_MODULES = frozenset(
-    {"MENUS", "PAGES", "POSTS", "DOCUMENTS", "EVENTS", "STAFF_DIRECTORY", "JOB_NOTICE_BOARD", "WHO_IS_WHO", "PAYMENTS"}
+    {"MENUS", "PAGES", "POSTS", "DOCUMENTS", "EVENTS", "STAFF_DIRECTORY", "JOB_NOTICE_BOARD", "WHO_IS_WHO", "PAYMENTS", "GEBEYA"}
 )
 
 

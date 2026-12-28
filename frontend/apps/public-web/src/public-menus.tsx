@@ -33,6 +33,10 @@ const PAY_PORTAL_LINKS: (readonly [string, string])[] = [
   ["/uogpay", "Home"], ["/uogpay/services", "Services"], ["/uogpay/payments", "My payment"], ["/uogpay/verify", "Verify receipt"],
 ];
 
+const GEBEYA_PORTAL_LINKS: (readonly [string, string])[] = [
+  ["/gebeya", "Shop"], ["/gebeya/products", "Products"], ["/gebeya/cart", "Cart"], ["/gebeya/orders", "My orders"],
+];
+
 /** Flat portal links from the assigned menu: top-level links, or a group's child links. */
 export function whoswhoMenuLinks(items: PublicMenuNode[] | undefined): (readonly [string, string])[] | null {
   const links = (items ?? [])
@@ -247,17 +251,18 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
   const eventsPortal = site.modules.events && site.id != null && /^\/events(?:\/|$)/.test(pathname);
   const whoswhoPortal = Boolean(site.modules.whoswho) && site.id != null && /^\/whoswho(?:\/|$)/.test(pathname);
   const payPortal = Boolean(site.modules.pay) && site.id != null && /^\/uogpay(?:\/|$)/.test(pathname);
-  const portal = eventsPortal || whoswhoPortal || payPortal;
-  const portalId = whoswhoPortal ? "whoswho" : payPortal ? "pay" : "event";
+  const gebeyaPortal = Boolean(site.modules.gebeya) && site.id != null && /^\/gebeya(?:\/|$)/.test(pathname);
+  const portal = eventsPortal || whoswhoPortal || payPortal || gebeyaPortal;
+  const portalId = whoswhoPortal ? "whoswho" : payPortal ? "pay" : gebeyaPortal ? "gebeya" : "event";
   const [menuOpen,setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(()=>setMenuOpen(false),[pathname]);
   // A published "Who's Who Portal" menu replaces the default portal links.
   const portalLinks: (readonly [string, string])[] | null = whoswhoPortal
     ? whoswhoMenuLinks(menus.whoswho) ?? WHOSWHO_DEFAULT_LINKS
-    : payPortal ? PAY_PORTAL_LINKS : null;
+    : payPortal ? PAY_PORTAL_LINKS : gebeyaPortal ? GEBEYA_PORTAL_LINKS : null;
   const eventNavigation = (footer=false) => (
-    <Box component="nav" aria-label={footer ? (whoswhoPortal ? "Who's Who shortcuts" : payPortal ? "UoGPay shortcuts" : "Event shortcuts") : (whoswhoPortal ? "Who's Who" : payPortal ? "UoGPay" : "Event services")}
+    <Box component="nav" aria-label={footer ? (whoswhoPortal ? "Who's Who shortcuts" : payPortal ? "UoGPay shortcuts" : gebeyaPortal ? "UoGGebeya shortcuts" : "Event shortcuts") : (whoswhoPortal ? "Who's Who" : payPortal ? "UoGPay" : gebeyaPortal ? "UoGGebeya" : "Event services")}
       id={footer ? undefined : `${portalId}-navigation`}
       sx={{display:footer?"flex":{xs:menuOpen?"flex":"none",md:"flex"},
         gridColumn:{xs:"1 / -1",md:"auto"},width:"100%",justifyContent:"center",
@@ -278,8 +283,8 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
     </Box>
   );
   // The portal title sits under the site name and links to the portal's own home.
-  const portalTitle = whoswhoPortal ? "Who's Who" : payPortal ? "UoGPay" : "Events";
-  const portalHome = whoswhoPortal ? "/whoswho" : payPortal ? "/uogpay" : "/events";
+  const portalTitle = whoswhoPortal ? "Who's Who" : payPortal ? "UoGPay" : gebeyaPortal ? "UoGGebeya" : "Events";
+  const portalHome = whoswhoPortal ? "/whoswho" : payPortal ? "/uogpay" : gebeyaPortal ? "/gebeya" : "/events";
   const eventBrand = (
     <Box sx={{display:"flex",alignItems:"center",gap:1.5,minWidth:0}}>
       <Link href="/" color="inherit" underline="none" aria-label={`${site.displayName} home`} sx={{display:"flex",flex:"0 0 auto",
@@ -312,7 +317,7 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
             gridTemplateColumns:{xs:"minmax(0,1fr) auto",md:"1fr auto",lg:"1fr auto 1fr"},alignItems:"center",columnGap:{xs:1,md:3}}}>
             {eventBrand}
             <Button ref={menuButton} color="inherit" aria-expanded={menuOpen} aria-controls={`${portalId}-navigation`}
-              aria-label={`${menuOpen ? "Close" : "Open"} ${whoswhoPortal ? "Who's Who" : payPortal ? "UoGPay" : "event"} menu`} onClick={()=>setMenuOpen(!menuOpen)}
+              aria-label={`${menuOpen ? "Close" : "Open"} ${whoswhoPortal ? "Who's Who" : payPortal ? "UoGPay" : gebeyaPortal ? "UoGGebeya" : "event"} menu`} onClick={()=>setMenuOpen(!menuOpen)}
               sx={{display:{xs:"flex",md:"none"},minWidth:44,height:44,border:"1px solid currentColor"}}>
               <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <path d={menuOpen?"M5 5l14 14M5 19L19 5":"M3 5h18M3 12h18M3 19h18"}/>

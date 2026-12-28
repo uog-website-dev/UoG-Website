@@ -306,6 +306,9 @@ def test_site_user_directory_and_identity_search_are_site_scoped(actor):
         "event-manager",
         "payments-officer",
         "payments-administrator",
+        "gebeya-administrator",
+        "gebeya-product-manager",
+        "gebeya-auditor",
         "viewer",
     }
     assert "platform-administrator" not in role_options

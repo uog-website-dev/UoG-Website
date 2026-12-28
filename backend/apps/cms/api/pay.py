@@ -8,7 +8,6 @@ import ipaddress
 import logging
 import secrets
 import time
-from urllib.parse import urlencode
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -183,7 +182,8 @@ def serialize_customer_txn(row: PayTransaction) -> dict:
         "expires_at": row.expires_at.isoformat(), "created_at": row.created_at.isoformat(),
         "failure_reason": row.failure_reason if row.status in {PayStatus.FAILED} else "",
         "is_test": row.is_test,
-        "can_cancel": row.status == PayStatus.PENDING and not row.checkout_url and not domain.initiation_active(row),
+        "awaiting_provider": row.status == PayStatus.PENDING and row.initiation_started_at is not None and not row.checkout_url,
+        "can_cancel": row.status == PayStatus.PENDING and not row.checkout_url and not row.initiation_started_at,
     }
 
 
@@ -355,7 +355,9 @@ def _catalog_snapshot(row) -> dict:
 
 
 def _public_services(site):
-    return PayService.objects.filter(site=site, is_active=True, category__is_active=True).select_related("category")
+    from apps.cms.gebeya_pay import SHOP_SERVICE_SLUG
+
+    return PayService.objects.filter(site=site, is_active=True, category__is_active=True).exclude(slug=SHOP_SERVICE_SLUG).select_related("category")
 
 
 def _public_methods(site):
@@ -370,16 +372,25 @@ def _customer_txn(request, site, reference, *, write=False) -> PayTransaction:
         raise NotFound()
     if key and hmac.compare_digest(row.access_key_hash, domain.hash_key(key)):
         return row
-    if not write and returned and row.return_token and hmac.compare_digest(row.return_token, returned):
+    if (not write and returned and returned.isascii() and row.return_token
+            and timezone.now() < min(row.paid_at or row.expires_at, row.expires_at) + timedelta(minutes=15)
+            and hmac.compare_digest(_return_grant(row), returned)):
         return row
     raise NotFound()
+
+
+def _return_grant(row: PayTransaction) -> str:
+    # The stored random nonce alone cannot be used as a bearer credential.
+    from django.utils.crypto import salted_hmac
+
+    return salted_hmac("uogpay.receipt", f"{row.site_id}:{row.pk}:{row.return_token}", algorithm="sha256").hexdigest()
 
 
 def _customer_return_url(request, reference: str, token: str) -> str:
     """Receipt page the gateway sends the payer back to. Chapa accepts only an https return URL."""
     from django.conf import settings
 
-    path = f"/uogpay/payments/{reference}?{urlencode({'r': token})}"
+    path = f"/uogpay/payments/{reference}#r={token}"
     built = request.build_absolute_uri(path)
     if built.startswith("https://"):
         return built
@@ -391,16 +402,16 @@ def _customer_return_url(request, reference: str, token: str) -> str:
 
 def _payment_page(row: PayTransaction) -> str:
     path = f"/uogpay/payments/{row.merchant_reference}"
-    return f"{path}?{urlencode({'r': row.return_token})}" if row.return_token else path
+    return f"{path}#r={_return_grant(row)}" if row.return_token else path
 
 
 def _issue_return_token(row: PayTransaction) -> str:
     if row.return_token:
-        return row.return_token
+        return _return_grant(row)
     token = secrets.token_urlsafe(32)
     row.return_token = token
     row.save(update_fields=["return_token", "updated_at"])
-    return token
+    return _return_grant(row)
 
 
 def _refresh_from_provider(row: PayTransaction) -> tuple[PayTransaction, bool]:
@@ -415,8 +426,10 @@ def _refresh_from_provider(row: PayTransaction) -> tuple[PayTransaction, bool]:
     adapter = pay_gateways.online(row.provider)
     if adapter is None or not adapter.is_configured() or not adapter.settles(row):
         return row, False
-    # A closed order is re-checked immediately so a late provider confirmation can still issue the receipt.
-    if row.status == PayStatus.PENDING and not cache.add(f"uogpay:query:{row.pk}", 1, QUERY_INTERVAL_SECONDS):
+    if domain.initiation_active(row) or not (row.checkout_url or row.initiation_started_at):
+        return row, False
+    # Allow one immediate late check on closure, then throttle repeat reads.
+    if not cache.add(f"uogpay:query:{row.pk}:{row.status}", 1, QUERY_INTERVAL_SECONDS):
         return row, False
     try:
         result = adapter.query(row)
@@ -576,8 +589,8 @@ class PublicPayStart(APIView):
         if not adapter.settles(row):
             # A simulated checkout is only for test orders, and a sandbox only for sandbox orders.
             raise ValidationError({"method": ["This payment can no longer be completed because UoGPay's payment mode changed. Start a new payment."]})
-        # Claim the attempt before making a remote call. A bounded lease
-        # allows retry after a worker crash using the same merchant reference.
+        # Claim the attempt before making a remote call. Uncertain attempts
+        # must be reconciled before another checkout can be opened.
         with transaction.atomic():
             row = PayTransaction.objects.select_for_update().get(pk=row.pk)
             attempt = timezone.now()
@@ -587,6 +600,8 @@ class PublicPayStart(APIView):
                 return Response({"checkout_url": row.checkout_url})
             if domain.initiation_active(row):
                 raise ValidationError({"status": ["Checkout is already starting. Please wait and retry."]})
+            if row.initiation_started_at:
+                raise ValidationError({"status": ["Waiting for provider confirmation. Refresh the status or contact finance before retrying."]})
             row.initiation_started_at = attempt
             row.save(update_fields=["initiation_started_at"])
         return_url = _customer_return_url(request, row.merchant_reference, _issue_return_token(row))
@@ -598,7 +613,7 @@ class PublicPayStart(APIView):
         except ProviderError as error:
             logger.warning("UoGPay checkout failed for %s: %s", row.merchant_reference, error)
             domain.log(row, "PROVIDER_ERROR", "The provider could not start the checkout.")
-            raise ValidationError({"method": ["The payment provider could not start the checkout. Try again in a moment."]})
+            raise ValidationError({"method": ["Checkout could not be confirmed. Check payment status before paying again."]})
         with transaction.atomic():
             locked = PayTransaction.objects.select_for_update().get(pk=row.pk)
             if locked.initiation_started_at != attempt or locked.status != PayStatus.PENDING or locked.expires_at <= timezone.now():

@@ -30,7 +30,7 @@ export interface MenuRecord {
   is_global: boolean;
 }
 
-export type MenuItemKind = "page" | "post" | "external" | "custom" | "news" | "category" | "docs" | "events" | "staff" | "jobs" | "jobcat" | "whoswho" | "pay";
+export type MenuItemKind = "page" | "post" | "external" | "custom" | "news" | "category" | "docs" | "events" | "staff" | "jobs" | "jobcat" | "whoswho" | "pay" | "gebeya";
 
 export type MenuItemPresentation = "" | "links" | "featured" | "cta";
 
@@ -81,6 +81,7 @@ export interface MenuTargets {
   jobsAvailable?: boolean;
   whoswhoAvailable?: boolean;
   payAvailable?: boolean;
+  gebeyaAvailable?: boolean;
   jobCategories?: MenuTargetOption[];
 }
 
@@ -212,7 +213,7 @@ function itemBody(input: MenuItemInput): Record<string, unknown> {
     page: kind === "page" ? input.page ?? null : null,
     post: kind === "post" ? input.post ?? null : null,
     category: kind === "category" || kind === "jobcat" ? input.category ?? null : null,
-    target: ["page", "post", "category", "news", "docs", "events", "staff", "jobs", "jobcat", "whoswho", "pay"].includes(kind) ? "" : input.target ?? "",
+    target: ["page", "post", "category", "news", "docs", "events", "staff", "jobs", "jobcat", "whoswho", "pay", "gebeya"].includes(kind) ? "" : input.target ?? "",
   };
   if (input.parent) body.parent = input.parent;
   return body;

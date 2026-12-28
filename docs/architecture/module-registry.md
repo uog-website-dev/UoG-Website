@@ -6,7 +6,7 @@ EVENTS shipped by P0-EVENT-001).
 `Module` is the platform catalog of capabilities. Sites do not invent module
 names. The registry keeps shipped rows such as PAGES, POSTS, MENUS, MEDIA,
 VISUAL_BUILDER, DOCUMENTS, EVENTS, STAFF_DIRECTORY, COURSE_CATALOG,
-JOB_NOTICE_BOARD and ASSISTANT. Unused planned codes are removed. Platform operators enable
+JOB_NOTICE_BOARD, ASSISTANT, WHO_IS_WHO, PAYMENTS and GEBEYA. Unused planned codes are removed. Platform operators enable
 global switches, then Site administrators enable modules per Site.
 VISUAL_BUILDER requires PAGES on the same Site and drives the Visual Builder
 admin menu. EVENTS is administered only by Site Administrators (`sites.update`);

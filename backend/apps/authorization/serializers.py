@@ -90,6 +90,8 @@ class AssignmentCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError({"scope": ["Who's Who roles require a Site."]})
         if role.code in {"payments-officer", "payments-administrator"} and scope != UserRoleAssignment.Scope.SITE:
             raise serializers.ValidationError({"scope": ["UoGPay roles require a Site."]})
+        if role.code in {"gebeya-administrator", "gebeya-product-manager", "gebeya-auditor"} and scope != UserRoleAssignment.Scope.SITE:
+            raise serializers.ValidationError({"scope": ["UoGGebeya roles require a Site."]})
         if role.code == "site-administrator" and scope != UserRoleAssignment.Scope.SITE:
             raise serializers.ValidationError({"scope": ["Site Administrator can only be given for a site."]})
         if scope == UserRoleAssignment.Scope.PLATFORM:

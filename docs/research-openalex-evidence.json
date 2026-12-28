@@ -1,0 +1,274 @@
+{
+  "fetched_utc": "2026-12-28T17:23:20.544467+00:00",
+  "institution": {
+    "id": "https://openalex.org/I8764889",
+    "ror": "https://ror.org/0595gz585",
+    "display_name": "University of Gondar",
+    "homepage_url": "https://uog.edu.et/",
+    "updated_date": "2026-12-27T18:21:27",
+    "works_count": 14599,
+    "cited_by_count": 405689,
+    "summary_stats": {
+      "2yr_mean_citedness": 5.3054298642533935,
+      "h_index": 182,
+      "i10_index": 6623
+    },
+    "counts_by_year": [
+      {
+        "year": 2026,
+        "works_count": 1833,
+        "oa_works_count": 1656,
+        "cited_by_count": 82728
+      },
+      {
+        "year": 2025,
+        "works_count": 1975,
+        "oa_works_count": 1796,
+        "cited_by_count": 68115
+      },
+      {
+        "year": 2024,
+        "works_count": 1839,
+        "oa_works_count": 1690,
+        "cited_by_count": 56058
+      },
+      {
+        "year": 2023,
+        "works_count": 1255,
+        "oa_works_count": 1171,
+        "cited_by_count": 45836
+      },
+      {
+        "year": 2022,
+        "works_count": 1353,
+        "oa_works_count": 1249,
+        "cited_by_count": 40392
+      },
+      {
+        "year": 2021,
+        "works_count": 1186,
+        "oa_works_count": 1086,
+        "cited_by_count": 34024
+      },
+      {
+        "year": 2020,
+        "works_count": 1124,
+        "oa_works_count": 1019,
+        "cited_by_count": 26444
+      },
+      {
+        "year": 2019,
+        "works_count": 825,
+        "oa_works_count": 722,
+        "cited_by_count": 16668
+      },
+      {
+        "year": 2018,
+        "works_count": 645,
+        "oa_works_count": 587,
+        "cited_by_count": 11433
+      },
+      {
+        "year": 2017,
+        "works_count": 521,
+        "oa_works_count": 463,
+        "cited_by_count": 8082
+      },
+      {
+        "year": 2016,
+        "works_count": 344,
+        "oa_works_count": 293,
+        "cited_by_count": 5154
+      },
+      {
+        "year": 2015,
+        "works_count": 343,
+        "oa_works_count": 304,
+        "cited_by_count": 3377
+      },
+      {
+        "year": 2014,
+        "works_count": 318,
+        "oa_works_count": 285,
+        "cited_by_count": 2243
+      },
+      {
+        "year": 2013,
+        "works_count": 228,
+        "oa_works_count": 196,
+        "cited_by_count": 1306
+      },
+      {
+        "year": 2012,
+        "works_count": 173,
+        "oa_works_count": 147,
+        "cited_by_count": 832
+      },
+      {
+        "year": 2011,
+        "works_count": 91,
+        "oa_works_count": 66,
+        "cited_by_count": 0
+      },
+      {
+        "year": 2010,
+        "works_count": 66,
+        "oa_works_count": 49,
+        "cited_by_count": 0
+      }
+    ]
+  },
+  "counts": {
+    "works?filter=institutions.id:I8764889": 14011,
+    "works?filter=institutions.id:I8764889,is_oa:true": 12467,
+    "works?filter=institutions.id:I8764889,type:article": 11192,
+    "works?filter=institutions.id:I8764889,is_retracted:true": 32,
+    "works?filter=institutions.id:I8764889,countries_distinct_count:>1": 3918,
+    "works?filter=institutions.id:I8764889,cited_by_count:>9": 6607,
+    "works?filter=institutions.id:I8764889,cited_by_count:>181": 182,
+    "works?filter=institutions.id:I8764889,cited_by_count:>182": 181,
+    "authors?filter=last_known_institutions.id:I8764889": 5540,
+    "authors?filter=affiliations.institution.id:I8764889": 6758
+  },
+  "sample_2025": {
+    "query": {
+      "filter": "institutions.id:I8764889,publication_year:2025",
+      "sample": 100,
+      "seed": 42
+    },
+    "works": 100,
+    "missing_doi": 1,
+    "at_least_100_authorships": 0,
+    "no_visible_local_author": 0,
+    "distinct_local_author_ids": 261,
+    "with_orcid": 201,
+    "with_unit_keyword": 244,
+    "work_ids": [
+      "W4410909459",
+      "W4414112118",
+      "W7126161769",
+      "W4410037403",
+      "W7117260027",
+      "W4410758482",
+      "W4407022524",
+      "W4416257057",
+      "W4410796453",
+      "W4413677227",
+      "W4415464807",
+      "W4414713582",
+      "W4410787358",
+      "W7117479931",
+      "W4408479443",
+      "W4413437382",
+      "W4416225592",
+      "W4409497381",
+      "W4407131542",
+      "W4413914913",
+      "W4413733815",
+      "W4411297478",
+      "W4408115307",
+      "W4409694860",
+      "W4416240931",
+      "W4416003770",
+      "W4413516783",
+      "W7218249974",
+      "W4411232173",
+      "W4410811796",
+      "W4410215335",
+      "W4413360826",
+      "W4414327754",
+      "W7117141480",
+      "W4408450517",
+      "W4417420016",
+      "W4415614899",
+      "W4416205187",
+      "W4412055865",
+      "W4405931877",
+      "W4408659822",
+      "W4409146490",
+      "W4413913451",
+      "W4410803627",
+      "W4415131454",
+      "W4413117878",
+      "W4410996845",
+      "W4411629309",
+      "W4415785609",
+      "W4406426688",
+      "W4412409439",
+      "W4408005994",
+      "W4413100864",
+      "W4414711428",
+      "W4411389022",
+      "W4409411350",
+      "W4408923951",
+      "W4408219416",
+      "W4408028087",
+      "W4406075162",
+      "W4406562235",
+      "W4406692957",
+      "W4414365850",
+      "W4412899466",
+      "W4408505879",
+      "W4416292069",
+      "W7249849175",
+      "W4415205453",
+      "W4406724389",
+      "W4409696481",
+      "W4410191393",
+      "W4409821300",
+      "W4413348579",
+      "W4417304415",
+      "W4407241252",
+      "W7214959168",
+      "W4404636003",
+      "W4407719730",
+      "W4407159127",
+      "W4407758087",
+      "W7218569215",
+      "W4411886554",
+      "W4411162491",
+      "W4417429173",
+      "W4416715486",
+      "W4410219183",
+      "W4410124673",
+      "W4410122512",
+      "W4412410497",
+      "W4408054130",
+      "W4416745889",
+      "W4409035376",
+      "W4407842185",
+      "W4412761201",
+      "W7117555000",
+      "W4416566737",
+      "W4413102145",
+      "W4408226671",
+      "W4406749820",
+      "W4406621466"
+    ]
+  },
+  "most_cited": {
+    "query": {
+      "filter": "institutions.id:I8764889",
+      "sort": "cited_by_count:desc"
+    },
+    "works": 10,
+    "missing_doi": 0,
+    "at_least_100_authorships": 10,
+    "no_visible_local_author": 4,
+    "distinct_local_author_ids": 9,
+    "with_orcid": 8,
+    "with_unit_keyword": 5,
+    "work_ids": [
+      "W2912654919",
+      "W2098082628",
+      "W2928467655",
+      "W2753051611",
+      "W1617145133",
+      "W2899773405",
+      "W2560322684",
+      "W3110220146",
+      "W2751792491",
+      "W3143437408"
+    ]
+  }
+}

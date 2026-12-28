@@ -6,6 +6,7 @@ export const SITE_MEMBERSHIP_ROLE_CODES = [
   "reviewer",
   "whoswho-reviewer", "whoswho-approver", "whoswho-publisher", "event-manager",
   "payments-officer", "payments-administrator",
+  "gebeya-administrator", "gebeya-product-manager", "gebeya-auditor",
   "viewer",
 ] as const;
 

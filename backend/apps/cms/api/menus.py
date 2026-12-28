@@ -386,6 +386,7 @@ class MenuViewSet(MenuAPIBase):
         "staffAvailable": serializers.BooleanField(),
         "jobsAvailable": serializers.BooleanField(),
         "whoswhoAvailable": serializers.BooleanField(),
+        "gebeyaAvailable": serializers.BooleanField(),
         "jobCategories": serializers.ListField(child=serializers.DictField()),
     }), description="menu.read. Published eligible same-Site destination choices; disabled modules return empty choices.")
     @action(detail=False, methods=["get"])
@@ -407,6 +408,7 @@ class MenuViewSet(MenuAPIBase):
                 "staffAvailable": module_is_available(site.pk, "STAFF_DIRECTORY"),
                 "jobsAvailable": jobs_on,
                 "whoswhoAvailable": module_is_available(site.pk, "WHO_IS_WHO"),
+                "gebeyaAvailable": module_is_available(site.pk, "GEBEYA"),
             }
             for kind, model, output in (("page",Page,"pages"),("post",Post,"posts"),("category",Category,"categories")):
                 if not result["pagesAvailable" if kind == "page" else "postsAvailable"]: continue
