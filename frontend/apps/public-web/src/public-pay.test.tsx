@@ -181,9 +181,17 @@ describe("UoGPay payment page", () => {
     expect(await screen.findByText(/The finance office will check it/)).toBeTruthy();
   });
 
+  it("does not offer a second checkout after an uncertain start", async () => {
+    window.localStorage.setItem("uogpay.payments", JSON.stringify([{ reference: "UGP261226ABCDEFGH", key: "k".repeat(48) }]));
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ ...pending, flow: "ONLINE", awaiting_provider: true, can_cancel: false })));
+    wrap(<PublicPayPayment reference="UGP261226ABCDEFGH" />);
+    expect(await screen.findByText("Checking with the payment provider")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Continue to|Cancel payment/ })).toBeNull();
+  });
+
   it("opens the receipt from the gateway return link", async () => {
     const token = "r".repeat(43);
-    window.history.replaceState(null, "", `/uogpay/payments/UGP261226ABCDEFGH?r=${token}`);
+    window.history.replaceState(null, "", `/uogpay/payments/UGP261226ABCDEFGH#r=${token}`);
     const fetchMock = vi.fn(async (input: RequestInfo, init?: RequestInit) => String(input).endsWith("/receipt/") ? reply(receipt)
       : reply({ ...pending, status: "PAID", status_label: "Paid", receipt_number: "UOG-2026-000001", paid_at: receipt.paid_at }));
     vi.stubGlobal("fetch", fetchMock);
@@ -191,6 +199,9 @@ describe("UoGPay payment page", () => {
     expect(await screen.findByRole("article", { name: "UOG-2026-000001" })).toBeTruthy();
     expect((fetchMock.mock.calls[0]![1]!.headers as Record<string, string>)["X-UoGPay-Return"]).toBe(token);
     expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("");
+    expect(window.localStorage.getItem("uogpay.payments") || "").not.toContain(token);
+    window.sessionStorage.removeItem("uogpay.return.UGP261226ABCDEFGH");
   });
 
   it("shows the receipt with QR verification once paid", async () => {

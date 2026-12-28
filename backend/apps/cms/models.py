@@ -1266,6 +1266,15 @@ from apps.cms.staff_profile_models import (  # noqa: E402,F401
     StaffProfileCategory,
     StaffProfileStatus,
 )
+from apps.cms.gebeya_models import (  # noqa: E402,F401
+    GebeyaCategory,
+    GebeyaOrder,
+    GebeyaOrderEvent,
+    GebeyaOrderItem,
+    GebeyaProduct,
+    GebeyaSettings,
+    GebeyaVariant,
+)
 from apps.cms.pay_models import (  # noqa: E402,F401
     PayCategory,
     PayMethod,

@@ -60,6 +60,10 @@ CAPABILITIES = (
     Capability("payments.view", "View UoGPay payments", "See UoGPay transactions, receipts and payment reports for this Site.", "payments", "transaction", "view", "HIGH", False),
     Capability("payments.verify", "Verify UoGPay payments", "Verify, reject and reconcile UoGPay payments against bank or provider records.", "payments", "transaction", "verify", "HIGH", False),
     Capability("payments.manage", "Manage UoGPay", "Manage UoGPay categories, services, prices and payment methods.", "payments", "catalog", "manage", "HIGH", False),
+    Capability("gebeya.view", "View UoGGebeya", "See the university shop catalogue, orders and reports for this Site.", "gebeya", "order", "view", "HIGH", False),
+    Capability("gebeya.manage", "Manage UoGGebeya", "Manage shop categories, products, prices, stock and store settings.", "gebeya", "product", "manage", "HIGH", False),
+    Capability("gebeya.fulfill", "Fulfill UoGGebeya orders", "Confirm payment, prepare and fulfill university shop orders.", "gebeya", "order", "fulfill", "HIGH", False),
+    Capability("gebeya.audit", "Audit UoGGebeya", "Review shop catalogue, orders and sales reports without changing them.", "gebeya", "order", "audit", "HIGH", False),
     Capability("events.manage_assigned", "Manage assigned events", "Run the events an administrator assigns to you: details, schedule, registrations, badges, attendance and gallery.", "events", "event", "manage"),
     Capability("audit.logs.view", "View activity history", "See who changed what, and who was allowed or refused access.", "audit", "audit_event", "view", risk="HIGH", delegable=False),
     Capability("audit.logs.export", "Export activity history", "Download the activity history.", "audit", "audit_event", "export", risk="HIGH", delegable=False),
@@ -137,6 +141,9 @@ STANDARD_ROLES = (
     ("whoswho-publisher", "Who's Who Publisher", "Can publish Who's Who profiles on the assigned Site.", frozenset({"sites.view", "whoswho.publish"})),
     ("payments-officer", "UoGPay Finance Officer", "Views, verifies and reconciles UoGPay payments on the assigned Site.", frozenset({"sites.view", "payments.view", "payments.verify"})),
     ("payments-administrator", "UoGPay Administrator", "Manages the UoGPay catalogue, payment methods and payments on the assigned Site.", frozenset({"sites.view", "payments.view", "payments.verify", "payments.manage"})),
+    ("gebeya-administrator", "UoGGebeya Administrator", "Runs the university shop: catalogue, orders, fulfillment and reports on the assigned Site.", frozenset({"sites.view", "gebeya.view", "gebeya.manage", "gebeya.fulfill", "gebeya.audit"})),
+    ("gebeya-product-manager", "UoGGebeya Product Manager", "Manages shop categories, products, prices and stock on the assigned Site.", frozenset({"sites.view", "gebeya.view", "gebeya.manage"})),
+    ("gebeya-auditor", "UoGGebeya Auditor", "Reviews the university shop catalogue, orders and reports without changing them.", frozenset({"sites.view", "gebeya.view", "gebeya.audit"})),
     ("event-manager", "Event Manager", "Runs the events an administrator assigns to them, and nothing else on the site.", EVENT_MANAGER),
     ("viewer", "Viewer", "Can look, but not change anything.", VIEWER),
 )
@@ -154,6 +161,9 @@ SITE_MEMBERSHIP_ROLE_CODES = frozenset({
     "event-manager",
     "payments-officer",
     "payments-administrator",
+    "gebeya-administrator",
+    "gebeya-product-manager",
+    "gebeya-auditor",
     "viewer",
 })
 

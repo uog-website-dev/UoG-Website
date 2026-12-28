@@ -75,7 +75,7 @@ def resolve_destinations(items):
             else:
                 resolved[_item_key(item)] = _static_target(item)
             continue
-        if kind in {"docs", "events", "staff", "jobs", "whoswho", "pay"}:
+        if kind in {"docs", "events", "staff", "jobs", "whoswho", "pay", "gebeya"}:
             site_ids.add(item.site_id)
             continue
         if kind == "jobcat":
@@ -179,6 +179,8 @@ def resolve_destinations(items):
             )
         elif item.item_type == "pay":
             resolved[key] = "/uogpay" if "PAYMENTS" in modules_by_site.get(item.site_id, ()) else None
+        elif item.item_type == "gebeya":
+            resolved[key] = "/gebeya" if "GEBEYA" in modules_by_site.get(item.site_id, ()) else None
     pages = {
         str(row.pk): row
         for row in (

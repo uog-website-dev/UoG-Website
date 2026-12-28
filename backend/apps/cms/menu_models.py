@@ -182,6 +182,7 @@ class MenuItem(MenuRecord):
         JOB_CATEGORY = "jobcat", "Job category"
         WHOSWHO = "whoswho", "Who's Who"
         PAY = "pay", "UoGPay"
+        GEBEYA = "gebeya", "UoGGebeya"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     menu = models.ForeignKey(Menu, on_delete=models.PROTECT, related_name="items")
@@ -227,7 +228,7 @@ class MenuItem(MenuRecord):
                 deferrable=models.Deferrable.IMMEDIATE,
             ),
             models.CheckConstraint(condition=Q(label__gt=""), name="menu_item_label_required"),
-            models.CheckConstraint(condition=Q(item_type__in=["page", "post", "external", "custom", "news", "category", "docs", "events", "staff", "jobs", "jobcat", "whoswho", "pay"]), name="menu_item_type"),
+            models.CheckConstraint(condition=Q(item_type__in=["page", "post", "external", "custom", "news", "category", "docs", "events", "staff", "jobs", "jobcat", "whoswho", "pay", "gebeya"]), name="menu_item_type"),
             models.CheckConstraint(
                 condition=Q(presentation__in=["", "links", "featured", "cta"]),
                 name="menu_item_presentation",
@@ -299,6 +300,13 @@ class MenuItem(MenuRecord):
                 raise ValidationError({"target": "The PAYMENTS module is not enabled for this Site."})
             if self.page_id or self.post_id or self.category_id or self.target:
                 raise ValidationError({"target": "UoGPay destinations use this Site's public payment portal."})
+            return
+        if kind == self.ItemType.GEBEYA:
+            from apps.sites.selectors.modules import module_is_available
+            if not module_is_available(self.site_id, "GEBEYA"):
+                raise ValidationError({"target": "The GEBEYA module is not enabled for this Site."})
+            if self.page_id or self.post_id or self.category_id or self.target:
+                raise ValidationError({"target": "UoGGebeya destinations use this Site's public shop."})
             return
         if kind == self.ItemType.WHOSWHO:
             from apps.sites.selectors.modules import module_is_available

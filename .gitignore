@@ -6,6 +6,7 @@
 credential.md
 credentials.md
 *.pem
+!/backend/apps/cms/pay_gateways/globalsign_gcc_r3_ev_tls_ca_2025.pem
 *.key
 
 # Python environments

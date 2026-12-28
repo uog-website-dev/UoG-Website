@@ -25,6 +25,7 @@ export interface PayTransaction {
   is_test?: boolean;
   /** False once an online checkout has been opened with the provider. */
   can_cancel?: boolean;
+  awaiting_provider?: boolean;
 }
 export interface PayReceipt {
   receipt_number: string; status: PayStatus; status_label: string; issuer: string; customer_name: string; customer_reference: string;
@@ -86,12 +87,28 @@ export async function payFetch<T>(path: string, init: RequestInit = {}, key?: st
   return { ok: response.ok, status: response.status, body };
 }
 
-export interface StoredPayment { reference: string; key: string; returnToken?: string; service: string; amount: string; currency: string; created: string }
+/** Start an already-created payment. On failure the caller can resume that same reference. */
+export async function openPaymentGateway(reference: string, key: string): Promise<boolean> {
+  try {
+    const reply = await payFetch<{ checkout_url: string }>(
+      `/payments/${encodeURIComponent(reference)}/start/`, { method: "POST" }, key,
+    );
+    const url = reply.body?.checkout_url;
+    if (!reply.ok || typeof url !== "string" ||
+        !(url.startsWith("https://") || url.startsWith("/uogpay/test-checkout/"))) return false;
+    window.location.assign(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface StoredPayment { reference: string; key: string; service: string; amount: string; currency: string; created: string }
 
 export function storedPayments(): StoredPayment[] {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(KEY_STORE) || "[]");
-    return Array.isArray(parsed) ? parsed.filter((row) => row && typeof row.reference === "string" && (typeof row.key === "string" || typeof row.returnToken === "string")) : [];
+    return Array.isArray(parsed) ? parsed.filter((row) => row && typeof row.reference === "string" && typeof row.key === "string" && row.key) : [];
   } catch {
     return [];
   }
@@ -103,7 +120,7 @@ export function rememberPayment(row: StoredPayment) {
     const saved = {
       ...row,
       key: row.key || previous?.key || "",
-      returnToken: row.returnToken || previous?.returnToken,
+      returnToken: undefined,
     };
     const rows = [saved, ...storedPayments().filter((item) => item.reference !== row.reference)].slice(0, 20);
     window.localStorage.setItem(KEY_STORE, JSON.stringify(rows));
@@ -116,7 +133,11 @@ export function storedKey(reference: string): string | null {
 }
 
 export function storedReturnToken(reference: string): string | null {
-  return storedPayments().find((row) => row.reference === reference)?.returnToken || null;
+  try {
+    return window.sessionStorage.getItem("uogpay.return." + reference);
+  } catch {
+    return null;
+  }
 }
 
 /** Unpredictable URL-safe token from the browser's cryptographic RNG. */

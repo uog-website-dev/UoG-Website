@@ -277,7 +277,7 @@ CORS_ALLOWED_ORIGINS = config(
     cast=Csv(),
 )
 CORS_ALLOW_CREDENTIALS = True
-CORS_ALLOW_HEADERS = [*default_headers, "x-request-id", "if-match", "x-uogpay-key", "x-uogpay-return"]
+CORS_ALLOW_HEADERS = [*default_headers, "x-request-id", "if-match", "x-uogpay-key", "x-uogpay-return", "x-uoggebeya-key"]
 CORS_EXPOSE_HEADERS = ["X-Request-ID", "ETag", "Location"]
 
 # ---------------------------------------------------------------------------

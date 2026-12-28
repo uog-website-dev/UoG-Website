@@ -58,6 +58,7 @@ export interface PublicSiteContext {
     staffDirectory: boolean;
     whoswho?: boolean;
     pay?: boolean;
+    gebeya?: boolean;
     jobNoticeBoard?: boolean;
     courseCatalog?: boolean;
     assistant?: boolean;
@@ -86,6 +87,7 @@ export const EMPTY_SITE: PublicSiteContext = {
     staffDirectory: false,
     whoswho: false,
     pay: false,
+    gebeya: false,
     jobNoticeBoard: false,
     assistant: false,
   },
@@ -185,6 +187,7 @@ export function siteFromContext(status: number, body: unknown): PublicSiteContex
       staffDirectory: modules.includes("STAFF_DIRECTORY"),
       whoswho: modules.includes("WHO_IS_WHO"),
       pay: modules.includes("PAYMENTS"),
+      gebeya: modules.includes("GEBEYA"),
       jobNoticeBoard: modules.includes("JOB_NOTICE_BOARD"),
       courseCatalog: modules.includes("COURSE_CATALOG"),
       assistant: modules.includes("ASSISTANT"),

@@ -10,12 +10,12 @@
 export const CENTRAL_MODULE_PERMISSION = "platform.sites.manage_registry";
 
 export interface SiteSection {
-  key: "header" | "footer" | "appearance" | "dashboard" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "whoswho" | "pay" | "course-catalog" | "job-notices" | "assistant" | "menus" | "media" | "users";
+  key: "header" | "footer" | "appearance" | "dashboard" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "whoswho" | "pay" | "gebeya" | "course-catalog" | "job-notices" | "assistant" | "menus" | "media" | "users";
   label: string;
-  segment: "header" | "footer" | "appearance" | "" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "whoswho" | "pay" | "course-catalog" | "job-notices" | "assistant" | "menus" | "media" | "users";
-  module: "PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "WHO_IS_WHO" | "PAYMENTS" | "COURSE_CATALOG" | "JOB_NOTICE_BOARD" | "ASSISTANT" | "MENUS" | "MEDIA" | "VISUAL_BUILDER" | null;
+  segment: "header" | "footer" | "appearance" | "" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "whoswho" | "pay" | "gebeya" | "course-catalog" | "job-notices" | "assistant" | "menus" | "media" | "users";
+  module: "PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "WHO_IS_WHO" | "PAYMENTS" | "GEBEYA" | "COURSE_CATALOG" | "JOB_NOTICE_BOARD" | "ASSISTANT" | "MENUS" | "MEDIA" | "VISUAL_BUILDER" | null;
   /** Any one enabled module satisfies the gate; used when two modules qualify. */
-  modules?: readonly ("PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "WHO_IS_WHO" | "PAYMENTS" | "COURSE_CATALOG" | "JOB_NOTICE_BOARD" | "ASSISTANT" | "MENUS" | "MEDIA" | "VISUAL_BUILDER")[];
+  modules?: readonly ("PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "WHO_IS_WHO" | "PAYMENTS" | "GEBEYA" | "COURSE_CATALOG" | "JOB_NOTICE_BOARD" | "ASSISTANT" | "MENUS" | "MEDIA" | "VISUAL_BUILDER")[];
   permissions: readonly string[];
 }
 
@@ -82,6 +82,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   { key: "staff-directory", label: "Staff Directory", segment: "staff-directory", module: "STAFF_DIRECTORY", permissions: ["sites.update"] },
   { key: "whoswho", label: "Who's Who", segment: "whoswho", module: "WHO_IS_WHO", permissions: ["sites.update", "whoswho.review", "whoswho.approve", "whoswho.publish"] },
   { key: "pay", label: "UoGPay", segment: "pay", module: "PAYMENTS", permissions: ["sites.update", "payments.view", "payments.verify", "payments.manage"] },
+  { key: "gebeya", label: "UoGGebeya", segment: "gebeya", module: "GEBEYA", permissions: ["sites.update", "gebeya.view", "gebeya.manage", "gebeya.fulfill", "gebeya.audit"] },
   { key: "course-catalog", label: "Course Catalog", segment: "course-catalog", module: "COURSE_CATALOG", permissions: ["sites.update"] },
   { key: "job-notices", label: "Job Notices", segment: "job-notices", module: "JOB_NOTICE_BOARD", permissions: ["sites.update"] },
   { key: "assistant", label: "Assistant", segment: "assistant", module: "ASSISTANT", permissions: ["sites.view", "sites.update"] },
@@ -107,7 +108,7 @@ export const SITE_SECTION_GROUPS: readonly { key: SiteSectionGroupKey; label: st
   { key: "overview", label: "Overview", keys: ["dashboard"] },
   { key: "cms", label: "CMS", keys: ["pages", "builder", "posts", "documents", "media"] },
   { key: "appearance", label: "Appearance", keys: ["homepage", "appearance", "header", "footer", "sidebars", "menus"] },
-  { key: "modules", label: "Modules", keys: ["events", "staff-directory", "whoswho", "pay", "course-catalog", "job-notices", "assistant"] },
+  { key: "modules", label: "Modules", keys: ["events", "staff-directory", "whoswho", "pay", "gebeya", "course-catalog", "job-notices", "assistant"] },
   { key: "administration", label: "Administration", keys: ["users"] },
 ];
 
@@ -286,4 +287,17 @@ export const PAY_NAV_ITEMS = [
 
 export function payAdminHref(siteId: number, suffix = ""): string {
   return `${siteAdminHref(siteId, "pay")}${suffix}`;
+}
+
+export const GEBEYA_NAV_ITEMS = [
+  { key: "overview", label: "Overview", suffix: "" },
+  { key: "products", label: "Products", suffix: "/products" },
+  { key: "categories", label: "Categories", suffix: "/categories" },
+  { key: "orders", label: "Orders", suffix: "/orders" },
+  { key: "reports", label: "Reports", suffix: "/reports" },
+  { key: "settings", label: "Settings", suffix: "/settings" },
+] as const;
+
+export function gebeyaAdminHref(siteId: number, suffix = ""): string {
+  return `${siteAdminHref(siteId, "gebeya")}${suffix}`;
 }

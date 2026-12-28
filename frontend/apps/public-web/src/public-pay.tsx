@@ -19,7 +19,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { usePublicSiteBranding } from "@uog/ui";
 import {
-  PayPage, apiFieldErrors, apiMessage, cardSx, formatMoney, lines, payFetch, randomToken, rememberPayment, visuallyHidden,
+  PayPage, openPaymentGateway, apiFieldErrors, apiMessage, cardSx, formatMoney, lines, payFetch, randomToken, rememberPayment, visuallyHidden,
   type PayCategory, type PayMethod, type PayService, type PayTransaction,
 } from "@/public-pay-shared";
 import { PublicPayHero, payHeroSlides } from "@/public-pay-hero";
@@ -326,15 +326,8 @@ function Checkout({ service }: { service: PayService }) {
       rememberPayment({ reference: reply.body.merchant_reference, key: keys.access, service: service.name, amount: service.amount, currency: service.currency, created: new Date().toISOString() });
       clearCheckoutKeys(service.slug);
       const paymentPage = `/uogpay/payments/${reply.body.merchant_reference}#k=${keys.access}`;
-      if (method.flow === "ONLINE") {
-        const started = await payFetch<{ checkout_url: string }>(`/payments/${encodeURIComponent(reply.body.merchant_reference)}/start/`, { method: "POST" }, keys.access);
-        const url = started.body?.checkout_url ?? "";
-        if (started.ok && (/^https:\/\//.test(url) || url.startsWith("/uogpay/test-checkout/"))) {
-          window.location.assign(url);
-          return;
-        }
-        // The order exists. The payment page can open the gateway again.
-      }
+      if (method.flow === "ONLINE" && await openPaymentGateway(reply.body.merchant_reference, keys.access)) return;
+      // If the provider is unavailable, keep the existing payment available for retry.
       router.push(paymentPage);
     } catch {
       setFailure("You appear to be offline. Check your connection and press Confirm again — you will not be charged twice.");

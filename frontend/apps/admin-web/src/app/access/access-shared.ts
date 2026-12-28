@@ -7,7 +7,7 @@ import type { AssignmentDefinition, PermissionDefinition, RoleDefinition } from 
 export type AccessScope = "PLATFORM" | "ORGANIZATION" | "SITE";
 
 /** Roles that can be held on a single Site (enforced again by the API). */
-export const SITE_ROLE_CODES = new Set(["site-administrator", "editor", "publisher", "reviewer", "whoswho-reviewer", "whoswho-approver", "whoswho-publisher", "event-manager", "payments-officer", "payments-administrator", "viewer"]);
+export const SITE_ROLE_CODES = new Set(["site-administrator", "editor", "publisher", "reviewer", "whoswho-reviewer", "whoswho-approver", "whoswho-publisher", "event-manager", "payments-officer", "payments-administrator", "gebeya-administrator", "gebeya-product-manager", "gebeya-auditor", "viewer"]);
 
 /** Roles the API only accepts at one kind of scope. */
 const SCOPE_BOUND_ROLES: Record<string, AccessScope> = {
