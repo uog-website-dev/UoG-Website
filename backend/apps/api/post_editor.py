@@ -81,6 +81,8 @@ def normalize_document(value):
             "h2": {"style"},
             "h3": {"style"},
             "h4": {"style"},
+            "li": {"style"},
+            "blockquote": {"style"},
             "table": {"style"},
             "tr": {"style"},
             "th": {"style", "colspan", "rowspan"},

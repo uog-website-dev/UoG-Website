@@ -26,9 +26,11 @@ describe("PublicWhoWhoApply", () => {
   it("keeps every award and publication after several rows are added", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     renderApply();
+    expect(screen.getByRole("progressbar", {name:"Application progress"}).getAttribute("aria-valuetext")).toMatch(/^Step 1 of /);
 
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Hana" } });
     continueStep();
+    expect(document.activeElement?.tagName).toBe("H2");
     fireEvent.change(screen.getByRole("textbox", { name: /Email/ }), { target: { value: "hana@example.test" } });
     continueStep();
     continueStep();

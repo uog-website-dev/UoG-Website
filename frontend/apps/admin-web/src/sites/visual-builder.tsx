@@ -755,7 +755,7 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
       This Page is locked for review. Return to Pages to follow its CMS workflow.
     </Alert>:<>
       {!page.metadata?.visual_layout && (page.blocks?.length??0)>0?<Alert severity="info" sx={{mb:2}} action={<Button onClick={()=>change(structuredClone(layout))}>Convert to visual layout</Button>}>
-        Legacy blocks are shown through the compatibility adapter. Saving converts this draft to a visual layout; revision history and the public snapshot stay intact.
+        This Page was written in the rich-text editor. Its text stays in an Editor widget, and images that were side by side stay in one row. Saving converts this draft to a visual layout; revision history and the public snapshot stay intact.
       </Alert>:null}
       <Box sx={{display:{xs:"flex",md:"grid"},flexDirection:"column",flex:1,minHeight:0,overflow:"auto",gridTemplateColumns:focusMode?"minmax(0,1fr)":{md:"240px minmax(0,1fr) 280px",xl:"276px minmax(0,1fr) 312px"},gap:0,alignItems:"stretch"}}>
         {!focusMode?<Paper square variant="outlined" sx={{p:0,minWidth:0,overflow:"hidden",display:"flex",flexDirection:"column",flexShrink:0,height:{xs:300,md:"auto"},borderTop:0,borderBottom:0,"& .MuiTab-root":{minHeight:46,fontSize:12}}}>

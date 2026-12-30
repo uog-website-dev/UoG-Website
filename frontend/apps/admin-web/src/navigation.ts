@@ -4,7 +4,8 @@ import BusinessIcon from "@mui/icons-material/Business";
 import ChatOutlinedIcon from "@mui/icons-material/ChatOutlined";
 import ExtensionIcon from "@mui/icons-material/Extension";
 import LanguageIcon from "@mui/icons-material/Language";
-import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
+import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import WebIcon from "@mui/icons-material/Web";
 import type { SvgIconComponent } from "@mui/icons-material";
 
@@ -74,6 +75,22 @@ export const adminNavItems: AdminNavItem[] = [
     description: "Model provider and API key",
     icon: ChatOutlinedIcon,
     requiresAny: ["platform.sites.manage_registry"],
+  },
+  {
+    key: "settings",
+    label: "Settings",
+    href: "/settings",
+    description: "Email, sign-in, and UoGPay",
+    icon: SettingsOutlinedIcon,
+    requiresAny: ["platform.sites.manage_registry"],
+  },
+  {
+    key: "audit",
+    label: "Audit",
+    href: "/audit",
+    description: "Activity history and integrity",
+    icon: FactCheckOutlinedIcon,
+    requiresAny: ["audit.logs.view"],
   },
   {
     key: "access",

@@ -65,11 +65,7 @@ export function EditSiteView({ site, error, requestId }: EditSiteViewProps) {
         ]}
         title={site.name}
         status={<Chip size="small" variant="outlined" color={chip.color} label={chip.label} />}
-        description={<>
-          Code{" "}
-          <Box component="span" sx={{ fontFamily: "monospace" }}>{site.code}</Box>
-          {site.is_main ? " · Main university site" : ""}
-        </>}
+        description={site.is_main ? "Main university site" : "Update the site name, owner, language, and settings."}
       />
 
       <SiteForm site={site} />

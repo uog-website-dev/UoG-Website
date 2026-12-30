@@ -11,6 +11,11 @@ vi.mock("@/app/modules/actions", () => ({
   getUoGPayPlatformSettings: (...args: unknown[]) => getUoGPayPlatformSettings(...args),
   saveUoGPayPlatformSettings: (...args: unknown[]) => saveUoGPayPlatformSettings(...args),
   testUoGPayPlatformConnection: (...args: unknown[]) => testUoGPayPlatformConnection(...args),
+  getUoGPayConnectedApps: async () => ({ ok: true, data: { results: [], sites: [] } }),
+  createUoGPayConnectedApp: async () => ({ ok: false, error: { message: "unused" } }),
+  updateUoGPayConnectedApp: async () => ({ ok: false, error: { message: "unused" } }),
+  rotateUoGPayConnectedAppKey: async () => ({ ok: false, error: { message: "unused" } }),
+  deleteUoGPayConnectedApp: async () => ({ ok: false, error: { message: "unused" } }),
 }));
 
 import { UoGPayPlatformSettingsPanel } from "./uogpay-platform-settings";
@@ -58,6 +63,7 @@ describe("UoGPay platform settings", () => {
     }) });
     saveUoGPayPlatformSettings.mockResolvedValue({ ok: false, error: { status: 400, code: "validation_error", message: "Invalid", details: { short_code: ["Required for live payments."] }, requestId: null } });
     render(<UoGPayPlatformSettingsPanel />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Gateways" }));
     const secret = await screen.findByLabelText("App secret");
     expect((secret as HTMLInputElement).value).toBe("");
     expect((secret as HTMLInputElement).type).toBe("password");
@@ -72,6 +78,7 @@ describe("UoGPay platform settings", () => {
     expect(input).not.toHaveProperty("private_key");
     expect(input.expected_updated_at).toBe("2026-12-27T10:00:00Z");
     expect(await screen.findByText("Required for live payments.")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Gateways" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("asks before changing the mode while Sites use UoGPay, and tests the live connection", async () => {
@@ -102,6 +109,7 @@ describe("UoGPay platform settings", () => {
     saveUoGPayPlatformSettings.mockResolvedValue({ ok: false, error: { status: 400, code: "validation_error", message: "Invalid",
       details: { gateways: { SANTIMPAY: { merchant_id: ["Enter the merchant ID exactly as SantimPay shows it."] } } }, requestId: null } });
     render(<UoGPayPlatformSettingsPanel />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Gateways" }));
     expect(await screen.findByRole("heading", { name: "SantimPay" })).toBeTruthy();
     expect(screen.getByText(/using its test environment/)).toBeTruthy();
     const merchant = screen.getByLabelText("SantimPay Merchant ID") as HTMLInputElement;

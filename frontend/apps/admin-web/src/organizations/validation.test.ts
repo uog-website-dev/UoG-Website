@@ -104,15 +104,25 @@ describe("validateOrganizationForm", () => {
     expect(validateOrganizationForm(values, { mode: "create" }).name).toBeTruthy();
   });
 
-  it("rejects metadata that is not valid JSON", () => {
+  it("rejects an established year that is not a four-digit year", () => {
     const values = {
       ...emptyOrganizationForm(),
       code: "X1",
       name: "Name",
       organization_type: "COLLEGE",
-      metadata: "{ not json",
+      established_year: "54",
     };
-    expect(validateOrganizationForm(values, { mode: "create" }).metadata).toBeTruthy();
+    expect(validateOrganizationForm(values, { mode: "create" }).established_year).toBeTruthy();
+  });
+
+  it("accepts a blank established year", () => {
+    const values = {
+      ...emptyOrganizationForm(),
+      code: "X1",
+      name: "Name",
+      organization_type: "COLLEGE",
+    };
+    expect(validateOrganizationForm(values, { mode: "create" }).established_year).toBeUndefined();
   });
 });
 
@@ -143,13 +153,14 @@ describe("formValuesFromOrganization", () => {
         short_name: "CoI",
         organization_type: "COLLEGE",
         parent: 1,
+        established_year: 1954,
         metadata: { established: 1954 },
       }),
     );
     expect(values.code).toBe("CI");
     expect(values.parent).toBe("1");
     expect(values.organization_type).toBe("COLLEGE");
-    expect(JSON.parse(values.metadata)).toEqual({ established: 1954 });
+    expect(values.established_year).toBe("1954");
   });
 
   it("represents a root parent as the empty sentinel", () => {

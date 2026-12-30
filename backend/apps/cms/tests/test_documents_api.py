@@ -331,10 +331,15 @@ def test_public_document_access_matrix_and_unpublish_revocation(document_client,
     assert public_file["Content-Security-Policy"] == "default-src 'none'; sandbox"
     public_asset_id = public.file_reference.rsplit("/", 1)[-1]
     assert client.get(f"/api/v1/sites/{site.pk}/assets/{public_asset_id}/download/").status_code == 404
+    media_preview = client.get(f"/api/v1/sites/{site.pk}/assets/{public_asset_id}/preview/?inline=1", HTTP_ACCEPT="application/octet-stream")
+    assert media_preview.status_code == 200 and media_preview["Content-Type"] == "application/pdf"
+    assert media_preview["Content-Disposition"].startswith("inline;")
     assert anonymous.get(public_url + "?unknown=1", HTTP_HOST=host).status_code == 400
     assert anonymous.get(public_url + "?inline=1&inline=1", HTTP_HOST=host).status_code == 400
     inline_pdf = anonymous.get(public_url + "?inline=1", HTTP_HOST=host)
     assert inline_pdf.status_code == 200 and b"".join(inline_pdf.streaming_content) == body
+    binary_accept = anonymous.get(public_url + "?inline=1", HTTP_HOST=host, HTTP_ACCEPT="application/octet-stream")
+    assert binary_accept.status_code == 200 and binary_accept["Content-Type"] == "application/pdf"
     assert inline_pdf["Content-Type"] == "application/pdf"
     assert inline_pdf["Content-Disposition"].startswith("inline;")
     assert inline_pdf["Cache-Control"] == "private, no-store, max-age=0"

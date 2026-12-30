@@ -74,7 +74,7 @@ def test_list_pagination_and_explicit_fields(admin, tree):
     assert body["next"]
     assert len(admin.get(BASE + "?page=2").json()["results"]) == 2
     assert body["results"][0]["code"] == "COLLEGE"
-    assert set(body["results"][0]) == {"id", "code", "name", "short_name", "organization_type", "parent", "description", "status", "metadata", "created_at", "updated_at"}
+    assert set(body["results"][0]) == {"id", "code", "name", "short_name", "organization_type", "parent", "description", "established_year", "status", "metadata", "created_at", "updated_at"}
     assert admin.get(BASE + "?page=999").status_code == 404
 
 
@@ -86,6 +86,7 @@ def test_create_normalizes_code_duplicate_is_conflict(admin, tree):
     assert response.json()["code"] == "DEPT"
     assert response.json()["status"] == "ACTIVE"
     assert response.json()["metadata"] == {"optional": None}
+    assert response.json()["established_year"] is None
     assert response["Location"] == BASE + str(response.json()["id"]) + "/"
     assert response["ETag"] == admin.get(response["Location"])["ETag"]
     duplicate = admin.post(BASE, data, content_type="application/json")
@@ -94,7 +95,7 @@ def test_create_normalizes_code_duplicate_is_conflict(admin, tree):
     assert OrganizationUnit.objects.filter(code="DEPT").count() == 1
 
 
-@pytest.mark.parametrize("data,field", [({}, "code"), ({"code": "BAD", "name": " ", "organization_type": "COLLEGE"}, "name"), ({"code": "BAD", "name": "Unit", "organization_type": "INVALID"}, "organization_type"), ({"code": "BAD", "name": "Unit", "organization_type": "COLLEGE", "parent": 999999}, "parent"), ({"status": "ARCHIVED"}, "status"), ({"domain": "example.com"}, "domain"), ({"metadata": []}, "metadata")])
+@pytest.mark.parametrize("data,field", [({}, "code"), ({"code": "BAD", "name": " ", "organization_type": "COLLEGE"}, "name"), ({"code": "BAD", "name": "Unit", "organization_type": "INVALID"}, "organization_type"), ({"code": "BAD", "name": "Unit", "organization_type": "COLLEGE", "parent": 999999}, "parent"), ({"status": "ARCHIVED"}, "status"), ({"domain": "example.com"}, "domain"), ({"metadata": []}, "metadata"), ({"code": "YEAR", "name": "Year", "organization_type": "COLLEGE", "established_year": 999}, "established_year")])
 def test_create_invalid_body_standardized(admin, data, field):
     response = admin.post(BASE, data, content_type="application/json")
     assert response.status_code == 400

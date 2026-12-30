@@ -12,6 +12,32 @@ it("exposes professional formatting controls for color, highlight, shadow and ta
   expect(screen.getByRole("combobox", { name: /Highlight/i })).toBeTruthy();
   expect(screen.getByRole("combobox", { name: /Shadow/i })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Insert table" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Align left" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Align center" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Align right" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Justify" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Clear format" })).toBeTruthy();
+});
+
+it("clears inline formatting and alignment from the current paragraph", async () => {
+  const saved: string[] = [];
+  render(<RichTextEditor value='<p style="text-align: center"><strong>Bold</strong> <span style="color: #b71c1c">Red</span></p>' onChange={(html) => saved.push(html)} onSave={() => {}} />);
+  const editor = screen.getByRole("textbox", { name: "Content" });
+  editor.focus();
+  const paragraph = editor.querySelector("p")!;
+  const range = document.createRange();
+  range.selectNodeContents(paragraph);
+  range.collapse(true);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  fireEvent.click(screen.getByRole("button", { name: "Clear format" }));
+  await waitFor(() => expect(saved.at(-1)).toBeTruthy());
+  expect(editor.querySelector("strong")).toBeNull();
+  expect(editor.querySelector("span")).toBeNull();
+  expect(editor.querySelector("p")?.getAttribute("style") ?? "").not.toContain("text-align");
+  expect(editor.textContent).toContain("Bold");
+  expect(editor.textContent).toContain("Red");
 });
 
 it("applies Paragraph even when the menu already displays Paragraph for an existing heading", async () => {
@@ -33,6 +59,68 @@ it("applies Paragraph even when the menu already displays Paragraph for an exist
     if (previous) Object.defineProperty(document, "execCommand", previous);
     else Reflect.deleteProperty(document, "execCommand");
   }
+});
+
+it("aligns the current paragraph when nothing is selected", async () => {
+  const saved: string[] = [];
+  render(<RichTextEditor value="<p>First line</p><p>Second line</p>" onChange={(html) => saved.push(html)} onSave={() => {}} />);
+  const editor = screen.getByRole("textbox", { name: "Content" });
+  editor.focus();
+  const second = editor.querySelectorAll("p")[1]!;
+  const range = document.createRange();
+  range.selectNodeContents(second);
+  range.collapse(true);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  document.dispatchEvent(new Event("selectionchange"));
+  fireEvent.mouseDown(screen.getByRole("button", { name: "Align center" }));
+  fireEvent.click(screen.getByRole("button", { name: "Align center" }));
+  await waitFor(() => expect(saved.at(-1)).toContain("text-align: center"));
+  expect(editor.querySelectorAll("p")[0]?.getAttribute("style") ?? "").not.toContain("center");
+  expect(editor.querySelectorAll("p")[1]?.getAttribute("style") ?? "").toContain("center");
+});
+
+it("starts the next line below a row of images", async () => {
+  const saved: string[] = [];
+  render(
+    <RichTextEditor
+      value={`<p style="text-align: center"><img data-asset-id="${ASSET}" data-node-id="${NODE}" alt="Campus" style="width: 32%; display: inline-block"></p><p>Beside</p>`}
+      onChange={(html) => saved.push(html)}
+      onSave={() => {}}
+    />,
+  );
+  const editor = screen.getByRole("textbox", { name: "Content" });
+  const line = editor.querySelectorAll("p")[1]!;
+  const range = document.createRange();
+  range.selectNodeContents(line);
+  range.collapse(false);
+  window.getSelection()?.removeAllRanges();
+  window.getSelection()?.addRange(range);
+  editor.focus();
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await waitFor(() => expect(editor.querySelectorAll("p")[1]?.getAttribute("style") ?? "").toContain("clear: both"));
+});
+
+it("opens a new line below the image row itself", async () => {
+  render(
+    <RichTextEditor
+      value={`<p style="text-align: center"><img data-asset-id="${ASSET}" data-node-id="${NODE}" alt="Campus" style="width: 32%; display: inline-block"></p>`}
+      onChange={() => {}}
+      onSave={() => {}}
+    />,
+  );
+  const editor = screen.getByRole("textbox", { name: "Content" });
+  const line = editor.querySelector("p")!;
+  const range = document.createRange();
+  range.selectNodeContents(line);
+  range.collapse(false);
+  window.getSelection()?.removeAllRanges();
+  window.getSelection()?.addRange(range);
+  editor.focus();
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await waitFor(() => expect(editor.querySelectorAll("p").length).toBeGreaterThan(1));
+  expect(editor.querySelectorAll("p")[1]?.getAttribute("style") ?? "").toContain("clear: both");
 });
 
 it("edits size and alignment of an existing body image", async () => {

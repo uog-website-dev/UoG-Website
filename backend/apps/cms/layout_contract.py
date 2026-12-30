@@ -82,7 +82,7 @@ def validate_layout(value, *, prefix="metadata.visual_layout"):
             for index, child in enumerate(data): check(child, schema["items"], f"{path}[{index}]")
         elif kind == "string":
             if not schema.get("minLength", 0) <= len(data) <= schema.get("maxLength", 20000): reject(path, "Text length exceeds the allowed bounds.")
-            if "pattern" in schema and re.fullmatch(schema["pattern"], data) is None: reject(path, "Invalid identifier, date or safe link.")
+            if "pattern" in schema and re.fullmatch(schema["pattern"], data) is None: reject(path, _pattern_message(path))
             if any(ord(c) < 32 and c not in "\n\r\t" for c in data): reject(path, "Control characters are not allowed.")
         elif kind in ("number", "integer"):
             if not schema.get("minimum", -math.inf) <= data <= schema.get("maximum", math.inf): reject(path, "Number exceeds the allowed bounds.")
@@ -105,6 +105,8 @@ def validate_layout(value, *, prefix="metadata.visual_layout"):
         for index, action in enumerate(node.get("props", {}).get("actions", [])):
             if action["id"] in action_ids: reject(f"{node_path}.props.actions[{index}].id", "Action IDs must be unique within a widget.")
             action_ids.add(action["id"])
+        if node.get("type") == "people":
+            _people_contacts(node.get("props") or {}, node_path, reject)
     if count > SCHEMA["x-limits"]["max_nodes"]: reject(prefix + ".rows", "Layout exceeds 200 nodes.")
     if errors: raise ValidationError(errors)
     cleaned = copy.deepcopy(value)
@@ -113,6 +115,42 @@ def validate_layout(value, *, prefix="metadata.visual_layout"):
         if node["type"] == "editor":
             node["props"]["html"] = sanitize_rich_text(node["props"]["html"])
     return cleaned
+
+
+_PHONE = re.compile(r"^\+?[0-9][0-9 ().-]{5,30}$")
+_HREF = re.compile(r"^(?:#[a-z][a-z0-9-]{0,63}|/(?!/)[^\s\\]*|https?://[^/\s\\?#]+[^\s\\]*|mailto:[^\s\\]+)$")
+
+
+def _pattern_message(path):
+    if path.endswith(".email") or path.endswith(".email_alt"):
+        return "Enter an email address such as name@uog.edu.et."
+    if path.endswith(".website"):
+        return "Use a site path (/about), an http(s) URL, or a domain such as uog.edu.et."
+    if ".links[" in path and path.endswith(".url"):
+        return "Use an https profile link. WhatsApp also accepts a phone number such as +251911234567."
+    return "Invalid identifier, date or safe link."
+
+
+def _people_contacts(props, node_path, reject):
+    for index, person in enumerate(props.get("items") or []):
+        base = f"{node_path}.props.items[{index}]"
+        for field in ("phone", "mobile"):
+            value = person.get(field)
+            if isinstance(value, str) and value.strip() and not re.search(r"\d", value):
+                reject(f"{base}.{field}", "Enter a phone number.")
+        for link_index, link in enumerate(person.get("links") or []):
+            url = link.get("url")
+            if not isinstance(url, str):
+                continue
+            path = f"{base}.links[{link_index}].url"
+            whatsapp = link.get("platform") == "whatsapp"
+            phone = _PHONE.fullmatch(url) is not None
+            if whatsapp and not (phone or url.startswith(("http://", "https://")) or _HREF.fullmatch(url)):
+                reject(path, "Enter a WhatsApp phone number or an https WhatsApp link.")
+            elif phone and not whatsapp:
+                reject(path, "Use an https profile link for this network.")
+            elif whatsapp and phone and not 8 <= len(re.sub(r"\D", "", url)) <= 15:
+                reject(path, "Enter a WhatsApp phone number with 8 to 15 digits, including the country code.")
 
 
 def iter_nodes(layout, *, prefix="metadata.visual_layout"):

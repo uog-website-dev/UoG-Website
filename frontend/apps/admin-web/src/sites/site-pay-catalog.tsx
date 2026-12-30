@@ -202,7 +202,7 @@ export function SitePayServices() {
           <SelectFilter label="Category" allLabel="All categories" value={category} onChange={setCategory}
             options={(categories.data ?? []).map((row) => ({ value: row.id, label: row.name }))} />
         </Box>
-        <Box sx={{ borderTop: 1, borderColor: "divider", overflowX: "auto" }}>
+        <Box role="region" aria-label="Payment services table" tabIndex={0} sx={{ borderTop: 1, borderColor: "divider", overflowX: "auto" }}>
           <DataTable<PayService>
             caption="UoGPay services" columns={columns} rows={rows} getRowKey={(row) => row.id}
             loading={listed.loading} error={listed.error ? normalizeApiError(listed.error) : null} onRetry={() => setRefresh((value) => value + 1)}
@@ -447,7 +447,7 @@ function MethodDialog({ method, onClose, onSaved }: { method: PayMethod | null; 
           </>
         ) : (
           <Alert severity="info">
-            {providers.find((row) => row.code === form.provider)?.label ?? form.provider} credentials are saved by a platform administrator in Modules → UoGPay settings. They are never stored on this method.
+            {providers.find((row) => row.code === form.provider)?.label ?? form.provider} credentials are saved by a platform administrator in Settings → UoGPay. They are never stored on this method.
             {" "}The method can be turned on once those settings are complete.
           </Alert>
         )}

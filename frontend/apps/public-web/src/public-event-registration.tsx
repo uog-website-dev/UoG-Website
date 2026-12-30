@@ -172,6 +172,7 @@ export function PublicEventRegistrationForm({ event }: { event: SiteEventRecord 
       {required.includes("organization") || organization ? (
         <TextField
           label="Organization"
+          autoComplete="organization"
           value={organization}
           onChange={(eventChange) => setOrganization(eventChange.target.value)}
           required={required.includes("organization")}
@@ -181,6 +182,7 @@ export function PublicEventRegistrationForm({ event }: { event: SiteEventRecord 
       ) : (
         <TextField
           label="Organization (optional)"
+          autoComplete="organization"
           value={organization}
           onChange={(eventChange) => setOrganization(eventChange.target.value)}
           disabled={busy}
@@ -189,6 +191,7 @@ export function PublicEventRegistrationForm({ event }: { event: SiteEventRecord 
       )}
       {required.includes("phone") ? (
         <TextField
+          type="tel"
           label="Phone"
           value={phone}
           onChange={(eventChange) => setPhone(eventChange.target.value)}
@@ -201,7 +204,7 @@ export function PublicEventRegistrationForm({ event }: { event: SiteEventRecord 
       <Box sx={{ position: "absolute", left: -10000, width: "1px", height: "1px", overflow: "hidden" }} aria-hidden>
         <TextField
           label="Website"
-          tabIndex={-1}
+          inputProps={{ tabIndex: -1 }}
           autoComplete="off"
           value={website}
           onChange={(eventChange) => setWebsite(eventChange.target.value)}

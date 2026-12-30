@@ -10,12 +10,12 @@
 export const CENTRAL_MODULE_PERMISSION = "platform.sites.manage_registry";
 
 export interface SiteSection {
-  key: "header" | "footer" | "appearance" | "dashboard" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "whoswho" | "pay" | "gebeya" | "course-catalog" | "job-notices" | "assistant" | "menus" | "media" | "users";
+  key: "header" | "footer" | "appearance" | "dashboard" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "whoswho" | "pay" | "gebeya" | "course-catalog" | "job-notices" | "assistant" | "audit" | "menus" | "media" | "users";
   label: string;
-  segment: "header" | "footer" | "appearance" | "" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "whoswho" | "pay" | "gebeya" | "course-catalog" | "job-notices" | "assistant" | "menus" | "media" | "users";
-  module: "PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "WHO_IS_WHO" | "PAYMENTS" | "GEBEYA" | "COURSE_CATALOG" | "JOB_NOTICE_BOARD" | "ASSISTANT" | "MENUS" | "MEDIA" | "VISUAL_BUILDER" | null;
+  segment: "header" | "footer" | "appearance" | "" | "sidebars" | "pages" | "builder" | "homepage" | "posts" | "documents" | "events" | "staff-directory" | "whoswho" | "pay" | "gebeya" | "course-catalog" | "job-notices" | "assistant" | "audit" | "menus" | "media" | "users";
+  module: "PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "WHO_IS_WHO" | "PAYMENTS" | "GEBEYA" | "COURSE_CATALOG" | "JOB_NOTICE_BOARD" | "ASSISTANT" | "AUDIT" | "MENUS" | "MEDIA" | "VISUAL_BUILDER" | null;
   /** Any one enabled module satisfies the gate; used when two modules qualify. */
-  modules?: readonly ("PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "WHO_IS_WHO" | "PAYMENTS" | "GEBEYA" | "COURSE_CATALOG" | "JOB_NOTICE_BOARD" | "ASSISTANT" | "MENUS" | "MEDIA" | "VISUAL_BUILDER")[];
+  modules?: readonly ("PAGES" | "POSTS" | "DOCUMENTS" | "EVENTS" | "STAFF_DIRECTORY" | "WHO_IS_WHO" | "PAYMENTS" | "GEBEYA" | "COURSE_CATALOG" | "JOB_NOTICE_BOARD" | "ASSISTANT" | "AUDIT" | "MENUS" | "MEDIA" | "VISUAL_BUILDER")[];
   permissions: readonly string[];
 }
 
@@ -93,6 +93,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     module: null,
     permissions: ["platform.users.view"],
   },
+  { key: "audit", label: "Audit", segment: "audit", module: "AUDIT", permissions: ["audit.logs.view"] },
 ];
 
 export type SiteSectionGroupKey = "overview" | "cms" | "appearance" | "modules" | "administration";
@@ -109,7 +110,7 @@ export const SITE_SECTION_GROUPS: readonly { key: SiteSectionGroupKey; label: st
   { key: "cms", label: "CMS", keys: ["pages", "builder", "posts", "documents", "media"] },
   { key: "appearance", label: "Appearance", keys: ["homepage", "appearance", "header", "footer", "sidebars", "menus"] },
   { key: "modules", label: "Modules", keys: ["events", "staff-directory", "whoswho", "pay", "gebeya", "course-catalog", "job-notices", "assistant"] },
-  { key: "administration", label: "Administration", keys: ["users"] },
+  { key: "administration", label: "Administration", keys: ["users", "audit"] },
 ];
 
 export type SectionDecision = "visible" | "module_disabled" | "permission_denied";

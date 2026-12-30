@@ -4,6 +4,8 @@ from django.db import IntegrityError, transaction
 from django.db.models import Max, Min, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
@@ -536,6 +538,7 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, Authoriz
 
 
 @extend_schema(tags=["Authorization"])
+@method_decorator(never_cache, name="dispatch")
 class AuthorizationAuditViewSet(mixins.ListModelMixin, AuthorizationViewSet):
     queryset = AuthorizationAuditEvent.objects.select_related("actor").order_by("-created_at", "-id")
     serializer_class = AuthorizationAuditSerializer
@@ -548,17 +551,12 @@ class AuthorizationAuditViewSet(mixins.ListModelMixin, AuthorizationViewSet):
         assignments = live_assignments(self.request.user, "audit.logs.view")
         if any(item.scope == UserRoleAssignment.Scope.PLATFORM for item in assignments):
             return query
-        subject_ids = set()
-        assignment_ids = authorized_assignment_ids(self.request.user, "audit.logs.view") or []
-        subject_ids.update(UserRoleAssignment.objects.filter(pk__in=assignment_ids).values_list("user_id", flat=True))
-        for item in assignments:
-            if item.scope == UserRoleAssignment.Scope.ORGANIZATION:
-                from apps.authorization.access import organization_ids_in_scope
-                org_ids = organization_ids_in_scope(item.organization_id)
-                subject_ids.update(UserRoleAssignment.objects.filter(organization_id__in=org_ids).values_list("user_id", flat=True))
-            elif item.scope == UserRoleAssignment.Scope.SITE:
-                subject_ids.update(UserRoleAssignment.objects.filter(site_id=item.site_id).values_list("user_id", flat=True))
-        return query.filter(Q(actor=self.request.user) | Q(subject_user_id__in=[str(pk) for pk in subject_ids]))
+        # A shared subject account does not make its other Sites' events visible.
+        from apps.audit.query import visible_site_ids
+        from apps.sites.selectors.modules import module_is_available
+
+        ids = visible_site_ids(self.request.user) or []
+        return query.filter(site_id__in=[str(pk) for pk in ids if module_is_available(pk, "AUDIT")])
 
 
 @extend_schema(tags=["Authorization"])

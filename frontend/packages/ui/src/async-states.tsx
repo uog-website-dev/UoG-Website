@@ -50,10 +50,12 @@ export function LoadingState({ label = "Loading…" }: { label?: string }) {
 /** Empty state: explains that there is nothing to show, and why. */
 export function EmptyState({
   title = "Nothing here yet",
+  heading = "h6",
   description,
   action,
 }: {
   title?: string;
+  heading?: "h2" | "h3" | "h6";
   description?: string;
   action?: React.ReactNode;
 }) {
@@ -85,7 +87,7 @@ export function EmptyState({
       >
         <InboxIcon fontSize="large" />
       </Box>
-      <Typography variant="h6" sx={{ fontWeight: 700 }}>
+      <Typography component={heading} variant="h6" sx={{ fontWeight: 700 }}>
         {title}
       </Typography>
       {description ? (

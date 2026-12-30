@@ -27,6 +27,7 @@ class PrimaryDomainSummarySerializer(serializers.Serializer):
 
 class SiteSerializer(StrictFields, serializers.ModelSerializer):
     primary_domain = serializers.SerializerMethodField(help_text="Current primary hostname, or null. Included to avoid a hostname request for every Site row.")
+    has_domain = serializers.SerializerMethodField(help_text="True when the site already has at least one domain.")
 
     @extend_schema_field(PrimaryDomainSummarySerializer(allow_null=True))
     def get_primary_domain(self, obj):
@@ -36,13 +37,19 @@ class SiteSerializer(StrictFields, serializers.ModelSerializer):
             primary = obj.domains.filter(is_primary=True).first()
         return {"hostname": primary.hostname, "status": primary.status} if primary else None
 
+    def get_has_domain(self, obj) -> bool:
+        annotated = getattr(obj, "has_domain", None)
+        if isinstance(annotated, bool):
+            return annotated
+        return obj.domains.exists()
+
     class Meta:
         model = Site
         fields = (
             "id", "code", "name", "short_name", "organization_unit", "default_language",
-            "status", "is_main", "template", "homepage", "configuration", "primary_domain", "created_at", "updated_at",
+            "status", "is_main", "template", "homepage", "configuration", "primary_domain", "has_domain", "created_at", "updated_at",
         )
-        read_only_fields = ("id", "status", "homepage", "configuration", "primary_domain", "created_at", "updated_at")
+        read_only_fields = ("id", "status", "homepage", "configuration", "primary_domain", "has_domain", "created_at", "updated_at")
         extra_kwargs = {"code": {"validators": []}, "template": {"allow_null": True, "required": False}}
 
     def validate_code(self, value):

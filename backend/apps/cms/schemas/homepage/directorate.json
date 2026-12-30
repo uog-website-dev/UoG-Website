@@ -1,0 +1,557 @@
+{
+  "manifest_version": 1,
+  "id": "directorate",
+  "version": 2,
+  "name": "Directorate",
+  "description": "A service directory with priority links, public notices, guidance for requests and an enquiry form.",
+  "required_modules": [
+    "PAGES",
+    "VISUAL_BUILDER"
+  ],
+  "media_slots": [
+    {
+      "code": "hero",
+      "label": "Directorate cover",
+      "node_ids": [
+        "directorate-hero-learn"
+      ]
+    },
+    {
+      "code": "campus",
+      "label": "Our mandate photograph",
+      "node_ids": [
+        "directorate-campus-life"
+      ]
+    }
+  ],
+  "layout": {
+    "schema_version": 1,
+    "settings": {
+      "show_title": false,
+      "content_width": "full"
+    },
+    "rows": [
+      {
+        "id": "directorate-hero",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "directorate-hero-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "directorate-hero-learn",
+                "type": "hero_image",
+                "props": {
+                  "asset_id": "00000000-0000-0000-0000-000000000000",
+                  "alt": "Choose an approved Site photograph",
+                  "title": "Find the right service",
+                  "text": "Check what you need before contacting the directorate.",
+                  "layout": "split_reverse",
+                  "height": "medium",
+                  "mask": "none",
+                  "actions": [
+                    {
+                      "id": "directorate-hero-learn-action",
+                      "label": "Service links",
+                      "href": "#opportunities"
+                    }
+                  ],
+                  "heading_level": 1,
+                  "heading_size": "lg",
+                  "heading_weight": "bold",
+                  "body_size": "md",
+                  "pattern": "diagonal",
+                  "panel_tone": "brand",
+                  "media_ratio": 40,
+                  "media_inset": "none"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "full",
+          "padding": "none",
+          "gap": "lg"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "directorate-quick",
+        "type": "section",
+        "ratios": [
+          30,
+          70
+        ],
+        "columns": [
+          {
+            "id": "directorate-quick-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "directorate-quick-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "opportunities"
+                }
+              },
+              {
+                "id": "directorate-quick-title",
+                "type": "headline",
+                "props": {
+                  "text": "Service links",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "sm",
+                  "text_color": "brand"
+                }
+              }
+            ],
+            "style": {
+              "gap": "none"
+            }
+          },
+          {
+            "id": "directorate-shortcuts",
+            "type": "column",
+            "children": [
+              {
+                "id": "directorate-quick-links",
+                "type": "button_grid",
+                "props": {
+                  "items": [
+                    {
+                      "id": "directorate-quick-news",
+                      "label": "Our mandate",
+                      "href": "#spotlight"
+                    },
+                    {
+                      "id": "directorate-quick-life",
+                      "label": "Request guide",
+                      "href": "#guide"
+                    },
+                    {
+                      "id": "directorate-quick-research",
+                      "label": "Public notices",
+                      "href": "#updates"
+                    },
+                    {
+                      "id": "directorate-quick-contact",
+                      "label": "Contact",
+                      "href": "#contact"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "md",
+          "background": "paper",
+          "border": "subtle",
+          "radius": "md",
+          "vertical_align": "center"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "directorate-impact-title",
+        "type": "section",
+        "ratios": [
+          60,
+          40
+        ],
+        "columns": [
+          {
+            "id": "directorate-impact-title-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "directorate-highlights",
+                "type": "features",
+                "props": {
+                  "presentation": "showcase",
+                  "design": "horizontal",
+                  "preset": "light",
+                  "items": [
+                    {
+                      "id": "directorate-impact-column-0",
+                      "title": "Advisory support",
+                      "text": "Discuss a planned activity with the directorate.",
+                      "icon": "people"
+                    },
+                    {
+                      "id": "directorate-impact-column-1",
+                      "title": "Policy guidance",
+                      "text": "Ask which procedures apply to a request.",
+                      "icon": "book"
+                    },
+                    {
+                      "id": "directorate-impact-column-2",
+                      "title": "Coordination",
+                      "text": "Identify the offices involved in a joint initiative.",
+                      "icon": "building"
+                    }
+                  ],
+                  "heading": "Our responsibilities",
+                  "subtitle": "Find guidance for your unit or ask for help with a service.",
+                  "heading_align": "left",
+                  "heading_size": "md",
+                  "heading_weight": 700,
+                  "underline": true,
+                  "underline_color": "gold",
+                  "underline_width": "sm",
+                  "header_gap": 12,
+                  "columns": 1,
+                  "tablet_columns": 1,
+                  "mobile_columns": 1,
+                  "spacing": 16,
+                  "padding": 24,
+                  "radius": 16,
+                  "icon_size": "md",
+                  "icon_shape": "circle",
+                  "icon_background_size": "md",
+                  "icon_background": "#E5EFF5",
+                  "icon_color": "#103B55",
+                  "card_padding": 16,
+                  "card_radius": 12,
+                  "card_shadow": "none",
+                  "title_size": "lg",
+                  "body_size": "md"
+                }
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "id": "directorate-notices",
+            "children": [
+              {
+                "type": "menu_anchor",
+                "id": "anchor-updates",
+                "props": {
+                  "anchor": "updates"
+                }
+              },
+              {
+                "id": "directorate-news-title",
+                "type": "headline",
+                "props": {
+                  "text": "Public notices",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "directorate-news-intro",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Check for service changes, deadlines and consultations.</p>"
+                }
+              },
+              {
+                "id": "directorate-news-grid",
+                "type": "loop_grid",
+                "props": {
+                  "source": "posts",
+                  "limit": 4,
+                  "presentation": "list"
+                }
+              },
+              {
+                "id": "directorate-news-more",
+                "type": "button",
+                "props": {
+                  "label": "All posts",
+                  "href": "/posts",
+                  "variant": "outline"
+                }
+              }
+            ],
+            "style": {
+              "padding": "md",
+              "vertical_align": "center"
+            }
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "none"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true
+          }
+        }
+      },
+      {
+        "id": "directorate-research",
+        "type": "section",
+        "ratios": [
+          40,
+          60
+        ],
+        "columns": [
+          {
+            "id": "directorate-research-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "directorate-research-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "guide"
+                }
+              },
+              {
+                "id": "directorate-research-heading",
+                "type": "headline",
+                "props": {
+                  "text": "Prepare a request",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "directorate-research-intro",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Use these steps to help the team route your enquiry.</p>"
+                }
+              }
+            ]
+          },
+          {
+            "id": "directorate-research-column-1",
+            "type": "column",
+            "children": [
+              {
+                "id": "directorate-facilities",
+                "type": "faq",
+                "props": {
+                  "items": [
+                    {
+                      "id": "directorate-tab-programs",
+                      "title": "What should I prepare?",
+                      "text": "Identify your unit and the service you need."
+                    },
+                    {
+                      "id": "directorate-tab-facilities",
+                      "title": "How do I submit a request?",
+                      "text": "Explain the outcome you need and any relevant deadline."
+                    },
+                    {
+                      "id": "directorate-tab-support",
+                      "title": "How can I follow up?",
+                      "text": "Include the date of your previous enquiry and any reference number."
+                    }
+                  ],
+                  "open_first": true,
+                  "icon_style": "plus",
+                  "border_style": "boxed",
+                  "radius": 8,
+                  "padding": 16,
+                  "gap": 8
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "md",
+          "background": "mist",
+          "radius": "md",
+          "vertical_align": "center"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true
+          }
+        }
+      },
+      {
+        "id": "directorate-campus",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "directorate-campus-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "directorate-campus-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "spotlight"
+                }
+              },
+              {
+                "id": "directorate-campus-life",
+                "type": "hero_image",
+                "props": {
+                  "asset_id": "00000000-0000-0000-0000-000000000000",
+                  "alt": "Choose an approved Site photograph",
+                  "title": "Across the university",
+                  "text": "We coordinate with academic and administrative teams to address shared needs.",
+                  "layout": "split",
+                  "height": "compact",
+                  "mask": "none",
+                  "actions": [
+                    {
+                      "id": "directorate-campus-life-action",
+                      "label": "Contact the directorate",
+                      "href": "#contact"
+                    }
+                  ],
+                  "heading_level": 2,
+                  "heading_size": "md",
+                  "body_size": "md",
+                  "panel_tone": "brand",
+                  "pattern": "none",
+                  "media_ratio": 40,
+                  "media_inset": "none"
+                }
+              }
+            ],
+            "style": {
+              "gap": "none"
+            }
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "none",
+          "gap": "none"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "directorate-contact",
+        "type": "section",
+        "ratios": [
+          40,
+          60
+        ],
+        "columns": [
+          {
+            "id": "directorate-contact-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "directorate-contact-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "contact"
+                }
+              },
+              {
+                "id": "directorate-contact-heading",
+                "type": "headline",
+                "props": {
+                  "text": "Reach the directorate",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "directorate-contact-copy",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Describe the service you need and your university affiliation.</p>"
+                }
+              },
+              {
+                "type": "button",
+                "id": "directorate-return",
+                "props": {
+                  "label": "Back to links",
+                  "href": "#opportunities",
+                  "variant": "text"
+                }
+              }
+            ]
+          },
+          {
+            "id": "directorate-contact-column-1",
+            "type": "column",
+            "children": [
+              {
+                "id": "directorate-contact-form",
+                "type": "contact_form",
+                "props": {
+                  "form_code": "homepage-enquiries",
+                  "submit_label": "Send enquiry"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "lg",
+          "background": "paper",
+          "radius": "md",
+          "border": "subtle"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true
+          }
+        }
+      }
+    ]
+  }
+}

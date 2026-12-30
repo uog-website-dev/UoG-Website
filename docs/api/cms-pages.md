@@ -35,6 +35,7 @@ AUTHOR, REVIEWER and PUBLISHER role rules apply to both content types.
 | `GET /api/v1/sites/{site_pk}/pages/{id}/workflow-history/` | Read the private, append-only transition timeline and review comments |
 | `POST /api/v1/sites/{site_pk}/pages/{id}/working-draft/` | Open the one working draft of a published Page. Requires `If-Match`. |
 | `POST /api/v1/sites/{site_pk}/pages/{id}/homepage/` | Assign an eligible, published Page owned by this Site as its public root |
+| `POST /api/v1/sites/{site_pk}/pages/{id}/duplicate/` | Create an independent DRAFT copy with a new slug. The source Page and public site stay unchanged. |
 | `GET /api/v1/cms/sites/{site_pk}/content/{id}/revisions/` | List immutable content revisions and return the current ETag |
 | `POST /api/v1/cms/sites/{site_pk}/content/{id}/revisions/{revision}/restore/` | Restore a historical revision into a new editable draft; requires the current `If-Match` |
 

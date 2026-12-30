@@ -262,9 +262,7 @@ export function SitesList() {
   const [confirmError, setConfirmError] = useState<ApiError | null>(null);
 
   const applyFilters = useCallback(() => {
-    const code = draft.code.trim();
-    if (code && !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(code)) return;
-    const next = draftToQuery(draft);
+    const next = draftToQuery({ ...draft, code: "" });
     setApplied(next);
     setPage(1);
     writeUrl({
@@ -314,10 +312,6 @@ export function SitesList() {
       Object.values(applied).filter((value) => value !== undefined && value !== "").length,
     [applied],
   );
-  const invalidCode = Boolean(
-    draft.code.trim() && !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(draft.code.trim()),
-  );
-
   // Owner choices for the filter, plus the full unit list the rows use to
   // label each site's owner organization. If the hierarchy read fails, rows
   // degrade to "Unit #id" with an unknown relation — never a guess.
@@ -387,7 +381,7 @@ export function SitesList() {
     setBulkError(null);
     try {
       const summary = await runBulkLifecycle(selectedSites, {
-        labelOf: (site) => `${site.code} — ${site.name}`,
+        labelOf: (site) => site.name,
         apply: (site) => archiveSite(site.id),
       });
       const message = summarizeBulkLifecycle(summary, "site");
@@ -419,10 +413,6 @@ export function SitesList() {
         <TitleCell
           title={row.name}
           href={`/sites/${row.id}`}
-          secondary={<>
-            <Box component="span" sx={{ fontFamily: "monospace" }}>{row.code}</Box>
-            {row.short_name && row.short_name !== row.code ? <span>{row.short_name}</span> : null}
-          </>}
         />
       ),
     },
@@ -521,20 +511,8 @@ export function SitesList() {
               label="Search"
               value={draft.search ?? ""}
               onChange={(value) => setDraft((prev) => ({ ...prev, search: value }))}
-              placeholder="Name or code"
-              hint="Matches part of the name or code."
-            />
-            <TextFilter
-              label="Code"
-              value={draft.code}
-              onChange={(value) => setDraft((prev) => ({ ...prev, code: value }))}
-              placeholder="Exact site code"
-              hint={
-                invalidCode
-                  ? "Use 1-64 letters, digits, underscores or hyphens; start with a letter."
-                  : "The full code."
-              }
-              invalid={invalidCode}
+              placeholder="Name"
+              hint="Matches part of the site name."
             />
             <SelectFilter
               label="Status"
@@ -608,6 +586,15 @@ export function SitesList() {
                   primary={<>
                     <Button
                       component={Link}
+                      href={`/sites/${row.id}`}
+                      size="small"
+                      variant="outlined"
+                      aria-label={`View ${row.name}`}
+                    >
+                      View
+                    </Button>
+                    <Button
+                      component={Link}
                       href={`/sites/${row.id}/edit`}
                       size="small"
                       variant="outlined"
@@ -673,9 +660,8 @@ export function SitesList() {
         }}
       >
         {confirmTarget ? (
-          <Typography variant="body2" sx={{ fontFamily: "monospace" }}>
-            {confirmTarget.site.code} — {confirmTarget.site.name} ·{" "}
-            {siteStatusLabel(confirmTarget.site.status)}
+          <Typography variant="body2">
+            {confirmTarget.site.name} · {siteStatusLabel(confirmTarget.site.status)}
           </Typography>
         ) : null}
       </ConfirmDialog>
@@ -698,8 +684,8 @@ export function SitesList() {
       >
         <Box component="ul" sx={{ m: 0, pl: 2 }}>
           {selectedSites.map((site) => (
-            <Typography key={site.id} component="li" variant="body2" sx={{ fontFamily: "monospace" }}>
-              {site.code} — {site.name}
+            <Typography key={site.id} component="li" variant="body2">
+              {site.name}
             </Typography>
           ))}
         </Box>

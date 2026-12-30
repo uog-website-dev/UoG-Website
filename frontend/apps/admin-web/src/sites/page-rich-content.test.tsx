@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { normalizeArticleDocument } from "@uog/ui";
 
 import {
+  editorHtmlFromLegacyPost,
+  editorHtmlFromPageBlocks,
+  editorHtmlFromVisualLayout,
   htmlFromPageBlocks,
+  htmlFromVisualLayout,
+  pageBlocksNeedBuilder,
+  prepareEditorHtml,
   richTextBlocksFromHtml,
   richTextIsEmpty,
   splitPageBlocksForEditor,
@@ -40,6 +47,32 @@ describe("richTextBlocksFromHtml", () => {
     ]);
   });
 
+  it("keeps a centered image row as image blocks", () => {
+    const html = `<p style="text-align: center"><img data-asset-id="${UUID}" data-node-id="${UUID}" alt="One" style="width: 32%; display: inline-block"><img data-asset-id="${UUID}" data-node-id="223e4567-e89b-12d3-a456-426614174000" alt="Two" style="width: 32%; display: inline-block"></p><p style="clear: both">After</p>`;
+    expect(richTextBlocksFromHtml(html, 11)).toEqual([
+      { type: "image", ref: `sites/11/assets/${UUID}`, alt: "One", style: "width: 32%; display: inline-block" },
+      { type: "image", ref: `sites/11/assets/${UUID}`, alt: "Two", style: "width: 32%; display: inline-block" },
+      { type: "paragraph", html: '<p style="clear: both">After</p>' },
+    ]);
+  });
+
+  it("starts the paragraph after images below the image row", () => {
+    const html = `<img data-asset-id="${UUID}" data-node-id="${UUID}" alt="Campus" style="width: 32%; display: inline-block"><p>After the row</p>`;
+    expect(richTextBlocksFromHtml(html, 11)[1]).toEqual({
+      type: "paragraph",
+      html: '<p style="clear: both">After the row</p>',
+    });
+  });
+
+  it("keeps aligned headings and lists as paragraph HTML", () => {
+    expect(richTextBlocksFromHtml('<h2 style="text-align: center">Welcome</h2>', 11)).toEqual([
+      { type: "paragraph", html: '<h2 style="text-align: center">Welcome</h2>' },
+    ]);
+    expect(richTextBlocksFromHtml('<ul><li style="text-align: right">Fees</li></ul>', 11)).toEqual([
+      { type: "paragraph", html: '<ul><li style="text-align: right">Fees</li></ul>' },
+    ]);
+  });
+
   it("keeps tables as paragraph HTML for public rendering", () => {
     const html = "<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table>";
     expect(richTextBlocksFromHtml(html, 11)).toEqual([
@@ -60,6 +93,7 @@ describe("richTextIsEmpty", () => {
   it("treats markup-only content as empty", () => {
     expect(richTextIsEmpty("")).toBe(true);
     expect(richTextIsEmpty("<p><br></p>")).toBe(true);
+    expect(richTextIsEmpty("<img alt='Campus'>")).toBe(false);
     expect(richTextIsEmpty("<p>Hello</p>")).toBe(false);
   });
 });
@@ -80,6 +114,19 @@ describe("htmlFromPageBlocks and splitPageBlocksForEditor", () => {
     expect(html).toContain("<ul><li>One</li><li>Two</li></ul>");
     expect(html).toContain(`data-asset-id="${UUID}"`);
     expect(html).toContain('alt="Campus"');
+    expect(htmlFromPageBlocks([
+      { type: "image", ref: `sites/11/assets/${UUID}`, alt: "One", style: "width: 32%; display: inline-block" },
+      { type: "image", ref: `sites/11/assets/${UUID}`, alt: "Two", style: "width: 32%; display: inline-block" },
+    ], 11)).toContain('text-align: center');
+    expect(htmlFromPageBlocks([
+      { type: "paragraph", html: "<p>Body</p>" },
+      { type: "button", label: "Learn more", href: "/apply" },
+      { type: "section", heading: "Details", children: [{ type: "paragraph", html: "<p>After button</p>" }] },
+    ], 11)).toContain("Learn more");
+    expect(pageBlocksNeedBuilder([{ type: "slider", slides: [] }])).toBe(true);
+    expect(pageBlocksNeedBuilder([{ type: "paragraph", html: "<p>Body</p>" }])).toBe(false);
+    expect(editorHtmlFromPageBlocks([{ type: "heading", level: 2, text: "Welcome" }], 11)).toContain("Welcome");
+    expect(editorHtmlFromLegacyPost({ editor_document: null, content: "Old client edit", blocks: [] }, 11)).toContain("Old client edit");
   });
 
   it("splits leading rich-text from structured extras", () => {
@@ -97,5 +144,59 @@ describe("htmlFromPageBlocks and splitPageBlocksForEditor", () => {
       { type: "button", label: "Learn more", href: "/apply" },
       { type: "paragraph", html: "<p>After button stays structured</p>" },
     ]);
+  });
+
+  it("shows Visual Builder text and portraits in the normal Page editor", () => {
+    const html = htmlFromVisualLayout({
+      schema_version: 1,
+      rows: [{
+        id: "row-1",
+        type: "section",
+        columns: [{
+          id: "col-1",
+          type: "column",
+          children: [
+            {
+              id: "people-1",
+              type: "people",
+              props: {
+                items: [{ id: "p1", name: "Yechale Kebede, PhD", title: "President", asset_id: UUID, alt: "Portrait", links: [{ platform: "linkedin", url: "https://et.linkedin.com/in/yechale-kebede" }] }],
+              },
+            },
+            { id: "editor-1", type: "editor", props: { html: "<p>Welcome to the University of Gondar.</p>" } },
+          ],
+        }],
+      }],
+    });
+    expect(html).toContain("Yechale Kebede, PhD");
+    expect(html).toContain("President");
+    expect(html).toContain("linkedin");
+    expect(html).toContain(`data-asset-id="${UUID}"`);
+    expect(html).toContain("data-node-id=");
+    expect(html).toContain("Welcome to the University of Gondar.");
+    const prepared = editorHtmlFromVisualLayout({
+      schema_version: 1,
+      rows: [{
+        id: "row-1",
+        type: "section",
+        columns: [{
+          id: "col-1",
+          type: "column",
+          children: [
+            {
+              id: "people-1",
+              type: "people",
+              props: {
+                items: [{ id: "p1", name: "Yechale Kebede, PhD", title: "President", asset_id: UUID }],
+              },
+            },
+            { id: "editor-1", type: "editor", props: { html: "<blockquote>Welcome to the University of Gondar.</blockquote>" } },
+          ],
+        }],
+      }],
+    });
+    expect(normalizeArticleDocument({ schema_version: 1, html: prepared }).html).toContain("Yechale Kebede, PhD");
+    expect(prepared).toContain("Welcome to the University of Gondar.");
+    expect(prepareEditorHtml(`<img data-asset-id="${UUID}" alt="">`)).toContain("data-node-id=");
   });
 });

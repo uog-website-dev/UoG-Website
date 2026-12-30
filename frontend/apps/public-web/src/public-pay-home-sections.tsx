@@ -60,7 +60,7 @@ export function SectionHeader({ id, overline, title, text, action }: { id: strin
   return (
     <Box sx={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 2, flexWrap: "wrap", mb: { xs: 2.5, md: 3.5 } }}>
       <Box sx={{ maxWidth: 680 }}>
-        <Typography component="p" sx={{ fontSize: 12, fontWeight: 800, letterSpacing: ".14em", textTransform: "uppercase", color: "secondary.main", mb: .75 }}>{overline}</Typography>
+        <Typography component="p" sx={{ fontSize: 12, fontWeight: 800, letterSpacing: ".14em", textTransform: "uppercase", color: "primary.dark", mb: .75 }}>{overline}</Typography>
         <Typography id={id} component="h2" sx={{ fontSize: { xs: 24, md: 30 }, fontWeight: 800, lineHeight: 1.15, letterSpacing: "-.01em" }}>{title}</Typography>
         {text ? <Typography color="text.secondary" sx={{ mt: 1, fontSize: { md: 17 } }}>{text}</Typography> : null}
       </Box>
@@ -106,7 +106,7 @@ export function workflowSteps(methods: PayMethod[]): WorkflowStep[] {
     },
     {
       title: "Pay securely", icon: PAY_ICONS.card,
-      text: `Confirm the order, then pay with ${methodSentence(methods)}. A payment is marked paid only after the university confirms it with the provider or bank.`,
+      text: `Pay with ${methodSentence(methods)}. A payment is marked paid only after the university confirms it with the provider or bank.`,
       points: ["Confirmed by the university", "Track the status at any time"],
       action: { href: "/uogpay/payments", label: "My payments" },
     },
@@ -168,7 +168,7 @@ export function PayWorkflow({ methods }: { methods: PayMethod[] }) {
                   }}>
                   <Box sx={{
                     position: "relative", zIndex: 1, width: 60, height: 60, borderRadius: "50%", display: "grid", placeItems: "center", flex: "0 0 auto",
-                    color: current || done ? "#fff" : "primary.main", bgcolor: current ? "primary.main" : done ? "secondary.main" : "#fff",
+                    color: current ? "primary.contrastText" : done ? "secondary.contrastText" : "primary.main", bgcolor: current ? "primary.main" : done ? "secondary.main" : "#fff",
                     border: "3px solid", borderColor: current ? "primary.main" : done ? "secondary.main" : "#d6dee8",
                     boxShadow: current ? "0 0 0 8px rgba(0,58,112,.10)" : "none",
                     transition: reducedMotion ? "none" : `all .35s ${EASE}`, transform: current ? "scale(1.06)" : "none",
@@ -200,7 +200,7 @@ export function PayWorkflow({ methods }: { methods: PayMethod[] }) {
           </Box>
           <Box key={`text-${active}`} sx={{ minWidth: 0, "@media (prefers-reduced-motion: no-preference)": { animation: `whoRise .5s ${EASE} backwards` } }}>
             <Typography component="h3" sx={{ fontWeight: 800, fontSize: 20, mb: .75 }}>
-              <Box component="span" sx={{ color: "secondary.main", mr: 1 }}>Step {active + 1}.</Box>{step.title}
+              <Box component="span" sx={{ color: "primary.dark", mr: 1 }}>Step {active + 1}.</Box>{step.title}
             </Typography>
             <Typography color="text.secondary" sx={{ maxWidth: 680 }}>{step.text}</Typography>
             <Box component="ul" sx={{ listStyle: "none", m: 0, mt: 1.5, p: 0, display: "flex", flexWrap: "wrap", gap: 1 }}>
@@ -400,7 +400,7 @@ export function PayMethodsAndHelp({ methods }: { methods: PayMethod[] }) {
   return (
     <Box sx={{ display: "grid", gap: { xs: 2, md: 2.5 }, gridTemplateColumns: { xs: "minmax(0,1fr)", md: "minmax(0,1.1fr) minmax(0,.9fr)" } }}>
       <Box component="section" aria-labelledby="pay-methods" sx={{ ...shell, p: { xs: 2.5, md: 3.5 } }}>
-        <Typography component="p" sx={{ fontSize: 12, fontWeight: 800, letterSpacing: ".14em", textTransform: "uppercase", color: "secondary.main", mb: .5 }}>Ways to pay</Typography>
+        <Typography component="p" sx={{ fontSize: 12, fontWeight: 800, letterSpacing: ".14em", textTransform: "uppercase", color: "primary.dark", mb: .5 }}>Ways to pay</Typography>
         <Typography id="pay-methods" component="h2" sx={{ fontSize: 22, fontWeight: 800, mb: 2 }}>Payment methods</Typography>
         {methods.length ? (
           <Box sx={{ display: "grid", gap: 1.25 }}>{methods.map((method) => <MethodRow key={method.id} method={method} />)}</Box>

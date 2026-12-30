@@ -22,6 +22,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.html import strip_tags
 
+from apps.audit.writer import record_event
 from apps.sites.selectors.modules import module_is_available
 
 from .assistant_keys import decrypt_key, encrypt_key
@@ -536,6 +537,13 @@ def save_provider_settings(payload: dict) -> dict:
     elif payload.get("clear_api_key"):
         row.api_key = ""
     row.save()
+    record_event(
+        action="ASSISTANT_PROVIDER_UPDATED",
+        entity_type="cms.assistant_provider",
+        entity_id="1",
+        after={"provider": row.provider, "model": row.model, "enabled": row.enabled, "api_key_set": bool(row.api_key)},
+        changed_fields=["provider", "model", "enabled"],
+    )
     return public_provider_settings()
 
 
@@ -549,6 +557,13 @@ def create_agent(payload: dict) -> dict:
         AssistantAgent.objects.select_for_update().filter(is_active=True).update(is_active=False)
         agent.is_active = True
     agent.save()
+    record_event(
+        action="ASSISTANT_AGENT_CREATED",
+        entity_type="cms.assistant_agent",
+        entity_id=str(agent.id),
+        after={"name": agent.name, "provider": agent.provider, "model": agent.model, "is_active": agent.is_active},
+        changed_fields=["name", "provider", "model"],
+    )
     return public_provider_settings()
 
 
@@ -558,6 +573,13 @@ def update_agent(agent_id, payload: dict) -> dict:
         raise ValueError("That agent was not found.")
     _apply_agent_fields(agent, payload, creating=False)
     agent.save()
+    record_event(
+        action="ASSISTANT_AGENT_UPDATED",
+        entity_type="cms.assistant_agent",
+        entity_id=str(agent.id),
+        after={"name": agent.name, "provider": agent.provider, "model": agent.model, "is_active": agent.is_active},
+        changed_fields=["name", "provider", "model"],
+    )
     if payload.get("is_active"):
         return activate_agent(agent_id)
     return public_provider_settings()
@@ -572,6 +594,13 @@ def activate_agent(agent_id) -> dict:
     agent.is_active = True
     agent.enabled = True
     agent.save(update_fields=["is_active", "enabled", "updated_at"])
+    record_event(
+        action="ASSISTANT_AGENT_ACTIVATED",
+        entity_type="cms.assistant_agent",
+        entity_id=str(agent.id),
+        after={"name": agent.name, "is_active": True},
+        changed_fields=["is_active"],
+    )
     return public_provider_settings()
 
 
@@ -582,6 +611,13 @@ def delete_agent(agent_id) -> dict:
     if AssistantAgent.objects.count() <= 1:
         raise ValueError("Keep at least one assistant agent.")
     was_active = agent.is_active
+    record_event(
+        action="ASSISTANT_AGENT_DELETED",
+        entity_type="cms.assistant_agent",
+        entity_id=str(agent.id),
+        before={"name": agent.name, "provider": agent.provider, "is_active": agent.is_active},
+        changed_fields=["name"],
+    )
     agent.delete()
     if was_active:
         replacement = AssistantAgent.objects.order_by("name").first()
@@ -1962,6 +1998,13 @@ def save_appearance(site, data: dict) -> dict:
             raise ValueError("Enter a panel width between 300 and 520.")
         row.panel_width = width
     row.save()
+    record_event(
+        action="ASSISTANT_APPEARANCE_UPDATED",
+        entity_type="cms.assistant_appearance",
+        entity_id=str(site.pk),
+        after={"site_id": site.pk, "display_name": row.display_name, "panel_width": row.panel_width},
+        changed_fields=["display_name", "color", "panel_width"],
+    )
     return appearance_payload(site)
 
 

@@ -32,6 +32,11 @@ it("exposes native keyboard date buttons with selected state and no incomplete g
   window.history.replaceState(null,"","/events?on_date=2026-12-17");
   day.focus();
   expect(document.activeElement).toBe(day);
+  fireEvent.keyDown(day, { key: "Home" });
+  expect(document.activeElement).toBe(within(calendar).getAllByRole("button")[0]);
+  fireEvent.keyDown(document.activeElement!, { key: "End" });
+  expect(document.activeElement).toBe(within(calendar).getAllByRole("button")[30]);
+  day.focus();
   fireEvent.click(day);
   expect(window.location.search).toContain("on_date=2026-12-17");
 });
@@ -53,6 +58,7 @@ it("switches the registration and badge context without retaining participant da
   expect(viewer.querySelector("img")?.getAttribute("src")).toBe("/second.jpg");
   fireEvent.keyDown(viewer,{key:"Escape"});
   await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByLabelText("Website").tabIndex).toBe(-1);
   fireEvent.change(screen.getByLabelText(/Full name/),{target:{value:"Sample visitor"}});
   fireEvent.mouseDown(screen.getByRole("combobox",{name:"Registration event"}));
   fireEvent.click(await screen.findByRole("option",{name:"Forum"}));

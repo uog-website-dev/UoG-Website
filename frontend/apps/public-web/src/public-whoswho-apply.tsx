@@ -11,7 +11,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { publicFetchInit, usePublicSiteBranding } from "@uog/ui";
 import { usePublicBreadcrumbTitle } from "@/public-menus";
@@ -146,7 +146,7 @@ function formatSize(bytes: number) {
 function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Box>
-      <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 750, color: "primary.main" }}>{title}</Typography>
+      <Typography component="h3" variant="subtitle2" sx={{ mb: 1.5, fontWeight: 750, color: "primary.main" }}>{title}</Typography>
       <Stack spacing={2}>{children}</Stack>
     </Box>
   );
@@ -187,7 +187,7 @@ function StepRail({
     <Box component="nav" aria-label="Application steps" sx={{ ...PANEL_SX, position: { md: "sticky" }, top: { md: 88 } }}>
       <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 800, letterSpacing: "0.12em" }}>Application progress</Typography>
       <Typography sx={{ mt: 0.5, mb: 2, fontWeight: 750 }}>Step {step + 1} of {STEPS.length}</Typography>
-      <LinearProgress variant="determinate" value={((step + 1) / STEPS.length) * 100} sx={{ mb: 2, height: 6, borderRadius: 99 }} />
+      <LinearProgress aria-label="Application progress" aria-valuetext={`Step ${step+1} of ${STEPS.length}`} variant="determinate" value={((step + 1) / STEPS.length) * 100} sx={{ mb: 2, height: 6, borderRadius: 99 }} />
       <Stack spacing={0.25}>
         {STEPS.map((item, index) => {
           const current = index === step;
@@ -261,8 +261,15 @@ export function PublicWhoWhoApply() {
   const [submitted, setSubmitted] = useState<WhoApplicationRecord | null>(null);
   usePublicBreadcrumbTitle("Submit a biography");
 
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    if (submitted) window.scrollTo({ top: 0 });
+    else if (previousStep.current !== step) {
+      stepHeading.current?.focus({ preventScroll: true });
+      stepHeading.current?.scrollIntoView?.({ block: "start" });
+    }
+    previousStep.current = step;
   }, [step, submitted]);
 
   if (!site.modules.whoswho) {
@@ -481,12 +488,12 @@ export function PublicWhoWhoApply() {
         </Typography>
       </PageBanner>
 
-      <Box sx={{ maxWidth: 1180, mx: "auto", px: { xs: 2, md: 4 }, pt: { xs: 3, md: 4 }, pb: { xs: 10, md: 6 }, display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", md: "280px minmax(0, 1fr)" }, alignItems: "start" }}>
+      <Box sx={{ maxWidth: 1180, mx: "auto", px: { xs: 2, md: 4 }, pt: { xs: 3, md: 4 }, pb: { xs: 10, md: 6 }, display: "grid", gap: 3, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "280px minmax(0, 1fr)" }, alignItems: "start" }}>
         <StepRail step={step} visited={visited} busy={busy} onJump={(index) => void go(index)} />
 
         <Box sx={PANEL_SX}>
           <Typography variant="overline" color="primary" sx={{ fontWeight: 800, letterSpacing: "0.1em" }}>Step {step + 1}</Typography>
-          <Typography component="h2" variant="h5" sx={{ fontWeight: 800, mt: 0.25 }}>{STEPS[step]?.label}</Typography>
+          <Typography component="h2" ref={stepHeading} tabIndex={-1} variant="h5" sx={{ fontWeight: 800, mt: 0.25, scrollMarginTop: 112 }}>{STEPS[step]?.label}</Typography>
           <Typography color="text.secondary" sx={{ mt: 0.75, mb: 2.5 }}>
             {STEPS[step]?.hint}.{step === 0 || step === 1 || step === 4 || step === 7 ? " Complete the required fields before you continue." : " You can add as much detail as you have."}
           </Typography>
@@ -525,8 +532,8 @@ export function PublicWhoWhoApply() {
                 <FieldGroup title="Contact">
                   <TextField label="Email" type="email" value={values.applicant_email} onChange={(event) => set("applicant_email", event.target.value)} required helperText="Used to track this application." />
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                    <TextField label="Telephone" value={values.applicant_phone} onChange={(event) => set("applicant_phone", event.target.value)} fullWidth />
-                    <TextField label="Alternative telephone" value={values.alternate_phone} onChange={(event) => set("alternate_phone", event.target.value)} fullWidth />
+                    <TextField label="Telephone" type="tel" value={values.applicant_phone} onChange={(event) => set("applicant_phone", event.target.value)} fullWidth />
+                    <TextField label="Alternative telephone" type="tel" value={values.alternate_phone} onChange={(event) => set("alternate_phone", event.target.value)} fullWidth />
                   </Stack>
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
                     <TextField label="Country" value={values.country} onChange={(event) => set("country", event.target.value)} fullWidth />

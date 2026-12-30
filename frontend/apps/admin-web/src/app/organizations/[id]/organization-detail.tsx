@@ -18,7 +18,7 @@ import type { Organization } from "@uog/types";
 import { Breadcrumb } from "@/breadcrumb";
 import { deserializeApiError } from "@/organizations/contract";
 import type { ApiErrorPayload } from "@/organizations/contract";
-import { organizationTypeLabel } from "@/organizations/validation";
+import { establishedYearFromOrganization, organizationTypeLabel } from "@/organizations/validation";
 
 interface OrganizationDetailProps {
   organization: Organization | null;
@@ -153,6 +153,7 @@ export function OrganizationDetail({ organization, error }: OrganizationDetailPr
       value: organization.parent === null ? "Root organization" : `Unit #${organization.parent}`,
     },
     { label: "Short name", value: organization.short_name || "—" },
+    { label: "Established year", value: establishedYearFromOrganization(organization) || "—" },
     { label: "Description", value: organization.description || "—" },
     { label: "Created", value: formatTimestamp(organization.created_at) },
     { label: "Last updated", value: formatTimestamp(organization.updated_at) },

@@ -42,6 +42,7 @@ describe("organization detail screen", () => {
     expect(screen.getByText("Unit #999")).toBeTruthy();
     expect(screen.getByText("Active")).toBeTruthy();
     expect(screen.getByText("Library services.")).toBeTruthy();
+    expect(screen.getByText("Established year")).toBeTruthy();
     expect(screen.getByText("Jan 1, 2026, 12:00 AM")).toBeTruthy();
     expect(screen.getByText("Feb 1, 2026, 12:00 AM")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Edit organization" }).getAttribute("href")).toBe(

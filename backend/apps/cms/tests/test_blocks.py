@@ -141,6 +141,18 @@ def test_malicious_rich_text_is_sanitized_on_write_and_cannot_execute(sites):
     assert 'href="//evil.example"' not in stored
 
 
+def test_rich_text_keeps_alignment_on_pages(sites):
+    site = site_of(sites)
+    page = create_page_with_blocks(site, "aligned", [{
+        "type": "paragraph",
+        "html": '<p style="text-align: center">Centred</p><h2 style="text-align: right">Heading</h2>',
+    }])
+    stored = _content_blocks(page)[0]["html"]
+    assert "text-align: center" in stored
+    assert "text-align: right" in stored
+    assert "<h2" in stored
+
+
 def test_rich_text_keeps_quotes_for_published_pages(sites):
     site = site_of(sites)
     page = create_page_with_blocks(site, "quote", [{

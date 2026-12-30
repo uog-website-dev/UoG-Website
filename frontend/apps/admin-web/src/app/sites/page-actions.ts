@@ -387,6 +387,15 @@ export async function transitionSitePage(
   }));
 }
 
+export async function duplicateSitePage(siteId: number, pageId: string): Promise<ActionResult<SitePageRecord>> {
+  return invalidated(siteId, "pages", attempt(async () => {
+    const api = await client();
+    const result = await api.postDetailed<PageBody>(sitePagePath(siteId, `${pageId}/duplicate/`), {});
+    if (result.data.site !== siteId) throw new Error("The duplicated Page does not belong to this Site.");
+    return withEtag(result.data, result.etag);
+  }));
+}
+
 export async function deleteSitePage(siteId: number, pageId: string): Promise<ActionResult<null>> {
   return invalidated(siteId, "pages", attempt(async () => {
     await (await client()).delete(sitePagePath(siteId, `${pageId}/`));

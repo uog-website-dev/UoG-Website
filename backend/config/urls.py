@@ -14,13 +14,40 @@ from apps.cms.api.assistant import (
     AssistantProviderSettingsView,
 )
 from apps.core.dashboard import DashboardSummary, DashboardActivity
+from apps.core.platform_api import PlatformSettingsTestView, PlatformSettingsView
+from apps.audit.api import (
+    AuditAccessListView,
+    AuditEventDetailView,
+    AuditEventListView,
+    AuditExportView,
+    AuditIntegrityView,
+    SiteAuditAccessListView,
+    SiteAuditEventListView,
+    SiteAuditExportView,
+)
 from apps.cms.api.pay import GatewayCallback, PlatformPaySettings, PlatformPaySettingsTest
+from apps.cms.api.pay_integrations import (
+    CallbackHistory,
+    ConnectedAppDetail,
+    ConnectedAppList,
+    ConnectedAppRotate,
+    IntegrationPaymentDetail,
+    IntegrationPayments,
+    IntegrationServices,
+)
 
 urlpatterns = [
     # One route for every gateway: /api/v1/uogpay/callbacks/telebirr/, .../chapa/, .../santimpay/
     path("api/v1/uogpay/callbacks/<slug:gateway>/", GatewayCallback.as_view(), name="uogpay-gateway-callback"),
     path("api/v1/uogpay/platform-settings/", PlatformPaySettings.as_view(), name="uogpay-platform-settings"),
     path("api/v1/uogpay/platform-settings/test/", PlatformPaySettingsTest.as_view(), name="uogpay-platform-settings-test"),
+    path("api/v1/uogpay/connected-apps/", ConnectedAppList.as_view(), name="uogpay-connected-apps"),
+    path("api/v1/uogpay/connected-apps/<uuid:app_id>/", ConnectedAppDetail.as_view(), name="uogpay-connected-app"),
+    path("api/v1/uogpay/connected-apps/<uuid:app_id>/callbacks/", CallbackHistory.as_view(), name="uogpay-callback-history"),
+    path("api/v1/uogpay/connected-apps/<uuid:app_id>/rotate/", ConnectedAppRotate.as_view(), name="uogpay-connected-app-rotate"),
+    path("api/v1/uogpay/integrations/services/", IntegrationServices.as_view(), name="uogpay-integration-services"),
+    path("api/v1/uogpay/integrations/payments/", IntegrationPayments.as_view(), name="uogpay-integration-payments"),
+    path("api/v1/uogpay/integrations/payments/<str:reference>/", IntegrationPaymentDetail.as_view(), name="uogpay-integration-payment"),
     path("api/workspace/dashboard/", DashboardSummary.as_view(), name="workspace-dashboard"),
     path("api/workspace/dashboard/activity/", DashboardActivity.as_view(), name="workspace-dashboard-activity"),
     path("api/workspace/", WorkspaceBootstrap.as_view(), name="workspace-bootstrap"),
@@ -41,6 +68,16 @@ urlpatterns = [
     path("api/v1/site-templates/", include("apps.sites.api.template_urls")),
     path("api/v1/modules/", include("apps.sites.api.module_urls")),
     path("api/v1/site-modules/", include("apps.sites.api.site_module_urls")),
+    path("api/v1/audit/events/", AuditEventListView.as_view(), name="audit-events"),
+    path("api/v1/audit/events/<int:event_id>/", AuditEventDetailView.as_view(), name="audit-event"),
+    path("api/v1/audit/access/", AuditAccessListView.as_view(), name="audit-access"),
+    path("api/v1/audit/integrity/", AuditIntegrityView.as_view(), name="audit-integrity"),
+    path("api/v1/audit/export/", AuditExportView.as_view(), name="audit-export"),
+    path("api/v1/sites/<int:site_pk>/audit/events/", SiteAuditEventListView.as_view(), name="site-audit-events"),
+    path("api/v1/sites/<int:site_pk>/audit/access/", SiteAuditAccessListView.as_view(), name="site-audit-access"),
+    path("api/v1/sites/<int:site_pk>/audit/export/", SiteAuditExportView.as_view(), name="site-audit-export"),
+    path("api/v1/platform/settings/", PlatformSettingsView.as_view(), name="platform-settings"),
+    path("api/v1/platform/settings/test/", PlatformSettingsTestView.as_view(), name="platform-settings-test"),
     path("api/v1/assistant/settings/", AssistantProviderSettingsView.as_view(), name="assistant-provider-settings"),
     path("api/v1/assistant/agents/", AssistantAgentListView.as_view(), name="assistant-agent-list"),
     path("api/v1/assistant/agents/<uuid:agent_id>/", AssistantAgentDetailView.as_view(), name="assistant-agent-detail"),

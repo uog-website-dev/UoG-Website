@@ -778,7 +778,8 @@ export function createMockSitesAdapter(options?: {
   const siteData = (site: Site): Site => {
     const primary = domains.find((domain) => domain.site === site.id && domain.is_primary);
     return { ...site, configuration: structuredCloneSafe(site.configuration),
-      primary_domain: primary ? { hostname: primary.hostname, status: primary.status } : null };
+      primary_domain: primary ? { hostname: primary.hostname, status: primary.status } : null,
+      has_domain: domains.some((domain) => domain.site === site.id) };
   };
   const respond = (site: Site, requestId: string): ETaggedResponse<Site> => ({
     data: siteData(site),

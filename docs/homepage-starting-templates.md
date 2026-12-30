@@ -1,6 +1,18 @@
 # Homepage starting templates
 
-Site Administration ? Homepage Settings includes the approved catalogue: **University Main**, **College/Department** and **Blank**. Editors and Site Administrators use the same catalogue for Main and child Sites. Eligibility is based on live Site membership and enabled capabilities, not the college name. PAGES and VISUAL_BUILDER must be available before a template can be selected; disabled capabilities produce an explanatory unavailable state.
+Open **Site Administration > Homepage Settings > Homepage templates**. The catalogue highlights the design matching the Site's provisioning template. Editors can still choose any compatible design or Blank. Sites without a matching template get the same choices without a recommendation.
+
+| Design | Starting focus |
+| --- | --- |
+| University Main | Campus-wide links, university news and partnerships |
+| College/Department | Study pathways, student experience and advising |
+| Research Center | Research priorities, publications and proposals |
+| Directorate | Service navigation, public notices and request guidance |
+| Administrative Unit | Request steps, visits and follow-up |
+| General Institutional Site | Mission, community activities and participation |
+| Blank | Empty builder document |
+
+The ordered registry in `backend/apps/cms/schemas/homepage/catalogue.json` maps manifest IDs to SiteTemplate codes. A null code has no recommendation. Add an approved JSON manifest and registry entry together, then reload the backend. Increment the design version when changing its layout. The API returns a per-entry `recommended` flag independent of module compatibility.
 
 Preview cards show the template description, manifest version and builder schema compatibility. Desktop/mobile previews use the existing visual renderer. Site-bound widgets display explicit editor placeholders in the catalogue preview so it never reads data for a different host or Site. Previewing does not create, update or publish a Page, change a menu, or assign a homepage. Blank previews a valid empty canvas.
 
@@ -26,13 +38,13 @@ The source registry is `backend/apps/cms/schemas/homepage/`. Each manifest has e
 | name / description | Nonempty text up to 120 / 1,000 characters |
 | required_modules | Ordered PAGES, VISUAL_BUILDER dependencies |
 | layout | Existing Sprint 3 schema-versioned builder document |
-| media_slots | Optional bounded Site-image binding slots; version-4 illustrated starters require both slots |
+| media_slots | Optional bounded Site-image binding slots; illustrated starters require both slots |
 
 [Manifest JSON Schema](../backend/apps/cms/schemas/homepage/manifest-v1.schema.json) references the canonical builder schema. Backend validation adds the registry policy: templates may use approved editable presentation/media/carousel/form widgets and the Site-bound `loop_grid` widget inside ordinary sections/columns. Site logo, Site title and menu are rejected: they belong to the global header, so homepage templates never repeat site chrome. Homepage news grids are restricted to published Posts. All normal builder identity, typed props, safe tokens, URL, bounded arrays and size limits apply. Unregistered widgets and unsupported layout versions are rejected. Rich text uses the existing server sanitizer. Manifests contain no Site IDs, image URLs or media asset IDs.
 
-University Main and College/Department **version 4** are shared nine-section starters: split-image hero carousel, educational highlights, quick links, campus carousel, featured published news, a 60/40 research/facilities row with tabs, partnership carousel and a Site enquiry form. Header and footer belong to the shared Site shell and are not copied into Page documents. Sample copy is editable and contains no claimed institutional statistics or partner affiliations.
+University Main and College/Department use version 6. The four additional illustrated designs use version 2. Directorate and Administrative Unit combine notices with a service directory and use expandable questions in six sections. The other designs use seven sections with a separate news feed. All include editable feature cards with local jump links, a guidance panel, published Site news and an enquiry form. The two academic designs include a two-slide cover. Other designs lead with a single image. Review sample wording, enable Posts for news and test enquiry delivery before publication. Header and footer remain in the Site shell.
 
-Illustrated starters require MEDIA in addition to PAGES and VISUAL_BUILDER. Before preparing or applying one, select a ready image from the active Site for **Hero photograph** and **Campus photograph**, and enter meaningful alternative text. The same asset may serve both slots without copying storage objects. Foreign, missing, failed and non-image assets fail normal server validation; attaching requires live media permission. Blank has no image requirement. Catalogue previews use a neutral image illustration and never request another hostname's media.
+Illustrated starters require MEDIA in addition to PAGES and VISUAL_BUILDER. Before preparing or applying one, select a ready image from the active Site for the cover and supporting photograph, and enter meaningful alternative text. The same asset may serve both slots without copying storage objects. Foreign, missing, failed and non-image assets fail normal server validation; attaching requires live media permission. Blank has no image requirement. The preview starts with placeholders. Choosing an image updates the cover or spotlight through the authenticated Site media route. Switching designs clears the temporary choices.
 
 Template manifests now optionally declare `media_slots`: at most eight unique `{code,label,node_ids}` mappings. Image nodes contain the zero UUID as a registry-only sentinel; every image must be covered by exactly one slot, and concrete storage/asset identities are forbidden in a manifest. Preparation substitutes validated Site-owned asset IDs before minting node IDs. Unbound sentinels cannot be applied or saved as ready media. Existing Pages are not rewritten when the catalogue version changes.
 

@@ -248,6 +248,19 @@ OIDC_JWKS_CACHE_SECONDS = config("OIDC_JWKS_CACHE_SECONDS", default=300, cast=in
 OIDC_HTTP_TIMEOUT_SECONDS = config("OIDC_HTTP_TIMEOUT_SECONDS", default=10, cast=int)
 ACCOUNT_PROVISIONING_URL = config("ACCOUNT_PROVISIONING_URL", default="http://keycloak:8080")
 ACCOUNT_PROVISIONING_SECRET = config("ACCOUNT_PROVISIONING_SECRET", default="")
+# Service account used only to apply platform sign-in settings. Empty disables those writes.
+PLATFORM_SETTINGS_SECRET = config("PLATFORM_SETTINGS_SECRET", default="")
+KEYCLOAK_PUBLIC_URL = config("KEYCLOAK_PUBLIC_URL", default="")
+# Platform mail uses the saved SMTP or Microsoft 365 settings.
+EMAIL_BACKEND = "apps.core.platform_mail.PlatformEmailBackend"
+
+# External destinations must be configured by the operator.
+AUDIT_ALERT_EMAIL = config("AUDIT_ALERT_EMAIL", default="")
+AUDIT_DENIAL_THRESHOLD = config("AUDIT_DENIAL_THRESHOLD", default=10, cast=int)
+AUDIT_ARCHIVE_BUCKET = config("AUDIT_ARCHIVE_BUCKET", default="")
+AUDIT_ARCHIVE_REGION = config("AUDIT_ARCHIVE_REGION", default="")
+AUDIT_ARCHIVE_KMS_KEY = config("AUDIT_ARCHIVE_KMS_KEY", default="")
+AUDIT_RETENTION_DAYS = config("AUDIT_RETENTION_DAYS", default=0, cast=int)
 ACCOUNT_PICTURE_MAX_BYTES = 2 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 4 * 1024 * 1024
 # Keycloak roles that make a local account a staff account.

@@ -8,8 +8,12 @@ from apps.sites.selectors.modules import available_module_codes
 from .layout_contract import validate_layout, iter_nodes
 from .services.section_templates import remap_section_ids
 
-MANIFESTS = tuple(json.loads((Path(__file__).parent / "schemas/homepage" / (code + ".json")).read_text(encoding="utf-8"))
-                  for code in ("university-main", "college-department", "blank"))
+TEMPLATE_ROOT = Path(__file__).parent / "schemas/homepage"
+SITE_TYPES = json.loads((TEMPLATE_ROOT / "catalogue.json").read_text(encoding="utf-8"))
+MANIFESTS = tuple(
+    json.loads((TEMPLATE_ROOT / f"{code}.json").read_text(encoding="utf-8"))
+    for code in SITE_TYPES
+)
 # Only existing Sprint 3 widgets are allowed. The dynamic entries resolve data
 # from the active Site through the public widget runtime; manifests never carry
 # Site IDs or media URLs.
@@ -62,10 +66,12 @@ def validate_manifest(value):
     return copy.deepcopy({**value,"layout":layout,"media_slots":slots})
 
 
-def catalogue(site_id):
+def catalogue(site_id, *, site_type=None, template_id=None):
     available = available_module_codes(site_id)
     entries = []
     for source in MANIFESTS:
+        if template_id is not None and (not isinstance(source, dict) or source.get("id") != template_id):
+            continue
         reasons = []
         entry = {}
         try:
@@ -84,12 +90,13 @@ def catalogue(site_id):
             missing.append("MEDIA")
         if missing:
             reasons.append("Enable required modules: " + ", ".join(missing) + ".")
-        entries.append({**entry,"available":not reasons,"unavailable_reasons":reasons})
+        recommended = bool(site_type and SITE_TYPES.get(entry["id"]) == site_type)
+        entries.append({**entry, "recommended": recommended, "available":not reasons,"unavailable_reasons":reasons})
     return entries
 
 
 def prepare_template(site_id, template_id, version, *, assets=None):
-    entry = next((item for item in catalogue(site_id) if item["id"] == template_id), None)
+    entry = next((item for item in catalogue(site_id, template_id=template_id) if item["id"] == template_id), None)
     if not entry:
         raise ValidationError({"template": "Unknown approved template."})
     if not entry["available"]:

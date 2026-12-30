@@ -19,7 +19,7 @@ export default function NewSitePage() {
           { label: "New site" },
         ]}
         title="New site"
-        description="Choose the owning unit, code, language and settings. The site is created as a draft."
+        description="Choose the owning organization, language and settings. The site is created as a draft."
       />
       <SiteForm site={null} />
     </Box>

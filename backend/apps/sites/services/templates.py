@@ -58,6 +58,11 @@ def provision_site(*, organization_unit, code, name, template=None, default_lang
         default_language=language, is_main=is_main, template=template, configuration=document,
     )
     site.save(using=using)
+    from ..models import Module, SiteModule
+
+    audit = Module.objects.using(using).filter(code="AUDIT", status=Module.Status.IMPLEMENTED, is_enabled=True).first()
+    if audit is not None:
+        SiteModule.objects.using(using).get_or_create(site=site, module=audit, defaults={"is_enabled": True})
     return site
 
 

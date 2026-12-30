@@ -24,6 +24,12 @@ def references(layout):
         elif node["type"] in {"image_slider","image_grid"}:
             for i,item in enumerate(props["items"]):
                 yield item["asset_id"],f"{path}.props.items[{i}].asset_id"
+        elif node["type"] in {"features","video_showcase"} and "asset_id" in props:
+            yield props["asset_id"], path+".props.asset_id"
+        if node["type"] in {"people","features"}:
+            for i,item in enumerate(props.get("items", [])):
+                if "asset_id" in item:
+                    yield item["asset_id"], f"{path}.props.items[{i}].asset_id"
 
 
 def approval_for(content, *, using):

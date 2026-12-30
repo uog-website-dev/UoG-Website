@@ -6,6 +6,6 @@ export function sitePublicContentUrl(site: SiteAdminSite | null, route: string |
   const host = site.primaryDomain.hostname.toLowerCase();
   if (!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host)) return null;
   if (typeof route !== "string" || !route.startsWith("/") || route.startsWith("//") || /[\\\u0000-\u0020]/.test(route)) return null;
-  const protocol = host.endsWith(".uog.local") ? "http:" : "https:";
+  const protocol = host === "localhost" || host.endsWith(".localhost") || host.endsWith(".uog.local") ? "http:" : "https:";
   return new URL(route, `${protocol}//${host}`).toString();
 }

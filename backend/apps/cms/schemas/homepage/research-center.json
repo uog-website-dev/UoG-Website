@@ -1,0 +1,565 @@
+{
+  "manifest_version": 1,
+  "id": "research-center",
+  "version": 2,
+  "name": "Research Center",
+  "description": "A research portfolio for priority areas, project updates, fieldwork and collaboration proposals.",
+  "required_modules": [
+    "PAGES",
+    "VISUAL_BUILDER"
+  ],
+  "media_slots": [
+    {
+      "code": "hero",
+      "label": "Research Center cover",
+      "node_ids": [
+        "research-center-hero-learn"
+      ]
+    },
+    {
+      "code": "campus",
+      "label": "Field research photograph",
+      "node_ids": [
+        "research-center-campus-life"
+      ]
+    }
+  ],
+  "layout": {
+    "schema_version": 1,
+    "settings": {
+      "show_title": false,
+      "content_width": "full"
+    },
+    "rows": [
+      {
+        "id": "research-center-hero",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "research-center-hero-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "research-center-hero-learn",
+                "type": "hero_image",
+                "props": {
+                  "asset_id": "00000000-0000-0000-0000-000000000000",
+                  "alt": "Choose an approved Site photograph",
+                  "title": "Research with a public purpose",
+                  "text": "Explore our research priorities and propose a joint project.",
+                  "layout": "split",
+                  "height": "medium",
+                  "mask": "diagonal",
+                  "actions": [
+                    {
+                      "id": "research-center-hero-learn-action",
+                      "label": "Work with the center",
+                      "href": "#guide"
+                    }
+                  ],
+                  "heading_level": 1,
+                  "heading_size": "xl",
+                  "heading_weight": "bold",
+                  "body_size": "md",
+                  "pattern": "grid",
+                  "panel_tone": "#102A43",
+                  "media_ratio": 50,
+                  "media_inset": "none"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "full",
+          "padding": "none",
+          "gap": "lg"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "research-center-impact-title",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "research-center-impact-title-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "research-center-highlights",
+                "type": "features",
+                "props": {
+                  "presentation": "showcase",
+                  "design": "minimal",
+                  "preset": "navy",
+                  "items": [
+                    {
+                      "id": "research-center-impact-column-0",
+                      "title": "Training",
+                      "text": "Develop research methods through mentoring and project work.",
+                      "icon": "school"
+                    },
+                    {
+                      "id": "research-center-impact-column-1",
+                      "title": "Evidence",
+                      "text": "Bring together field observations, data analysis and peer review.",
+                      "icon": "research"
+                    },
+                    {
+                      "id": "research-center-impact-column-2",
+                      "title": "Public engagement",
+                      "text": "Share findings with communities and decision makers.",
+                      "icon": "globe"
+                    }
+                  ],
+                  "heading": "Research priorities",
+                  "subtitle": "From the first question to the public report, our work connects three areas.",
+                  "heading_align": "left",
+                  "heading_size": "lg",
+                  "heading_weight": 700,
+                  "underline": true,
+                  "underline_color": "gold",
+                  "underline_width": "sm",
+                  "header_gap": 12,
+                  "columns": 3,
+                  "tablet_columns": 3,
+                  "mobile_columns": 1,
+                  "spacing": 16,
+                  "padding": 24,
+                  "radius": 16,
+                  "icon_size": "md",
+                  "icon_shape": "circle",
+                  "icon_background_size": "md",
+                  "icon_background": "#F8E9C0",
+                  "icon_color": "#103B55",
+                  "card_padding": 16,
+                  "card_radius": 12,
+                  "card_shadow": "none",
+                  "title_size": "lg",
+                  "body_size": "md"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "none"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "research-center-news",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "research-center-news-column-0",
+            "type": "column",
+            "children": [
+              {
+                "type": "menu_anchor",
+                "id": "anchor-updates",
+                "props": {
+                  "anchor": "updates"
+                }
+              },
+              {
+                "id": "research-center-news-title",
+                "type": "headline",
+                "props": {
+                  "text": "Research updates",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "research-center-news-intro",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Follow new publications, project milestones and calls for collaborators.</p>"
+                }
+              },
+              {
+                "id": "research-center-news-grid",
+                "type": "loop_grid",
+                "props": {
+                  "source": "posts",
+                  "limit": 3,
+                  "presentation": "grid",
+                  "columns": 3,
+                  "image_hover": "zoom"
+                }
+              },
+              {
+                "id": "research-center-news-more",
+                "type": "button",
+                "props": {
+                  "label": "All posts",
+                  "href": "/posts",
+                  "variant": "outline"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "lg"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "research-center-quick",
+        "type": "section",
+        "ratios": [
+          30,
+          70
+        ],
+        "columns": [
+          {
+            "id": "research-center-quick-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "research-center-quick-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "opportunities"
+                }
+              },
+              {
+                "id": "research-center-quick-title",
+                "type": "headline",
+                "props": {
+                  "text": "Explore the center",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "sm",
+                  "text_color": "brand"
+                }
+              }
+            ],
+            "style": {
+              "gap": "none"
+            }
+          },
+          {
+            "id": "research-center-shortcuts",
+            "type": "column",
+            "children": [
+              {
+                "id": "research-center-quick-links",
+                "type": "button_grid",
+                "props": {
+                  "items": [
+                    {
+                      "id": "research-center-quick-news",
+                      "label": "Field research",
+                      "href": "#spotlight"
+                    },
+                    {
+                      "id": "research-center-quick-life",
+                      "label": "Collaboration",
+                      "href": "#guide"
+                    },
+                    {
+                      "id": "research-center-quick-research",
+                      "label": "Research updates",
+                      "href": "#updates"
+                    },
+                    {
+                      "id": "research-center-quick-contact",
+                      "label": "Contact",
+                      "href": "#contact"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "md",
+          "background": "paper",
+          "border": "subtle",
+          "radius": "md",
+          "vertical_align": "center"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "research-center-campus",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "research-center-campus-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "research-center-campus-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "spotlight"
+                }
+              },
+              {
+                "id": "research-center-campus-life",
+                "type": "hero_image",
+                "props": {
+                  "asset_id": "00000000-0000-0000-0000-000000000000",
+                  "alt": "Choose an approved Site photograph",
+                  "title": "Research in the field",
+                  "text": "Local partners help shape research questions and interpret findings.",
+                  "layout": "split_reverse",
+                  "height": "compact",
+                  "mask": "none",
+                  "actions": [
+                    {
+                      "id": "research-center-campus-life-action",
+                      "label": "Propose fieldwork",
+                      "href": "#contact"
+                    }
+                  ],
+                  "heading_level": 2,
+                  "heading_size": "md",
+                  "body_size": "md",
+                  "panel_tone": "mist",
+                  "pattern": "none",
+                  "media_ratio": 40,
+                  "media_inset": "none"
+                }
+              }
+            ],
+            "style": {
+              "gap": "none"
+            }
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "none",
+          "gap": "none"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "research-center-research",
+        "type": "section",
+        "ratios": [
+          40,
+          60
+        ],
+        "columns": [
+          {
+            "id": "research-center-research-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "research-center-research-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "guide"
+                }
+              },
+              {
+                "id": "research-center-research-heading",
+                "type": "headline",
+                "props": {
+                  "text": "Collaborate with us",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "research-center-research-intro",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Choose the kind of partnership you want to discuss.</p>"
+                }
+              }
+            ]
+          },
+          {
+            "id": "research-center-research-column-1",
+            "type": "column",
+            "children": [
+              {
+                "id": "research-center-facilities",
+                "type": "tabs",
+                "props": {
+                  "items": [
+                    {
+                      "id": "research-center-tab-programs",
+                      "title": "Joint studies",
+                      "text": "Outline your question, proposed methods and the contribution of each partner."
+                    },
+                    {
+                      "id": "research-center-tab-facilities",
+                      "title": "Visiting scholars",
+                      "text": "Share your research interests and preferred dates for a visit."
+                    },
+                    {
+                      "id": "research-center-tab-support",
+                      "title": "Data requests",
+                      "text": "Describe the data you need and its intended use. Access depends on ethical approval."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "md",
+          "background": "mist",
+          "radius": "md",
+          "vertical_align": "center"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true
+          }
+        }
+      },
+      {
+        "id": "research-center-contact",
+        "type": "section",
+        "ratios": [
+          40,
+          60
+        ],
+        "columns": [
+          {
+            "id": "research-center-contact-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "research-center-contact-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "contact"
+                }
+              },
+              {
+                "id": "research-center-contact-heading",
+                "type": "headline",
+                "props": {
+                  "text": "Contact the research team",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "research-center-contact-copy",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Send a short proposal without confidential research data.</p>"
+                }
+              },
+              {
+                "type": "button",
+                "id": "research-center-return",
+                "props": {
+                  "label": "Back to links",
+                  "href": "#opportunities",
+                  "variant": "text"
+                }
+              }
+            ]
+          },
+          {
+            "id": "research-center-contact-column-1",
+            "type": "column",
+            "children": [
+              {
+                "id": "research-center-contact-form",
+                "type": "contact_form",
+                "props": {
+                  "form_code": "homepage-enquiries",
+                  "submit_label": "Send enquiry"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "lg",
+          "background": "paper",
+          "radius": "md",
+          "border": "subtle"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true
+          }
+        }
+      }
+    ]
+  }
+}

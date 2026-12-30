@@ -5,6 +5,7 @@
  * history. The selected tab is kept in `?tab=` so a refresh returns to it.
  */
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -17,14 +18,12 @@ import type { ModuleActivationSummary } from "@/modules/bulk-contract";
 import { ModuleRegistry } from "@/modules/module-registry";
 import { OperationHistory } from "@/modules/operation-history";
 import { SiteModuleManagement } from "@/modules/site-module-management";
-import { UoGPayPlatformSettingsPanel } from "@/modules/uogpay-platform-settings";
 import { unwrap } from "@/organizations/contract";
 
 const TABS = [
   { value: "registry", label: "Modules" },
   { value: "sites", label: "Sites" },
   { value: "history", label: "History" },
-  { value: "uogpay", label: "UoGPay settings" },
 ] as const;
 
 type TabValue = (typeof TABS)[number]["value"];
@@ -36,11 +35,18 @@ function tabFromLocation(): TabValue {
 }
 
 export function ModulesWorkspace() {
+  const router = useRouter();
   const [tab, setTab] = useState<TabValue>("registry");
   const [refreshKey, setRefreshKey] = useState(0);
   const summary = useAsync<ModuleActivationSummary[]>(async () => unwrap(await listModuleActivationSummary()), [refreshKey]);
 
-  useEffect(() => setTab(tabFromLocation()), []);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "uogpay") {
+      router.replace("/settings?section=uogpay");
+      return;
+    }
+    setTab(tabFromLocation());
+  }, [router]);
 
   const select = (value: TabValue) => {
     setTab(value);
@@ -77,8 +83,7 @@ export function ModulesWorkspace() {
           hidden={tab !== item.value}
         >
           {tab === item.value && item.value === "registry" ? <ModuleRegistry refreshKey={refreshKey} onChanged={() => setRefreshKey((key) => key + 1)} /> : null}
-          {tab === item.value && item.value === "uogpay" ? <UoGPayPlatformSettingsPanel /> : null}
-          {tab === item.value && item.value !== "registry" && item.value !== "uogpay" && summary.error ? (
+          {tab === item.value && item.value !== "registry" && summary.error ? (
             <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => summary.reload()}>Try again</Button>}>
               Modules could not be loaded. {summary.error.message}
             </Alert>

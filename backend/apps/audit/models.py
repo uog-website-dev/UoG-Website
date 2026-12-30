@@ -14,15 +14,19 @@ class AuditEvent(models.Model):
     timestamp = models.DateTimeField(default=timezone.now, editable=False)
     request_id = models.UUIDField(null=True, editable=False)
     ip = models.GenericIPAddressField(null=True, editable=False)
+    site_id = models.BigIntegerField(null=True, editable=False)
     before = models.JSONField(null=True)
     after = models.JSONField(null=True)
     changed_fields = models.JSONField(default=list)
+    prev_hash = models.CharField(max_length=64, editable=False, default="")
+    entry_hash = models.CharField(max_length=64, editable=False, default="")
 
     class Meta:
         ordering = ("timestamp", "id")
         indexes = [
             models.Index(fields=["entity_type", "entity_id", "timestamp"], name="audit_entity_time_idx"),
             models.Index(fields=["request_id"], name="audit_request_idx"),
+            models.Index(fields=["site_id", "timestamp"], name="audit_site_time_idx"),
         ]
         constraints = [
             models.CheckConstraint(condition=Q(actor_kind__in=["USER", "SYSTEM"]), name="audit_valid_actor_kind"),

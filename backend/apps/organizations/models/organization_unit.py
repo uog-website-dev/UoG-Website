@@ -1,6 +1,6 @@
 """Central institutional units, independent of websites and their configuration."""
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models, router
 from django.db.models import Q, Value
 from django.db.models.lookups import Exact
@@ -35,6 +35,13 @@ class OrganizationUnit(models.Model):
         help_text=_("Leave empty only for the single institutional root."),
     )
     description = models.TextField(_("description"), blank=True)
+    established_year = models.PositiveSmallIntegerField(
+        _("established year"),
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1000), MaxValueValidator(2100)],
+        help_text=_("Optional four-digit year the unit was established."),
+    )
     status = models.CharField(_("status"), max_length=8, choices=Status.choices, default=Status.ACTIVE)
     metadata = models.JSONField(_("metadata"), default=dict, blank=True)
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
@@ -70,6 +77,10 @@ class OrganizationUnit(models.Model):
             ),
             models.CheckConstraint(
                 condition=~Q(parent=models.F("id")), name="organization_unit_not_self_parent",
+            ),
+            models.CheckConstraint(
+                condition=Q(established_year__isnull=True) | Q(established_year__gte=1000, established_year__lte=2100),
+                name="organization_unit_established_year_range",
             ),
         ]
         indexes = [models.Index(fields=["status", "code"], name="org_unit_status_code_idx")]

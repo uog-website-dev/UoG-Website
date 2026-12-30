@@ -1,9 +1,9 @@
 {
   "manifest_version": 1,
   "id": "college-department",
-  "version": 4,
+  "version": 6,
   "name": "College/Department",
-  "description": "A responsive college or department homepage with split-image carousels, highlights, campus panels, published news, partnerships and enquiries. Select this Site's images before applying.",
+  "description": "An academic homepage with a program guide, student experience, fieldwork and college announcements.",
   "required_modules": [
     "PAGES",
     "VISUAL_BUILDER"
@@ -11,18 +11,17 @@
   "media_slots": [
     {
       "code": "hero",
-      "label": "Hero photograph",
+      "label": "College/Department cover",
       "node_ids": [
-        "college-hero-learn",
-        "college-hero-research"
+        "college-hero-learn"
       ]
     },
     {
       "code": "campus",
-      "label": "Campus photograph",
+      "label": "Academic pathways photograph",
       "node_ids": [
         "college-campus-life",
-        "college-campus-research"
+        "college-hero-research"
       ]
     }
   ],
@@ -58,22 +57,28 @@
                           "props": {
                             "asset_id": "00000000-0000-0000-0000-000000000000",
                             "alt": "Choose an approved Site photograph",
-                            "title": "Ideas that shape a better future",
-                            "text": "Discover learning, research and a community committed to public service.",
-                            "layout": "split",
+                            "title": "Find your field of study",
+                            "text": "Explore degree pathways and get to know the academic community.",
+                            "layout": "split_reverse",
                             "height": "medium",
                             "mask": "curve",
                             "actions": [
                               {
                                 "id": "college-hero-learn-action",
-                                "label": "Explore opportunities",
-                                "href": "#opportunities"
+                                "label": "Compare programs",
+                                "href": "#guide"
                               }
-                            ]
-                          },
-                          "style": {
-                            "background": "navy",
-                            "text_color": "inverse"
+                            ],
+                            "heading_level": 1,
+                            "heading_size": "xl",
+                            "heading_weight": "bold",
+                            "body_size": "md",
+                            "pattern": "diamonds",
+                            "panel_tone": "brand",
+                            "media_ratio": 50,
+                            "media_inset": "none",
+                            "curve_border": "gold",
+                            "curve_border_width": 4
                           }
                         }
                       ]
@@ -87,22 +92,28 @@
                           "props": {
                             "asset_id": "00000000-0000-0000-0000-000000000000",
                             "alt": "Choose an approved Site photograph",
-                            "title": "Discover. Collaborate. Make an impact.",
-                            "text": "Connect with our academic community and explore our work.",
-                            "layout": "split",
+                            "title": "Student life and fieldwork",
+                            "text": "Explore learning outside the classroom, from field visits to student projects.",
+                            "layout": "split_reverse",
                             "height": "medium",
                             "mask": "curve",
                             "actions": [
                               {
                                 "id": "college-hero-research-action",
-                                "label": "Explore opportunities",
-                                "href": "#research"
+                                "label": "Ask about student life",
+                                "href": "#contact"
                               }
-                            ]
-                          },
-                          "style": {
-                            "background": "navy",
-                            "text_color": "inverse"
+                            ],
+                            "heading_level": 1,
+                            "heading_size": "xl",
+                            "heading_weight": "bold",
+                            "body_size": "md",
+                            "pattern": "diamonds",
+                            "panel_tone": "brand",
+                            "media_ratio": 50,
+                            "media_inset": "none",
+                            "curve_border": "gold",
+                            "curve_border_width": 4
                           }
                         }
                       ]
@@ -137,127 +148,57 @@
             "type": "column",
             "children": [
               {
-                "id": "college-impact-heading",
-                "type": "headline",
+                "id": "college-department-highlights",
+                "type": "features",
                 "props": {
-                  "text": "Learning with purpose",
-                  "level": 2
-                }
-              },
-              {
-                "id": "college-impact-intro",
-                "type": "editor",
-                "props": {
-                  "html": "<p>Education, discovery and service connect our community.</p>"
-                }
-              }
-            ]
-          }
-        ],
-        "style": {
-          "content_width": "wide",
-          "padding": "lg",
-          "gap": "lg"
-        },
-        "responsive": {
-          "mobile": {
-            "stack": true,
-            "gap": "md"
-          }
-        }
-      },
-      {
-        "id": "college-impact",
-        "type": "section",
-        "ratios": [
-          1,
-          1,
-          1
-        ],
-        "columns": [
-          {
-            "id": "college-impact-column-0",
-            "type": "column",
-            "children": [
-              {
-                "id": "college-learn-icon",
-                "type": "icon",
-                "props": {
-                  "icon": "school",
-                  "label": "Education"
-                }
-              },
-              {
-                "id": "college-learn-title",
-                "type": "headline",
-                "props": {
-                  "text": "Learn",
-                  "level": 2
-                }
-              },
-              {
-                "id": "college-learn-text",
-                "type": "editor",
-                "props": {
-                  "html": "<p>Explore academic pathways and develop practical knowledge.</p>"
-                }
-              }
-            ]
-          },
-          {
-            "id": "college-impact-column-1",
-            "type": "column",
-            "children": [
-              {
-                "id": "college-research-icon",
-                "type": "icon",
-                "props": {
-                  "icon": "book",
-                  "label": "Research"
-                }
-              },
-              {
-                "id": "college-research-title",
-                "type": "headline",
-                "props": {
-                  "text": "Discover",
-                  "level": 2
-                }
-              },
-              {
-                "id": "college-research-text",
-                "type": "editor",
-                "props": {
-                  "html": "<p>Connect ideas and collaborate on meaningful research.</p>"
-                }
-              }
-            ]
-          },
-          {
-            "id": "college-impact-column-2",
-            "type": "column",
-            "children": [
-              {
-                "id": "college-community-icon",
-                "type": "icon",
-                "props": {
-                  "icon": "location",
-                  "label": "Community"
-                }
-              },
-              {
-                "id": "college-community-title",
-                "type": "headline",
-                "props": {
-                  "text": "Connect",
-                  "level": 2
-                }
-              },
-              {
-                "id": "college-community-text",
-                "type": "editor",
-                "props": {
-                  "html": "<p>Work together to serve our university and wider community.</p>"
+                  "presentation": "showcase",
+                  "design": "vertical",
+                  "preset": "forest",
+                  "items": [
+                    {
+                      "id": "college-impact-column-0",
+                      "title": "Teaching",
+                      "text": "Learn with lecturers and peers in seminars and practical classes.",
+                      "icon": "book"
+                    },
+                    {
+                      "id": "college-impact-column-1",
+                      "title": "Student research",
+                      "text": "Develop a project with an academic supervisor.",
+                      "icon": "research"
+                    },
+                    {
+                      "id": "college-impact-column-2",
+                      "title": "Field experience",
+                      "text": "Apply your skills in professional and community settings.",
+                      "icon": "globe"
+                    }
+                  ],
+                  "heading": "Inside the college",
+                  "subtitle": "Explore the people and places that support your studies.",
+                  "heading_align": "center",
+                  "heading_size": "lg",
+                  "heading_weight": 700,
+                  "underline": true,
+                  "underline_color": "gold",
+                  "underline_width": "sm",
+                  "header_gap": 12,
+                  "columns": 3,
+                  "tablet_columns": 3,
+                  "mobile_columns": 1,
+                  "spacing": 16,
+                  "padding": 24,
+                  "radius": 16,
+                  "icon_size": "md",
+                  "icon_shape": "circle",
+                  "icon_background_size": "md",
+                  "icon_background": "#F8E9C0",
+                  "icon_color": "#103B55",
+                  "card_padding": 16,
+                  "card_radius": 12,
+                  "card_shadow": "none",
+                  "title_size": "lg",
+                  "body_size": "md"
                 }
               }
             ]
@@ -265,10 +206,7 @@
         ],
         "style": {
           "content_width": "wide",
-          "padding": "lg",
-          "gap": "lg",
-          "background": "mist",
-          "radius": "lg"
+          "padding": "none"
         },
         "responsive": {
           "mobile": {
@@ -281,7 +219,8 @@
         "id": "college-quick",
         "type": "section",
         "ratios": [
-          100
+          30,
+          70
         ],
         "columns": [
           {
@@ -299,10 +238,23 @@
                 "id": "college-quick-title",
                 "type": "headline",
                 "props": {
-                  "text": "Explore your opportunities",
+                  "text": "Student resources",
                   "level": 2
+                },
+                "style": {
+                  "text_size": "sm",
+                  "text_color": "brand"
                 }
-              },
+              }
+            ],
+            "style": {
+              "gap": "none"
+            }
+          },
+          {
+            "id": "college-department-shortcuts",
+            "type": "column",
+            "children": [
               {
                 "id": "college-quick-links",
                 "type": "button_grid",
@@ -310,18 +262,18 @@
                   "items": [
                     {
                       "id": "college-quick-news",
-                      "label": "Latest news",
-                      "href": "/posts"
+                      "label": "Academic pathways",
+                      "href": "#spotlight"
                     },
                     {
                       "id": "college-quick-life",
-                      "label": "Campus life",
-                      "href": "#campus-life"
+                      "label": "Programs",
+                      "href": "#guide"
                     },
                     {
                       "id": "college-quick-research",
-                      "label": "Research",
-                      "href": "#research"
+                      "label": "College news",
+                      "href": "#updates"
                     },
                     {
                       "id": "college-quick-contact",
@@ -336,13 +288,109 @@
         ],
         "style": {
           "content_width": "wide",
-          "padding": "lg",
-          "gap": "lg"
+          "padding": "md",
+          "gap": "md",
+          "background": "paper",
+          "border": "subtle",
+          "radius": "md",
+          "vertical_align": "center"
         },
         "responsive": {
           "mobile": {
             "stack": true,
             "gap": "md"
+          },
+          "tablet": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "college-research",
+        "type": "section",
+        "ratios": [
+          40,
+          60
+        ],
+        "columns": [
+          {
+            "id": "college-research-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "college-research-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "guide"
+                }
+              },
+              {
+                "id": "college-research-heading",
+                "type": "headline",
+                "props": {
+                  "text": "Choose a program",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "college-research-intro",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Find a route that fits your experience and academic goals.</p>"
+                }
+              }
+            ]
+          },
+          {
+            "id": "college-research-column-1",
+            "type": "column",
+            "children": [
+              {
+                "id": "college-facilities",
+                "type": "tabs",
+                "props": {
+                  "items": [
+                    {
+                      "id": "college-tab-programs",
+                      "title": "First degree",
+                      "text": "Ask about prerequisites and the courses in your first year."
+                    },
+                    {
+                      "id": "college-tab-facilities",
+                      "title": "Advanced study",
+                      "text": "Compare taught and research degrees with an academic adviser."
+                    },
+                    {
+                      "id": "college-tab-support",
+                      "title": "Advising",
+                      "text": "Include your department and year of study when requesting advice."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "md",
+          "background": "mist",
+          "radius": "md",
+          "vertical_align": "center"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true
           }
         }
       },
@@ -361,75 +409,46 @@
                 "id": "college-campus-anchor",
                 "type": "menu_anchor",
                 "props": {
-                  "anchor": "campus-life"
+                  "anchor": "spotlight"
                 }
               },
               {
-                "id": "college-campus-carousel",
-                "type": "layout_slider",
+                "id": "college-campus-life",
+                "type": "hero_image",
                 "props": {
-                  "items": [
+                  "asset_id": "00000000-0000-0000-0000-000000000000",
+                  "alt": "Choose an approved Site photograph",
+                  "title": "Learning in the field",
+                  "text": "Explore placements, supervised projects and opportunities to learn with community partners.",
+                  "layout": "split",
+                  "height": "compact",
+                  "mask": "none",
+                  "actions": [
                     {
-                      "id": "college-campus-life-slide",
-                      "children": [
-                        {
-                          "id": "college-campus-life",
-                          "type": "hero_image",
-                          "props": {
-                            "asset_id": "00000000-0000-0000-0000-000000000000",
-                            "alt": "Choose an approved Site photograph",
-                            "title": "A place to belong",
-                            "text": "Explore student life, academic facilities and opportunities to connect.",
-                            "layout": "split",
-                            "height": "medium",
-                            "mask": "curve",
-                            "actions": [
-                              {
-                                "id": "college-campus-life-action",
-                                "label": "Explore opportunities",
-                                "href": "#contact"
-                              }
-                            ]
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "id": "college-campus-research-slide",
-                      "children": [
-                        {
-                          "id": "college-campus-research",
-                          "type": "hero_image",
-                          "props": {
-                            "asset_id": "00000000-0000-0000-0000-000000000000",
-                            "alt": "Choose an approved Site photograph",
-                            "title": "Knowledge in action",
-                            "text": "Meet the people and projects shaping our community.",
-                            "layout": "split_reverse",
-                            "height": "medium",
-                            "mask": "curve",
-                            "actions": [
-                              {
-                                "id": "college-campus-research-action",
-                                "label": "Explore opportunities",
-                                "href": "#research"
-                              }
-                            ]
-                          }
-                        }
-                      ]
+                      "id": "college-campus-life-action",
+                      "label": "Ask about placements",
+                      "href": "#contact"
                     }
-                  ]
+                  ],
+                  "heading_level": 2,
+                  "heading_size": "md",
+                  "body_size": "md",
+                  "panel_tone": "mist",
+                  "pattern": "none",
+                  "media_ratio": 40,
+                  "media_inset": "none"
                 }
               }
-            ]
+            ],
+            "style": {
+              "gap": "none"
+            }
           }
         ],
         "style": {
-          "content_width": "full",
+          "content_width": "wide",
           "padding": "none",
-          "gap": "lg",
-          "background": "mist"
+          "gap": "none"
         },
         "responsive": {
           "mobile": {
@@ -450,18 +469,29 @@
             "type": "column",
             "children": [
               {
+                "type": "menu_anchor",
+                "id": "anchor-updates",
+                "props": {
+                  "anchor": "updates"
+                }
+              },
+              {
                 "id": "college-news-title",
                 "type": "headline",
                 "props": {
-                  "text": "Latest news",
+                  "text": "College news",
                   "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
                 }
               },
               {
                 "id": "college-news-intro",
                 "type": "editor",
                 "props": {
-                  "html": "<p>Updates from this Site, published by our editorial team.</p>"
+                  "html": "<p>Follow academic notices, seminars and student achievements.</p>"
                 }
               },
               {
@@ -469,15 +499,17 @@
                 "type": "loop_grid",
                 "props": {
                   "source": "posts",
-                  "limit": 4,
-                  "presentation": "featured"
+                  "limit": 3,
+                  "presentation": "grid",
+                  "columns": 3,
+                  "image_hover": "zoom"
                 }
               },
               {
                 "id": "college-news-more",
                 "type": "button",
                 "props": {
-                  "label": "View all news",
+                  "label": "All posts",
                   "href": "/posts",
                   "variant": "outline"
                 }
@@ -487,190 +519,8 @@
         ],
         "style": {
           "content_width": "wide",
-          "padding": "lg",
+          "padding": "md",
           "gap": "lg"
-        },
-        "responsive": {
-          "mobile": {
-            "stack": true,
-            "gap": "md"
-          }
-        }
-      },
-      {
-        "id": "college-research",
-        "type": "section",
-        "ratios": [
-          60,
-          40
-        ],
-        "columns": [
-          {
-            "id": "college-research-column-0",
-            "type": "column",
-            "children": [
-              {
-                "id": "college-research-anchor",
-                "type": "menu_anchor",
-                "props": {
-                  "anchor": "research"
-                }
-              },
-              {
-                "id": "college-research-heading",
-                "type": "headline",
-                "props": {
-                  "text": "Research and collaboration",
-                  "level": 2
-                }
-              },
-              {
-                "id": "college-research-intro",
-                "type": "editor",
-                "props": {
-                  "html": "<p>Explore our research priorities and find opportunities to work together.</p>"
-                }
-              }
-            ]
-          },
-          {
-            "id": "college-research-column-1",
-            "type": "column",
-            "children": [
-              {
-                "id": "college-facilities",
-                "type": "tabs",
-                "props": {
-                  "items": [
-                    {
-                      "id": "college-tab-programs",
-                      "title": "Academic programs",
-                      "text": "Use this space to describe approved academic pathways and entry information."
-                    },
-                    {
-                      "id": "college-tab-facilities",
-                      "title": "Facilities",
-                      "text": "Describe your Site facilities, libraries and learning spaces."
-                    },
-                    {
-                      "id": "college-tab-support",
-                      "title": "Student support",
-                      "text": "Describe the support available to students and the community."
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        ],
-        "style": {
-          "content_width": "wide",
-          "padding": "lg",
-          "gap": "lg",
-          "background": "mist",
-          "radius": "lg"
-        },
-        "responsive": {
-          "mobile": {
-            "stack": true,
-            "gap": "md"
-          }
-        }
-      },
-      {
-        "id": "college-partners",
-        "type": "section",
-        "ratios": [
-          100
-        ],
-        "columns": [
-          {
-            "id": "college-partners-column-0",
-            "type": "column",
-            "children": [
-              {
-                "id": "college-partners-title",
-                "type": "headline",
-                "props": {
-                  "text": "Partnership and collaboration",
-                  "level": 2
-                }
-              },
-              {
-                "id": "college-partners-carousel",
-                "type": "anything_carousel",
-                "props": {
-                  "items": [
-                    {
-                      "id": "college-partner-academic",
-                      "children": [
-                        {
-                          "id": "college-partner-academic-title",
-                          "type": "headline",
-                          "props": {
-                            "text": "Academic collaboration",
-                            "level": 2
-                          }
-                        },
-                        {
-                          "id": "college-partner-academic-text",
-                          "type": "editor",
-                          "props": {
-                            "html": "<p>Replace this introduction with approved partner information and links.</p>"
-                          }
-                        },
-                        {
-                          "id": "college-partner-academic-link",
-                          "type": "button",
-                          "props": {
-                            "label": "Discuss a partnership",
-                            "href": "#contact",
-                            "variant": "outline"
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "id": "college-partner-community",
-                      "children": [
-                        {
-                          "id": "college-partner-community-title",
-                          "type": "headline",
-                          "props": {
-                            "text": "Community partnerships",
-                            "level": 2
-                          }
-                        },
-                        {
-                          "id": "college-partner-community-text",
-                          "type": "editor",
-                          "props": {
-                            "html": "<p>Share the work your Site undertakes with its community.</p>"
-                          }
-                        },
-                        {
-                          "id": "college-partner-community-link",
-                          "type": "button",
-                          "props": {
-                            "label": "Contact our team",
-                            "href": "#contact",
-                            "variant": "outline"
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        ],
-        "style": {
-          "content_width": "wide",
-          "padding": "lg",
-          "gap": "lg",
-          "background": "mist",
-          "radius": "lg"
         },
         "responsive": {
           "mobile": {
@@ -702,15 +552,28 @@
                 "id": "college-contact-heading",
                 "type": "headline",
                 "props": {
-                  "text": "Start a conversation",
+                  "text": "Ask the college",
                   "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
                 }
               },
               {
                 "id": "college-contact-copy",
                 "type": "editor",
                 "props": {
-                  "html": "<p>Send an enquiry to our Site team.</p>"
+                  "html": "<p>Tell us which program or department you would like to reach.</p>"
+                }
+              },
+              {
+                "type": "button",
+                "id": "college-department-return",
+                "props": {
+                  "label": "Back to links",
+                  "href": "#opportunities",
+                  "variant": "text"
                 }
               }
             ]
@@ -732,13 +595,19 @@
         ],
         "style": {
           "content_width": "wide",
-          "padding": "lg",
-          "gap": "lg"
+          "padding": "md",
+          "gap": "lg",
+          "background": "paper",
+          "radius": "md",
+          "border": "subtle"
         },
         "responsive": {
           "mobile": {
             "stack": true,
             "gap": "md"
+          },
+          "tablet": {
+            "stack": true
           }
         }
       }

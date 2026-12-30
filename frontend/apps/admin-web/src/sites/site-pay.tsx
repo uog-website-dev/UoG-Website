@@ -180,7 +180,7 @@ export function SitePayTransactions() {
           <TextField label="From" type="date" size="small" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} InputLabelProps={{ shrink: true }} />
           <TextField label="To" type="date" size="small" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} InputLabelProps={{ shrink: true }} />
         </Box>
-        <Box sx={{ borderTop: 1, borderColor: "divider", overflowX: "auto" }}>
+        <Box role="region" aria-label="Payments table" tabIndex={0} sx={{ borderTop: 1, borderColor: "divider", overflowX: "auto" }}>
           <TransactionsTable rows={listed.data?.results ?? []} loading={listed.loading} error={listed.error} onRetry={() => setRefresh((value) => value + 1)}
             empty={applied || status || provider || service || from || to ? "No payments match these filters." : "No payments yet."} />
         </Box>

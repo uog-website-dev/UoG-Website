@@ -20,3 +20,22 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep portal navigation and form focus visible below the sticky masthead. */
+main[data-service-portal] {
+  overflow-wrap: break-word;
+  scroll-margin-top: 7rem;
+}
+main[data-service-portal] :is([id], a, button, input, textarea, select, [tabindex]) {
+  scroll-margin-top: 7rem;
+}
+body:has(main[data-service-portal]) :is(header, main, footer) :is(a, button, [role="button"], [role="tab"], [tabindex="0"]):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 6px #102a43;
+}
+@media (max-width: 600px) {
+  main[data-service-portal] :is(input, textarea, select, [role="combobox"]) {
+    font-size: max(1rem, 16px);
+  }
+}

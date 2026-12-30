@@ -34,7 +34,6 @@ import Checkbox from "@mui/material/Checkbox";
 import CircularProgress from "@mui/material/CircularProgress";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Paper from "@mui/material/Paper";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
 import { useRouter } from "next/navigation";
@@ -73,7 +72,6 @@ import {
   emptySiteForm,
   formValuesFromSite,
   languageOptions,
-  normalizeCode,
   validateSiteForm,
   type SiteFormValues,
 } from "@/sites/validation";
@@ -194,6 +192,17 @@ export function SiteForm({ site }: SiteFormProps) {
     selectedOwner.parent === null &&
     selectedOwner.organization_type === "UNIVERSITY";
 
+  // New sites take their code and short name from the owning organization.
+  useEffect(() => {
+    if (mode !== "create") return;
+    setValues((previous) => {
+      const code = selectedOwner?.code ?? "";
+      const shortName = selectedOwner?.short_name ?? "";
+      if (previous.code === code && previous.short_name === shortName) return previous;
+      return { ...previous, code, short_name: shortName };
+    });
+  }, [mode, selectedOwner]);
+
   const ownerOptions = useMemo(
     () =>
       owners.map((unit) => ({
@@ -238,9 +247,7 @@ export function SiteForm({ site }: SiteFormProps) {
     }));
 
   const fieldIds: Record<string, string> = {
-    code: "site-code",
     name: "site-name",
-    short_name: "site-short-name",
     organization_unit: "site-owner",
     default_language: "site-default-language",
     template: "site-template",
@@ -254,7 +261,16 @@ export function SiteForm({ site }: SiteFormProps) {
     if (pending) return;
 
     // 1. Local checks give instant feedback; the server still re-validates.
-    const local = validateSiteForm(values, { mode });
+    //    New sites always take code and short name from the owning organization.
+    const ownerChanged =
+      mode === "edit" && site !== null && values.organization_unit !== String(site.organization_unit);
+    const submitted =
+      mode === "create" && selectedOwner
+        ? { ...values, code: selectedOwner.code, short_name: selectedOwner.short_name ?? "" }
+        : ownerChanged && selectedOwner
+          ? { ...values, short_name: selectedOwner.short_name ?? "" }
+          : values;
+    const local = validateSiteForm(submitted, { mode });
     setClientErrors(local);
     setServerErrors({});
     setFailure(null);
@@ -263,13 +279,13 @@ export function SiteForm({ site }: SiteFormProps) {
     setPending(true);
     try {
       if (mode === "create") {
-        const result = await createSite(buildCreateInput(values));
+        const result = await createSite(buildCreateInput(submitted));
         if (!result.ok) {
           presentFailure(result);
           return;
         }
         toast.success(`Created ${result.data.data.name} (Draft).`);
-        router.push(`/sites/${result.data.data.id}`);
+        router.push("/sites");
         router.refresh();
         return;
       }
@@ -277,8 +293,8 @@ export function SiteForm({ site }: SiteFormProps) {
       // Edit: only touch what actually changed, config first so a new
       // default language is already enabled when details are re-validated.
       const original = formValuesFromSite(site!);
-      const nextDetails = buildUpdateInput(values);
-      const nextConfig = buildConfigurationChanges(values);
+      const nextDetails = buildUpdateInput(submitted);
+      const nextConfig = buildConfigurationChanges(submitted);
       const detailsDirty =
         JSON.stringify(nextDetails) !== JSON.stringify(buildUpdateInput(original));
       const configDirty =
@@ -352,6 +368,14 @@ export function SiteForm({ site }: SiteFormProps) {
         }
       }
     }
+    // Code and short name are taken from the owning organization, so those
+    // server errors are shown on the owner field.
+    for (const field of ["code", "short_name"] as const) {
+      if (fields[field] && !fields.organization_unit) {
+        fields.organization_unit = fields[field];
+      }
+      delete fields[field];
+    }
     if (Object.keys(fields).length > 0) {
       setServerErrors(fields);
     } else {
@@ -361,7 +385,6 @@ export function SiteForm({ site }: SiteFormProps) {
   }
 
   const allErrors: Record<string, string> = { ...clientErrors, ...serverErrors };
-  const showCode = mode === "create";
   const archived = site?.status === "ARCHIVED";
 
   return (
@@ -417,59 +440,6 @@ export function SiteForm({ site }: SiteFormProps) {
         </Alert>
       ) : null}
 
-      <Box
-        sx={{
-          display: "grid",
-          gap: 2,
-          gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
-        }}
-      >
-        {showCode ? (
-          <FormField
-            label="Code"
-            name="code"
-            value={values.code}
-            onChange={setField("code")}
-            error={allErrors.code}
-            hint="Uppercase letters, digits, _ or -. Immutable once created."
-            required
-            placeholder="COI_PORTAL"
-          />
-        ) : (
-          <TextField
-            id="site-code"
-            label="Code"
-            value={values.code}
-            size="small"
-            fullWidth
-            disabled
-            helperText="Codes cannot be changed after creation."
-            inputProps={{ readOnly: true, "aria-readonly": true }}
-          />
-        )}
-
-        <Box>
-          <SelectFilter
-            id="site-template"
-            label="Template"
-            value={values.template}
-            options={templateOptions}
-            onChange={setField("template")}
-            includeAll
-            allLabel="None (platform defaults)"
-          />
-          <Typography
-            variant="caption"
-            color={allErrors.template ? "error" : "text.secondary"}
-            role={allErrors.template ? "alert" : undefined}
-            sx={{ display: "block", mt: 0.5 }}
-          >
-            {allErrors.template ??
-              "Optional. The template's approved defaults are copied once at creation; later template edits never change this site."}
-          </Typography>
-        </Box>
-      </Box>
-
       <FormField
         label="Name"
         name="name"
@@ -487,15 +457,6 @@ export function SiteForm({ site }: SiteFormProps) {
           gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
         }}
       >
-        <FormField
-          label="Short name"
-          name="short_name"
-          value={values.short_name}
-          onChange={setField("short_name")}
-          error={allErrors.short_name}
-          hint="Optional abbreviation shown in tight layouts."
-        />
-
         <Box>
           <SelectFilter
             id="site-owner"
@@ -515,7 +476,30 @@ export function SiteForm({ site }: SiteFormProps) {
             {allErrors.organization_unit ??
               (archived
                 ? "Archived sites cannot change owner."
-                : "An organization can own several sites. It must be active.")}
+                : mode === "create"
+                  ? "The site uses this organization's code and short name. It must be active."
+                  : "It must be active.")}
+          </Typography>
+        </Box>
+
+        <Box>
+          <SelectFilter
+            id="site-template"
+            label="Template"
+            value={values.template}
+            options={templateOptions}
+            onChange={setField("template")}
+            includeAll
+            allLabel="None (platform defaults)"
+          />
+          <Typography
+            variant="caption"
+            color={allErrors.template ? "error" : "text.secondary"}
+            role={allErrors.template ? "alert" : undefined}
+            sx={{ display: "block", mt: 0.5 }}
+          >
+            {allErrors.template ??
+              "Optional. The template's approved defaults are copied once at creation; later template edits never change this site."}
           </Typography>
         </Box>
       </Box>

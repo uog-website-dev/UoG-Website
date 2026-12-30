@@ -14,6 +14,12 @@ def record_decision(*, user, action, outcome, permission_code="", assignment=Non
                    details=None, request=None):
     """Persist a bounded, secret-free authorization event."""
     context = current_audit_context()
+    # Preserve the target even when access was granted through a broader assignment.
+    if assignment:
+        if organization_id is None:
+            organization_id = assignment.organization_id
+        if site_id is None:
+            site_id = assignment.site_id
     return AuthorizationAuditEvent.objects.create(
         actor=user if user and getattr(user, "is_authenticated", False) else None,
         action=action[:80],
@@ -22,8 +28,8 @@ def record_decision(*, user, action, outcome, permission_code="", assignment=Non
         subject_user_id=str(assignment.user_id) if assignment else "",
         role_code=assignment.role.code if assignment else role_code[:80],
         scope=assignment.scope if assignment else "",
-        organization_id=str(assignment.organization_id if assignment else organization_id) if (assignment and assignment.organization_id) or organization_id else "",
-        site_id=str(assignment.site_id if assignment else site_id) if (assignment and assignment.site_id) or site_id else "",
+        organization_id=str(organization_id) if organization_id else "",
+        site_id=str(site_id) if site_id else "",
         resource_type=resource_type[:80],
         resource_id=str(resource_id)[:120] if resource_id is not None else "",
         request_id=getattr(request, "request_id", None) or context.request_id,
@@ -72,13 +78,15 @@ def permission_granted(user, permission_code, *, organization_id=None, site_id=N
     if (not capability or not user or not getattr(user, "is_authenticated", False)
             or not getattr(user, "is_active", False)):
         if audit and user and getattr(user, "is_authenticated", False):
-            record_decision(user=user, action="PERMISSION_CHECK", outcome="DENY", permission_code=permission_code, request=request)
+            record_decision(user=user, action="PERMISSION_CHECK", outcome="DENY", permission_code=permission_code,
+                            site_id=site_id, organization_id=organization_id, request=request)
         return False
     try:
         permission = Permission.objects.get(code=permission_code, is_active=True, is_system=True)
     except Permission.DoesNotExist:
         if audit:
-            record_decision(user=user, action="PERMISSION_CHECK", outcome="DENY", permission_code=permission_code, request=request)
+            record_decision(user=user, action="PERMISSION_CHECK", outcome="DENY", permission_code=permission_code,
+                            site_id=site_id, organization_id=organization_id, request=request)
         return False
 
     # This is the only platform-wide bypass. It is an explicit, active,
@@ -109,10 +117,11 @@ def permission_granted(user, permission_code, *, organization_id=None, site_id=N
             continue
         if audit:
             record_decision(user=user, action="PERMISSION_CHECK", outcome="ALLOW", permission_code=permission_code,
-                            assignment=assignment, request=request)
+                            assignment=assignment, site_id=site_id, organization_id=organization_id, request=request)
         return True
     if audit:
-        record_decision(user=user, action="PERMISSION_CHECK", outcome="DENY", permission_code=permission_code, request=request)
+        record_decision(user=user, action="PERMISSION_CHECK", outcome="DENY", permission_code=permission_code,
+                            site_id=site_id, organization_id=organization_id, request=request)
     return False
 
 

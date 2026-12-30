@@ -19,6 +19,7 @@ export {
   bannerStyleFromUnknown,
 } from "./content-banner-model";
 export type { PublicTitleBannerConfig, PublicTitleBannerStyle } from "./content-banner-model";
+export { HeroPreviewMedia } from "./visual-presentation";
 export { VisualLayoutView } from "./visual-layout";
 export { countLayoutH1, resolvePageHeading, PAGE_HEADING_ERROR_PATH } from "./page-heading";
 export type { PageHeadingResolution } from "./page-heading";

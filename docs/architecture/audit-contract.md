@@ -96,29 +96,46 @@ events. Sequence gaps are normal after rolled-back inserts and are not
 evidence of missing committed events. Multi-action changes may produce
 several records sharing entity/request identifiers and snapshots.
 
+## Tamper-evident chain
+
+Each stored event carries `prev_hash` and `entry_hash`. The first event
+points at 64 zero characters. Every later event stores the previous event's
+`entry_hash`. `entry_hash` is the SHA-256 digest of the event identity,
+actor, action, time, site, snapshots and the previous hash. Writers take a
+transaction advisory lock so concurrent inserts cannot fork the chain.
+`audit_verify_chain()` recomputes the chain and reports the first broken
+event. Authorization decisions use the same pattern through
+`authorization_audit_verify_chain()`.
+
+This detects a later edit, deletion or insertion into the stored history.
+It is not a defense against a privileged schema owner who can disable
+triggers and rewrite both the rows and the hashes. The application role
+cannot update or delete audit rows. Retention and legal hold remain
+separate policy decisions; there is no purge workflow. Audit backups follow
+the existing shared database backup policy.
+
 ## Read access, immutability and operations
 
-Audit has no new public REST endpoint. Existing Django admin provides a
-read-only AuditEvent viewer, subject to normal active staff and model view
-permissions; add/change/delete are disabled. Python model saves/deletes are
-disabled in favor of the writer. Database triggers reject UPDATE and DELETE,
-including queryset/raw SQL paths. A TRUNCATE trigger rejects application
-roles, while allowing the schema owner to perform privileged database
-maintenance (also used by isolated test-database cleanup). Entity/time and
-request-ID indexes support investigation.
+The administration console reads the history at `/api/v1/audit/` and, for
+one Site, at `/api/v1/sites/{site_id}/audit/`. Platform administrators see
+the whole history. Site administrators see their Site. `audit.logs.view`
+opens the history. `audit.logs.export` downloads up to 5,000 change rows
+and records `AUDIT_EXPORTED`. Django admin remains a read-only AuditEvent
+viewer. Python model saves/deletes are disabled in favor of the writer.
+Database triggers reject UPDATE and DELETE, including queryset/raw SQL
+paths. A TRUNCATE trigger rejects application roles, while allowing the
+schema owner to perform privileged database maintenance (also used by
+isolated test-database cleanup). Entity/time, request-ID and site/time
+indexes support investigation.
 
-This is append-only application auditing, not a cryptographically sealed
-ledger or defense against a privileged DBA/schema owner. The application
-database role remains trusted infrastructure; no claim is made that a
-compromised SQL client cannot forge an INSERT or session context. Retention,
-export, legal-hold and cryptographic sealing are separate policy decisions;
-this story adds no purge workflow. Audit backups follow the existing shared
-database backup policy.
+The Audit module is implemented, globally enabled, and enabled for every
+Site. New Sites receive it during provisioning. Site administrators hold
+`audit.logs.view` and `audit.logs.export` for their Site.
 
-Migrations `audit.0001_initial`, `audit.0002_common_writer`, then
-`organizations.0006_audit_events` must run with the project's migration role
-before serving the updated application. Applying the Organization trigger
-migration locks Organization writers while installing the trigger; existing
-records are not backfilled with invented creation/actor history. Prior
-changes can be audited only if a separate historical source supplies real
-evidence.
+Migrations `audit.0001_initial`, `audit.0002_common_writer`,
+`audit.0003_tamper_evident_chain`, `audit.0004_history_protection`, `authorization.0004_tamper_evident_audit`,
+`sites.0047_audit_module` and `organizations.0006_audit_events` must run
+with the project's migration role before serving the updated application.
+Applying the chain migration reseals existing rows in identifier order; it
+does not invent missing historical events. Applying the Organization
+trigger migration locks Organization writers while installing the trigger.

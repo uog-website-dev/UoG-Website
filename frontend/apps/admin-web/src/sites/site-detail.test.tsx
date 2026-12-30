@@ -196,6 +196,12 @@ describe("SiteDetail — owner organization", () => {
     expect(screen.getByText("Main university site")).toBeTruthy();
     // The owner panel is separate from the site's own information panel.
     expect(screen.getByText("Site information")).toBeTruthy();
+    expect(screen.queryByText("Short name")).toBeNull();
+    expect(screen.queryByText("UOG_MAIN")).toBeNull();
+    expect(screen.queryByText("UoG")).toBeNull();
+    expect(screen.getByRole("link", { name: "View organization" }).getAttribute("href")).toBe(
+      "/organizations/1",
+    );
   });
 
   it("shows a child site with the owner's real type and its root, without assuming a department", async () => {
@@ -225,7 +231,7 @@ describe("SiteDetail — owner organization", () => {
 
     renderDetail({ site: site({ organization_unit: 2, is_main: false }) });
 
-    expect(await screen.findByText("Unit #2")).toBeTruthy();
+    expect((await screen.findAllByText("Unit #2")).length).toBeGreaterThan(0);
     expect(screen.getByText("Relation unknown")).toBeTruthy();
     expect(
       screen.getByText(/organization directory could not be loaded/i),

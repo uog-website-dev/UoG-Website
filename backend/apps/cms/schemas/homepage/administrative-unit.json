@@ -1,0 +1,557 @@
+{
+  "manifest_version": 1,
+  "id": "administrative-unit",
+  "version": 2,
+  "name": "Administrative Unit",
+  "description": "A task-focused service desk with request steps, office updates and support for students and staff.",
+  "required_modules": [
+    "PAGES",
+    "VISUAL_BUILDER"
+  ],
+  "media_slots": [
+    {
+      "code": "hero",
+      "label": "Administrative Unit cover",
+      "node_ids": [
+        "administrative-unit-hero-learn"
+      ]
+    },
+    {
+      "code": "campus",
+      "label": "Office visits photograph",
+      "node_ids": [
+        "administrative-unit-campus-life"
+      ]
+    }
+  ],
+  "layout": {
+    "schema_version": 1,
+    "settings": {
+      "show_title": false,
+      "content_width": "full"
+    },
+    "rows": [
+      {
+        "id": "administrative-unit-hero",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "administrative-unit-hero-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "administrative-unit-hero-learn",
+                "type": "hero_image",
+                "props": {
+                  "asset_id": "00000000-0000-0000-0000-000000000000",
+                  "alt": "Choose an approved Site photograph",
+                  "title": "How can we help?",
+                  "text": "Find the steps for a new request or follow up on an existing enquiry.",
+                  "layout": "split",
+                  "height": "medium",
+                  "mask": "rounded",
+                  "actions": [
+                    {
+                      "id": "administrative-unit-hero-learn-action",
+                      "label": "Request support",
+                      "href": "#contact"
+                    }
+                  ],
+                  "heading_level": 1,
+                  "heading_size": "lg",
+                  "heading_weight": "bold",
+                  "body_size": "md",
+                  "pattern": "dots",
+                  "panel_tone": "mist",
+                  "media_ratio": 40,
+                  "media_inset": "md"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "full",
+          "padding": "none",
+          "gap": "lg"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "administrative-unit-research",
+        "type": "section",
+        "ratios": [
+          40,
+          60
+        ],
+        "columns": [
+          {
+            "id": "administrative-unit-research-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "administrative-unit-research-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "guide"
+                }
+              },
+              {
+                "id": "administrative-unit-research-heading",
+                "type": "headline",
+                "props": {
+                  "text": "Manage a request",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "administrative-unit-research-intro",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Prepare the details needed to route your enquiry.</p>"
+                }
+              }
+            ]
+          },
+          {
+            "id": "administrative-unit-research-column-1",
+            "type": "column",
+            "children": [
+              {
+                "id": "administrative-unit-facilities",
+                "type": "faq",
+                "props": {
+                  "items": [
+                    {
+                      "id": "administrative-unit-tab-programs",
+                      "title": "How do I start a request?",
+                      "text": "Provide a brief summary and the service you need."
+                    },
+                    {
+                      "id": "administrative-unit-tab-facilities",
+                      "title": "How can I track a case?",
+                      "text": "Use your reference number to follow up with the team."
+                    },
+                    {
+                      "id": "administrative-unit-tab-support",
+                      "title": "How do I correct my details?",
+                      "text": "Explain which information needs to change. Send personal documents only through approved channels."
+                    }
+                  ],
+                  "open_first": true,
+                  "icon_style": "plus",
+                  "border_style": "boxed",
+                  "radius": 8,
+                  "padding": 16,
+                  "gap": 8
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "md",
+          "background": "mist",
+          "radius": "md",
+          "vertical_align": "center"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true
+          }
+        }
+      },
+      {
+        "id": "administrative-unit-quick",
+        "type": "section",
+        "ratios": [
+          30,
+          70
+        ],
+        "columns": [
+          {
+            "id": "administrative-unit-quick-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "administrative-unit-quick-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "opportunities"
+                }
+              },
+              {
+                "id": "administrative-unit-quick-title",
+                "type": "headline",
+                "props": {
+                  "text": "Office resources",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "sm",
+                  "text_color": "brand"
+                }
+              }
+            ],
+            "style": {
+              "gap": "none"
+            }
+          },
+          {
+            "id": "administrative-unit-shortcuts",
+            "type": "column",
+            "children": [
+              {
+                "id": "administrative-unit-quick-links",
+                "type": "button_grid",
+                "props": {
+                  "items": [
+                    {
+                      "id": "administrative-unit-quick-news",
+                      "label": "Office visits",
+                      "href": "#spotlight"
+                    },
+                    {
+                      "id": "administrative-unit-quick-life",
+                      "label": "Request steps",
+                      "href": "#guide"
+                    },
+                    {
+                      "id": "administrative-unit-quick-research",
+                      "label": "Office updates",
+                      "href": "#updates"
+                    },
+                    {
+                      "id": "administrative-unit-quick-contact",
+                      "label": "Contact",
+                      "href": "#contact"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "md",
+          "background": "paper",
+          "border": "subtle",
+          "radius": "md",
+          "vertical_align": "center"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "administrative-unit-impact-title",
+        "type": "section",
+        "ratios": [
+          60,
+          40
+        ],
+        "columns": [
+          {
+            "id": "administrative-unit-impact-title-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "administrative-unit-highlights",
+                "type": "features",
+                "props": {
+                  "presentation": "showcase",
+                  "design": "horizontal",
+                  "preset": "mist",
+                  "items": [
+                    {
+                      "id": "administrative-unit-impact-column-0",
+                      "title": "Students",
+                      "text": "Ask for guidance on records and administrative procedures.",
+                      "icon": "school"
+                    },
+                    {
+                      "id": "administrative-unit-impact-column-1",
+                      "title": "Staff",
+                      "text": "Request help with internal forms and approvals.",
+                      "icon": "people"
+                    },
+                    {
+                      "id": "administrative-unit-impact-column-2",
+                      "title": "Visitors",
+                      "text": "Ask for directions or help finding the right office.",
+                      "icon": "location"
+                    }
+                  ],
+                  "heading": "Support by audience",
+                  "subtitle": "Choose the information relevant to your enquiry.",
+                  "heading_align": "left",
+                  "heading_size": "md",
+                  "heading_weight": 700,
+                  "underline": true,
+                  "underline_color": "gold",
+                  "underline_width": "sm",
+                  "header_gap": 12,
+                  "columns": 1,
+                  "tablet_columns": 1,
+                  "mobile_columns": 1,
+                  "spacing": 16,
+                  "padding": 24,
+                  "radius": 16,
+                  "icon_size": "md",
+                  "icon_shape": "circle",
+                  "icon_background_size": "md",
+                  "icon_background": "#E5EFF5",
+                  "icon_color": "#103B55",
+                  "card_padding": 16,
+                  "card_radius": 12,
+                  "card_shadow": "none",
+                  "title_size": "lg",
+                  "body_size": "md"
+                }
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "id": "administrative-unit-notices",
+            "children": [
+              {
+                "type": "menu_anchor",
+                "id": "anchor-updates",
+                "props": {
+                  "anchor": "updates"
+                }
+              },
+              {
+                "id": "administrative-unit-news-title",
+                "type": "headline",
+                "props": {
+                  "text": "Office updates",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "administrative-unit-news-intro",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Check opening hours, closures and changes to services.</p>"
+                }
+              },
+              {
+                "id": "administrative-unit-news-grid",
+                "type": "loop_grid",
+                "props": {
+                  "source": "posts",
+                  "limit": 4,
+                  "presentation": "list"
+                }
+              },
+              {
+                "id": "administrative-unit-news-more",
+                "type": "button",
+                "props": {
+                  "label": "All posts",
+                  "href": "/posts",
+                  "variant": "outline"
+                }
+              }
+            ],
+            "style": {
+              "padding": "md",
+              "vertical_align": "center"
+            }
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "none"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true
+          }
+        }
+      },
+      {
+        "id": "administrative-unit-campus",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "administrative-unit-campus-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "administrative-unit-campus-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "spotlight"
+                }
+              },
+              {
+                "id": "administrative-unit-campus-life",
+                "type": "hero_image",
+                "props": {
+                  "asset_id": "00000000-0000-0000-0000-000000000000",
+                  "alt": "Choose an approved Site photograph",
+                  "title": "Visiting the office",
+                  "text": "Check whether an appointment is needed and which documents to bring before travelling.",
+                  "layout": "split_reverse",
+                  "height": "compact",
+                  "mask": "none",
+                  "actions": [
+                    {
+                      "id": "administrative-unit-campus-life-action",
+                      "label": "Plan a visit",
+                      "href": "#contact"
+                    }
+                  ],
+                  "heading_level": 2,
+                  "heading_size": "md",
+                  "body_size": "md",
+                  "panel_tone": "brand",
+                  "pattern": "none",
+                  "media_ratio": 40,
+                  "media_inset": "none"
+                }
+              }
+            ],
+            "style": {
+              "gap": "none"
+            }
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "none",
+          "gap": "none"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "administrative-unit-contact",
+        "type": "section",
+        "ratios": [
+          40,
+          60
+        ],
+        "columns": [
+          {
+            "id": "administrative-unit-contact-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "administrative-unit-contact-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "contact"
+                }
+              },
+              {
+                "id": "administrative-unit-contact-heading",
+                "type": "headline",
+                "props": {
+                  "text": "Contact the office",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "administrative-unit-contact-copy",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Keep your message brief and leave out passwords and identity documents.</p>"
+                }
+              },
+              {
+                "type": "button",
+                "id": "administrative-unit-return",
+                "props": {
+                  "label": "Back to links",
+                  "href": "#opportunities",
+                  "variant": "text"
+                }
+              }
+            ]
+          },
+          {
+            "id": "administrative-unit-contact-column-1",
+            "type": "column",
+            "children": [
+              {
+                "id": "administrative-unit-contact-form",
+                "type": "contact_form",
+                "props": {
+                  "form_code": "homepage-enquiries",
+                  "submit_label": "Send enquiry"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "lg",
+          "background": "paper",
+          "radius": "md",
+          "border": "subtle"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true
+          }
+        }
+      }
+    ]
+  }
+}

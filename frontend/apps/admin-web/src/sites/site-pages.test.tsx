@@ -20,6 +20,7 @@ const loadSitePageWorkflowHistory = vi.fn();
 const loadSitePageRevisions = vi.fn();
 const restoreSitePageRevision = vi.fn();
 const deleteSitePage = vi.fn();
+const duplicateSitePage = vi.fn();
 
 vi.mock("@/app/sites/page-actions", () => ({
   loadSitePages: (...args: unknown[]) => loadSitePages(...args),
@@ -30,6 +31,7 @@ vi.mock("@/app/sites/page-actions", () => ({
   updateSitePage: (...args: unknown[]) => updateSitePage(...args),
   transitionSitePage: (...args: unknown[]) => transitionSitePage(...args),
   deleteSitePage: (...args: unknown[]) => deleteSitePage(...args),
+  duplicateSitePage: (...args: unknown[]) => duplicateSitePage(...args),
   loadSitePageWorkflowHistory: (...args: unknown[]) => loadSitePageWorkflowHistory(...args),
   loadSitePageRevisions: (...args: unknown[]) => loadSitePageRevisions(...args),
   restoreSitePageRevision: (...args: unknown[]) => restoreSitePageRevision(...args),
@@ -127,6 +129,7 @@ function renderEditor(
   options: {
     siteId?: number;
     pagesEnabled?: boolean | null;
+    builderEnabled?: boolean;
     permissions?: readonly string[];
     languages?: { defaultLanguage: string; enabled: readonly string[] };
     pageId?: string;
@@ -137,6 +140,7 @@ function renderEditor(
       <ConfirmHost />
       <SitePageEditor
         siteId={options.siteId ?? 11}
+        builderEnabled={options.builderEnabled ?? true}
         pagesEnabled={options.pagesEnabled ?? true}
         permissions={options.permissions ?? ALL_PERMISSIONS}
         languages={options.languages}
@@ -175,6 +179,7 @@ beforeEach(() => {
   loadSitePageRevisions.mockResolvedValue({ ok: true, data: { count: 0, next: null, previous: null, results: [], etag: '"cms-content-page-1-r1"' } });
   restoreSitePageRevision.mockResolvedValue({ ok: true, data: { revision_number: 9, restored_from_revision: 1 } });
   deleteSitePage.mockResolvedValue({ ok: true, data: null });
+  duplicateSitePage.mockResolvedValue({ ok: true, data: draft({ id: "page-copy", title: "Admissions (Copy)", slug: "admissions-copy", path: "/admissions-copy" }) });
   setSiteHomepage.mockResolvedValue({ ok: true, data: draft({ is_homepage: true }) });
   updateSitePage.mockResolvedValue({ ok: true, data: draft({ title: "Admissions updated" }) });
 });
@@ -185,6 +190,93 @@ describe("SitePagesPanel", () => {
     render(siteWorkspace({ id: 11, name: "Informatics", code: "INFO", status: "ACTIVE", primaryDomain: { hostname: "informatics.uog.edu.et", status: "ACTIVE" } }, ALL_PERMISSIONS));
     const link = await screen.findByRole("link", { name: "View public Admissions" });
     expect(link.getAttribute("href")).toBe("https://informatics.uog.edu.et/about");
+  });
+
+  it("shows Visual Builder content when the normal Page editor opens", async () => {
+    getSitePage.mockResolvedValue({
+      ok: true,
+      data: draft({
+        blocks: [],
+        metadata: {
+          visual_layout: {
+            schema_version: 1,
+            rows: [{
+              id: "row-1",
+              type: "section",
+              ratios: [100],
+              columns: [{
+                id: "col-1",
+                type: "column",
+                children: [{ id: "editor-1", type: "editor", props: { html: "<p>President message body</p>" } }],
+              }],
+            }],
+          },
+        },
+      }),
+    });
+    renderEditor("edit", { pageId: "page-1" });
+    expect(await screen.findByRole("button", { name: "Open Visual Builder" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Page content" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Preview draft" }));
+    expect(await screen.findByText(/President message body/)).toBeTruthy();
+    expect(screen.getByText(/uses a Visual Builder layout/i)).toBeTruthy();
+    expect(screen.queryByText(/Images require an asset/i)).toBeNull();
+  });
+
+  it("shows a Visual Builder portrait in the normal Page editor", async () => {
+    getSitePage.mockResolvedValue({
+      ok: true,
+      data: draft({
+        blocks: [],
+        metadata: {
+          visual_layout: {
+            schema_version: 1,
+            rows: [{
+              id: "row-1",
+              type: "section",
+              ratios: [100],
+              columns: [{
+                id: "col-1",
+                type: "column",
+                children: [{
+                  id: "people-1",
+                  type: "people",
+                  props: { items: [{ id: "p1", name: "Yechale Kebede, PhD", asset_id: "123e4567-e89b-12d3-a456-426614174000" }] },
+                }],
+              }],
+            }],
+          },
+        },
+      }),
+    });
+    renderEditor("edit", { pageId: "page-1" });
+    expect(await screen.findByRole("button", { name: "Open Visual Builder" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Page content" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Preview draft" }));
+    expect(await screen.findByText(/Yechale Kebede, PhD/)).toBeTruthy();
+    expect(screen.queryByText(/Images require an asset/i)).toBeNull();
+  });
+
+  it("saves a title change without replacing the Visual Builder layout", async () => {
+    const visual = layoutFixtures[0]!.layout;
+    getSitePage.mockResolvedValue({ ok: true, data: draft({ blocks: [], metadata: { visual_layout: visual } }) });
+    renderEditor("edit", { pageId: "page-1" });
+    fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), { target: { value: "President message" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(updateSitePage).toHaveBeenCalled());
+    const payload = updateSitePage.mock.calls[0]?.[3] as { blocks?: unknown; metadata?: { visual_layout?: unknown }; title?: string };
+    expect(payload.title).toBe("President message");
+    expect(payload.blocks).toBeUndefined();
+    expect(payload.metadata?.visual_layout).toEqual(visual);
+  });
+
+  it("deletes the open Page from the editor", async () => {
+    renderEditor("edit", { pageId: "page-1" });
+    fireEvent.click(await screen.findByRole("button", { name: "Delete page" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete page?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete page" }));
+    await waitFor(() => expect(deleteSitePage).toHaveBeenCalledWith(11, "page-1"));
+    expect(push).toHaveBeenCalledWith("/sites/11/admin/pages");
   });
 
   it("saves a shell-only change without resending builder blocks or metadata",async()=>{
@@ -385,7 +477,7 @@ describe("SitePagesPanel", () => {
       11,
       expect.objectContaining({ locale: "en-us", seo: {}, metadata: {} }),
     ));
-    expect(push).toHaveBeenCalledWith("/sites/11/admin/pages");
+    expect(push).toHaveBeenCalledWith("/sites/11/admin/pages/page-1/edit");
   });
 
   it("links Create page to the dedicated create screen", async () => {
@@ -413,6 +505,29 @@ describe("SitePagesPanel", () => {
     expect(slug).toHaveProperty("value", "grad-admissions");
   });
 
+  it("loads ordinary blocks into the rich-text editor and keeps designed layouts in Visual Builder", async () => {
+    getSitePage.mockResolvedValueOnce({ ok: true, data: draft({
+      blocks: [
+        { type: "paragraph", html: "<p>Apply now</p>" },
+        { type: "button", label: "Learn more", href: "/apply" },
+      ],
+    }) });
+    const simple = renderEditor("edit", { pageId: "page-1" });
+    const content = await screen.findByRole("textbox", { name: "Page content" });
+    expect(content.textContent).toContain("Apply now");
+    expect(content.textContent).toContain("Learn more");
+    expect(screen.queryByText(/JSON|Advanced|Add .*block|Extra blocks/i)).toBeNull();
+    simple.unmount();
+
+    getSitePage.mockResolvedValueOnce({ ok: true, data: draft({
+      blocks: [{ type: "slider", slides: [] }],
+    }) });
+    renderEditor("edit", { pageId: "page-1" });
+    expect(await screen.findByText(/designed layout/i)).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Page content" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open Visual Builder" })).toBeTruthy();
+  });
+
   it("drafts rich text on the create screen and saves it as Page blocks", async () => {
     renderEditor("create");
     await screen.findByRole("heading", { name: "Create Page" });
@@ -420,6 +535,7 @@ describe("SitePagesPanel", () => {
     const content = await screen.findByRole("textbox", { name: "Page content" });
     content.innerHTML = "<h2>Welcome</h2><p>Apply <strong>now</strong>.</p><ul><li>Transcripts</li></ul>";
     fireEvent.input(content);
+    expect(screen.getByRole("button", { name: "Visual Builder" })).toHaveProperty("disabled", true);
     fireEvent.click(screen.getByRole("button", { name: "Create Page" }));
     await waitFor(() => expect(createSitePage).toHaveBeenCalledWith(11, expect.objectContaining({
       blocks: [
@@ -454,7 +570,7 @@ describe("SitePagesPanel", () => {
       seo: {},
       blocks: [],
     }));
-    expect(push).toHaveBeenCalledWith("/sites/11/admin/pages");
+    expect(push).toHaveBeenCalledWith("/sites/11/admin/pages/page-1/edit");
     createView.unmount();
 
     renderEditor("edit", { pageId: "page-1" });
@@ -469,7 +585,7 @@ describe("SitePagesPanel", () => {
       '"cms-content-page-1-r1"',
       {
         layout: "FULL_WIDTH", title: "Admissions updated", slug: "admissions", visibility: "PUBLIC",
-        parent: null, metadata: {}, seo: {}, blocks: draft().blocks,
+        parent: null, metadata: {}, seo: {},
       },
     ));
   });
@@ -518,18 +634,25 @@ describe("SitePagesPanel", () => {
     await waitFor(() => expect(getSitePage).toHaveBeenCalledTimes(2));
   });
 
-  it("previews private draft content and blocks malformed block JSON", async () => {
+  it("offers a simple preview without technical controls and creates a visual draft on request", async () => {
     renderEditor("create");
     await screen.findByRole("heading", { name: "Create Page" });
-    fireEvent.click(screen.getByRole("button", { name: "Add button block" }));
+    expect(screen.queryByText(/JSON|Advanced|Add .*block|Extra blocks/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Preview draft" }));
     expect(screen.getByText("Private draft preview")).toBeTruthy();
-    expect(screen.queryByRole("script")).toBeNull();
-    fireEvent.change(screen.getByRole("textbox", { name: "Block 1 JSON" }), {
-      target: { value: "{invalid" },
-    });
-    expect(screen.getByRole("button", { name: "Create Page" })).toHaveProperty("disabled", true);
-    expect(screen.getAllByRole("alert").some((alert) => /JSON at position|Expected property/i.test(alert.textContent ?? ""))).toBe(true);
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Campus" } });
+    fireEvent.click(screen.getByRole("button", { name: "Visual Builder" }));
+    expect(screen.queryByRole("textbox", { name: "Page content" })).toBeNull();
+    expect(createSitePage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Create and open Visual Builder" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/sites/11/admin/pages/page-1/builder"));
+    expect(createSitePage).toHaveBeenCalledWith(11, expect.objectContaining({ title: "Campus", blocks: [] }));
+  });
+
+  it("keeps normal creation available when the builder is disabled", async () => {
+    renderEditor("create", { builderEnabled: false });
+    expect(await screen.findByRole("textbox", { name: "Page content" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Visual Builder" })).toBeNull();
   });
 
   it("shows SEO title, description and social image fallbacks with format limits", async () => {
@@ -537,7 +660,7 @@ describe("SitePagesPanel", () => {
     await screen.findByRole("heading", { name: "Create Page" });
     expect(screen.getByRole("textbox", { name: "SEO title" }).getAttribute("maxlength")).toBe("120");
     expect(screen.getByRole("textbox", { name: "Meta description" }).getAttribute("maxlength")).toBe("300");
-    expect(screen.getByRole("textbox", { name: "Social sharing image reference" }).getAttribute("maxlength")).toBe("512");
+    expect(screen.queryByRole("textbox", { name: /image reference/i })).toBeNull();
     expect(screen.getByRole("alert", { name: "Effective SEO preview" }).textContent).toContain("Site name (default)");
   });
 
@@ -573,17 +696,18 @@ describe("SitePagesPanel", () => {
   });
 
   it("previews the shared visual fixture and rejects unsupported layout versions before saving", async () => {
-    renderEditor("create");
-    await screen.findByRole("heading", { name: "Create Page" });
-    fireEvent.click(screen.getByRole("button", {name:"Advanced"}));
-    const field=screen.getByRole("textbox", {name:"Advanced page data (JSON)"});
-    fireEvent.change(field,{target:{value:JSON.stringify({visual_layout:layoutFixtures[0]!.layout})}});
+    getSitePage.mockResolvedValue({ok:true,data:draft({metadata:{visual_layout:layoutFixtures[0]!.layout}})});
+    const view = renderEditor("edit", { pageId: "page-1" });
+    await screen.findByText(/uses a Visual Builder layout/i);
     fireEvent.click(screen.getByRole("button",{name:"Preview draft"}));
     expect(screen.getByRole("region",{name:"Image slider"})).toBeTruthy();
     expect(screen.getByRole("heading",{name:"Our university"})).toBeTruthy();
-    fireEvent.change(field,{target:{value:JSON.stringify({visual_layout:{schema_version:99,rows:[]}})}});
-    expect(screen.getByRole("button",{name:"Create Page"})).toHaveProperty("disabled",true);
-    expect(createSitePage).not.toHaveBeenCalled();
+    view.unmount();
+    getSitePage.mockResolvedValue({ok:true,data:draft({metadata:{visual_layout:{schema_version:99,rows:[]}}})});
+    renderEditor("edit", {pageId:"page-1"});
+    await screen.findByText(/uses a Visual Builder layout/i);
+    expect(screen.getByRole("button",{name:"Save changes"})).toHaveProperty("disabled",true);
+    expect(updateSitePage).not.toHaveBeenCalled();
   });
 
   it("uses the Page editor dirty state for Site switches even outside a form element", async () => {
@@ -710,6 +834,14 @@ describe("SitePagesPanel", () => {
     expect(screen.getByText(/Save applies your changes to the public site immediately/i)).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Slug" })).toHaveProperty("disabled", true);
     expect(screen.getByRole("combobox", { name: "Parent Page" }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("duplicates a Page as a draft and opens the copy", async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Admissions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Duplicate" }));
+    await waitFor(() => expect(duplicateSitePage).toHaveBeenCalledWith(11, "page-1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/sites/11/admin/pages/page-copy/edit"));
   });
 
   it("archives a published Page through Delete and Delete selected", async () => {

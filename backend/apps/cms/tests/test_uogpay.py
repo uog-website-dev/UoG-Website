@@ -22,7 +22,10 @@ def _enable(site):
     activate_site(site.pk)
     SiteDomain.objects.get_or_create(site=site, hostname=f"site-{site.pk}.uog.edu.et",
                                      defaults={"is_primary": True, "status": SiteDomain.Status.ACTIVE})
-    module = Module.objects.get(code="PAYMENTS")
+    # Transaction tests flush the migration-seeded catalogue between runs.
+    module, _ = Module.objects.get_or_create(
+        code="PAYMENTS", defaults={"name": "UoGPay", "description": "University payments", "status": "IMPLEMENTED"},
+    )
     if not module.is_enabled:
         module.is_enabled = True
         module.save(update_fields=("is_enabled",))

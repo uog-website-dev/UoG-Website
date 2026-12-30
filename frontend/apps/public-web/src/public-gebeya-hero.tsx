@@ -151,7 +151,7 @@ export function PublicGebeyaHero({ store, tagline, currency, products }: {
         <Box key={slide.key} aria-hidden sx={{
           position: "absolute", inset: 0, zIndex: -1, opacity: position === current ? 1 : 0, transition: reducedMotion ? "none" : "opacity .6s ease",
           backgroundImage: slide.image
-            ? `linear-gradient(90deg, rgba(8,16,30,.92) 0%, rgba(8,16,30,.7) 46%, rgba(8,16,30,.38) 100%), url("${slide.image.replace(/"/g, "%22")}")`
+            ? `linear-gradient(90deg, rgba(8,16,30,.92) 0%, rgba(8,16,30,.7) 46%, rgba(8,16,30,.64) 100%), url("${slide.image.replace(/"/g, "%22")}")`
             : `radial-gradient(900px 420px at 85% 0%, rgba(255,206,84,.20), transparent 60%), linear-gradient(120deg, color-mix(in srgb, ${accent} 70%, #000), ${accent})`,
           backgroundSize: "cover", backgroundPosition: "center",
         }} />
@@ -163,13 +163,13 @@ export function PublicGebeyaHero({ store, tagline, currency, products }: {
         <Box sx={{ display: "grid" }}>
           {slides.map((slide, position) => {
             const active = position === current;
-            const Heading = position === 0 ? "h1" : "h2";
+            const Heading = active ? "h1" : "h2";
             return (
               <Box key={slide.key} role="group" aria-roledescription="slide" aria-label={`${position + 1} of ${count}: ${slide.title}`}
                 aria-hidden={!active} inert={!active}
                 sx={{ gridArea: "1 / 1", visibility: active ? "visible" : "hidden", display: "grid", gap: { xs: 3, md: 5 }, alignItems: "center", gridTemplateColumns: { xs: "minmax(0,1fr)", md: "minmax(0,1.15fr) minmax(280px,.7fr)" } }}>
                 <Box sx={{ minWidth: 0, display: "grid", gap: 2, color: "#fff" }}>
-                  <Typography variant="overline" sx={{ fontWeight: 700, letterSpacing: ".12em", color: "#ffce54", ...(active ? rise(1) : {}) }}>{slide.overline}</Typography>
+                  <Typography variant="overline" sx={{ fontWeight: 700, letterSpacing: ".12em", color: "#ffce54", bgcolor: "#102a43", width: "fit-content", px: 1.25, py: .5, borderRadius: 1, ...(active ? rise(1) : {}) }}>{slide.overline}</Typography>
                   <Typography component={Heading} sx={{ fontSize: "clamp(2.1rem, 4.6vw, 3.7rem)", fontWeight: 800, lineHeight: 1.08, letterSpacing: "-.02em", textWrap: "balance", color: "#fff", ...(active ? rise(2) : {}) }}>{slide.title}</Typography>
                   <Typography sx={{ fontSize: { xs: 16, md: 18 }, color: "rgba(255,255,255,.92)", maxWidth: 620, ...(active ? rise(3) : {}) }}>{slide.text}</Typography>
                   {slide.price ? <Typography sx={{ fontWeight: 800, fontSize: 22, color: "#fff" }}>{slide.price}</Typography> : null}
@@ -193,8 +193,10 @@ export function PublicGebeyaHero({ store, tagline, currency, products }: {
         </Box>
         <Box component="form" role="search" onSubmit={search} sx={{ mt: { xs: 3, md: 4 }, display: "flex", gap: 1, bgcolor: "background.paper", borderRadius: 2.5, p: .75, boxShadow: "0 8px 24px rgba(0,0,0,.12)", maxWidth: 640 }}>
           <TextField value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search shirts, photographs, handbooks…"
-            inputProps={{ "aria-label": "Search shop products" }} size="small" fullWidth sx={{ "& fieldset": { border: 0 } }} />
-          <Button type="submit" variant="contained" color="primary" sx={{ px: 3, fontWeight: 800 }}>Search</Button>
+            inputProps={{ "aria-label": "Search shop products" }} size="small" fullWidth sx={{ minWidth: 0, "& fieldset": { border: 0 },
+          "& input::placeholder": { color: "#45596c", opacity: 1 },
+          "&:focus-within": { outline: "2px solid", outlineColor: "primary.dark", borderRadius: 1 } }} />
+          <Button type="submit" variant="contained" color="primary" sx={{ flexShrink: 0, whiteSpace: "nowrap", px: { xs: 1.75, sm: 3 }, fontWeight: 800 }}>Search</Button>
         </Box>
       </Box>
 

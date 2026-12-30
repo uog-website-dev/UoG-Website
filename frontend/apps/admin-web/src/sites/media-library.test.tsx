@@ -406,6 +406,22 @@ it("keeps unsaved metadata when expanding and closing the image", async () => {
   expect(updateSiteMedia).not.toHaveBeenCalled();
 });
 
+it("previews a PDF when a site admin opens document details", async () => {
+  const pdf = { ...asset, id: "pdf-1", original_filename: "policy.pdf", detected_mime: "application/pdf", content_type: "application/pdf", thumbnail_status: "NOT_APPLICABLE" };
+  listSiteMedia.mockResolvedValue(page([pdf]));
+  getSiteMedia.mockResolvedValue({ ok: true, data: pdf });
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("%PDF-1.4", { status: 200, headers: { "Content-Type": "application/pdf" } }));
+  const createObjectURL = vi.fn(() => "blob:pdf-preview");
+  const revokeObjectURL = vi.fn();
+  vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+  render(<MediaLibrary siteId={11} canUpload={false} canDelete />);
+  fireEvent.click(await screen.findByRole("button", { name: "Preview policy.pdf" }));
+  expect(await screen.findByTitle("Preview policy.pdf")).toHaveProperty("src", "blob:pdf-preview");
+  expect(fetch).toHaveBeenCalledWith("/admin/api/sites/11/media/pdf-1/file?inline=1", expect.objectContaining({ credentials: "same-origin" }));
+  expect(screen.getByRole("button", { name: "Expand document" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Download file" }).getAttribute("href")).toBe("/admin/api/sites/11/media/pdf-1/file");
+});
+
 it("hides ready badges in both layouts while keeping processing visible",async()=>{
  listSiteMedia.mockResolvedValue(page([asset,{...asset,id:"pending",original_filename:"pending.png",status:"PENDING",processing_state:"PROCESSING"}]));
  render(<MediaLibrary siteId={11} canUpload={false}/>);

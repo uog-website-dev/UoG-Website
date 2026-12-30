@@ -1277,6 +1277,7 @@ from apps.cms.gebeya_models import (  # noqa: E402,F401
 )
 from apps.cms.pay_models import (  # noqa: E402,F401
     PayCategory,
+    PayConnectedApp,
     PayMethod,
     PayPlatformConfig,
     PayReceiptCounter,

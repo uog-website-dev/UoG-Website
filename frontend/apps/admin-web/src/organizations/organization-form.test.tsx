@@ -73,7 +73,8 @@ describe("OrganizationForm — create", () => {
     expect(screen.getByLabelText(/Parent unit/)).toBeTruthy();
     expect(screen.getByLabelText(/Short name/)).toBeTruthy();
     expect(screen.getByLabelText(/Description/)).toBeTruthy();
-    expect(screen.getByLabelText(/extra details/)).toBeTruthy();
+    expect(screen.getByLabelText(/Established year/)).toBeTruthy();
+    expect(screen.queryByLabelText(/extra details/)).toBeNull();
     expect(
       screen.getByRole("button", { name: /Create organization/i }),
     ).toBeTruthy();
@@ -104,19 +105,20 @@ describe("OrganizationForm — create", () => {
       target: { value: "New College" },
     });
     await pickOption(/Organization type/i, "College");
-    fireEvent.change(screen.getByLabelText(/extra details/), {
-      target: { value: '{"established": 2000}' },
+    fireEvent.change(screen.getByLabelText(/Established year/), {
+      target: { value: "2000" },
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Create organization/i }));
 
     await waitFor(() => expect(createOrganization).toHaveBeenCalledTimes(1));
     const payload = createOrganization.mock.calls[0][0] as Record<string, unknown>;
-    // Approved DTO fields only: code normalized, metadata parsed to an object,
-    // and no read-only fields (status/id/timestamps) ever sent.
+    // Approved DTO fields only: code normalized, established year sent as a
+    // number, and no read-only fields (status/id/timestamps) ever sent.
     expect(payload.code).toBe("NEW_ONE");
     expect(payload.organization_type).toBe("COLLEGE");
-    expect(payload.metadata).toEqual({ established: 2000 });
+    expect(payload.established_year).toBe(2000);
+    expect(payload).not.toHaveProperty("metadata");
     expect(payload.parent).toBeNull();
     expect(payload).not.toHaveProperty("status");
     expect(payload).not.toHaveProperty("id");
@@ -190,17 +192,17 @@ describe("OrganizationForm — create", () => {
     expect(await screen.findByText(/does not have permission to make this organization change/i)).toBeTruthy();
   });
 
-  it("shows invalid JSON metadata before any request is made", async () => {
+  it("shows an invalid established year before any request is made", async () => {
     renderForm();
     fireEvent.change(screen.getByLabelText(/Code/i), { target: { value: "X1" } });
     fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: "N" } });
     await pickOption(/Organization type/i, "College");
-    fireEvent.change(screen.getByLabelText(/extra details/), { target: { value: "{ nope" } });
+    fireEvent.change(screen.getByLabelText(/Established year/), { target: { value: "54" } });
 
     fireEvent.click(screen.getByRole("button", { name: /Create organization/i }));
 
     await waitFor(() => expect(createOrganization).not.toHaveBeenCalled());
-    expect(screen.getByRole("alert").textContent).toMatch(/valid JSON/i);
+    expect(screen.getByRole("alert").textContent).toMatch(/four-digit year/i);
   });
 });
 
@@ -227,7 +229,7 @@ describe("OrganizationForm — edit", () => {
       organization_type: "COLLEGE",
       parent: 1,
       description: "",
-      metadata: {},
+      established_year: null,
     });
     // The immutable code is never part of an update payload.
     const third = updateOrganization.mock.calls[0][2] as Record<string, unknown>;

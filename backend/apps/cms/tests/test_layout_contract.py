@@ -26,6 +26,28 @@ def test_exact_product_catalog():
     assert len(REGISTRY) == len({entry["type"] for entry in REGISTRY}) == 49
 
 
+def test_people_contacts_accept_plain_email_and_whatsapp_phone():
+    layout = copy.deepcopy(next(case["layout"] for case in FIXTURES if case["name"] == "catalog-people"))
+    person = layout["rows"][0]["columns"][0]["children"][0]["props"]["items"][0]
+    person.update(
+        email="yechale.admasu@uog.edu.et",
+        website="uog.edu.et",
+        phone="+251 58 114 0000",
+        links=[{"id": "wa", "platform": "whatsapp", "url": "+251911234567"}],
+    )
+    layout["rows"][0]["columns"][0]["children"][0]["props"].update(preset="none", align="center", width="content")
+    assert validate_layout(layout)["rows"][0]["columns"][0]["children"][0]["props"]["items"][0]["email"] == "yechale.admasu@uog.edu.et"
+    person["email"] = "javascript:alert(1)"
+    with pytest.raises(ValidationError) as caught:
+        validate_layout(layout)
+    assert "email address" in str(caught.value)
+    person["email"] = "yechale.admasu@uog.edu.et"
+    person["links"] = [{"id": "li", "platform": "linkedin", "url": "+251911234567"}]
+    with pytest.raises(ValidationError) as caught:
+        validate_layout(layout)
+    assert "https profile link" in str(caught.value)
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("case", FIXTURES, ids=lambda case: case["name"])
 def test_database_contract_cases(case):
@@ -216,3 +238,16 @@ def test_video_poster_inventory_and_validation(monkeypatch):
     props["asset_id"] = asset
     assert [entry["asset_id"] for entry in inventory()] == [asset]
     assert calls == [(f"sites/17/assets/{asset}", 17)]
+
+
+def test_people_photo_frame_validates_and_preview_can_serve_the_portrait():
+    from apps.cms.services.visual_publication import references
+
+    layout = copy.deepcopy(next(case["layout"] for case in FIXTURES if case["name"] == "catalog-people"))
+    props = layout["rows"][0]["columns"][0]["children"][0]["props"]
+    asset = "00000000-0000-4000-8000-000000000001"
+    props["image_frame"] = "gold"
+    props["items"][0]["asset_id"] = asset
+    props["items"][0]["alt"] = "Portrait"
+    assert validate_layout(layout) == layout
+    assert any(value == asset and path.endswith(".props.items[0].asset_id") for value, path in references(layout))

@@ -53,7 +53,7 @@ const tag = { id: "tag-1", site: 11, code: "CAMPUS", name: "Campus", slug: "camp
 function post(partial: Partial<SitePostRecord> = {}): SitePostRecord {
   return {
     id: "post-1", site: 11, title: "Campus update", slug: "campus-update",
-    excerpt: "An update", content: "Post body", blocks: [{ type: "paragraph", html: "<p>Post body</p>" }],
+    excerpt: "An update", content: "Post body", editor_document: { schema_version: 1, html: "<p>Post body</p>" }, blocks: [{ type: "paragraph", html: "<p>Post body</p>" }],
     seo: {}, featured_media: "sites/11/campus.jpg",
     author: 42, categories: [category.id], tags: [tag.id], status: "DRAFT",
     published_at: null, created_at: "2026-10-01T10:00:00Z", updated_at: "2026-10-02T10:00:00Z",
@@ -298,13 +298,31 @@ describe("SitePostsPanel", () => {
 });
 
 describe("SitePostEditor", () => {
+  it("blocks a foreign featured image loaded from an older post", async () => {
+    getSitePost.mockResolvedValueOnce(result(post({ featured_media: "sites/22/foreign.jpg" })));
+    renderEditor("edit", { postId: "post-1" });
+    expect(await screen.findByText(/Images from other sites or the web can't be used/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
+    expect(updateSitePost).not.toHaveBeenCalled();
+  });
+
+  it("loads an older Post body into the rich-text editor", async () => {
+    getSitePost.mockResolvedValueOnce(result(post({ editor_document: null, content: "Legacy article text", blocks: [] })));
+    renderEditor("edit", { postId: "post-1" });
+    const body = await screen.findByRole("textbox", { name: "Article body" });
+    expect(body.textContent).toContain("Legacy article text");
+    expect(screen.queryByText(/JSON|Advanced search|Featured image reference/i)).toBeNull();
+  });
+
   it("creates drafts and edits with the detail ETag on the full-page editor", async () => {
     const createView = renderEditor("create");
     await screen.findByRole("heading", { name: "Create Post" });
     fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "New campus story" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Permalink slug" }), { target: { value: "new-campus-story" } });
     const seo = { meta_title: "Campus research", meta_description: "Research at the university" };
-    fireEvent.change(screen.getByRole("textbox", { name: "Advanced search settings (JSON)" }), { target: { value: JSON.stringify(seo) } });
+    expect(screen.queryByText(/JSON|Advanced search|Featured image reference/i)).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "SEO title" }), { target: { value: seo.meta_title } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Meta description" }), { target: { value: seo.meta_description } });
     const body = await screen.findByRole("textbox", { name: "Article body" });
     body.innerHTML = "<p>Story body</p>"; fireEvent.input(body);
     fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
@@ -318,7 +336,8 @@ describe("SitePostEditor", () => {
     getSitePost.mockResolvedValueOnce(result({ ...post({ seo }), etag: '"post-v1"', editor_document: { schema_version: 1, html: "<p>Post body</p>" } }));
     renderEditor("edit", { postId: "post-1" });
     expect(await screen.findByRole("heading", { name: "Edit Post" })).toBeTruthy();
-    expect(await screen.findByRole("textbox", { name: "Advanced search settings (JSON)" })).toHaveProperty("value", JSON.stringify(seo, null, 2));
+    expect(await screen.findByRole("textbox", { name: "SEO title" })).toHaveProperty("value", seo.meta_title);
+    expect(screen.getByRole("textbox", { name: "Meta description" })).toHaveProperty("value", seo.meta_description);
     fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
     await waitFor(() => expect(updateSitePost).toHaveBeenCalledWith(11, "post-1", '"post-v1"', expect.any(Object)));
   });
@@ -349,13 +368,7 @@ describe("SitePostEditor", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Permalink slug" }), { target: { value: "Bad Slug" } });
     expect(screen.getByText("Use lowercase letters and numbers separated by single hyphens.")).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Permalink slug" }), { target: { value: "scoped-story" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Featured image reference" }), { target: { value: "sites/22/foreign.jpg" } });
-    expect(screen.getByText(/Images from other sites or the web can't be used/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save Draft" })).toHaveProperty("disabled", false);
-    fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
-    expect(createSitePost).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByRole("textbox", { name: "Featured image reference" }), { target: { value: "sites/11/own.jpg" } });
+    expect(screen.queryByRole("textbox", { name: "Featured image reference" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Create category" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Campus Life" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: "BAD CODE" } });

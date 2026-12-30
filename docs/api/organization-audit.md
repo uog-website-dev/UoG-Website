@@ -9,7 +9,7 @@ disallowed destructive deletion do not generate success events.
 | Significant change | Event |
 | --- | --- |
 | New unit | ORGANIZATION_CREATED |
-| Name, short name, type, description or metadata change | ORGANIZATION_UPDATED |
+| Name, short name, type, description, established year or metadata change | ORGANIZATION_UPDATED |
 | Parent change | ORGANIZATION_MOVED |
 | Status becomes INACTIVE | ORGANIZATION_DEACTIVATED |
 | Status becomes ARCHIVED | ORGANIZATION_ARCHIVED |
@@ -29,7 +29,7 @@ context record `SYSTEM/system`; jobs can supply a named system identity.
 Context values are not accepted from Organization payloads or actor headers.
 
 Snapshots contain `id`, `code`, `name`, `short_name`, `organization_type_id`,
-`parent_id`, `status`, `created_at`, `updated_at`. Description and metadata
+`parent_id`, `status`, `established_year`, `created_at`, `updated_at`. Description and metadata
 values are **excluded**, since they can contain arbitrary sensitive text.
 Their changes still generate UPDATED with the corresponding names in
 `changed_fields`. The common writer additionally performs recursive

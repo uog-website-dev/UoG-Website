@@ -11,6 +11,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -33,7 +34,13 @@ from ..services.publication_cache import (
     public_cache_key,
     set_public_cache,
 )
-from ..services.document_access import DocumentFileThrottle, authorize_document_file, document_file_response
+from ..services.document_access import (
+    DocumentFileRenderer,
+    DocumentFileThrottle,
+    authorize_document_file,
+    document_file_response,
+    finalize_document_file_response,
+)
 
 
 class PublicPageSerializer(serializers.Serializer):
@@ -532,10 +539,12 @@ class PublicDocumentFileView(APIView):
     """Live authorization check on every inline view and attachment delivery."""
     permission_classes = [AllowAny]
     throttle_classes = [DocumentFileThrottle]
+    renderer_classes = [DocumentFileRenderer, JSONRenderer]
     http_method_names = ["get", "head", "options"]
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
+        response = finalize_document_file_response(response)
         response["Cache-Control"] = "private, no-store, max-age=0"
         response["Vary"] = "Authorization, Cookie, Host"
         return response

@@ -18830,6 +18830,19 @@
                                   "carousel"
                                 ]
                               },
+                              "align": {
+                                "enum": [
+                                  "start",
+                                  "center",
+                                  "end"
+                                ]
+                              },
+                              "width": {
+                                "enum": [
+                                  "full",
+                                  "content"
+                                ]
+                              },
                               "columns": {
                                 "enum": [
                                   1,
@@ -18901,6 +18914,17 @@
                                   32
                                 ]
                               },
+                              "photo_gap": {
+                                "enum": [
+                                  0,
+                                  8,
+                                  12,
+                                  16,
+                                  24,
+                                  32,
+                                  48
+                                ]
+                              },
                               "image_shape": {
                                 "enum": [
                                   "square",
@@ -18931,6 +18955,17 @@
                                   "xl"
                                 ]
                               },
+                              "image_frame": {
+                                "enum": [
+                                  "none",
+                                  "line",
+                                  "classic",
+                                  "double",
+                                  "shadow",
+                                  "gold",
+                                  "offset"
+                                ]
+                              },
                               "reverse": {
                                 "type": "boolean"
                               },
@@ -18941,12 +18976,22 @@
                                   "navy",
                                   "forest",
                                   "gold",
-                                  "dark"
+                                  "dark",
+                                  "none"
                                 ]
                               },
                               "background_color": {
-                                "type": "string",
-                                "pattern": "^#[0-9A-Fa-f]{6}$"
+                                "oneOf": [
+                                  {
+                                    "enum": [
+                                      "transparent"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                                  }
+                                ]
                               },
                               "gradient_end": {
                                 "type": "string",
@@ -19059,13 +19104,13 @@
                                     },
                                     "email": {
                                       "type": "string",
-                                      "maxLength": 2000,
-                                      "pattern": "^(?:#[a-z][a-z0-9-]{0,63}|/(?!/)[^\\s\\\\]*|https?://[^/\\s\\\\?#]+[^\\s\\\\]*|mailto:[^\\s\\\\]+)$"
+                                      "maxLength": 320,
+                                      "pattern": "^(?:mailto:)?[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
                                     },
                                     "email_alt": {
                                       "type": "string",
-                                      "maxLength": 2000,
-                                      "pattern": "^(?:#[a-z][a-z0-9-]{0,63}|/(?!/)[^\\s\\\\]*|https?://[^/\\s\\\\?#]+[^\\s\\\\]*|mailto:[^\\s\\\\]+)$"
+                                      "maxLength": 320,
+                                      "pattern": "^(?:mailto:)?[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
                                     },
                                     "phone": {
                                       "type": "string",
@@ -19090,7 +19135,7 @@
                                     "website": {
                                       "type": "string",
                                       "maxLength": 2000,
-                                      "pattern": "^(?:#[a-z][a-z0-9-]{0,63}|/(?!/)[^\\s\\\\]*|https?://[^/\\s\\\\?#]+[^\\s\\\\]*|mailto:[^\\s\\\\]+)$"
+                                      "pattern": "^(?:/(?!/)[^\\s\\\\]*|https?://[^/\\s\\\\?#]+[^\\s\\\\]*|(?:www\\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+(?:/[^\\s\\\\]*)?)$"
                                     },
                                     "links": {
                                       "type": "array",
@@ -19122,7 +19167,7 @@
                                           "url": {
                                             "type": "string",
                                             "maxLength": 2000,
-                                            "pattern": "^(?:#[a-z][a-z0-9-]{0,63}|/(?!/)[^\\s\\\\]*|https?://[^/\\s\\\\?#]+[^\\s\\\\]*|mailto:[^\\s\\\\]+)$"
+                                            "pattern": "^(?:#[a-z][a-z0-9-]{0,63}|/(?!/)[^\\s\\\\]*|https?://[^/\\s\\\\?#]+[^\\s\\\\]*|mailto:[^\\s\\\\]+|\\+?[0-9][0-9 ().-]{5,30})$"
                                           },
                                           "label": {
                                             "type": "string",

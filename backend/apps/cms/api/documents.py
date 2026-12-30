@@ -7,6 +7,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import JSONParser, FormParser, MultiPartParser
@@ -17,7 +18,7 @@ from apps.sites.models import Site
 from apps.sites.selectors.modules import module_is_available
 from ..authorization import require_cms_grant, cms_administrator_allows
 from ..models import ContentRole, Document
-from ..services.document_access import DocumentFileThrottle
+from ..services.document_access import DocumentFileRenderer, DocumentFileThrottle, finalize_document_file_response
 from apps.api.models import Category
 from apps.audit.writer import record_event
 from ..services.workflow import transition_content
@@ -312,6 +313,7 @@ class SiteDocumentFilePreview(APIView):
     authentication_classes = [KeycloakBearerAuthentication]
     permission_classes = [IsAuthenticated]
     throttle_classes = [DocumentFileThrottle]
+    renderer_classes = [DocumentFileRenderer, JSONRenderer]
     http_method_names = ["get", "head", "options"]
 
     @extend_schema(
@@ -341,6 +343,7 @@ class SiteDocumentFilePreview(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
+        response = finalize_document_file_response(response)
         response["Cache-Control"] = "private, no-store, max-age=0"
         response["Vary"] = "Authorization, Cookie, Host"
         return response

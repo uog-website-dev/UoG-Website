@@ -10,6 +10,7 @@ import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { MediaPickerResult } from "@/sites/media-picker";
+import { RichTextEditor } from "@/sites/rich-text-editor";
 import { documentsCopy } from "@uog/types";
 import { useConfirmDialog } from "@uog/ui";
 import {
@@ -258,7 +259,7 @@ function tokenChoice(child: PropertySchema): TokenChoice | null {
 }
 
 /** Public Site brand colours (literal) — not admin theme primary. */
-const SWATCH_COLOURS: Record<string, string> = {none:"transparent",auto:"transparent",inherit:"transparent",default:"transparent",light:"#ffffff",paper:"#ffffff",white:"#ffffff",brand:"#0A74FB",blue:"#0A74FB",dark:"#172536",navy:"#173B1B",inverse:"#ffffff",muted:"#64748b",mist:"#edf3f7",gold:"#f8edce",brand_gradient:"linear-gradient(135deg,#0A74FB,#173B1B)",blue_gradient:"linear-gradient(135deg,#0A74FB,#38bdf8)",dark_gradient:"linear-gradient(135deg,#173B1B,#111827)",navy_gradient:"linear-gradient(135deg,#173B1B,#0A74FB)"};
+const SWATCH_COLOURS: Record<string, string> = {none:"transparent",transparent:"transparent",auto:"transparent",inherit:"transparent",default:"transparent",light:"#ffffff",paper:"#ffffff",white:"#ffffff",brand:"#0A74FB",blue:"#0A74FB",dark:"#172536",navy:"#173B1B",inverse:"#ffffff",muted:"#64748b",mist:"#edf3f7",gold:"#f8edce",brand_gradient:"linear-gradient(135deg,#0A74FB,#173B1B)",blue_gradient:"linear-gradient(135deg,#0A74FB,#38bdf8)",dark_gradient:"linear-gradient(135deg,#173B1B,#111827)",navy_gradient:"linear-gradient(135deg,#173B1B,#0A74FB)"};
 
 /** Token swatches plus, for token-or-hex unions, a native colour picker. */
 function TokenColourField({label, fieldKey, value, choice, optional, disabled, messages, description, onChange, onClear}: {
@@ -378,7 +379,8 @@ export function relevantWidgetKeys(widgetType: string | undefined, record: Recor
     if (display !== "grid") for (const key of ["columns", "tablet_columns", "mobile_columns"]) hide.add(key);
     if (record.layout !== "horizontal" && record.layout !== "featured") hide.add("reverse");
     if (record.show_social === false) hide.add("social_labels");
-    if (record.show_images === false) for (const key of ["image_shape", "image_ratio", "image_fit", "image_size"]) hide.add(key);
+    if (record.show_images === false) for (const key of ["image_shape", "image_ratio", "image_fit", "image_size", "image_frame", "photo_gap"]) hide.add(key);
+    if (record.preset === "none" || record.background_color === "transparent") hide.add("gradient_end");
   }
   return keys.filter((key) => !hide.has(key));
 }
@@ -554,6 +556,13 @@ export function InspectorFields({
             const update = (next: unknown) => {
               const changed={...record,[key]:next};
               if ((next==="" || next===undefined) && !schema.required?.includes(key)) delete changed[key];
+              if (widgetType === "people" && key === "preset" && next === "none") {
+                delete changed.background_color;
+                delete changed.gradient_end;
+              }
+              if (widgetType === "people" && key === "background_color" && typeof next === "string" && next !== "transparent" && changed.preset === "none") {
+                changed.preset = "light";
+              }
               onChange(changed);
             };
             const groupTitle = stats ? featuresGroupTitle(key, record.presentation) : null;
@@ -646,6 +655,42 @@ export function InspectorFields({
                   error={messages.length > 0}
                   helperText={messages.join(" ") || "Describe the image for screen readers. Prefer the library alt text when it fits."}
                   slotProps={{ htmlInput: { maxLength: child.maxLength ?? 255, "aria-label": label } }}
+                  onChange={(event) => update(event.target.value)}
+                />,
+              );
+            }
+
+            if (key === "email" || key === "email_alt" || key === "website" || key === "phone" || key === "mobile" || (key === "url" && typeof record.platform === "string")) {
+              const value = String(record[key] ?? "");
+              const whatsapp = key === "url" && record.platform === "whatsapp";
+              const localError = !value ? ""
+                : key === "email" || key === "email_alt"
+                  ? (/^(?:mailto:)?[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/u.test(value) ? "" : "Enter an email address such as name@uog.edu.et.")
+                  : key === "website"
+                    ? (/^(?:\/(?!\/)[^\s\\]*|https?:\/\/[^/\s\\?#]+[^\s\\]*|(?:www\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+(?:\/[^\s\\]*)?)$/u.test(value) ? "" : "Use a site path (/about), an http(s) URL, or a domain such as uog.edu.et.")
+                    : key === "phone" || key === "mobile"
+                      ? (/\d/u.test(value) ? "" : "Enter a phone number.")
+                      : whatsapp
+                        ? ((/^\+?[0-9][0-9 ().-]{5,30}$/u.test(value) || /^https?:\/\//u.test(value) || isSafeLink(value)) ? "" : "Enter a WhatsApp phone number or an https WhatsApp link.")
+                        : (/^\+?[0-9][0-9 ().-]{5,30}$/u.test(value) ? "Use an https profile link for this network." : isSafeLink(value) ? "" : "Use an https profile link.");
+              const hint = key === "email" || key === "email_alt"
+                ? "Type the address. The public page turns it into an email link."
+                : key === "website"
+                  ? "Site path, http(s) URL, or a domain such as uog.edu.et."
+                  : key === "phone" || key === "mobile"
+                    ? "Enter the number as visitors should see it."
+                    : whatsapp
+                      ? "Phone number such as +251911234567, or an https WhatsApp link."
+                      : "Use an https profile link.";
+              return wrap(
+                <TextField
+                  size="small"
+                  label={label}
+                  value={value}
+                  disabled={disabled}
+                  error={Boolean(localError || messages.length)}
+                  helperText={[...new Set([localError, ...messages, hint].filter(Boolean))].join(" ") || hint}
+                  slotProps={{ htmlInput: { maxLength: child.maxLength ?? 320, "aria-label": label } }}
                   onChange={(event) => update(event.target.value)}
                 />,
               );
@@ -813,6 +858,21 @@ export function InspectorFields({
                     if (video.provider && schema.properties?.provider) next.provider = video.provider;
                     onChange(next);
                   }}
+                />,
+              );
+            }
+
+            // The Editor widget is the rich-text body. Edit it with the same editor used on standard Pages.
+            if (key === "html" && widgetType === "editor") {
+              return wrap(
+                <RichTextEditor
+                  value={String(record[key] ?? "")}
+                  disabled={disabled}
+                  onSave={() => undefined}
+                  label="Editor content"
+                  toolbarLabel="Editor formatting"
+                  placeholder="Write the rich-text content here…"
+                  onChange={(html) => update(html.trim() ? html : "<p><br></p>")}
                 />,
               );
             }

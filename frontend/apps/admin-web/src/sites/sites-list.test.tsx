@@ -163,7 +163,7 @@ describe("SitesList — reads", () => {
 
     renderList();
 
-    expect(await screen.findByText("UOG_MAIN")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "University of Gondar" })).toBeTruthy();
     expect(screen.getByText("Research Portal")).toBeTruthy();
     expect(screen.getByText("Active")).toBeTruthy();
     expect(screen.getByText("Draft")).toBeTruthy();
@@ -171,6 +171,12 @@ describe("SitesList — reads", () => {
     expect(screen.getByRole("link", { name: "New site" }).getAttribute("href")).toBe(
       "/sites/new",
     );
+    expect(
+      screen.getByRole("link", { name: "View University of Gondar" }).getAttribute("href"),
+    ).toBe("/sites/1");
+    expect(
+      screen.getByRole("link", { name: "View Research Portal" }).getAttribute("href"),
+    ).toBe("/sites/3");
   });
 
   it("shows an empty state when filters match nothing", async () => {
@@ -229,7 +235,7 @@ describe("SitesList — owner and topology", () => {
 
     renderList();
 
-    await screen.findByText("UOG_MAIN");
+    await screen.findByRole("link", { name: "University of Gondar" });
     // Root site: owner is the university root, shown with its own identity.
     expect(screen.getAllByText("University of Gondar").length).toBeGreaterThan(0);
     expect(screen.getByText(/UOG · University/)).toBeTruthy();
@@ -246,14 +252,16 @@ describe("SitesList — owner and topology", () => {
       ok: true,
       data: page([
         site({ id: 1, organization_unit: 1, is_main: true }),
-        site({ id: 4, code: "UOG_PRESS", organization_unit: 1, is_main: false }),
+        site({ id: 4, code: "UOG_PRESS", name: "University Press", organization_unit: 1, is_main: false }),
       ]),
     });
 
     renderList();
 
-    await screen.findByText("UOG_MAIN");
-    expect(screen.getByText("UOG_PRESS")).toBeTruthy();
+    await screen.findByRole("link", { name: "University of Gondar" });
+    expect(screen.getByRole("link", { name: "University Press" })).toBeTruthy();
+    expect(screen.queryByText("UOG_MAIN")).toBeNull();
+    expect(screen.queryByText("UOG_PRESS")).toBeNull();
     // Both rows carry the same owner block; neither claims to be the main site.
     expect(screen.getAllByText(/UOG · University/)).toHaveLength(2);
     expect(screen.getAllByText("Root site")).toHaveLength(2);
@@ -271,7 +279,7 @@ describe("SitesList — owner and topology", () => {
 
     renderList();
 
-    await screen.findByText("UOG_MAIN");
+    await screen.findByRole("link", { name: "University of Gondar" });
     expect(screen.getByText("Unit #2")).toBeTruthy();
     expect(screen.getByText("Relation unknown")).toBeTruthy();
     expect(screen.getByText(/Type unknown/)).toBeTruthy();
@@ -360,17 +368,17 @@ describe("SitesList — lifecycle", () => {
     listSites.mockResolvedValue({
       ok: true,
       data: page([
-        site({ id: 1, status: "DRAFT", is_main: false }),
-        site({ id: 2, code: "COI_PORTAL", status: "ACTIVE" }),
-        site({ id: 4, code: "OLD_SITE", status: "ARCHIVED" }),
+        site({ id: 1, name: "Draft campus", status: "DRAFT", is_main: false }),
+        site({ id: 2, code: "COI_PORTAL", name: "Active campus", status: "ACTIVE" }),
+        site({ id: 4, code: "OLD_SITE", name: "Archived campus", status: "ARCHIVED" }),
       ]),
     });
 
     renderList();
 
-    await screen.findByText("UOG_MAIN");
-    const draftRow = screen.getByText("UOG_MAIN").closest("tr");
-    const archivedRow = screen.getByText("OLD_SITE").closest("tr");
+    await screen.findByRole("link", { name: "Draft campus" });
+    const draftRow = screen.getByRole("link", { name: "Draft campus" }).closest("tr");
+    const archivedRow = screen.getByRole("link", { name: "Archived campus" }).closest("tr");
 
     // DRAFT: Activate is a row button and Archive is in the row menu.
     expect(within(draftRow as HTMLElement).getByRole("button", { name: "Activate" })).toBeTruthy();

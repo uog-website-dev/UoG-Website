@@ -185,3 +185,77 @@ export async function saveUoGPayPlatformSettings(input: UoGPayPlatformSettingsIn
 export async function testUoGPayPlatformConnection(): Promise<ActionResult<{ ok: boolean; message: string }>> {
   return attempt(async () => (await client(30_000)).post<{ ok: boolean; message: string }>("/v1/uogpay/platform-settings/test/", {}));
 }
+
+export interface UoGPayConnectedApp {
+  sandbox: boolean;
+  service_ids: string[] | null;
+  key_expires_at: string;
+  metrics?: { volume: number; paid: number; failed: number; delivered: number; outstanding: number };
+  id: string;
+  name: string;
+  code: string;
+  site: number;
+  site_code: string;
+  site_name: string;
+  api_key_prefix: string;
+  callback_url: string;
+  return_url: string;
+  callback_secret_set: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  endpoints: { services: string; create_payment: string; payment_status: string };
+  /** Returned only when the app is created or its key is rotated. */
+  api_key?: string;
+  callback_secret?: string;
+}
+
+export interface UoGPayConnectedAppList {
+  sandbox: boolean;
+  services: { id: string; name: string; slug: string; site_id: number }[];
+  results: UoGPayConnectedApp[];
+  sites: { id: number; code: string; name: string }[];
+}
+
+export async function getUoGPayConnectedApps(): Promise<ActionResult<UoGPayConnectedAppList>> {
+  return attempt(async () => (await client()).get<UoGPayConnectedAppList>("/v1/uogpay/connected-apps/"));
+}
+
+export async function createUoGPayConnectedApp(input: { sandbox?: boolean; service_ids?: string[] | null; name: string; site: number; callback_url: string; return_url: string }): Promise<ActionResult<UoGPayConnectedApp>> {
+  return attempt(async () => (await client()).post<UoGPayConnectedApp>("/v1/uogpay/connected-apps/", input));
+}
+
+export async function updateUoGPayConnectedApp(id: string, input: Partial<{ service_ids: string[] | null; name: string; site: number; callback_url: string; return_url: string; is_active: boolean }>): Promise<ActionResult<UoGPayConnectedApp>> {
+  return attempt(async () => (await client()).patch<UoGPayConnectedApp>(`/v1/uogpay/connected-apps/${encodeURIComponent(id)}/`, input));
+}
+
+export async function rotateUoGPayConnectedAppKey(id: string, credential: "api_key" | "callback_secret" = "api_key"): Promise<ActionResult<UoGPayConnectedApp>> {
+  return attempt(async () => (await client()).post<UoGPayConnectedApp>(`/v1/uogpay/connected-apps/${encodeURIComponent(id)}/rotate/`, { credential }));
+}
+
+export async function deleteUoGPayConnectedApp(id: string): Promise<ActionResult<null>> {
+  return attempt(async () => {
+    await (await client()).delete(`/v1/uogpay/connected-apps/${encodeURIComponent(id)}/`);
+    return null;
+  });
+}
+
+export interface PaymentCallbacks {
+  has_more: boolean;
+  results: {
+    merchant_reference: string; status: string; callback_state: string; callback_attempts: number;
+    callback_error: string; updated_at: string; events: { kind: string; created_at: string }[];
+  }[];
+}
+
+export async function getPaymentCallbacks(id: string, page: number): Promise<ActionResult<PaymentCallbacks>> {
+  return attempt(async () => (await client()).get<PaymentCallbacks>(
+    `/v1/uogpay/connected-apps/${encodeURIComponent(id)}/callbacks/?page=${page}`,
+  ));
+}
+
+export async function retryPaymentCallback(id: string, reference: string): Promise<ActionResult<{ queued: boolean }>> {
+  return attempt(async () => (await client()).post<{ queued: boolean }>(
+    `/v1/uogpay/connected-apps/${encodeURIComponent(id)}/callbacks/`, { merchant_reference: reference },
+  ));
+}

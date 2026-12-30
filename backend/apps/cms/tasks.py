@@ -27,6 +27,23 @@ def uogpay_reconcile(limit: int = 500) -> dict:
     return reconcile_pending(limit)
 
 
+@shared_task(name="cms.uogpay_connected_callback", bind=True, max_retries=5, default_retry_delay=30)
+def deliver_uogpay_callback(self, transaction_id: str) -> str:
+    from .pay_integrations import deliver_callback
+
+    result = deliver_callback(transaction_id)
+    if result == "failed":
+        raise self.retry()
+    return result
+
+
+@shared_task(name="cms.uogpay_connected_callback_retry")
+def retry_uogpay_callbacks() -> int:
+    from .pay_integrations import retry_failed_callbacks
+
+    return retry_failed_callbacks()
+
+
 @shared_task(name="cms.gebeya_release_unpaid")
 def gebeya_release_unpaid(limit=200):
     """Only unsubmitted standalone orders expire here. UoGPay owns its own window."""

@@ -1,7 +1,7 @@
 """Restricted Site administration API. Production writes await scoped IAM/RBAC."""
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
-from django.db.models import Prefetch, Q
+from django.db.models import Exists, OuterRef, Prefetch, Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins
 from rest_framework.decorators import action
@@ -109,7 +109,7 @@ class SiteViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, Administrati
     }
     queryset = Site.objects.select_related("organization_unit", "template").prefetch_related(
         Prefetch("domains", queryset=SiteDomain.objects.filter(is_primary=True), to_attr="primary_domain_rows"),
-    ).order_by("code")
+    ).annotate(has_domain=Exists(SiteDomain.objects.filter(site_id=OuterRef("pk")))).order_by("code")
     serializer_class = SiteSerializer
 
     def get_queryset(self):

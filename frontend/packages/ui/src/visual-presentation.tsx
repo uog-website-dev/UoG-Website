@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import Box from "@mui/material/Box";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -134,7 +134,11 @@ const HERO_ACTION_MOTION={
   },
 } as const;
 
-export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsMap["hero_image"];siteId:number|null;width:number;demoteH1?:boolean}) {
+// Catalogue media stays outside the document until the server approves the binding.
+export const HeroPreviewMedia = createContext<ReadonlyMap<string, ReactNode>>(new Map());
+
+export function HeroView({props,siteId,width,demoteH1=false,nodeId}:{nodeId?:string;props:WidgetPropsMap["hero_image"];siteId:number|null;width:number;demoteH1?:boolean}) {
+  const previewMedia = useContext(HeroPreviewMedia).get(nodeId ?? "");
   // Start closed so chip icons pulse for attention; visitors expand a card when ready.
   const [openCards,setOpenCards]=useState<Set<string>>(()=>new Set());
   const cardScope=useId();
@@ -201,7 +205,7 @@ export function HeroView({props,siteId,width,demoteH1=false}:{props:WidgetPropsM
       ...(hoverZoom?{transition:"transform 240ms ease",transform:"scale(1)","@media (prefers-reduced-motion: reduce)":{transition:"none"}}:{}),
     },
     ...(hoverZoom?{"@media (hover:hover) and (pointer:fine)":{"&:hover img":{transform:"scale(1.045)"}},"&:focus-within img":{transform:"scale(1.045)"},"@media (prefers-reduced-motion: reduce)":{"&:hover img,&:focus-within img":{transform:"none"}}}:{}),
-  }}>{siteId===null?<Box role="img" aria-label="Site image preview placeholder" sx={{minHeight:280,height:'100%',display:'grid',alignContent:'center',justifyItems:'center',gap:2,p:3,bgcolor:'action.hover'}}><LandscapeOutlined sx={{fontSize:100,opacity:.5}}/><Typography>{props.alt}</Typography></Box>:<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${props.asset_id}`,alt:props.alt}} siteId={siteId}/>}</Box>;
+  }}>{siteId===null?previewMedia ?? <Box role="img" aria-label="Site image preview placeholder" sx={{minHeight:280,height:'100%',display:'grid',alignContent:'center',justifyItems:'center',gap:2,p:3,background:'linear-gradient(135deg,#dce9ee,#b4ced9)',color:'#153951'}}><LandscapeOutlined sx={{fontSize:100,opacity:.5}}/><Typography>{props.alt}</Typography></Box>:<BlockView block={{type:"image",ref:`sites/${siteId}/assets/${props.asset_id}`,alt:props.alt}} siteId={siteId}/>}</Box>;
   const media=shaped||inset!=="none"?<Box data-hero-mask={mask} sx={{minWidth:0,minHeight:0,height:"100%",position:"relative",order:mode==="split_reverse" && wide?2:0,display:"grid",placeItems:"center",p:INSET_PAD[inset],bgcolor:"transparent"}}>
     <Box sx={{position:"relative",width:mask==="circle"||mask==="oval"?"min(92%, 420px)":"100%",height:mask==="circle"?"min(92%, 420px)":mask==="oval"?"min(100%, 460px)":"100%",maxHeight:"100%",aspectRatio:mask==="circle"?"1 / 1":mask==="oval"?"4 / 5":undefined,overflow:"hidden",clipPath:shapeClip,borderRadius:mask==="rounded"?4:mask==="soft"?8:mask==="circle"?"50%":mask==="oval"?"50%":0,boxShadow:shaped?3:0}}>
       {mediaFill}

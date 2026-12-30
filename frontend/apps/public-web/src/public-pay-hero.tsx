@@ -208,7 +208,7 @@ export function PublicPayHero({ slides, search, eyebrow }: { slides: PayHeroSlid
   const go = (next: number) => setIndex(((next % count) + count) % count);
   const controls = carouselControls((delta) => go(current + delta));
   const background = useMemo(() => image
-    ? `linear-gradient(90deg, rgba(8,16,30,.92) 0%, rgba(8,16,30,.72) 48%, rgba(8,16,30,.45) 100%), url("${image.replace(/"/g, "%22")}")`
+    ? `linear-gradient(90deg, rgba(8,16,30,.92) 0%, rgba(8,16,30,.72) 48%, rgba(8,16,30,.64) 100%), url("${image.replace(/"/g, "%22")}")`
     : `radial-gradient(900px 420px at 85% 0%, rgba(255,206,84,.20), transparent 60%), repeating-radial-gradient(circle at 92% 110%, transparent 0 34px, rgba(255,255,255,.06) 35px 36px), linear-gradient(120deg, color-mix(in srgb, ${accent} 70%, #000), ${accent}, color-mix(in srgb, ${accent} 70%, #000))`,
   [image, accent]);
 
@@ -245,7 +245,7 @@ export function PublicPayHero({ slides, search, eyebrow }: { slides: PayHeroSlid
           {slides.map((slide, position) => {
             const active = position === current;
             const enter = (step: number) => (active ? rise(step) : {});
-            const Heading = position === 0 ? "h1" : "h2";
+            const Heading = active ? "h1" : "h2";
             return (
               <Box key={slide.key} role="group" aria-roledescription="slide" aria-label={`${position + 1} of ${count}: ${slide.title}`}
                 aria-hidden={!active} inert={!active}
@@ -257,7 +257,7 @@ export function PublicPayHero({ slides, search, eyebrow }: { slides: PayHeroSlid
                   minWidth: 0, display: "grid", gap: 2, alignContent: "start",
                   "@media (prefers-reduced-motion: no-preference)": { transform: "translate(calc(var(--mx, 0) * -10px), calc(var(--my, 0) * -6px))", transition: "transform .4s ease-out" },
                 }}>
-                  <Typography variant="overline" sx={{ fontWeight: 700, letterSpacing: ".12em", lineHeight: 1.4, color: "#ffce54", ...enter(1) }}>{slide.overline}</Typography>
+                  <Typography variant="overline" sx={{ fontWeight: 700, letterSpacing: ".12em", lineHeight: 1.4, color: "#ffce54", bgcolor: "#102a43", width: "fit-content", px: 1.25, py: .5, borderRadius: 1, ...enter(1) }}>{slide.overline}</Typography>
                   <Typography component={Heading} sx={{ fontSize: "clamp(2.1rem, 4.6vw, 3.8rem)", fontWeight: 800, lineHeight: 1.1, letterSpacing: "-.02em", textWrap: "balance", overflowWrap: "anywhere", ...enter(2) }}>
                     {slide.title}
                   </Typography>

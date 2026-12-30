@@ -12,6 +12,8 @@ export default function SitePageEditPage() {
     <SiteSection sectionKey="pages">
       <SitePageEditor
         siteId={site.id}
+        mediaEnabled={enabledModuleCodes.includes("MEDIA")}
+        builderEnabled={enabledModuleCodes.includes("VISUAL_BUILDER")}
         pagesEnabled={enabledModuleCodes.includes("PAGES")}
         permissions={permissions}
         languages={site.defaultLanguage ? {

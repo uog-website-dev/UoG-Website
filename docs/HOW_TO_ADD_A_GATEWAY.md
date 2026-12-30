@@ -140,7 +140,7 @@ Copy the SantimPay tests in `backend/apps/cms/tests/test_uogpay_gateways.py`:
 
 ### 4. Go live
 
-1. Enter the credentials in **Modules → UoGPay settings**, using the sandbox environment first.
+1. Enter the credentials in **Settings → UoGPay**, using the sandbox environment first.
 2. Give the gateway the notification URL shown there.
 3. Add a payment method on a site, make a sandbox payment and check that it produces a TEST receipt.
 4. Switch the gateway to live.

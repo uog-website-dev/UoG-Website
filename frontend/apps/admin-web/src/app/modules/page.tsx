@@ -34,7 +34,7 @@ export default async function ModulesPage() {
       <PageHeader
         breadcrumb={breadcrumb}
         title="Modules"
-        description="Turn features on or off for Sites and organizations."
+        description="Turn features on or off for Sites."
       />
       <ModulesWorkspace />
     </Box>

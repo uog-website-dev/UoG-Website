@@ -39,7 +39,7 @@ def test_catalogue_and_preparation_never_write_pages_or_settings(api):
     response=api.client.get(url,**api.header)
     assert response.status_code==200,response.content
     entries=response.json()
-    assert [entry['name'] for entry in entries]==['University Main','College/Department','Blank']
+    assert [entry['name'] for entry in entries]==['University Main','College/Department','Research Center','Directorate','Administrative Unit','General Institutional Site','Blank']
     assert all(entry['available'] for entry in entries)
     assert response['Cache-Control']=='private, no-store'
     for entry in entries:
@@ -57,7 +57,7 @@ def test_catalogue_and_preparation_never_write_pages_or_settings(api):
 def test_starter_manifests_use_site_bound_widgets_and_editable_sections(api):
     endpoint(api)
     for template_id in ('university-main','college-department'):
-        prepared=domain.prepare_template(api.site.pk,template_id,4,assets=bindings(api))['visual_layout']
+        prepared=domain.prepare_template(api.site.pk,template_id,6,assets=bindings(api))['visual_layout']
         kinds={node['type'] for node,_ in iter_nodes(prepared)}
         assert {'hero_image','layout_slider','headline','editor','button_grid','loop_grid','tabs','contact_form'} <= kinds
         assert not {'site_logo','site_title','menu'} & kinds
@@ -93,7 +93,7 @@ def test_homepage_template_news_must_be_site_posts(api,monkeypatch):
     monkeypatch.setattr(domain,'MANIFESTS',(bad,))
     entry=api.client.get(url,**api.header).json()[0]
     assert not entry['available'] and entry['layout'] is None
-    assert api.client.post(url+'prepare/',{'template_id':bad['id'],'version':4},content_type='application/json',**api.header).status_code==400
+    assert api.client.post(url+'prepare/',{'template_id':bad['id'],'version':6},content_type='application/json',**api.header).status_code==400
 
 
 def test_permissions_isolation_expiration_and_module_contract(api):
@@ -130,7 +130,7 @@ def test_selected_template_saves_via_existing_revision_contract(api):
     endpoint(api)
     page=create_page(site=api.site,title="Template draft",slug="template-draft",actor=api.user)
     original_revision=page.revision_number
-    prepared=domain.prepare_template(api.site.pk,'university-main',4,assets=bindings(api))['visual_layout']
+    prepared=domain.prepare_template(api.site.pk,'university-main',6,assets=bindings(api))['visual_layout']
     url=f'/api/v1/sites/{api.site.pk}/pages/{page.pk}/visual-draft/'
     tag=content_etag(page)
     result=api.client.patch(url,{'visual_layout':prepared},content_type='application/json',HTTP_IF_MATCH=tag,**api.header)
@@ -146,13 +146,13 @@ def test_selected_template_saves_via_existing_revision_contract(api):
 def test_apply_creates_idempotent_editable_draft_without_assigning_homepage(api):
     url=endpoint(api)
     prior_homepage=api.site.homepage_id
-    payload={'template_id':'university-main','version':4,'assets':bindings(api),'mode':'new','title':'New Main Draft'}
+    payload={'template_id':'university-main','version':6,'assets':bindings(api),'mode':'new','title':'New Main Draft'}
     result=api.client.post(url+'apply/',payload,content_type='application/json',HTTP_IDEMPOTENCY_KEY='apply-main-001',**api.header)
     assert result.status_code==201,result.content
     data=result.json();page=Page.objects.get(pk=data['id'])
     assert page.status=='DRAFT' and page.is_homepage is False
-    assert [node['type'] for node,_ in iter_nodes(page.metadata['visual_layout'])]==[node['type'] for node,_ in iter_nodes(domain.prepare_template(api.site.pk,'university-main',4,assets=bindings(api))['visual_layout'])]
-    assert page.metadata['template_application']=={'id':'university-main','version':4,'idempotency_key':'apply-main-001'}
+    assert [node['type'] for node,_ in iter_nodes(page.metadata['visual_layout'])]==[node['type'] for node,_ in iter_nodes(domain.prepare_template(api.site.pk,'university-main',6,assets=bindings(api))['visual_layout'])]
+    assert page.metadata['template_application']=={'id':'university-main','version':6,'idempotency_key':'apply-main-001'}
     assert page.revisions.exists()
     assert api.site.homepage_id==prior_homepage
     retry=api.client.post(url+'apply/',payload,content_type='application/json',HTTP_IDEMPOTENCY_KEY='apply-main-001',**api.header)
@@ -171,12 +171,12 @@ def test_apply_replaces_only_current_editable_draft_and_checks_revision(api):
     from apps.cms.services.working_drafts import content_etag
     url=endpoint(api);page=create_page(site=api.site,title='Editable',slug='editable',actor=api.user)
     before=page.revision_number
-    payload={'template_id':'college-department','version':4,'assets':bindings(api),'mode':'replace','page_id':str(page.pk)}
+    payload={'template_id':'college-department','version':6,'assets':bindings(api),'mode':'replace','page_id':str(page.pk)}
     result=api.client.post(url+'apply/',payload,content_type='application/json',HTTP_IF_MATCH=content_etag(page),**api.header)
     assert result.status_code==200,result.content
     page.refresh_from_db()
     assert page.revision_number==before+1
-    assert page.metadata['template_application']=={'id':'college-department','version':4}
+    assert page.metadata['template_application']=={'id':'college-department','version':6}
     assert page.revisions.filter(revision_number=before).exists()
     stale=api.client.post(url+'apply/',payload,content_type='application/json',HTTP_IF_MATCH=f'"cms-content-{page.pk}-r{before}"',**api.header)
     assert stale.status_code==409
@@ -206,11 +206,11 @@ def test_apply_rejects_forged_cross_site_media_before_persisting(api,monkeypatch
     from apps.cms.api import homepage_templates as api_templates
     url=endpoint(api);page=create_page(site=api.site,title='Media target',slug='media-target',actor=api.user)
     before=page.revision_number
-    template=domain.prepare_template(api.site.pk,'university-main',4,assets=bindings(api))
+    template=domain.prepare_template(api.site.pk,'university-main',6,assets=bindings(api))
     image=next(node for node,_ in iter_nodes(template['visual_layout']) if node['type']=='headline')
     image['type']='image';image['props']={'asset_id':'11111111-1111-4111-8111-111111111111','alt':'Foreign media'}
     monkeypatch.setattr(api_templates,'prepare_template',lambda *args,**kwargs:template)
-    payload={'template_id':'university-main','version':4,'assets':bindings(api),'mode':'replace','page_id':str(page.pk)}
+    payload={'template_id':'university-main','version':6,'assets':bindings(api),'mode':'replace','page_id':str(page.pk)}
     result=api.client.post(url+'apply/',payload,content_type='application/json',HTTP_IF_MATCH=content_etag(page),**api.header)
     assert result.status_code==400,result.content
     page.refresh_from_db();assert page.revision_number==before and 'visual_layout' not in page.metadata
@@ -227,12 +227,12 @@ def test_malformed_registry_entries_fail_closed(api,monkeypatch,bad):
 def test_template_image_bindings_reject_foreign_missing_and_failed_images(api):
     url=endpoint(api)
     before=inventory(api)
-    missing=api.client.post(url+'prepare/',{'template_id':'university-main','version':4},content_type='application/json',**api.header)
+    missing=api.client.post(url+'prepare/',{'template_id':'university-main','version':6},content_type='application/json',**api.header)
     assert missing.status_code==400
     from tests.test_site_appearance_api import _ready_logo
     foreign=_ready_logo(api.other,api.user)
     assets=bindings(api);assets['hero']['asset_id']=str(foreign.pk)
-    rejected=api.client.post(url+'prepare/',{'template_id':'university-main','version':4,'assets':assets},content_type='application/json',**api.header)
+    rejected=api.client.post(url+'prepare/',{'template_id':'university-main','version':6,'assets':assets},content_type='application/json',**api.header)
     assert rejected.status_code==400
     assert inventory(api)==before
     disable_module_for_site(api.site.pk,Module.objects.get(code='MEDIA').pk)
@@ -241,8 +241,8 @@ def test_template_image_bindings_reject_foreign_missing_and_failed_images(api):
     assert next(entry for entry in catalogue if entry['id']=='blank')['available']
 
 
-@pytest.mark.parametrize('template_id',['university-main','college-department'])
-def test_illustrated_starter_publishes_to_its_site_and_retains_private_draft_isolation(api,settings,template_id,derivative_storage):
+@pytest.mark.parametrize('template_id,version', [(m['id'], m['version']) for m in domain.MANIFESTS if m['layout']['rows']])
+def test_illustrated_starter_publishes_to_its_site_and_retains_private_draft_isolation(api,settings,template_id,version,derivative_storage):
     from apps.cms.tests.test_public_site_hosts import _host,_publish,_enable
     from apps.cms.services.homepage import assign_homepage
     from apps.cms.services.working_drafts import open_working_draft
@@ -259,7 +259,7 @@ def test_illustrated_starter_publishes_to_its_site_and_retains_private_draft_iso
     _enable([api.other],'PAGES')
     _publish(Page.objects.create(site=api.other,title='Independent college',slug='independent',is_homepage=True))
     peer_before=api.client.get('/api/v1/site-context/homepage/',HTTP_HOST=hb).json()
-    applied=api.client.post(url+'apply/',{'template_id':template_id,'version':4,'assets':bindings(api),'mode':'new','title':'Shared homepage release'},content_type='application/json',HTTP_IDEMPOTENCY_KEY='shared-homepage-release',**api.header)
+    applied=api.client.post(url+'apply/',{'template_id':template_id,'version':version,'assets':bindings(api),'mode':'new','title':'Shared homepage release'},content_type='application/json',HTTP_IDEMPOTENCY_KEY='shared-homepage-release',**api.header)
     assert applied.status_code==201,applied.content
     page=_publish(Page.objects.get(pk=applied.json()['id']))
     assign_homepage(site_id=api.site.pk,page_id=page.pk,actor=api.user)
@@ -289,3 +289,45 @@ def test_homepage_templates_never_include_site_chrome():
     with pytest.raises(ValidationError) as caught:
         domain.validate_manifest(forged)
     assert "global header" in str(caught.value)
+
+
+def test_site_template_recommends_without_restricting_other_designs(api):
+    from apps.sites.models import SiteTemplate
+
+    url = endpoint(api)
+    api.site.template = SiteTemplate.objects.get(code="RESEARCH_CENTER")
+    api.site.save(update_fields=["template"])
+    entries = api.client.get(url, **api.header).json()
+    assert [entry["id"] for entry in entries if entry["recommended"]] == ["research-center"]
+    assert all(entry["available"] for entry in entries)
+    assert not any(entry["recommended"] for entry in domain.catalogue(api.site.pk, site_type="CUSTOM"))
+
+
+def test_catalogue_identity_and_internal_destinations():
+    assert [m["id"] for m in domain.MANIFESTS] == list(domain.SITE_TYPES)
+    assert set(domain.SITE_TYPES.values()) == {
+        "UNIVERSITY_MAIN", "COLLEGE", "RESEARCH_CENTER", "DIRECTORATE", "ADMINISTRATIVE_UNIT", "GENERAL", None,
+    }
+
+    def links(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key == "href" and item.startswith("#"):
+                    yield item[1:]
+                yield from links(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from links(item)
+
+    for manifest in domain.MANIFESTS:
+        layout = manifest["layout"]
+        if layout["rows"]:
+            nodes = [node for node, _ in iter_nodes(layout)]
+            assert any(n["type"] == "features" and n["props"]["presentation"] == "showcase" for n in nodes)
+            for node in nodes:
+                if node["type"] == "hero_image":
+                    assert node["props"]["heading_level"] in (1, 2)
+                    assert node["props"]["panel_tone"] != "inherit"
+        anchors = [n["props"]["anchor"] for n, _ in iter_nodes(layout) if n["type"] == "menu_anchor"]
+        assert len(anchors) == len(set(anchors))
+        assert set(links(layout)) <= set(anchors), manifest["id"]
