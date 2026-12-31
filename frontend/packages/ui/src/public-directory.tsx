@@ -337,14 +337,16 @@ export function PublicDirectoryError({
 
 export function PublicDirectoryEmpty({
   title,
+  heading,
   description,
   action,
 }: {
   title: string;
+  heading?: "h2" | "h3";
   description?: string;
   action?: ReactNode;
 }) {
-  return <EmptyState title={title} description={description} action={action} />;
+  return <EmptyState heading={heading} title={title} description={description} action={action} />;
 }
 
 export function PublicDirectoryResults({

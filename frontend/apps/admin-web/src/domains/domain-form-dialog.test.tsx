@@ -155,6 +155,30 @@ describe("DomainFormDialog — add", () => {
     expect(listSiteDomains).toHaveBeenCalledWith(1, { is_primary: true });
   });
 
+  it("omits sites that already have a domain", async () => {
+    renderDialog({
+      sites: [
+        site({
+          has_domain: true,
+          primary_domain: { hostname: "www.uog.edu.et", status: "ACTIVE" },
+        }),
+        site({
+          id: 2,
+          code: "UOG_PRESS",
+          name: "University Press",
+          is_main: false,
+          organization_unit: 4,
+          has_domain: false,
+          primary_domain: null,
+        }),
+      ],
+    });
+
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: /Associated site/i }));
+    expect(await screen.findByRole("option", { name: /UOG_PRESS/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /UOG_MAIN/ })).toBeNull();
+  });
+
   it("validates required fields and rejects invalid hostnames without an API call", async () => {
     renderDialog();
     fireEvent.click(screen.getByRole("button", { name: "Add domain" }));

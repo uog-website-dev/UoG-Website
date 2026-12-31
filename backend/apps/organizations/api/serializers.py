@@ -1,4 +1,5 @@
 """Explicit public fields; lifecycle and immutable fields are never mass assigned."""
+from django.utils import timezone
 from rest_framework import serializers
 
 from ..models import OrganizationType, OrganizationUnit
@@ -15,11 +16,14 @@ class OrganizationSerializer(serializers.ModelSerializer):
         model = OrganizationUnit
         fields = (
             "id", "code", "name", "short_name", "organization_type", "parent",
-            "description", "status", "metadata", "created_at", "updated_at",
+            "description", "established_year", "status", "metadata", "created_at", "updated_at",
         )
+        extra_kwargs = {
+            "code": {"validators": []},
+            "established_year": {"required": False, "allow_null": True},
+        }
         read_only_fields = ("id", "status", "created_at", "updated_at")
         validators = []  # Domain validation runs under the hierarchy write lock.
-        extra_kwargs = {"code": {"validators": []}}
 
     def to_internal_value(self, data):
         if isinstance(data, dict):
@@ -40,6 +44,14 @@ class OrganizationSerializer(serializers.ModelSerializer):
     def validate_metadata(self, value):
         if not isinstance(value, dict):
             raise serializers.ValidationError("Metadata must be a JSON object.")
+        return value
+
+    def validate_established_year(self, value):
+        if value is None:
+            return value
+        current_year = timezone.now().year
+        if value < 1000 or value > current_year:
+            raise serializers.ValidationError(f"Enter a year between 1000 and {current_year}.")
         return value
 
 

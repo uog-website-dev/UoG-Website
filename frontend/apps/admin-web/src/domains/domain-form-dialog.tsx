@@ -25,7 +25,7 @@
  * the operator are never cleared on a failed submit, and `pending` blocks
  * double submission while a request is in flight.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -65,6 +65,11 @@ export interface DomainFormDialogProps {
   onSaved: () => void;
 }
 
+/** A site is unavailable for a new domain once any domain is already attached. */
+export function siteAlreadyHasDomain(site: Site): boolean {
+  return site.has_domain === true || site.primary_domain != null;
+}
+
 interface FormValues {
   site: string;
   hostname: string;
@@ -101,6 +106,10 @@ export function DomainFormDialog({
 }: DomainFormDialogProps) {
   const toast = useToast();
   const mode = record ? "edit" : "create";
+  const eligibleSites = useMemo(
+    () => (mode === "edit" ? sites : sites.filter((site) => !siteAlreadyHasDomain(site))),
+    [mode, sites],
+  );
 
   const [values, setValues] = useState<FormValues>({
     site: "",
@@ -137,13 +146,13 @@ export function DomainFormDialog({
       });
     } else {
       setValues({
-        site: sites[0] ? String(sites[0].id) : "",
+        site: eligibleSites[0] ? String(eligibleSites[0].id) : "",
         hostname: "",
         type: "alias",
         status: "ACTIVE",
       });
     }
-  }, [open, record, sites]);
+  }, [open, record, eligibleSites]);
 
   const selectedSiteId = values.site === "" ? null : Number(values.site);
 
@@ -363,7 +372,7 @@ export function DomainFormDialog({
                 id="domain-site"
                 label="Associated site"
                 value={values.site}
-                options={sites.map((site) => ({
+                options={eligibleSites.map((site) => ({
                   value: String(site.id),
                   label: `${site.code} — ${site.name}`,
                 }))}
@@ -382,7 +391,9 @@ export function DomainFormDialog({
                 {errors.site ??
                   (mode === "edit"
                     ? "A domain cannot change Site. Add another domain on the target site instead."
-                    : "All fields below apply to this site.")}
+                    : eligibleSites.length === 0
+                      ? "Every site already has a domain. Add an alias from that site's domain list."
+                      : "Sites that already have a domain are omitted. All fields below apply to this site.")}
               </Typography>
             </Box>
 

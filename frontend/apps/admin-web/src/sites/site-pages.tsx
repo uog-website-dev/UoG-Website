@@ -6,6 +6,7 @@ import {useSiteQuery} from "@/data/query-cache";
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import AddIcon from "@mui/icons-material/Add";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -16,6 +17,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import ButtonBase from "@mui/material/ButtonBase";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import HistoryIcon from "@mui/icons-material/History";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
@@ -43,6 +45,7 @@ import { runBulkLifecycle, summarizeBulkLifecycle } from "@/admin/bulk-lifecycle
 
 import {
   deleteSitePage,
+  duplicateSitePage,
   getSitePage,
   getSitePagePreview,
   loadSitePageRevisions,
@@ -193,6 +196,7 @@ function SitePagesPanelContent({
   asPage: boolean;
 }) {
   const toast = useToast();
+  const router = useRouter();
   const canView = permissions.includes(PERMISSIONS.view);
   const siteAdmin = useOptionalSiteAdmin();
   const canCreate = permissions.includes(PERMISSIONS.create);
@@ -539,6 +543,14 @@ function SitePagesPanelContent({
                 }),
               }] : []),
               { key: "history", label: "Workflow history", icon: <HistoryIcon fontSize="small" />, onClick: () => void openWorkflowHistory(row) },
+              ...(canCreate ? [{
+                key: "duplicate", label: "Duplicate", icon: <ContentCopyIcon fontSize="small" />, disabled: !enabled || busyPageId === row.id,
+                onClick: () => void runPageAction(row, async () => {
+                  const copy = unwrap(await duplicateSitePage(siteId, row.id));
+                  toast.success(`Duplicated ${row.title} as a draft.`);
+                  router.push(`/sites/${siteId}/admin/pages/${copy.id}/edit`);
+                }),
+              }] : []),
               ...(canEdit ? [{ key: "revisions", label: "Revisions", icon: <RestoreIcon fontSize="small" />, onClick: () => void openRevisionHistory(row) }] : []),
               ...(canDeletePage(row) ? [{ key: "delete", label: "Delete", icon: <DeleteOutlineIcon fontSize="small" />, color: "error" as const, disabled: !enabled, onClick: () => setDeleteTarget(row) }] : []),
             ]}
@@ -570,7 +582,7 @@ function SitePagesPanelContent({
           {canCreate ? (
             <Button
               component={Link}
-              href={`/sites/${siteId}/admin/pages/new`}
+              href={`/sites/${siteId}/admin/pages/new${visualBuilderMode ? "?editor=builder" : ""}`}
               variant="contained"
               startIcon={<AddIcon />}
               disabled={!enabled}

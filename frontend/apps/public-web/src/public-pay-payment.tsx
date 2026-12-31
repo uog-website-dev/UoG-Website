@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { usePublicSiteBranding, SiteBrandingMark } from "@uog/ui";
 import { qrImageSrc, wrapLines } from "@/public-event-badge";
 import {
-  PayPage, apiMessage, cardSx, formatDateTime, formatMoney, payFetch, rememberPayment, storedKey, storedPayments, storedReturnToken,
+  PayPage, openPaymentGateway, apiMessage, cardSx, formatDateTime, formatMoney, payFetch, rememberPayment, storedKey, storedPayments, storedReturnToken,
   StatusPill, type PayReceipt, type PayTransaction, type StoredPayment,
 } from "@/public-pay-shared";
 
@@ -227,6 +227,8 @@ export function PublicPayPayment({ reference }: { reference: string }) {
   const [action, setAction] = useState<"" | "start" | "reference" | "cancel">("");
   const [actionError, setActionError] = useState("");
   const [bankRef, setBankRef] = useState("");
+  const choosing = useRef(false);
+  const loadSequence = useRef(0);
   const [copied, setCopied] = useState(false);
   const statusRef = useRef<HTMLDivElement>(null);
   const previous = useRef<string>("");
@@ -238,8 +240,10 @@ export function PublicPayPayment({ reference }: { reference: string }) {
   }, [reference]);
 
   const load = useCallback(async (accessKey: string | null, grant: string | null) => {
+    const sequence = ++loadSequence.current;
     try {
       const reply = await payFetch<PayTransaction>(`/payments/${encodeURIComponent(reference)}/`, {}, accessKey ?? undefined, grant ?? undefined);
+      if (sequence !== loadSequence.current) return;
       if (reply.status === 404) { setState("missing"); return; }
       if (!reply.ok || !reply.body) { setState("error"); return; }
       setTxn(reply.body);
@@ -250,7 +254,7 @@ export function PublicPayPayment({ reference }: { reference: string }) {
         else setReceipt(null);
       }
     } catch {
-      setState((current) => (current === "ready" ? current : "error"));
+      if (sequence === loadSequence.current) setState((current) => (current === "ready" ? current : "error"));
     }
   }, [reference]);
 
@@ -262,29 +266,51 @@ export function PublicPayPayment({ reference }: { reference: string }) {
 
   // Keep checking while the provider or the finance office has not decided.
   useEffect(() => {
-    if ((!key && !returnToken) || !txn) return;
+    if ((!key && !returnToken) || !txn || action) return;
     const wait = txn.status === "PAID" && !receipt ? 5000 : POLL_MS[txn.status as keyof typeof POLL_MS];
     if (!wait) return;
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(key ?? null, returnToken); }, wait);
     return () => window.clearInterval(timer);
-  }, [key, returnToken, txn, receipt, load]);
+  }, [key, returnToken, txn, receipt, load, action]);
 
   useEffect(() => {
     if (txn && previous.current && previous.current !== txn.status) statusRef.current?.focus();
     if (txn) previous.current = txn.status;
   }, [txn]);
 
+  async function chooseMethod(methodId: string) {
+    if (!key || choosing.current || action) return;
+    choosing.current = true;
+    loadSequence.current++;
+    setAction("start");
+    setActionError("");
+    try {
+      const reply = await payFetch<PayTransaction>(`/payments/${encodeURIComponent(reference)}/method/`, { method: "POST", body: JSON.stringify({ method: methodId }) }, key);
+      if (!reply.ok || !reply.body) { setActionError(apiMessage(reply.body, "That payment method could not be selected. Try again.")); return; }
+      if (reply.body.status === "PENDING" && reply.body.flow === "ONLINE" && !reply.body.awaiting_provider) {
+        if (await openPaymentGateway(reference, key)) return;
+        setActionError("Unable to open the provider. Check the payment status before retrying.");
+        await load(key, null);
+      } else {
+        setTxn(reply.body);
+      }
+    } catch {
+      setActionError("You appear to be offline. Check your connection and try again.");
+    } finally {
+      choosing.current = false;
+      setAction("");
+    }
+  }
+
   async function startOnline() {
     if (!key) return;
     setAction("start");
     setActionError("");
     try {
-      const reply = await payFetch<{ checkout_url: string }>(`/payments/${encodeURIComponent(reference)}/start/`, { method: "POST" }, key);
-      const url = reply.body?.checkout_url ?? "";
-      if (!reply.ok || !(/^https:\/\//.test(url) || url.startsWith("/uogpay/test-checkout/"))) { setActionError(apiMessage(reply.body, "The payment provider could not be opened. Try again.")); return; }
-      window.location.assign(url);
-    } catch {
-      setActionError("You appear to be offline. Check your connection and try again.");
+      if (!await openPaymentGateway(reference, key)) {
+        setActionError("The provider could not be opened. Check the payment status before retrying.");
+        await load(key, null);
+      }
     } finally {
       setAction("");
     }
@@ -344,7 +370,8 @@ export function PublicPayPayment({ reference }: { reference: string }) {
 
   const amount = formatMoney(txn.amount, txn.currency);
   const headline: Record<string, string> = {
-    PENDING: txn.flow === "ONLINE" ? (txn.can_cancel ? "Complete your payment" : "Confirming your payment") : "Make your transfer",
+    PENDING: !txn.method ? "Choose a payment method" :
+      txn.flow === "ONLINE" ? (txn.can_cancel ? "Complete your payment" : "Confirming your payment") : "Make your transfer",
     AWAITING_VERIFICATION: "Payment received for verification",
     PAID: "Payment successful",
     FAILED: "Payment not completed",
@@ -384,23 +411,38 @@ export function PublicPayPayment({ reference }: { reference: string }) {
             </Box>
           ) : null}
 
-          {txn.status === "PENDING" && txn.awaiting_provider ? (
+          {txn.status === "PENDING" && !txn.method ? (
+            <Box sx={cardSx}>
+              <Typography sx={{ fontWeight: 800, fontSize: 18, mb: 1 }}>Choose how to pay {amount}</Typography>
+              <Typography color="text.secondary" sx={{ mb: 2 }}>This payment was started by another university system. Choose a payment method to continue.</Typography>
+              <Box sx={{ display: "grid", gap: 1, mb: 2 }}>
+                {(txn.methods ?? []).map((method) => (
+                  <Button key={method.id} variant="outlined" disabled={!key || Boolean(action)}
+                    onClick={() => void chooseMethod(method.id)} sx={{ justifyContent: "flex-start" }}>
+                    {method.flow === "ONLINE" ? `Pay with ${method.display_name}` : `View ${method.display_name} instructions`}
+                  </Button>
+                ))}
+              </Box>
+              {(txn.methods ?? []).length === 0 ? <Alert severity="warning">No payment method is available right now. Contact the finance office with reference {reference}.</Alert> : null}
+              {action === "start" && <Typography role="status">Opening payment...</Typography>}
+            </Box>
+          ) : txn.status === "PENDING" && txn.awaiting_provider ? (
             <Box sx={cardSx} role="status">
               <Typography sx={{ fontWeight: 800 }}>Checking with the payment provider</Typography>
               <Typography>Keep this reference and avoid paying again. If confirmation is delayed, contact finance with reference {reference}.</Typography>
             </Box>
           ) : txn.status === "PENDING" && txn.flow === "ONLINE" ? (
             <Box sx={cardSx}>
-              <Typography sx={{ fontWeight: 800, fontSize: 18, mb: 1 }}>Pay {amount} with {txn.method?.display_name}</Typography>
+              <Typography sx={{ fontWeight: 800, fontSize: 18, mb: 1 }}>Payment status</Typography>
               <Typography color="text.secondary" sx={{ mb: 2 }}>
                 {txn.can_cancel
-                  ? `Open ${txn.method?.provider_label ?? "the provider"} to approve this payment. When you return, this page shows the receipt as soon as the provider confirms it.`
-                  : `Waiting for ${txn.method?.provider_label ?? "the provider"} to confirm the payment. Your receipt, with the site logo, name and QR code, appears here as soon as it is confirmed.`}
+                  ? "Your payment has not started. You can retry using the same reference."
+                  : "Waiting for the provider to confirm payment. Your receipt will appear here automatically."}
               </Typography>
               {key ? (
                 <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
                   <Button variant="contained" size="large" onClick={() => void startOnline()} disabled={Boolean(action)} startIcon={action === "start" ? <CircularProgress size={18} color="inherit" /> : null}>
-                    {action === "start" ? "Opening…" : `Continue to ${txn.method?.provider_label ?? "the provider"}`}
+                    {action === "start" ? "Opening…" : `Resume with ${txn.method?.provider_label ?? "the provider"}`}
                   </Button>
                   {txn.can_cancel ? <Button onClick={() => void cancel()} disabled={Boolean(action)}>Cancel payment</Button> : null}
                 </Box>
@@ -439,7 +481,9 @@ export function PublicPayPayment({ reference }: { reference: string }) {
             </Box>
           ) : null}
 
-          {["FAILED", "EXPIRED", "CANCELLED"].includes(txn.status) ? (
+          {txn.return_url && ["PAID", "FAILED", "EXPIRED", "CANCELLED", "AWAITING_VERIFICATION"].includes(txn.status) ? (
+            <Box><Button component="a" href={txn.return_url} variant="contained">Return to the application</Button></Box>
+          ) : ["FAILED", "EXPIRED", "CANCELLED"].includes(txn.status) ? (
             <Box><Button component={Link} href={`/uogpay/services/${txn.service_slug}`} variant="contained">Start a new payment</Button></Box>
           ) : null}
         </Box>

@@ -5,6 +5,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import PublishIcon from "@mui/icons-material/Publish";
 import UnpublishedOutlinedIcon from "@mui/icons-material/UnpublishedOutlined";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -46,6 +47,7 @@ import { PageHeader } from "@/page-header";
 import { CONTENT_STATUSES, CONTENT_STATUS_LABELS, ContentStatusChip } from "@/sites/content-list";
 import { MediaLibrary } from "@/sites/media-library";
 import { useSiteAdmin } from "@/sites/site-admin-frame";
+import { sitePublicContentUrl } from "@/sites/site-public-content-url";
 
 const PAGE_SIZE = 20;
 
@@ -505,6 +507,9 @@ export function SiteDocuments() {
 
   const renderActions = (row: SiteDocument) => {
     const busy = busyId === row.id;
+    const publicUrl = row.status === "PUBLISHED" && row.visibility === "PUBLIC" && row.visible_to_public
+      ? sitePublicContentUrl(site, `/documents?search=${encodeURIComponent(row.title)}`)
+      : null;
     const menu: RowMenuAction[] = [];
     if (canPublish && row.status === "PUBLISHED") {
       menu.push({ key: "unpublish", label: "Unpublish", icon: <UnpublishedOutlinedIcon fontSize="small" />, disabled: busy, onClick: () => void runWorkflow(row, "unpublish") });
@@ -522,6 +527,9 @@ export function SiteDocuments() {
         secondary={<>
           {canView ? (
             <RowIconAction label="Preview" tooltip="Preview" icon={<VisibilityOutlinedIcon fontSize="small" />} href={`/sites/${site.id}/admin/documents/${row.id}/preview`} sameTab />
+          ) : null}
+          {publicUrl ? (
+            <RowIconAction label={`View public ${row.title}`} tooltip="View on the public website" icon={<OpenInNewIcon fontSize="small" />} href={publicUrl} external />
           ) : null}
           <RowMoreMenu title={row.title} actions={menu} />
         </>}

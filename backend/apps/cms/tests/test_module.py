@@ -139,7 +139,7 @@ def test_content_modules_are_platform_available_without_site_activation():
     with pytest.raises(ValidationError):
         planned.save()
     assert CONTENT_CODES <= set(usable_modules().values_list("code", flat=True))
-    assert not SiteModule.objects.exists()
+    assert set(SiteModule.objects.values_list("module__code", flat=True)) <= {"AUDIT"}
 
 
 @pytest.mark.django_db
@@ -165,7 +165,7 @@ def test_a_site_cannot_enable_a_planned_module(sites):
         enable_module_for_site(site.pk, module.pk)
     with pytest.raises(IntegrityError), transaction.atomic():
         SiteModule.objects.bulk_create([SiteModule(site=site, module=module)])
-    assert not SiteModule.objects.exists()
+    assert set(SiteModule.objects.values_list("module__code", flat=True)) <= {"AUDIT"}
 
 
 @pytest.mark.django_db

@@ -5,9 +5,12 @@ change (or a homepage swap that cleared the old flag but failed to set the
 new one) can never be observed. Authorship is taken from the caller — the
 authenticated principal — never from a request body.
 """
+from copy import deepcopy
+
 from apps.organizations.hierarchy_lock import hierarchy_write
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils.text import slugify
 
 from ..models import ContentStatus, Page, PageRedirect, Visibility
 
@@ -32,6 +35,51 @@ def create_page(
         page.updated_by = actor
     page.save()
     return page
+
+
+def _copy_slug(page):
+    """Reserve a sibling slug that is free on this Site and locale."""
+    base = page.slug
+    if page.draft_of_id or str(base).startswith("wip-"):
+        base = slugify(page.title)[:100] or "page"
+    base = str(base)[:120] or "page"
+    parent_path = page.parent.path.rstrip("/") if page.parent_id else ""
+    for index in range(1, 1000):
+        suffix = "-copy" if index == 1 else f"-copy-{index}"
+        slug = f"{base[:128 - len(suffix)]}{suffix}"
+        path = f"{parent_path}/{slug}" if parent_path else f"/{slug}"
+        taken = Page.objects.filter(site_id=page.site_id, locale=page.locale, path=path).exists()
+        redirected = PageRedirect.objects.filter(site_id=page.site_id, locale=page.locale, old_path=path).exists()
+        if not taken and not redirected:
+            return slug
+    raise ValidationError({"slug": "Could not reserve a free slug for the duplicated Page."})
+
+
+def duplicate_page(page, *, actor=None):
+    """Create an independent DRAFT copy. The source Page, homepage and children stay unchanged."""
+    title = f"{page.title} (Copy)" if page.title else "Untitled Page (Copy)"
+    with hierarchy_write():
+        copy = Page(
+            site_id=page.site_id,
+            parent_id=page.parent_id,
+            locale=page.locale,
+            title=title[:255],
+            slug=_copy_slug(page),
+            layout=page.layout,
+            sidebar_id=page.sidebar_id,
+            sidebar_snapshot=deepcopy(page.sidebar_snapshot or {}),
+            seo=deepcopy(page.seo or {}),
+            visibility=page.visibility,
+            position=page.position,
+            metadata=deepcopy(page.metadata or {}),
+            blocks=deepcopy(page.blocks or []),
+            blocks_version=page.blocks_version,
+        )
+        if actor is not None:
+            copy.created_by = actor
+            copy.updated_by = actor
+        copy.save()
+    return copy
 
 
 def change_route(page, *, slug=_UNCHANGED, parent=_UNCHANGED, actor=None):

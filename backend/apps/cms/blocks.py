@@ -65,7 +65,7 @@ HREF_SCHEMES = ("http", "https", "mailto")
 #: quotes, lists and links, so nothing outside this set can reach a reader.
 _RICH_TEXT_TAGS = frozenset({
     "a", "p", "br", "strong", "b", "em", "i", "u", "s", "mark", "span",
-    "ul", "ol", "li", "blockquote",
+    "ul", "ol", "li", "blockquote", "h2", "h3", "h4",
     "table", "thead", "tbody", "tr", "th", "td",
 })
 _RICH_TEXT_ATTRIBUTES = {
@@ -73,6 +73,11 @@ _RICH_TEXT_ATTRIBUTES = {
     "span": frozenset({"style"}),
     "mark": frozenset({"style"}),
     "p": frozenset({"style"}),
+    "h2": frozenset({"style"}),
+    "h3": frozenset({"style"}),
+    "h4": frozenset({"style"}),
+    "li": frozenset({"style"}),
+    "blockquote": frozenset({"style"}),
     "table": frozenset({"style"}),
     "tr": frozenset({"style"}),
     "th": frozenset({"style", "colspan", "rowspan"}),
@@ -106,7 +111,7 @@ def sanitize_rich_text(html):
 _ALLOWED_STYLE_PROPS = {
     "color", "background-color", "text-shadow", "width", "max-width", "height",
     "float", "display", "margin", "margin-left", "margin-right", "margin-top", "margin-bottom",
-    "text-align", "border", "border-collapse", "border-color", "border-width", "border-style",
+    "text-align", "clear", "border", "border-collapse", "border-color", "border-width", "border-style",
     "padding", "vertical-align",
 }
 _LENGTH = r"-?[\d.]+(?:px|%|em|rem|pt)?"
@@ -115,7 +120,7 @@ _COLOR = r"(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*[\d.%\s,]+\s*\)|[a-zA-Z]+)"
 _SAFE_STYLE_VALUE = re.compile(
     rf"^(?:{_COLOR}|[a-zA-Z]+|{_LENGTH_OR_AUTO}(?:\s+{_LENGTH_OR_AUTO}){{0,3}}|"
     rf"(?:{_LENGTH}\s+){{2,4}}{_COLOR}|"
-    r"none|solid|dashed|dotted|left|right|center|justify|top|middle|bottom|"
+    r"none|solid|dashed|dotted|left|right|center|justify|both|top|middle|bottom|"
     r"block|inline|inline-block)$"
 )
 

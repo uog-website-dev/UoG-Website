@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.authentication import KeycloakBearerAuthentication
+from apps.audit.writer import record_event
 from apps.authorization.access import effective_scope_for_site
 from apps.authorization.permissions import HasApplicationPermission
 from apps.authorization.services import effective_permissions
@@ -373,6 +374,7 @@ class SiteKnowledgeCategories(APIView):
         if KnowledgeCategory.objects.filter(site=site, slug=slug).exists():
             raise serializers.ValidationError({"name": ["That category already exists."]})
         row = KnowledgeCategory.objects.create(site=site, name=name[:120], slug=slug)
+        record_event(action="ASSISTANT_CATEGORY_CREATED", entity_type="cms.assistant_category", entity_id=str(row.id), after={"site_id": site.pk, "name": row.name}, changed_fields=["name"])
         return Response(KnowledgeCategorySerializer(row).data, status=201)
 
 
@@ -400,6 +402,7 @@ class SiteKnowledgeArticles(APIView):
         if category.site_id != site.pk:
             raise serializers.ValidationError({"category": ["Choose a category on this Site."]})
         article = serializer.save(site=site)
+        record_event(action="ASSISTANT_ARTICLE_CREATED", entity_type="cms.assistant_article", entity_id=str(article.id), after={"site_id": site.pk, "title": article.title, "status": article.status}, changed_fields=["title", "status"])
         return Response(KnowledgeArticleSerializer(article).data, status=201)
 
 
@@ -420,14 +423,17 @@ class SiteKnowledgeArticleDetail(APIView):
         if category.site_id != site.pk:
             raise serializers.ValidationError({"category": ["Choose a category on this Site."]})
         serializer.save()
+        record_event(action="ASSISTANT_ARTICLE_UPDATED", entity_type="cms.assistant_article", entity_id=str(article.id), after={"site_id": site.pk, "title": article.title, "status": article.status}, changed_fields=["title", "status"])
         return Response(serializer.data)
 
     @extend_schema(tags=["Assistant"], responses=None)
     def delete(self, request, site_pk, article_id):
         site = _site_or_404(site_pk)
-        deleted, _ = KnowledgeArticle.objects.filter(site=site, pk=article_id).delete()
-        if not deleted:
+        article = KnowledgeArticle.objects.filter(site=site, pk=article_id).first()
+        if article is None:
             raise NotFound()
+        record_event(action="ASSISTANT_ARTICLE_DELETED", entity_type="cms.assistant_article", entity_id=str(article.id), before={"site_id": site.pk, "title": article.title, "status": article.status}, changed_fields=["title"])
+        article.delete()
         return Response(status=204)
 
 

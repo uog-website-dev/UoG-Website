@@ -1,4 +1,6 @@
 "use client";
+
+import { EditorSearchFields } from "./editor-search-fields";
 import {useSiteDraftGuard, useSiteOperationGuard} from "./site-draft-guard";
 import {useSiteQuery} from "@/data/query-cache";
 
@@ -26,12 +28,13 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { ApiError } from "@uog/api-client";
 import {
-  ArticleDocumentView, ArticleAssetImage, articlePlainText, normalizeArticleDocument, PublicPageView, useConfirmDialog, useToast,
+  ArticleDocumentView, ArticleAssetImage, articlePlainText, normalizeArticleDocument, useConfirmDialog, useToast,
 } from "@uog/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { TitleBannerOverrideSection, titleBannerFromMetadata } from "./title-banner-override";
+import { editorHtmlFromLegacyPost } from "./page-rich-content";
 
 import {
   createSiteTaxonomy,
@@ -43,7 +46,6 @@ import {
 } from "@/app/sites/post-actions";
 import type {
   SitePostRecord,
-  SitePostBlock,
   SiteTaxonomyRecord,
 } from "@/app/sites/post-actions";
 import { unwrap } from "@/organizations/contract";
@@ -68,10 +70,8 @@ interface PostForm {
   title: string;
   slug: string;
   excerpt: string;
-  blocks: string[];
   html: string;
-  legacy: boolean;
-  seo: string;
+  seo: Record<string, unknown>;
   featured_media: string;
   featured_alt: string;
   categories: string[];
@@ -82,65 +82,14 @@ interface PostForm {
 
 function emptyForm(): PostForm {
   return {
-    title: "", slug: "", excerpt: "", blocks: [], html: "", legacy: false,
-    seo: "{}", featured_media: "", featured_alt: "", categories: [], tags: [],
+    title: "", slug: "", excerpt: "", html: "",
+    seo: {}, featured_media: "", featured_alt: "", categories: [], tags: [],
     bannerOverride: null, metadata: {},
   };
 }
 
-function parseObject(source: string, label: string): Record<string, unknown> {
-  const value: unknown = JSON.parse(source);
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label} must be a JSON object.`);
-  return value as Record<string, unknown>;
-}
-
-function parsedBlocks(form: PostForm): SitePostBlock[] {
-  return form.blocks.map((block, index) => {
-    let value: unknown;
-    try { value = JSON.parse(block); } catch { throw new Error(`Block ${index + 1} must contain valid JSON.`); }
-    if (!value || typeof value !== "object" || Array.isArray(value) || typeof (value as SitePostBlock).type !== "string") {
-      throw new Error(`Block ${index + 1} needs a valid type.`);
-    }
-    return value as SitePostBlock;
-  });
-}
-
-function blockText(blocks: SitePostBlock[]): string {
-  return blocks.map((block) => [
-    block.text, block.heading, block.label, ...(block.items ?? []),
-    block.html?.replace(/<[^>]*>/g, " "), block.children ? blockText(block.children) : "",
-  ].filter(Boolean).join(" ")).join("\n").replace(/\s+/g, " ").trim();
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
 function slugFromTitle(title: string): string {
   return title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 128);
-}
-
-function legacyArticle(blocks: SitePostBlock[]): string | null {
-  const output: string[] = [];
-  for (const block of blocks) {
-    if (block.type === "paragraph") {
-      output.push(block.html || `<p>${escapeHtml(block.text || "")}</p>`);
-    } else if (block.type === "heading") {
-      const level = [2, 3, 4].includes(Number(block.level)) ? Number(block.level) : 2;
-      output.push(`<h${level}>${escapeHtml(block.text || "")}</h${level}>`);
-    } else if (block.type === "list") {
-      const tag = block.style === "ordered" ? "ol" : "ul";
-      const items = (block.items || []).map(item => `<li>${escapeHtml(String(item))}</li>`).join("");
-      output.push(`<${tag}>${items}</${tag}>`);
-    } else if (block.type === "section") {
-      const children = legacyArticle(block.children || []);
-      if (children === null) return null;
-      output.push(block.heading ? `<h2>${escapeHtml(block.heading)}</h2>${children}` : children);
-    } else {
-      return null;
-    }
-  }
-  return output.join("");
 }
 
 function mediaReferenceError(value: string, siteId: number): string {
@@ -173,33 +122,21 @@ function slugError(value: string): string {
   return "";
 }
 
-function blocksError(form: PostForm): string {
+function articleError(form: PostForm): string {
   try {
-    if (!form.legacy) return articlePlainText(normalizeArticleDocument({schema_version:1, html:form.html}).html) ? "" : "Write the article body.";
-    if (!blockText(parsedBlocks(form))) return "Add content to at least one Post block.";
-    return "";
+    return articlePlainText(normalizeArticleDocument({schema_version:1, html:form.html}).html) ? "" : "Write the article body.";
   } catch (cause) {
-    return cause instanceof Error ? cause.message : "Correct the Post block data.";
+    return cause instanceof Error ? cause.message : "Check the article content.";
   }
 }
 
-function seoError(source: string, siteId: number): string {
-  try {
-    const seo = parseObject(source, "SEO metadata");
-    const limits: Record<string, number> = { meta_title: 120, meta_description: 300, og_image_ref: 512 };
-    const unknown = Object.keys(seo).filter((key) => !(key in limits));
-    if (unknown.length) return `Unsupported SEO key(s): ${unknown.join(", ")}.`;
-    for (const [key, value] of Object.entries(seo)) {
-      if (value !== null && typeof value !== "string") return `${key} must be text.`;
-      if (typeof value === "string" && value.length > limits[key]) return `${key} must be at most ${limits[key]} characters.`;
-      if (key === "og_image_ref" && typeof value === "string" && mediaReferenceError(value, siteId)) {
-        return "og_image_ref must use a media reference in this Site or the shared scope.";
-      }
-    }
-    return "";
-  } catch (cause) {
-    return cause instanceof Error ? cause.message : "Advanced search settings must be valid JSON.";
+function seoError(seo: PostForm["seo"], siteId: number): string {
+  if (typeof seo.meta_title === "string" && seo.meta_title.length > 120) return "Shorten the search title to 120 characters.";
+  if (typeof seo.meta_description === "string" && seo.meta_description.length > 300) return "Shorten the description to 300 characters.";
+  if (typeof seo.og_image_ref === "string" && mediaReferenceError(seo.og_image_ref, siteId)) {
+    return "Remove the sharing image or choose one from this site's media library.";
   }
+  return "";
 }
 
 function apiErrorText(cause: unknown, fallback: string): string {
@@ -213,18 +150,13 @@ function apiErrorText(cause: unknown, fallback: string): string {
 }
 
 function formFromRecord(current: SitePostRecord): PostForm {
-  const converted = legacyArticle(current.blocks ?? []);
   const metadata = { ...(current.metadata ?? {}) };
   const nextForm: PostForm = {
-    html: current.editor_document?.html ?? converted ?? "",
-    legacy: !current.editor_document && converted === null,
+    html: editorHtmlFromLegacyPost(current, current.site),
     title: current.title,
     slug: current.slug,
     excerpt: current.excerpt,
-    blocks: current.blocks?.length
-      ? current.blocks.map((block) => JSON.stringify(block, null, 2))
-      : [JSON.stringify({ type: "paragraph", html: `<p>${escapeHtml(current.content ?? "")}</p>` }, null, 2)],
-    seo: JSON.stringify(current.seo ?? {}, null, 2),
+    seo: current.seo ?? {},
     featured_media: current.featured_media ?? "",
     featured_alt: current.featured_alt ?? "",
     categories: current.categories ?? [],
@@ -232,9 +164,6 @@ function formFromRecord(current: SitePostRecord): PostForm {
     bannerOverride: titleBannerFromMetadata(metadata),
     metadata,
   };
-  if (!current.editor_document && !current.blocks?.length) {
-    nextForm.html = `<p>${escapeHtml(current.content ?? "").replace(/\n/g, "<br>")}</p>`;
-  }
   return nextForm;
 }
 
@@ -297,7 +226,7 @@ function SitePostEditorContent({
   const [workflowError,setWorkflowError] = useState("");
   const [activePost, setActivePost] = useState<SitePostRecord | null>(null);
   const [form, setForm] = useState<PostForm>(emptyForm);
-  const bodyProblem = useMemo(() => blocksError(form), [form]);
+  const bodyProblem = useMemo(() => articleError(form), [form]);
   const baseline = useRef("");
   const dirty = JSON.stringify(form) !== baseline.current;
   const [loadingPost, setLoadingPost] = useState(mode === "edit");
@@ -458,13 +387,12 @@ function SitePostEditorContent({
     setFieldErrors({});
     setConflict(false);
     try {
-      const blocks = parsedBlocks(form);
       const input = {
         title: form.title.trim(),
         slug: form.slug.trim(),
         excerpt: form.excerpt.trim(),
-        ...(form.legacy ? {content: blockText(blocks), blocks} : {editor_document: normalizeArticleDocument({schema_version:1, html:form.html})}),
-        seo: parseObject(form.seo, "SEO metadata"),
+        editor_document: normalizeArticleDocument({ schema_version: 1, html: form.html }),
+        seo: form.seo,
         featured_media: form.featured_media.trim(),
         featured_alt: form.featured_alt.trim(),
         categories: form.categories,
@@ -784,7 +712,6 @@ function SitePostEditorContent({
             <Typography variant="subtitle2" component="h2" sx={{ fontWeight: 700 }}>
               Article body *
             </Typography>
-            {!form.legacy ? (
               <RenderProbe id="rich-text"><SharedRichTextEditor
                 siteId={siteId}
                 canUseMedia={canUseMedia}
@@ -800,30 +727,6 @@ function SitePostEditorContent({
                 imageDialogTitle="Insert article image"
                 linkDialogTitle="Insert article link"
               /></RenderProbe>
-            ) : (
-              <Box component="section" aria-label="Post content blocks" sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                {bodyFieldError ? <Alert severity="error" role="alert">{bodyFieldError}</Alert> : null}
-                {form.blocks.map((block, index) => (
-                  <Paper key={`post-block-${index}`} variant="outlined" sx={{ p: 1.5, display: "flex", flexDirection: "column", gap: 1 }}>
-                    <Typography variant="caption">Block {index + 1} - same block format as Pages</Typography>
-                    <TextField label={`Block ${index + 1} JSON`} value={block} onChange={(event) => setForm((current) => ({ ...current, blocks: current.blocks.map((item, itemIndex) => itemIndex === index ? event.target.value : item) }))} multiline minRows={3} fullWidth />
-                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-                      <Button aria-label={`Move Post block ${index + 1} up`} disabled={index === 0 || !settingsEnabled} onClick={() => setForm((current) => { const blocks = [...current.blocks]; [blocks[index - 1], blocks[index]] = [blocks[index], blocks[index - 1]]; return { ...current, blocks }; })}>Move up</Button>
-                      <Button aria-label={`Move Post block ${index + 1} down`} disabled={index === form.blocks.length - 1 || !settingsEnabled} onClick={() => setForm((current) => { const blocks = [...current.blocks]; [blocks[index + 1], blocks[index]] = [blocks[index], blocks[index + 1]]; return { ...current, blocks }; })}>Move down</Button>
-                      <Button aria-label={`Remove Post block ${index + 1}`} disabled={!settingsEnabled} onClick={() => setForm((current) => ({ ...current, blocks: current.blocks.filter((_, itemIndex) => itemIndex !== index) }))}>Remove</Button>
-                    </Box>
-                  </Paper>
-                ))}
-                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-                  <Button disabled={!settingsEnabled} onClick={() => setForm((current) => ({ ...current, blocks: [...current.blocks, '{"type":"heading","level":2,"text":"New heading"}'] }))}>Add heading</Button>
-                  <Button disabled={!settingsEnabled} onClick={() => setForm((current) => ({ ...current, blocks: [...current.blocks, '{"type":"paragraph","html":"<p>New paragraph</p>"}'] }))}>Add paragraph</Button>
-                  <Button disabled={!settingsEnabled} onClick={() => setForm((current) => ({ ...current, blocks: [...current.blocks, JSON.stringify({ type: "image", alt: "Describe this image", ref: `sites/${siteId}/image` })] }))}>Add image</Button>
-                  <Button disabled={!settingsEnabled} onClick={() => setForm((current) => ({ ...current, blocks: [...current.blocks, '{"type":"button","label":"Learn more","href":"/"}'] }))}>Add button</Button>
-                  <Button disabled={!settingsEnabled} onClick={() => setForm((current) => ({ ...current, blocks: [...current.blocks, '{"type":"list","style":"unordered","items":["First item"]}'] }))}>Add list</Button>
-                  <Button disabled={!settingsEnabled} onClick={() => setForm((current) => ({ ...current, blocks: [...current.blocks, '{"type":"section","heading":"New section","children":[]}'] }))}>Add section</Button>
-                </Box>
-              </Box>
-            )}
           </Paper>
 
           <Paper variant="outlined" sx={sidebarCardSx}>
@@ -833,35 +736,9 @@ function SitePostEditorContent({
             {showDraftPreview ? (
               <Box role="region" aria-label="Private Post preview">
                 <Typography variant="overline">Private draft preview</Typography>
-                {(() => {
-                  try {
-                    if (!form.legacy) {
-                      return (
-                        <>
-                          <Typography variant="h1">{form.title || "Untitled Post"}</Typography>
-                          <ArticleDocumentView siteId={siteId} mediaBase={`${APP_BASE_PATH}/sites/${siteId}/media`} document={{ schema_version: 1, html: form.html }} />
-                        </>
-                      );
-                    }
-                    const seo = parseObject(form.seo, "SEO metadata");
-                    return (
-                      <PublicPageView
-                        page={{
-                          title: form.title || "Untitled Post",
-                          path: `/${form.slug}`,
-                          site: siteId,
-                          blocks: parsedBlocks(form),
-                          seo: {
-                            title: typeof seo.meta_title === "string" ? seo.meta_title : "",
-                            description: typeof seo.meta_description === "string" ? seo.meta_description : "",
-                          },
-                        }}
-                      />
-                    );
-                  } catch (cause) {
-                    return <Alert severity="error">{cause instanceof Error ? cause.message : "Fix block errors to preview this Post."}</Alert>;
-                  }
-                })()}
+                <Typography variant="h1" component="h2">{form.title || "Untitled Post"}</Typography>
+                <ArticleDocumentView siteId={siteId} mediaBase={`${APP_BASE_PATH}/sites/${siteId}/media`}
+                  document={{ schema_version: 1, html: form.html }} />
               </Box>
             ) : null}
           </Paper>
@@ -937,18 +814,12 @@ function SitePostEditorContent({
               <ArticleAssetImage key={form.featured_media} siteId={siteId} assetId={form.featured_media.split("/")[3]!} mediaBase={`${APP_BASE_PATH}/sites/${siteId}/media`} alt={form.featured_alt || "Selected featured image"} />
             ) : null}
             {form.featured_media && !/^sites\/\d+\/assets\/[0-9a-f-]{36}$/.test(form.featured_media) ? (
-              <Typography variant="body2">This featured image was added the old way. Choose one from the media library to replace it, or correct it below.</Typography>
+              <Typography variant="body2">Featured image selected.</Typography>
             ) : null}
             {!form.featured_media ? <Typography variant="body2" color="text.secondary">No featured image selected.</Typography> : null}
-            <TextField
-              fullWidth
-              label="Featured image reference"
-              value={form.featured_media}
-              onChange={(event) => setForm((current) => ({ ...current, featured_media: event.target.value }))}
-              disabled={!settingsEnabled}
-              error={Boolean(mediaFieldError || fieldErrors.featured_media?.length)}
-              helperText={mediaFieldError || fieldErrors.featured_media?.join(" ") || "Use a media reference under this Site or shared/."}
-            />
+            {(mediaFieldError || fieldErrors.featured_media?.length) ? (
+              <Alert severity="error">{mediaFieldError || fieldErrors.featured_media?.join(" ")}</Alert>
+            ) : null}
             <TextField
               fullWidth
               label="Featured image alternative text"
@@ -1044,20 +915,19 @@ function SitePostEditorContent({
           </Paper>
 
           <Paper variant="outlined" component="section" aria-label="SEO" sx={sidebarCardSx}>
-            <Typography variant="subtitle2" component="h2" sx={{ fontWeight: 700 }}>SEO</Typography>
-            <TextField
-              label="Advanced search settings (JSON)"
-              value={form.seo}
-              onChange={(event) => setForm((current) => ({ ...current, seo: event.target.value }))}
-              multiline
-              minRows={3}
-              disabled={!settingsEnabled}
-              error={Boolean(seoFieldError)}
-              helperText={seoFieldError || "Allowed keys: meta_title, meta_description and og_image_ref."}
-            />
+            <EditorSearchFields siteId={siteId} permissions={canUseMedia ? permissions : []} disabled={!settingsEnabled}
+              title={typeof form.seo.meta_title === "string" ? form.seo.meta_title : ""}
+              description={typeof form.seo.meta_description === "string" ? form.seo.meta_description : ""}
+              image={typeof form.seo.og_image_ref === "string" ? form.seo.og_image_ref : ""}
+              onChange={(field, value) => setForm(current => {
+                const seo = { ...current.seo };
+                if (value) seo[field] = value;
+                else delete seo[field];
+                return { ...current, seo };
+              })} />
+            {seoFieldError && <Alert severity="error">{seoFieldError}</Alert>}
             {(() => {
-              let seo: Record<string, unknown> = {};
-              try { seo = parseObject(form.seo, "SEO metadata"); } catch { /* the field error above explains invalid JSON */ }
+              const seo = form.seo;
               const title = typeof seo.meta_title === "string" && seo.meta_title.trim() ? seo.meta_title.trim() : form.title || "Untitled Post";
               const description = typeof seo.meta_description === "string" && seo.meta_description.trim()
                 ? seo.meta_description.trim() : form.excerpt.trim() || "Site name (default)";

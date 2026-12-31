@@ -216,6 +216,8 @@ class AuthorizationAuditEvent(models.Model):
     request_id = models.UUIDField(null=True, blank=True)
     details = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    prev_hash = models.CharField(max_length=64, editable=False, default="")
+    entry_hash = models.CharField(max_length=64, editable=False, default="")
 
     class Meta:
         ordering = ("-created_at", "-id")

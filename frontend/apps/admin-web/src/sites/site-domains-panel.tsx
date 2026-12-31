@@ -458,14 +458,7 @@ export function SiteDomainsPanel({ site, onChanged }: SiteDomainsPanelProps) {
           {/* The overview is explicitly scoped: every lifecycle decision on
               this panel applies to this one Site. */}
           <Typography variant="body2" color="text.secondary">
-            Site domain overview for{" "}
-            <Box
-              component="span"
-              sx={{ fontFamily: "monospace", fontWeight: 700, color: "text.primary" }}
-            >
-              {site.code}
-            </Box>{" "}
-            — {site.name}.
+            Site domain overview for {site.name}.
           </Typography>
           <Typography variant="body2" color="text.secondary">
             Hostnames registered for this site, with their lifecycle. A domain
@@ -570,8 +563,8 @@ export function SiteDomainsPanel({ site, onChanged }: SiteDomainsPanelProps) {
             }
           }}
         >
-          <Typography variant="body2" sx={{ fontFamily: "monospace" }}>
-            {site.code} — {site.name}
+          <Typography variant="body2">
+            {site.name}
           </Typography>
 
           {confirm.kind === "set-primary" ? (

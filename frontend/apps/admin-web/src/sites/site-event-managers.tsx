@@ -271,7 +271,7 @@ export function SiteEventManagersPage() {
       </Typography>
       {error ? <Alert severity="error" onClose={() => setError("")}>{error}</Alert> : null}
       <Paper variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
-        <Box sx={{ overflowX: "auto" }}>
+        <Box role="region" aria-label="Event managers table" tabIndex={0} sx={{ overflowX: "auto" }}>
           <DataTable<EventManagerDirectoryRow>
             caption="Event managers"
             columns={columns}

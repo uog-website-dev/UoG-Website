@@ -11,6 +11,7 @@ import {invalidated} from "@/data/mutation-receipt";
 import type {SitePageRecord} from "./page-actions";
 export interface HomepageTemplate {
  manifest_version:number;id:string;version:number;name:string;description:string;
+ recommended?:boolean;
  media_slots?:{code:string;label:string;node_ids:string[]}[];
  required_modules:string[];layout:VisualLayout|null;available:boolean;unavailable_reasons:string[];
 }

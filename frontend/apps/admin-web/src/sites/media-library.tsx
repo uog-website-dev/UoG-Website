@@ -265,6 +265,8 @@ function SiteMediaLibrary({ siteId, canUpload, canDelete = false, onSelect, onSe
           <Box sx={{bgcolor:"grey.100",p:{xs:2,md:3},display:"flex",flexDirection:"column",justifyContent:"center",gap:2,minWidth:0}}>
             <MediaPreview key={`${currentDetail.id}:${previewVersion}`} asset={currentDetail} siteId={siteId} version={previewVersion} large />
             {currentDetail.detected_mime.startsWith("image/") && currentDetail.status === "READY" && currentDetail.processing_state === "READY" ? <Button startIcon={<OpenInFullRoundedIcon />} onClick={()=>setViewerAsset(currentDetail)}>Expand image</Button> : null}
+            {currentDetail.detected_mime === "application/pdf" && currentDetail.status === "READY" && currentDetail.processing_state === "READY" ? <Button startIcon={<OpenInFullRoundedIcon />} onClick={()=>setViewerAsset(currentDetail)}>Expand document</Button> : null}
+            {currentDetail.detected_mime !== "" && !currentDetail.detected_mime.startsWith("image/") && currentDetail.status === "READY" && currentDetail.processing_state === "READY" ? <Button href={`${APP_BASE_PATH}/api/sites/${siteId}/media/${currentDetail.id}/file`} target="_blank" rel="noreferrer">Download file</Button> : null}
             <Typography variant="caption" color="text.secondary" align="center" sx={{overflowWrap:"anywhere"}}>{currentDetail.original_filename}</Typography>
           </Box>
           <Box sx={{display:"grid",gap:2,p:{xs:2,md:3},minWidth:0}}>
@@ -297,7 +299,7 @@ function SiteMediaLibrary({ siteId, canUpload, canDelete = false, onSelect, onSe
     <Dialog fullScreen open={viewerAsset !== null} onClose={()=>setViewerAsset(null)} aria-labelledby="media-viewer-title" PaperProps={{sx:{bgcolor:"#101318",color:"white"}}}>
       <Box sx={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:2,px:{xs:2,sm:3},py:1.5,borderBottom:"1px solid rgba(255,255,255,0.12)"}}>
         <Box sx={{minWidth:0}}><Typography id="media-viewer-title" component="h2" fontWeight={600} noWrap>{viewerAsset?.display_name || viewerAsset?.original_filename}</Typography><Typography variant="caption" sx={{color:"grey.400"}}>{viewerAsset ? mediaBytes(viewerAsset.byte_count) : ""}{viewerAsset?.width && viewerAsset.height ? ` | ${viewerAsset.width} x ${viewerAsset.height} px` : ""}</Typography></Box>
-        <IconButton aria-label="Close image preview" onClick={()=>setViewerAsset(null)} sx={{color:"white",bgcolor:"rgba(255,255,255,0.08)"}}><CloseRoundedIcon /></IconButton>
+        <IconButton aria-label={viewerAsset?.detected_mime.startsWith("image/") ? "Close image preview" : "Close document preview"} onClick={()=>setViewerAsset(null)} sx={{color:"white",bgcolor:"rgba(255,255,255,0.08)"}}><CloseRoundedIcon /></IconButton>
       </Box>
       {viewerAsset ? <Box sx={{flex:1,minHeight:0,display:"flex",alignItems:"center",justifyContent:"center",p:{xs:1,sm:4},overflow:"auto"}}><MediaPreview key={`${viewerAsset.id}:${previewVersion}:viewer`} asset={viewerAsset} siteId={siteId} version={previewVersion} large immersive /></Box> : null}
       <Box sx={{textAlign:"center",px:3,py:2,borderTop:"1px solid rgba(255,255,255,0.12)"}}><Typography variant="body2" sx={{overflowWrap:"anywhere",color:"grey.300"}}>{viewerAsset?.alt_text || "No alt text added."}</Typography><Button sx={{mt:1,color:"white"}} onClick={()=>{ if(viewerAsset){if(detailId !== viewerAsset.id){altTextDirty.current=false;setDetailId(viewerAsset.id);setMetadataError(null);setMetadataNotice(null);}setViewerAsset(null);} }}>Edit media details</Button></Box>
@@ -314,11 +316,49 @@ function SiteMediaLibrary({ siteId, canUpload, canDelete = false, onSelect, onSe
 }
 
 
+function PdfPreview({ asset, siteId, immersive = false }: { asset: MediaAssetRecord; siteId: number; immersive?: boolean }) {
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (asset.status !== "READY" || asset.processing_state !== "READY") {
+      setError("Document preview unavailable.");
+      return;
+    }
+    const controller = new AbortController();
+    let objectUrl = "";
+    let cancelled = false;
+    setPreviewUrl("");
+    setError("");
+    fetch(`${APP_BASE_PATH}/api/sites/${siteId}/media/${asset.id}/file?inline=1`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const contentType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+        if (!response.ok || contentType !== "application/pdf") throw new Error("Document preview unavailable.");
+        const blob = await response.blob();
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPreviewUrl(objectUrl);
+      })
+      .catch((caught: unknown) => {
+        if (cancelled || (caught instanceof DOMException && caught.name === "AbortError")) return;
+        setError(caught instanceof Error ? caught.message : "Document preview unavailable.");
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [asset.id, asset.processing_state, asset.status, siteId]);
+  if (error) return <Typography role="status">{error}</Typography>;
+  if (!previewUrl) return <Typography role="status">Loading document preview…</Typography>;
+  return <Box component="iframe" title={`Preview ${asset.original_filename}`} src={previewUrl} sx={{ width: "100%", height: immersive ? "calc(100dvh - 200px)" : { xs: 320, md: 520 }, border: 0, bgcolor: "background.paper", borderRadius: immersive ? 0 : 2 }} />;
+}
+
 function MediaPreview({ asset, siteId, version, large = false, immersive = false, compact = false, onFailure }: {
   asset: MediaAssetRecord; siteId: number; version: number; large?: boolean; immersive?: boolean; compact?: boolean; onFailure?: () => void;
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [asset.id, asset.thumbnail_status, version]);
+  if (asset.detected_mime === "application/pdf" && large) return <PdfPreview asset={asset} siteId={siteId} immersive={immersive} />;
   if (!asset.detected_mime.startsWith("image/")) return <Box sx={{height:compact?88:large?180:185,display:"grid",placeItems:"center",color:"primary.light",bgcolor:"primary.50"}}><InsertDriveFileOutlinedIcon sx={{fontSize:64}} /></Box>;
   if (asset.status === "PENDING" || asset.processing_state === "PROCESSING") return <Box role="status" sx={{ p: 2, bgcolor: "action.hover", borderRadius: 1 }}>Image preview will appear when processing finishes.</Box>;
   if (asset.status !== "READY" || asset.processing_state !== "READY") return <Typography color="text.secondary">Image preview unavailable.</Typography>;

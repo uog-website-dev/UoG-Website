@@ -15,6 +15,7 @@ describe("sitePublicContentUrl", () => {
 
   it("uses local HTTP and refuses unpublished, inactive, foreign or unsafe targets", () => {
     expect(sitePublicContentUrl({ ...activeSite, primaryDomain: { hostname: "info.uog.local", status: "ACTIVE" } }, "/about")).toBe("http://info.uog.local/about");
+    expect(sitePublicContentUrl({ ...activeSite, primaryDomain: { hostname: "uog.localhost", status: "ACTIVE" } }, "/documents")).toBe("http://uog.localhost/documents");
     expect(sitePublicContentUrl({ ...activeSite, status: "SUSPENDED" }, "/about")).toBeNull();
     expect(sitePublicContentUrl({ ...activeSite, primaryDomain: { hostname: "private.uog.edu.et", status: "INACTIVE" } }, "/about")).toBeNull();
     expect(sitePublicContentUrl(activeSite, "https://foreign.example/page")).toBeNull();

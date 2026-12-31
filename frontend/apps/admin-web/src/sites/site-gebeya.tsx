@@ -11,7 +11,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { PageHeader } from "@/page-header";
@@ -114,13 +114,13 @@ export function SiteGebeyaCategories() {
         </Stack>
       ) : <Alert severity="info">You can review categories. Product managers and shop administrators can change them.</Alert>}
       {rows.map((row) => (
-        <Paper key={row.id} variant="outlined" sx={{ p: 2, display: "flex", justifyContent: "space-between", gap: 2, alignItems: "center" }}>
+        <Paper key={row.id} variant="outlined" sx={{ p: 2, display: "flex", flexWrap: "wrap", overflowWrap: "anywhere", justifyContent: "space-between", gap: 2, alignItems: "center" }}>
           <Box>
             <Typography sx={{ fontWeight: 700 }}>{row.name}</Typography>
             <Typography variant="body2" color="text.secondary">{row.product_count} products · {row.is_active ? "Active" : "Hidden"}</Typography>
           </Box>
           {access.manage ? (
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
               <Button size="small" onClick={async () => { unwrap(await updateGebeyaCategory(site.id, row.id, { is_active: !row.is_active })); void reload(); }}>{row.is_active ? "Hide" : "Show"}</Button>
               <Button size="small" color="error" onClick={async () => {
                 const result = await deleteGebeyaCategory(site.id, row.id);
@@ -216,7 +216,7 @@ export function SiteGebeyaProducts() {
               <Button onClick={() => setForm({ ...form, variants: form.variants.filter((_, rowIndex) => rowIndex !== index) })}>Remove</Button>
             </Stack>
           ))}
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
             <Button onClick={() => setForm({ ...form, variants: [...form.variants, { name: "", color: "", size: "", image_url: "", sku: "", price: "", stock: 0, is_active: true, sort_order: form.variants.length }] })}>Add colour or size</Button>
             <Button variant="contained" onClick={() => void save()}>{editing ? "Save product" : "Create product"}</Button>
             {editing ? <Button onClick={() => { setEditing(null); setForm(emptyProduct); }}>Cancel</Button> : null}
@@ -224,7 +224,7 @@ export function SiteGebeyaProducts() {
         </Paper>
       ) : <Alert severity="info">You can review the catalogue. Product managers and shop administrators can publish products.</Alert>}
       {rows.map((row) => (
-        <Paper key={row.id} variant="outlined" sx={{ p: 2, display: "flex", justifyContent: "space-between", gap: 2 }}>
+        <Paper key={row.id} variant="outlined" sx={{ p: 2, display: "flex", flexWrap: "wrap", overflowWrap: "anywhere", justifyContent: "space-between", gap: 2 }}>
           <Box>
             <Typography sx={{ fontWeight: 700 }}>{row.name}</Typography>
             {row.track_stock && (row.variants.length ? row.variants.filter(v => v.is_active) : [row]).map(v =>
@@ -234,7 +234,7 @@ export function SiteGebeyaProducts() {
             <Typography variant="body2" color="text.secondary">{row.category.name} · {row.kind_label} · {row.price} · {row.status}</Typography>
           </Box>
           {access.manage ? (
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
               <Button size="small" onClick={() => edit(row)}>Edit</Button>
               <Button size="small" color="error" onClick={async () => { if (!window.confirm(`Remove ${row.name} from the shop?`)) return;
                 const result = await deleteGebeyaProduct(site.id, row.id);
@@ -250,7 +250,6 @@ export function SiteGebeyaProducts() {
 export function SiteGebeyaOrders({ orderId }: { orderId?: string }) {
   const { site } = useSiteAdmin();
   const access = useGebeyaAccess();
-  const router = useRouter();
   const [rows, setRows] = useState<GebeyaOrder[]>([]);
   const [order, setOrder] = useState<GebeyaOrder | null>(null);
   const [error, setError] = useState("");
@@ -320,7 +319,9 @@ export function SiteGebeyaOrders({ orderId }: { orderId?: string }) {
       <GebeyaNav title="Orders" description="Customer orders, transfer references and fulfillment." />
       {error ? <Alert severity="error">{error}</Alert> : null}
       {rows.map((row) => (
-        <Paper key={row.id} variant="outlined" sx={{ p: 2, display: "flex", justifyContent: "space-between", cursor: "pointer" }} onClick={() => router.push(gebeyaAdminHref(site.id, `/orders/${row.id}`))}>
+        <Paper key={row.id} variant="outlined" component={Link} href={gebeyaAdminHref(site.id, `/orders/${row.id}`)}
+          sx={{ p: 2, display: "block", color: "inherit", textDecoration: "none", overflowWrap: "anywhere",
+            "&:hover": { bgcolor: "action.hover" }, "&:focus-visible": { outline: "3px solid", outlineColor: "primary.main", outlineOffset: 2 } }}>
           <Box>
             <Typography sx={{ fontWeight: 700 }}>{row.reference}</Typography>
             <Typography variant="body2">{row.customer_name} · {row.status_label} · {row.currency} {row.total}</Typography>

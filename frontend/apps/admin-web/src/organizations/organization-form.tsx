@@ -5,7 +5,7 @@
  *
  * One component serves both modes so the two screens cannot drift. The form
  * gives immediate feedback for rules it can check locally (required fields,
- * code shape, JSON metadata) but never claims a write is acceptable — the
+ * code shape, established year) but never claims a write is acceptable — the
  * Django serializer and the database lifecycle function are the sole
  * authorities, and their answers are rendered verbatim:
  *
@@ -51,7 +51,7 @@ import {
   formValuesFromOrganization,
   normalizeCode,
   parentOptionsFor,
-  tryParseMetadata,
+  parseEstablishedYear,
   validateOrganizationForm,
   type OrganizationFormValues,
 } from "@/organizations/validation";
@@ -112,7 +112,7 @@ export function OrganizationForm({
   const summaryRef = useRef<HTMLDivElement | null>(null);
 
   // Backend rules: the institutional root cannot be moved or retyped, and
-  // archived units are frozen. Editing name/description/metadata stays
+  // archived units are frozen. Editing name/description/established year stays
   // allowed, but the hierarchy controls are locked rather than offered and
   // rejected — the lifecycle function raises a 400 we would only bounce back.
   const hierarchyLocked =
@@ -156,7 +156,7 @@ export function OrganizationForm({
     organization_type: "org-type",
     parent: "org-parent",
     description: "org-description",
-    metadata: "org-metadata",
+    established_year: "org-established-year",
   };
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -172,10 +172,11 @@ export function OrganizationForm({
 
     // 2. Build the approved DTO payload. `status`, `id` and timestamps are
     //    read-only on the backend and are never sent; `code` is immutable
-    //    after creation, so edits omit it entirely.
-    const metadata = tryParseMetadata(values.metadata);
-    if (metadata.error) {
-      setClientErrors({ metadata: metadata.error });
+    //    after creation, so edits omit it entirely. Existing metadata is left
+    //    untouched: the form no longer edits that JSON object.
+    const established = parseEstablishedYear(values.established_year);
+    if (established.error) {
+      setClientErrors({ established_year: established.error });
       return;
     }
 
@@ -185,7 +186,7 @@ export function OrganizationForm({
       organization_type: values.organization_type,
       parent: values.parent === "" ? null : Number(values.parent),
       description: values.description.trim(),
-      metadata: metadata.value ?? {},
+      established_year: established.value ?? null,
     };
 
     setPending(true);
@@ -380,14 +381,13 @@ export function OrganizationForm({
       />
 
       <FormField
-        label="Advanced: extra details (JSON)"
-        name="metadata"
-        value={values.metadata}
-        onChange={setField("metadata")}
-        error={allErrors.metadata}
-        hint='Optional. For technical staff only, for example {"established": 1954}.'
-        multiline
-        rows={4}
+        label="Established year"
+        name="established_year"
+        value={values.established_year}
+        onChange={setField("established_year")}
+        error={allErrors.established_year}
+        hint="Optional. The year this unit was established, for example 1954."
+        placeholder="1954"
       />
 
       <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end", pt: 0.5 }}>

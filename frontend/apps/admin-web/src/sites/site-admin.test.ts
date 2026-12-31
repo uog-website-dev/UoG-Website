@@ -89,6 +89,8 @@ describe("site administration matrix", () => {
 
   it("shows the Users section without a content module when site user access is granted", () => {
     expect(visibleSiteSections({ enabledModuleCodes: [], permissions: ["platform.users.view"] }).map((section) => section.key)).toEqual(["dashboard", "users"]);
+    expect(sectionDecision(sectionByKey("audit"), { enabledModuleCodes: ["AUDIT"], permissions: ["audit.logs.view"] })).toBe("visible");
+    expect(sectionDecision(sectionByKey("audit"), { enabledModuleCodes: [], permissions: ["audit.logs.view"] })).toBe("module_disabled");
     expect(sectionDecision(sectionByKey("users"), { enabledModuleCodes: [], permissions: [] })).toBe("permission_denied");
   });
 

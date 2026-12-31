@@ -755,3 +755,63 @@ def test_homepage_assignment_publish_and_rejection_stay_on_one_site(
     assert client.get(
         f"{PUBLIC_PAGES}welcome/", HTTP_HOST=host,
     ).status_code == 404
+
+
+def test_page_duplicate_creates_an_independent_draft_copy(
+    client, oidc, pages_module, sites,
+):
+    site, other_site = sites
+    _enable_pages_module((site, other_site))
+    client.defaults.update(oidc.header())
+    client.get("/api/me/")
+    _grant_database_platform_admin()
+    page_url = ADMIN_PAGES.format(site_id=site.pk)
+    created = client.post(
+        page_url,
+        {
+            "title": "Admissions",
+            "slug": "admissions",
+            "blocks": [{"type": "paragraph", "html": "<p>Apply now</p>"}],
+            "seo": {"meta_title": "Admissions"},
+        },
+        content_type="application/json",
+    )
+    assert created.status_code == 201, created.content
+    page_id = created.json()["id"]
+
+    copied = client.post(f"{page_url}{page_id}/duplicate/", {}, content_type="application/json")
+    assert copied.status_code == 201, copied.content
+    body = copied.json()
+    assert body["id"] != page_id
+    assert body["status"] == ContentStatus.DRAFT
+    assert body["title"] == "Admissions (Copy)"
+    assert body["slug"] == "admissions-copy"
+    assert body["path"] == "/admissions-copy"
+    assert body["is_homepage"] is False
+    assert body["draft_of"] is None
+    assert body["blocks"] == [{"type": "paragraph", "html": "<p>Apply now</p>"}]
+    assert body["seo"] == {"meta_title": "Admissions"}
+    assert copied["Location"].endswith(f"/pages/{body['id']}/")
+
+    again = client.post(f"{page_url}{page_id}/duplicate/", {}, content_type="application/json")
+    assert again.status_code == 201, again.content
+    assert again.json()["slug"] == "admissions-copy-2"
+
+    source = client.get(f"{page_url}{page_id}/")
+    assert source.json()["slug"] == "admissions"
+    assert source.json()["title"] == "Admissions"
+    assert client.post(
+        f"{ADMIN_PAGES.format(site_id=other_site.pk)}{page_id}/duplicate/",
+        {},
+        content_type="application/json",
+    ).status_code == 404
+
+    reviewer = get_user_model().objects.create_user(username="pages-duplicate-reviewer")
+    grant_cms_role(site=site, user=reviewer, role=ContentRole.REVIEWER)
+    denied = client.post(
+        f"{page_url}{page_id}/duplicate/",
+        {},
+        content_type="application/json",
+        **_token(oidc, "5f1b2c3d-0000-4000-8000-000000000055", reviewer.username),
+    )
+    assert denied.status_code == 403

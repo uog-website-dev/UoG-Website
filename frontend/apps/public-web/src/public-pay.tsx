@@ -3,9 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Checkbox from "@mui/material/Checkbox";
 import CircularProgress from "@mui/material/CircularProgress";
-import FormControlLabel from "@mui/material/FormControlLabel";
 import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
 import Pagination from "@mui/material/Pagination";
@@ -81,9 +79,11 @@ function SearchBox({ initial = "", onSearch, autoFocus = false }: { initial?: st
       sx={{ display: "flex", gap: 1, bgcolor: "background.paper", borderRadius: 2.5, p: .75, boxShadow: "0 8px 24px rgba(0,0,0,.12)", maxWidth: 640 }}>
       <TextField value={value} onChange={(event) => setValue(event.target.value)} placeholder="Search services, e.g. application fee or transcript"
         inputProps={{ "aria-label": "Search payment services" }} size="small" fullWidth autoFocus={autoFocus}
-        sx={{ "& fieldset": { border: 0 } }}
+        sx={{ minWidth: 0, "& fieldset": { border: 0 },
+          "& input::placeholder": { color: "#45596c", opacity: 1 },
+          "&:focus-within": { outline: "2px solid", outlineColor: "primary.dark", borderRadius: 1 } }}
         InputProps={{ startAdornment: <InputAdornment position="start"><Box component="span" aria-hidden sx={{ fontSize: 18 }}>⌕</Box></InputAdornment> }} />
-      <Button type="submit" variant="contained" color="secondary" sx={{ px: 3, fontWeight: 800 }}>Search</Button>
+      <Button type="submit" variant="contained" color="secondary" sx={{ flexShrink: 0, whiteSpace: "nowrap", px: { xs: 1.75, sm: 3 }, fontWeight: 800 }}>Search</Button>
     </Box>
   );
 }
@@ -262,7 +262,6 @@ function Checkout({ service }: { service: PayService }) {
   const [details, setDetails] = useState<Details>({ customer_name: "", customer_reference: "", customer_phone: "", customer_email: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [methodId, setMethodId] = useState(methods.length === 1 ? methods[0]!.id : "");
-  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   // One checkout attempt = one idempotency key, kept across a refresh so a lost reply cannot start a second payment.
@@ -326,11 +325,11 @@ function Checkout({ service }: { service: PayService }) {
       rememberPayment({ reference: reply.body.merchant_reference, key: keys.access, service: service.name, amount: service.amount, currency: service.currency, created: new Date().toISOString() });
       clearCheckoutKeys(service.slug);
       const paymentPage = `/uogpay/payments/${reply.body.merchant_reference}#k=${keys.access}`;
-      if (method.flow === "ONLINE" && await openPaymentGateway(reply.body.merchant_reference, keys.access)) return;
+      if (method.flow === "ONLINE" && reply.body.status === "PENDING" && !reply.body.awaiting_provider && await openPaymentGateway(reply.body.merchant_reference, keys.access)) return;
       // If the provider is unavailable, keep the existing payment available for retry.
       router.push(paymentPage);
     } catch {
-      setFailure("You appear to be offline. Check your connection and press Confirm again — you will not be charged twice.");
+      setFailure("You appear to be offline. Check your connection and retry this payment.");
     } finally {
       setBusy(false);
     }
@@ -352,10 +351,10 @@ function Checkout({ service }: { service: PayService }) {
   return (
     <Box>
       <Stepper activeStep={step} alternativeLabel sx={{ mb: 3, "& .MuiStepLabel-label": { fontSize: 13 } }}>
-        {["Your details", "Payment method", "Review"].map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
+        {["Your details", "Payment method"].map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
       </Stepper>
       <Typography ref={headingRef} tabIndex={-1} component="h3" sx={{ fontWeight: 800, fontSize: 18, mb: 2, outline: "none" }}>
-        {["Who is paying?", "How would you like to pay?", "Review and confirm"][step]}
+        {["Who is paying?", "How would you like to pay?"][step]}
       </Typography>
       {failure ? <Alert severity="error" sx={{ mb: 2 }} role="alert">{failure}</Alert> : null}
 
@@ -382,7 +381,7 @@ function Checkout({ service }: { service: PayService }) {
                   border: 2, borderColor: selected ? "primary.main" : "divider", bgcolor: selected ? "rgba(0,60,120,.04)" : "background.paper",
                   "&:focus-within": { outline: "3px solid", outlineColor: "secondary.main", outlineOffset: 2 },
                 }}>
-                  <input type="radio" name="pay-method" value={row.id} checked={selected} onChange={() => setMethodId(row.id)} style={{ marginTop: 4, accentColor: "currentColor" }} />
+                  <input type="radio" name="pay-method" value={row.id} checked={selected} disabled={busy} onChange={() => setMethodId(row.id)} style={{ marginTop: 4, accentColor: "currentColor" }} />
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 800 }}>{row.display_name}</Typography>
                     <Typography variant="body2" color="text.secondary">
@@ -393,35 +392,26 @@ function Checkout({ service }: { service: PayService }) {
               );
             })}
           </Box>
-          <Box sx={{ display: "flex", gap: 1, mt: 1 }}>
-            <Button onClick={() => setStep(0)}>Back</Button>
-            <Button variant="contained" size="large" disabled={!method} onClick={() => setStep(2)} sx={{ flex: 1 }}>Continue</Button>
-          </Box>
-        </Box>
-      ) : null}
-
-      {step === 2 && method ? (
-        <Box sx={{ display: "grid", gap: 2 }}>
           <Box component="dl" sx={{ m: 0, border: 1, borderColor: "divider", borderRadius: 2, px: 2 }}>
             <SummaryRow label="Service" value={service.name} />
             <SummaryRow label="Category" value={service.category.name} />
             <SummaryRow label="Paid by" value={details.customer_name.trim()} />
             {details.customer_reference.trim() ? <SummaryRow label={referenceLabel} value={details.customer_reference.trim()} /> : null}
-            <SummaryRow label="Payment method" value={method.display_name} />
+
             <SummaryRow label="Amount to pay" value={formatMoney(service.amount, service.currency)} strong />
           </Box>
-          <FormControlLabel control={<Checkbox checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />}
-            label="I confirm these details are correct. Payments are for the service shown and are subject to the university's refund rules." />
+          <Typography variant="caption" color="text.secondary">
+            Payments are subject to the university's refund rules.
+          </Typography>
           <Box sx={{ display: "flex", gap: 1 }}>
-            <Button onClick={() => setStep(1)} disabled={busy}>Back</Button>
-            <Button variant="contained" size="large" disabled={!confirmed || busy} onClick={() => void pay()} sx={{ flex: 1, fontWeight: 800 }}
+            <Button onClick={() => setStep(0)} disabled={busy}>Back</Button>
+            <Button variant="contained" size="large" disabled={!method || busy} onClick={() => void pay()} sx={{ flex: 1, fontWeight: 800 }}
               startIcon={busy ? <CircularProgress size={18} color="inherit" /> : null}>
-              {busy ? (method.flow === "ONLINE" ? `Opening ${method.provider_label}…` : "Starting payment…") : `Confirm and pay ${formatMoney(service.amount, service.currency)}`}
+              {busy ? "Opening payment..." : !method ? "Select a payment method" :
+                method.flow === "ONLINE" ? `Pay ${formatMoney(service.amount, service.currency)} with ${method.display_name}` :
+                  "View transfer instructions"}
             </Button>
           </Box>
-          <Typography variant="caption" color="text.secondary">
-            {method.flow === "ONLINE" ? `Next, you will be taken to ${method.provider_label} to approve the payment.` : "Next, you will see the account details and where to enter your transaction reference."}
-          </Typography>
         </Box>
       ) : null}
     </Box>

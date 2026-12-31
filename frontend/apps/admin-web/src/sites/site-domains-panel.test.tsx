@@ -149,7 +149,7 @@ describe("SiteDomainsPanel — reads", () => {
     expect(
       await screen.findByText((_, element) =>
         element?.textContent ===
-        "Site domain overview for UOG_MAIN — University of Gondar.",
+        "Site domain overview for University of Gondar.",
       ),
     ).toBeTruthy();
   });

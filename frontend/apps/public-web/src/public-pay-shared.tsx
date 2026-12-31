@@ -26,6 +26,10 @@ export interface PayTransaction {
   /** False once an online checkout has been opened with the provider. */
   can_cancel?: boolean;
   awaiting_provider?: boolean;
+  /** Present when another system started the payment and the student should return there. */
+  return_url?: string;
+  /** Payment methods to choose when the payment was started without one. */
+  methods?: PayMethod[];
 }
 export interface PayReceipt {
   receipt_number: string; status: PayStatus; status_label: string; issuer: string; customer_name: string; customer_reference: string;

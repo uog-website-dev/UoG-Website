@@ -18,6 +18,7 @@ const ALLOWED_PROPS = new Set([
   "margin-top",
   "margin-bottom",
   "text-align",
+  "clear",
   "border",
   "border-collapse",
   "border-color",

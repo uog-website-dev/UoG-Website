@@ -64,7 +64,7 @@ const removed = new Set([
   "math",
   "template",
 ]);
-const styleTags = new Set(["span", "mark", "p", "h2", "h3", "h4", "table", "th", "td", "tr", "img"]);
+const styleTags = new Set(["span", "mark", "p", "h2", "h3", "h4", "li", "blockquote", "table", "th", "td", "tr", "img"]);
 
 export function articleHref(value: string): string | null {
   if (/^mailto:[a-z0-9.!%+_-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(value))

@@ -7,7 +7,7 @@ UoGPay is the University of Gondar's online payment portal. It is a site module 
 1. The customer picks a service, enters their full name and any reference the service asks for (for example an application ID), reviews the details and chooses a payment method.
 2. The browser makes two random values: an idempotency key and a private access key. The server stores only a SHA-256 hash of the access key. If the same request is sent twice, the server returns the same payment and does not create a second one. A replay needs the same access key, service, method and normalized customer details.
 3. The customer pays through the method they chose:
-   - **Online (Telebirr, Chapa, SantimPay or any other installed gateway):** Confirm and pay creates the order and opens the selected gateway immediately. Continue reopens an existing checkout. If a provider request times out before a link is returned, the page displays a confirmation notice instead and prevents a second attempt. After payment, the gateway returns the customer to `/uogpay/payments/<order>#r=<signed return grant>`. That page confirms the payment with the provider and, once it is paid, shows the receipt with the site logo, site name, receipt number and QR code. The signed grant allows read-only status and receipt access until 15 minutes after payment or checkout expiry, whichever comes first. The browser removes the fragment and keeps the grant in session storage. Older query-string links are retired. The grant cannot start, cancel or change a payment. Use the originating browser with its original payment key to recover the payment. The private access key stays in the browser.
+   - **Online (Telebirr, Chapa, SantimPay or any other installed gateway):** The payment method screen shows the amount and payer details together. One payment action opens the gateway directly. Connected apps use the selected method immediately. Resume reopens an existing checkout only on explicit request. Viewing status, returning from the provider or refreshing never starts a payment. If a provider request times out before a link is returned, the page displays a confirmation notice instead and prevents a second attempt. After payment, the gateway returns the customer to `/uogpay/payments/<order>#r=<signed return grant>`. That page confirms the payment with the provider and, once it is paid, shows the receipt with the site logo, site name, receipt number and QR code. The signed grant allows read-only status and receipt access until 15 minutes after payment or checkout expiry, whichever comes first. The browser removes the fragment and keeps the grant in session storage. Older query-string links are retired. The grant cannot start, cancel or change a payment. Use the originating browser with its original payment key to recover the payment. The private access key stays in the browser.
    - **Transfer (CBE, other bank):** the customer pays the account shown on screen, then types in the provider's transaction reference. The payment moves to *Awaiting verification*.
 4. A payment becomes **Paid** only through one of these paths:
    - A gateway notification that passes the gateway's authentication (signature or signed token), followed by a server-side query of the order that confirms it is completed and that the amount and currency match.
@@ -69,7 +69,7 @@ Both roles are site-scoped. Assign them under **Access control**.
 
 ## Platform settings (do this first)
 
-A platform administrator (the `platform.sites.manage_registry` permission) sets how UoGPay runs on every site in **Modules → UoGPay settings**. **A site cannot turn UoGPay on until these settings are saved.** The block applies to site-level enabling and to bulk operations, which report it as `payments_setup_required`.
+A platform administrator (the `platform.sites.manage_registry` permission) sets how UoGPay runs on every site in **Settings → UoGPay**. **A site cannot turn UoGPay on until these settings are saved.** The block applies to site-level enabling and to bulk operations, which report it as `payments_setup_required`.
 
 | Mode | What it does |
 | --- | --- |
@@ -100,6 +100,64 @@ Until settings are saved, complete `UOGPAY_TELEBIRR_*` environment variables (be
 
 API: `GET`/`PUT /api/v1/uogpay/platform-settings/`, `POST /api/v1/uogpay/platform-settings/test/`.
 
+## Connected systems
+
+The shareable guide for the other system’s administrator is [UoGPay integration guide](uogpay-integration.md).
+
+Students can pay on UoGPay directly, or another system such as the student information system can start the payment. A platform administrator adds that system under **Settings → UoGPay → Connected systems**.
+
+Creating a connected system shows these values once:
+
+- App code
+- API key
+- Callback secret
+- The service list, create-payment and payment-status addresses
+
+Use **Copy integration details** or **Share** for setup instructions. Deliver the API key and callback secret separately through a secure vault using the individual copy controls. Before registering the system, collect the application name, the UoGPay site, a public HTTPS callback URL, an optional return URL, and a technical contact. The other system does not supply the price. The API key is stored only as a hash. The callback secret is encrypted. Neither value is shown again. **Edit** updates the name, callback URL and return URL. Each registration belongs to one Site permanently. Register a separate key for each system and environment. **Rotate API key** issues a new key and stops the old one. **Rotate callback secret** changes only the signing secret. Coordinate replacement with the receiving team before confirming either rotation. **Delete** removes a system that has no payments. A system with payments on record can be disabled, not deleted.
+
+The other system then:
+
+1. Calls `GET /api/v1/uogpay/integrations/services/` with `Authorization: Bearer <api key>`.
+2. Calls `POST /api/v1/uogpay/integrations/payments/` with the service slug or code, the student's full name, the application reference, and an idempotency key. The price comes from the UoGPay service. A different amount is refused.
+3. Sends the student to the returned `checkout_url`. The student chooses a payment method on UoGPay and pays there.
+4. Receives a signed `POST` on the callback URL when the payment is paid, waiting for verification, failed, expired or cancelled. Verify `X-UoGPay-Signature` as `sha256=` plus the HMAC-SHA256 of `<timestamp>.<raw body>` using the callback secret and the `X-UoGPay-Timestamp` header. Accept a repeated delivery of the same result.
+5. May also call `GET /api/v1/uogpay/integrations/payments/<merchant_reference>/` for the current status.
+
+The callback URL and the return URL must be public `https` addresses. While the server is in debug mode, `http://localhost` is also allowed. The shop order service is not offered to connected systems. After payment, UoGPay offers the student a link back to the return URL.
+
+### Access, renewal and monitoring
+
+Under **Settings ? UoGPay ? Connected systems**, select a Site, environment and one or more services. Only enable **All eligible services** if the system also needs services added in the future. The same restriction applies to catalogue reads and new payment requests. Removing all selections during editing blocks new charges. Existing transaction status and callback delivery remain available for reconciliation.
+
+Create separate registrations for sandbox and production. Each gets its own key, callback secret, permissions and history. The platform still runs one mode at a time. Sandbox creation requires Test mode. Production creation requires Live or Bank transfers only. A pending transaction retains its test flag through method selection. Never switch the shared production platform to Test for another team's integration test. Use a separate test deployment for simultaneous testing.
+
+Migration 0133 preserves the existing catalogue grant, assigns existing registrations to sandbox when the stored mode is MOCK and to production otherwise, and starts a 180-day expiry period. Review those grants before release. Rolling back to 0132 drops expiry, scope and environment restrictions, so suspend integrations before rollback and restore their policies before reopening access.
+
+Keys expire 180 days after creation or API key rotation. The connected systems screen displays a renewal warning during the last 30 days. Use **Rotate API key** and replace the server-side credential immediately. Rotating a callback secret does not extend API access. Expiry stops new API requests while pending result notifications continue.
+
+Each system card counts payments created in the past 30 days by current status, including the number whose latest callback was delivered. Unresolved callback failures cover all dates. **Callback history** shows ten transactions at a time with their delivery timelines. Refresh to see worker updates. A manual retry queues the latest payment status only for an enabled integration with a failed callback. A two-minute cooldown applies per transaction. It starts a new delivery cycle with up to eight attempts. The worker claims each delivery before sending. The scheduler recovers abandoned claims after two minutes. The receiving system must deduplicate repeat deliveries.
+
+### Server integration checklist
+
+Apply CMS migrations through `0133_uogpay_integration_policy` and deploy Django, Celery worker, scheduler and both web apps together. Use an active Site with a primary domain, UoGPay enabled and at least one configured payment method. Each key can charge only the public services granted to its registration. The shop order service is excluded. Integration requests are limited to 60 a minute for each API key. Disable the system to suspend API access and callback delivery. Check outstanding payments by status after re-enabling.
+
+Keep both credentials in your server secret store. Never log the Authorization header, callback secret or checkout URL. Dismiss the one-time credentials after storing them. Reopen **Integration instructions** on the system card for the endpoint paths.
+
+Example request body for `POST /api/v1/uogpay/integrations/payments/`
+
+```json
+{
+  "service": "application-fee",
+  "customer_name": "Example Student",
+  "customer_reference": "APP-2026-0142",
+  "idempotency_key": "admissions-2026-0142"
+}
+```
+
+A new request returns 201. Retry an uncertain outcome with the same 8 to 64 character key and identical payer and service details to receive 200 and the same checkout. A conflicting reuse returns 400. Invalid or revoked keys return 401. Status requests for another system's transaction return 404. Preserve the full checkout URL including its fragment when redirecting.
+
+Use a public HTTPS callback endpoint with no redirects. Local HTTP is limited to localhost in debug mode. Verify `X-UoGPay-Signature` against `sha256=` followed by the hex HMAC-SHA256 of the timestamp header, a literal dot and the original raw request bytes, using the callback secret. Compare in constant time, reject stale timestamps and process repeated notifications idempotently. Return 2xx after recording a result. Treat a browser return as navigation only. Match reference, service, amount and currency against your records and verify current status before fulfilling. Only `PAID` with `is_test=false` counts for live fulfillment.
+
 ## Turning UoGPay on for a site
 
 1. Make sure the platform settings above are saved, then enable the **UoGPay** module for the site on the platform admin's module page.
@@ -117,7 +175,7 @@ API: `GET`/`PUT /api/v1/uogpay/platform-settings/`, `POST /api/v1/uogpay/platfor
 
 ## Going live with Telebirr
 
-The adapter is in `backend/apps/cms/pay_gateways/telebirr.py`. Enter the credentials in **Modules → UoGPay settings** (preferred), or set them as backend environment variables. The environment variables apply only until platform settings are saved. Never commit their values.
+The adapter is in `backend/apps/cms/pay_gateways/telebirr.py`. Enter the credentials in **Settings → UoGPay** (preferred), or set them as backend environment variables. The environment variables apply only until platform settings are saved. Never commit their values.
 
 | Setting (environment variable) | Value |
 | --- | --- |
@@ -154,7 +212,7 @@ Before going live:
 Chapa is collected with hosted checkout on `https://api.chapa.global`. The dashboard page for B2B transfers sends money out and is not used for UoGPay.
 
 1. In the Chapa dashboard, open **Settings → API Keys** and copy the private key. Start with the test key.
-2. In **Modules → UoGPay settings**, choose **Live**, set **Chapa key environment** to **Test key**, and paste the private key and the webhook secret. Leave a field blank later to keep the saved value.
+2. In **Settings → UoGPay**, choose **Live**, set **Chapa key environment** to **Test key**, and paste the private key and the webhook secret. Leave a field blank later to keep the saved value.
 3. In the Chapa dashboard, add a payment webhook for `<public https origin>/api/v1/uogpay/callbacks/chapa/` and choose **Chapa Signature**. The settings screen shows this URL once the public callback origin is saved.
 4. On the site, add a Chapa payment method and turn it on. The customer is sent to the `checkout_url` returned by `POST /v2/payments/hosted`. Chapa accepts only an https `return_url`, so a local http site needs `UOGPAY_PUBLIC_RETURN_ORIGIN` set to the public https address of that site. After the Chapa receipt, the customer returns to the UoGPay receipt page.
 5. UoGPay marks the order paid only after the webhook signature matches the raw body and `GET /v2/payments/{merchant_reference}/verify` returns `data.status` `SUCCESS` with the same currency and merchant reference. The verified amount must equal the order. When Chapa reports the customer service fee separately and `amount` is the order plus that fee, UoGPay settles the order amount. The browser return does not mark the order paid.
@@ -169,7 +227,7 @@ Chapa refunds are available in the adapter (`ChapaGateway.refund`, `POST /v2/ref
 The adapter is `backend/apps/cms/pay_gateways/santimpay.py`, written against SantimPay's gateway documentation (<https://santimpay.com/docs/gateway/>). Requests are authenticated with an ES256 (P-256) JWT signed by the merchant's private key; SantimPay keeps only the public key.
 
 1. Generate a key pair: `openssl ecparam -name prime256v1 -genkey -noout -out santimpay.pem`, then `openssl ec -in santimpay.pem -pubout`. Register the public key with SantimPay and keep the private key out of git.
-2. In **Modules → UoGPay settings**, choose **Live**. In the SantimPay section, choose **Sandbox**, then enter the merchant ID, the private key and SantimPay's **callback signing public key** (Developers → Callback signing key). Save the **public callback origin**: SantimPay only calls a public `https` notify URL.
+2. In **Settings → UoGPay**, choose **Live**. In the SantimPay section, choose **Sandbox**, then enter the merchant ID, the private key and SantimPay's **callback signing public key** (Developers → Callback signing key). Save the **public callback origin**: SantimPay only calls a public `https` notify URL.
 3. On the site, add a SantimPay payment method and turn it on.
 4. UoGPay marks an order paid only after a callback whose `Signed-Token` verifies with the callback key (ES256 only, `merId` must match), followed by `fetch-transaction-status` returning `COMPLETED` with the same currency and order id. The verified amount must equal the order. When SantimPay reports the merchant commission separately and `totalAmount` equals the order while `amount` is the order minus that commission, UoGPay settles the order amount. SantimPay does not retry callbacks, so the status page and the reconcile job keep querying.
 5. After a sandbox payment produces a TEST receipt, switch the environment to **Live**.

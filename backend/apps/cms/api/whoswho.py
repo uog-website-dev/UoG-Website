@@ -27,6 +27,7 @@ from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.authentication import KeycloakBearerAuthentication
+from apps.audit.writer import record_event
 from apps.authorization.access import effective_scope_for_site
 from apps.authorization.services import permission_granted
 from apps.cms.whoswho_models import WhoDocument, WhoDocumentType, WhoProfile, WhoProfileCategory, WhoProfileStatus
@@ -35,6 +36,17 @@ from apps.sites.models import Site
 from apps.sites.selectors.modules import module_is_available
 
 MODULE = "WHO_IS_WHO"
+
+
+def _audit_profile(action, profile, *, before=None):
+    record_event(
+        action=action,
+        entity_type="cms.whoswho_profile",
+        entity_id=str(profile.pk),
+        before=before,
+        after={"site_id": profile.site_id, "status": profile.status, "slug": profile.slug},
+        changed_fields=["status"],
+    )
 EDITABLE = {WhoProfileStatus.DRAFT, WhoProfileStatus.RETURNED, WhoProfileStatus.IN_REVIEW, WhoProfileStatus.APPROVED}
 APPLICANT_EDITABLE = {WhoProfileStatus.DRAFT, WhoProfileStatus.RETURNED}
 CONTENT_FIELDS = (
@@ -545,6 +557,7 @@ class SiteWhoProfiles(APIView):
         _apply(profile, form.validated_data)
         profile.slug = _unique_slug(site, profile.full_name, form.validated_data.get("slug", ""))
         profile.save()
+        _audit_profile("WHOSWHO_PROFILE_CREATED", profile)
         return Response(serialize_profile(profile), status=201)
 
 
@@ -593,12 +606,14 @@ class SiteWhoProfileDetail(APIView):
             profile.slug = _unique_slug(profile.site, profile.full_name, data.get("slug", profile.slug), exclude=profile.pk)
         profile.updated_by = request.user
         profile.save()
+        _audit_profile("WHOSWHO_PROFILE_UPDATED", profile)
         return Response(serialize_profile(profile))
 
     @extend_schema(operation_id="v1_sites_whoswho_destroy", tags=["Who's Who"], responses={204: None}, description="Delete one Who's Who profile. Requires sites.update and an enabled WHO_IS_WHO module.")
     @transaction.atomic
     def delete(self, request, site_pk, profile_id):
         profile = self._profile(request, site_pk, profile_id)
+        _audit_profile("WHOSWHO_PROFILE_DELETED", profile, before={"site_id": profile.site_id, "status": profile.status, "slug": profile.slug})
         profile.delete()
         return Response(status=204)
 
@@ -686,6 +701,7 @@ class SiteWhoProfileAction(APIView):
             raise NotFound()
         profile.updated_by = request.user
         profile.save()
+        _audit_profile(f"WHOSWHO_PROFILE_{action.upper()}", profile)
         return Response(serialize_profile(profile, publication_only=grant == "whoswho.publish"))
 
 
@@ -801,6 +817,7 @@ class PublicWhoApplications(APIView):
             profile.reference_number = _next_reference(site)
             profile.slug = _unique_slug(site, profile.full_name)
             profile.save()
+            _audit_profile("WHOSWHO_APPLICATION_SUBMITTED", profile)
         return Response({
             "reference_number": profile.reference_number,
             "status": profile.status,
@@ -900,6 +917,7 @@ class PublicWhoApplicationDraft(APIView):
             else:
                 profile.slug = _unique_slug(site, profile.full_name, profile.slug, exclude=profile.pk)
             profile.save()
+            _audit_profile("WHOSWHO_APPLICATION_SAVED", profile)
         payload = serialize_profile(profile)
         payload["access_token"] = token
         return Response(payload, status=201 if not reference else 200)
@@ -952,6 +970,7 @@ class PublicWhoApplicationSubmit(APIView):
         profile.status = WhoProfileStatus.IN_REVIEW
         profile.submitted_at = timezone.now()
         profile.save()
+        _audit_profile("WHOSWHO_APPLICATION_SUBMITTED", profile)
         return Response({
             "reference_number": profile.reference_number,
             "status": profile.status,

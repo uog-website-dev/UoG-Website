@@ -22,6 +22,7 @@ import ArticleIcon from "@mui/icons-material/Article";
 import GroupIcon from "@mui/icons-material/Group";
 import EmojiEventsOutlinedIcon from "@mui/icons-material/EmojiEventsOutlined";
 import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
+import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import DescriptionIcon from "@mui/icons-material/Description";
@@ -89,6 +90,7 @@ const SITE_SECTION_ICONS: Record<SiteSection["key"], SvgIconComponent> = {
   menus: AccountTreeIcon,
   media: ArticleIcon,
   users: GroupIcon,
+  audit: HistoryOutlinedIcon,
 };
 
 const SITE_SECTION_DESCRIPTIONS: Record<SiteSection["key"], string> = {
@@ -113,6 +115,7 @@ const SITE_SECTION_DESCRIPTIONS: Record<SiteSection["key"], string> = {
   menus: "Header and footer navigation",
   media: "Images and files",
   users: "People and roles",
+  audit: "Audit log",
 };
 
 function SidebarBrand({ workspaceName }: { workspaceName?: string | null }) {

@@ -156,18 +156,6 @@ export function validateSiteForm(
 ): Record<string, string> {
   const errors: Record<string, string> = {};
 
-  const code = normalizeCode(values.code);
-  if (options.mode === "create") {
-    if (code === "") {
-      errors.code = "A code is required.";
-    } else if (!CODE_PATTERN.test(code)) {
-      errors.code =
-        "Use an uppercase letter followed by up to 63 uppercase letters, digits, underscores or hyphens.";
-    } else if (code.length > MAX.code) {
-      errors.code = `Codes are limited to ${MAX.code} characters.`;
-    }
-  }
-
   const name = values.name.trim();
   if (name === "") {
     errors.name = "A name is required.";
@@ -175,14 +163,19 @@ export function validateSiteForm(
     errors.name = `Names are limited to ${MAX.name} characters.`;
   }
 
-  if (values.short_name.length > MAX.shortName) {
-    errors.short_name = `Short names are limited to ${MAX.shortName} characters.`;
-  }
-
   if (values.organization_unit === "") {
     errors.organization_unit = "Choose the owning organization unit.";
   } else if (!/^\d+$/.test(values.organization_unit)) {
     errors.organization_unit = "The owner must be an existing organization unit.";
+  } else if (options.mode === "create") {
+    const code = normalizeCode(values.code);
+    if (code === "") {
+      errors.organization_unit = "The owning organization needs a code before a site can be created.";
+    } else if (!CODE_PATTERN.test(code) || code.length > MAX.code) {
+      errors.organization_unit = "The owning organization code cannot be used for a site.";
+    } else if (values.short_name.length > MAX.shortName) {
+      errors.organization_unit = `The owning organization short name must be ${MAX.shortName} characters or fewer.`;
+    }
   }
 
   const language = values.default_language.trim();

@@ -598,10 +598,29 @@ def _checkout_attempt(request, site, data):
     return digest, fingerprint, order_key, pay_key, existing
 
 
+_CHECKOUT_REQUEST = {
+    "type": "object", "required": ["customer_name", "fulfillment", "items"],
+    "properties": {
+        "customer_name": {"type": "string", "maxLength": 160},
+        "customer_email": {"type": "string", "format": "email"},
+        "customer_phone": {"type": "string", "maxLength": 40},
+        "audience": {"type": "string", "enum": list(GebeyaAudience.values)},
+        "fulfillment": {"type": "string", "enum": list(GebeyaFulfillment.values)},
+        "method": {"type": "string"}, "note": {"type": "string", "maxLength": 400},
+        "items": {"type": "array", "minItems": 1, "maxItems": MAX_LINES, "items": {
+            "type": "object", "required": ["slug"], "properties": {
+                "slug": {"type": "string"}, "quantity": {"type": "integer", "minimum": 1},
+                "variant": {"type": "string", "nullable": True}, "price": {"type": "string"},
+            },
+        }},
+    },
+}
+
+
 class PublicGebeyaCheckout(_Public):
     throttle_classes = [CheckoutThrottle]
 
-    @extend_schema(operation_id="v1_public_gebeya_checkout", tags=["UoGGebeya"], responses={201: dict})
+    @extend_schema(operation_id="v1_public_gebeya_checkout", tags=["UoGGebeya"], request={"application/json": _CHECKOUT_REQUEST}, responses={200: dict, 201: dict})
     @transaction.atomic
     def post(self, request):
         site = _public_site(request)
@@ -823,7 +842,7 @@ class PublicGebeyaOrder(_Public):
 class PublicGebeyaOrderReference(_Public):
     throttle_classes = [LookupThrottle]
 
-    @extend_schema(operation_id="v1_public_gebeya_order_reference", tags=["UoGGebeya"], responses={200: dict})
+    @extend_schema(operation_id="v1_public_gebeya_order_reference", request={"application/json": {"type": "object", "required": ["submitted_reference"], "properties": {"submitted_reference": {"type": "string", "maxLength": 80}}}}, tags=["UoGGebeya"], responses={200: dict})
     @transaction.atomic
     def post(self, request, reference):
         site = _public_site(request)
@@ -843,7 +862,7 @@ class PublicGebeyaOrderReference(_Public):
 class PublicGebeyaOrderCancel(_Public):
     throttle_classes = [LookupThrottle]
 
-    @extend_schema(operation_id="v1_public_gebeya_order_cancel", tags=["UoGGebeya"], responses={200: dict})
+    @extend_schema(operation_id="v1_public_gebeya_order_cancel", request=None, tags=["UoGGebeya"], responses={200: dict})
     @transaction.atomic
     def post(self, request, reference):
         site = _public_site(request)
@@ -896,6 +915,7 @@ class SiteGebeyaSettings(_Admin):
         _can_view(request.user, site)
         return Response(serialize_settings(_settings(site)))
 
+    @extend_schema(operation_id="v1_sites_gebeya_settings_patch", tags=["UoGGebeya"], request=dict, responses={200: dict})
     @transaction.atomic
     def patch(self, request, site_pk):
         site = get_object_or_404(Site, pk=site_pk)
@@ -948,12 +968,14 @@ def _category_payload(site, data, *, existing=None):
 
 
 class SiteGebeyaCategories(_Admin):
+    @extend_schema(operation_id="v1_sites_gebeya_categories_get", tags=["UoGGebeya"], responses={200: {"type": "array", "items": {"type": "object"}}})
     def get(self, request, site_pk):
         site = get_object_or_404(Site, pk=site_pk)
         _can_view(request.user, site)
         counts = dict(GebeyaProduct.objects.filter(site=site).values_list("category_id").annotate(total=Count("id")).values_list("category_id", "total"))
         return Response([serialize_category(row, admin=True, product_count=counts.get(row.pk, 0)) for row in GebeyaCategory.objects.filter(site=site)])
 
+    @extend_schema(operation_id="v1_sites_gebeya_categories_post", tags=["UoGGebeya"], request=dict, responses={201: dict})
     @transaction.atomic
     def post(self, request, site_pk):
         site = get_object_or_404(Site, pk=site_pk)
@@ -966,6 +988,7 @@ class SiteGebeyaCategories(_Admin):
 
 
 class SiteGebeyaCategoryDetail(_Admin):
+    @extend_schema(operation_id="v1_sites_gebeya_category_patch", tags=["UoGGebeya"], request=dict, responses={200: dict})
     @transaction.atomic
     def patch(self, request, site_pk, category_id):
         site = get_object_or_404(Site, pk=site_pk)
@@ -979,6 +1002,7 @@ class SiteGebeyaCategoryDetail(_Admin):
         _audit("GEBEYA_CATEGORY_UPDATE", "gebeya_category", row, before, serialize_category(row, admin=True))
         return Response(serialize_category(row, admin=True, product_count=row.products.count()))
 
+    @extend_schema(operation_id="v1_sites_gebeya_category_delete", tags=["UoGGebeya"], responses={204: None})
     @transaction.atomic
     def delete(self, request, site_pk, category_id):
         site = get_object_or_404(Site, pk=site_pk)
@@ -1083,6 +1107,7 @@ def _product_fields(site, data, *, existing=None):
 
 
 class SiteGebeyaProducts(_Admin):
+    @extend_schema(operation_id="v1_sites_gebeya_products_get", tags=["UoGGebeya"], responses={200: {"type": "array", "items": {"type": "object"}}})
     def get(self, request, site_pk):
         site = get_object_or_404(Site, pk=site_pk)
         _can_view(request.user, site)
@@ -1095,6 +1120,7 @@ class SiteGebeyaProducts(_Admin):
             rows = rows.filter(status=status)
         return Response([serialize_product(row, admin=True, detail=True) for row in rows])
 
+    @extend_schema(operation_id="v1_sites_gebeya_products_post", tags=["UoGGebeya"], request=dict, responses={201: dict})
     @transaction.atomic
     def post(self, request, site_pk):
         site = get_object_or_404(Site, pk=site_pk)
@@ -1109,12 +1135,14 @@ class SiteGebeyaProducts(_Admin):
 
 
 class SiteGebeyaProductDetail(_Admin):
+    @extend_schema(operation_id="v1_sites_gebeya_product_get", tags=["UoGGebeya"], responses={200: dict})
     def get(self, request, site_pk, product_id):
         site = get_object_or_404(Site, pk=site_pk)
         _can_view(request.user, site)
         row = get_object_or_404(GebeyaProduct.objects.select_related("category").prefetch_related("variants"), site=site, pk=product_id)
         return Response(serialize_product(row, admin=True, detail=True))
 
+    @extend_schema(operation_id="v1_sites_gebeya_product_patch", tags=["UoGGebeya"], request=dict, responses={200: dict})
     @transaction.atomic
     def patch(self, request, site_pk, product_id):
         site = get_object_or_404(Site, pk=site_pk)
@@ -1141,6 +1169,7 @@ class SiteGebeyaProductDetail(_Admin):
         })
         return Response(serialize_product(row, admin=True, detail=True))
 
+    @extend_schema(operation_id="v1_sites_gebeya_product_delete", tags=["UoGGebeya"], responses={200: dict, 204: None})
     @transaction.atomic
     def delete(self, request, site_pk, product_id):
         site = get_object_or_404(Site, pk=site_pk)
@@ -1175,6 +1204,7 @@ def _filtered_orders(request, site):
 
 
 class SiteGebeyaOrders(_Admin):
+    @extend_schema(operation_id="v1_sites_gebeya_orders_get", tags=["UoGGebeya"], responses={200: dict})
     def get(self, request, site_pk):
         site = get_object_or_404(Site, pk=site_pk)
         _can_view(request.user, site)
@@ -1195,6 +1225,7 @@ class SiteGebeyaOrders(_Admin):
 
 
 class SiteGebeyaOrderDetail(_Admin):
+    @extend_schema(operation_id="v1_sites_gebeya_order_get", tags=["UoGGebeya"], responses={200: dict})
     def get(self, request, site_pk, order_id):
         site = get_object_or_404(Site, pk=site_pk)
         _can_view(request.user, site)
@@ -1203,6 +1234,7 @@ class SiteGebeyaOrderDetail(_Admin):
 
 
 class SiteGebeyaOrderAction(_Admin):
+    @extend_schema(operation_id="v1_sites_gebeya_order_action_post", tags=["UoGGebeya"], request=dict, responses={200: dict})
     @transaction.atomic
     def post(self, request, site_pk, order_id, action):
         site = get_object_or_404(Site, pk=site_pk)
@@ -1270,6 +1302,7 @@ class SiteGebeyaOrderAction(_Admin):
 
 
 class SiteGebeyaReport(_Admin):
+    @extend_schema(operation_id="v1_sites_gebeya_report_get", tags=["UoGGebeya"], responses={200: dict})
     def get(self, request, site_pk):
         site = get_object_or_404(Site, pk=site_pk)
         _can_view(request.user, site)

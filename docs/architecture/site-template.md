@@ -39,9 +39,13 @@ a new Site or assigned in place of the current one. Database triggers reject
 the same selection if it bypasses the model, and they reject template
 documents that do not match the configuration schema.
 
+## Homepage recommendation
+
+The [homepage catalogue](../homepage-starting-templates.md) uses the selected template code to suggest a starting layout. Provisioning does not create or publish a Page. Changing the recommendation leaves saved layouts unchanged.
+
 ## Deferred on purpose
 
-Provisioning does not enable modules. The [module registry](module-registry.md)
+Provisioning enables the Audit module and leaves every other module off. The [module registry](module-registry.md)
 decides which shipped capabilities a Site may turn on. Layout defaults and
 CMS page generation are not part of this model. Templates are administered at
 `/api/v1/site-templates/`. See the [Site API contract](../api/sites.md).

@@ -126,7 +126,7 @@ describe("DesktopSidebar — platform workspace", () => {
     render(<DesktopSidebar />);
 
     expect(await screen.findByText(/Platform administration is not assigned/)).toBeTruthy();
-    for (const label of ["Dashboard", "Organizations", "Sites", "Domains", "Modules", "Assistant", "Access control"]) {
+    for (const label of ["Dashboard", "Organizations", "Sites", "Domains", "Modules", "Assistant", "Settings", "Access control"]) {
       expect(linkNamed(label)).toBeUndefined();
     }
     expect(fetchMock).toHaveBeenCalledTimes(1);

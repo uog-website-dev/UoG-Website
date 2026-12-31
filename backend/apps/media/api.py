@@ -9,6 +9,7 @@ from rest_framework import serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import IsAuthenticated, BasePermission
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
 
@@ -284,6 +285,77 @@ class AssetDownload(MediaView):
         return response
 
 
+class AssetPreview(MediaView):
+    """Authenticated Site media preview for READY document files, including CMS attachments."""
+    serializer_class = AssetSerializer
+
+    def get_renderers(self):
+        from apps.cms.services.document_access import DocumentFileRenderer
+        return [DocumentFileRenderer(), JSONRenderer()]
+
+    @extend_schema(
+        tags=["Media"],
+        parameters=[OpenApiParameter("inline", str, OpenApiParameter.QUERY)],
+        responses={(200, "application/octet-stream"): {"type": "string", "format": "binary"}},
+        description=(
+            "Stream a READY Site document asset for Media Library preview. "
+            "Requires Site media view permission. Files attached to CMS documents "
+            "also require a Site document role and use the management document guard, "
+            "so drafts and unpublished files can be inspected without a public URL."
+        ),
+    )
+    def get(self, request, site_pk, asset_id):
+        from django.http import Http404
+        from rest_framework.exceptions import APIException
+        from apps.cms.models import ContentRole, Document
+        from apps.cms.services.document_access import authorize_document_file, document_file_response
+        from apps.sites.models import Site
+        from apps.sites.selectors.modules import module_is_available
+
+        asset = asset_for_site(request.user, site_pk, asset_id)
+        params = request.query_params
+        if set(params.keys()) - {"inline"} or any(len(params.getlist(name)) != 1 for name in params) or ("inline" in params and params.get("inline") != "1"):
+            raise ValidationError({"query": "Only a single inline=1 parameter is supported."})
+        job = getattr(asset, "processing", None)
+        if asset.status != MediaAsset.Status.READY or asset.detected_mime not in DOCUMENT_TYPES or job is None or job.state != "READY":
+            raise Http404("Document file is unavailable.")
+        reference = f"sites/{site_pk}/assets/{asset.pk}"
+        linked = Document.objects.filter(site_id=site_pk, file_reference=reference).order_by("id").first()
+        if linked is not None:
+            if not module_is_available(site_pk, "DOCUMENTS"):
+                raise Http404("Document file is unavailable.")
+            from apps.cms.authorization import require_cms_grant
+            require_cms_grant(request.user, site_pk, tuple(ContentRole.values), request=request)
+            site = Site.objects.get(pk=site_pk)
+            document, asset, bucket, key = authorize_document_file(
+                document_id=linked.pk, site=site, user=request.user, request=request, management=True,
+            )
+            return document_file_response(request=request, document=document, asset=asset, bucket=bucket, key=key)
+        if MediaAssetReference.objects.filter(site_id=site_pk, asset_id=asset.pk, node_id="document-file", field_path="file_reference").exists():
+            raise Http404("Document file is unavailable.")
+        try:
+            bucket, key = asset.storage_reference.split(":", 1)
+            with ObjectStorage().open(bucket, key) as stream:
+                body = stream.read(asset.byte_count + 1)
+        except Exception as error:
+            raise APIException("Document storage is temporarily unavailable.") from error
+        if len(body) != asset.byte_count or hashlib.sha256(body).hexdigest() != asset.checksum:
+            raise Http404("Document file is unavailable.")
+        response = HttpResponse(body, content_type=asset.detected_mime)
+        inline_pdf = request.query_params.get("inline") == "1" and asset.detected_mime == "application/pdf"
+        response["Content-Disposition"] = content_disposition_header(not inline_pdf, asset.original_filename)
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        response["Vary"] = "Authorization, Cookie, Host"
+        return response
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        from apps.cms.services.document_access import finalize_document_file_response
+        return finalize_document_file_response(response)
+
+
 class UsageSerializer(serializers.Serializer):
     id = serializers.CharField(read_only=True)
     scope = serializers.ChoiceField(choices=["DRAFT", "PUBLIC", "MANUAL", "REVISION"], read_only=True)
@@ -367,6 +439,7 @@ urlpatterns = [
     path("<int:site_pk>/assets/<uuid:asset_id>/deletion/",AssetDeletionStatus.as_view(),name="media-asset-deletion"),
     path("<int:site_pk>/assets/<uuid:asset_id>/image/", AssetImage.as_view(), name="media-asset-image"),
     path("<int:site_pk>/assets/<uuid:asset_id>/download/", AssetDownload.as_view(), name="media-asset-download"),
+    path("<int:site_pk>/assets/<uuid:asset_id>/preview/", AssetPreview.as_view(), name="media-asset-preview"),
     path("<int:site_pk>/assets/<uuid:asset_id>/", AssetDetail.as_view(), name="media-asset-detail"),
     path("<int:site_pk>/asset-references/", ReferenceList.as_view(), name="media-reference-list"),
     path("<int:site_pk>/asset-references/<uuid:reference_id>/", ReferenceDetail.as_view(), name="media-reference-detail"),

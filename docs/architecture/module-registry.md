@@ -6,7 +6,7 @@ EVENTS shipped by P0-EVENT-001).
 `Module` is the platform catalog of capabilities. Sites do not invent module
 names. The registry keeps shipped rows such as PAGES, POSTS, MENUS, MEDIA,
 VISUAL_BUILDER, DOCUMENTS, EVENTS, STAFF_DIRECTORY, COURSE_CATALOG,
-JOB_NOTICE_BOARD, ASSISTANT, WHO_IS_WHO, PAYMENTS and GEBEYA. Unused planned codes are removed. Platform operators enable
+JOB_NOTICE_BOARD, ASSISTANT, WHO_IS_WHO, PAYMENTS, GEBEYA and AUDIT. Unused planned codes are removed. Platform operators enable
 global switches, then Site administrators enable modules per Site.
 VISUAL_BUILDER requires PAGES on the same Site and drives the Visual Builder
 admin menu. EVENTS is administered only by Site Administrators (`sites.update`);
@@ -49,8 +49,10 @@ Per-site enablement, settings and the availability check are specified in
 [site modules](site-module.md). A planned module still cannot be enabled for
 a Site. Approved schema documents do not by themselves make a module usable.
 
-Provisioning a Site does not enable modules. The registry is administered at
+Provisioning a Site enables the Audit module and leaves every other module
+off until a Site administrator enables it. The registry is administered at
 `/api/v1/modules/`. See the [Site API contract](../api/sites.md).
+Audit history is described in [the audit contract](audit-contract.md).
 
 ## Platform availability control
 

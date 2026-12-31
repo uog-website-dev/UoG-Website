@@ -5,6 +5,7 @@
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import BusinessIcon from "@mui/icons-material/Business";
 import ExtensionIcon from "@mui/icons-material/Extension";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import WebIcon from "@mui/icons-material/Web";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -38,6 +39,13 @@ const sections = [
     href: "/modules",
     description: "Enable and configure site capabilities.",
     icon: ExtensionIcon,
+    requiresAny: ["platform.sites.manage_registry"],
+  },
+  {
+    title: "Settings",
+    href: "/settings",
+    description: "Email, Microsoft 365, sign-in security, and UoGPay.",
+    icon: SettingsOutlinedIcon,
     requiresAny: ["platform.sites.manage_registry"],
   },
 ];
@@ -75,7 +83,7 @@ export default function AdminDashboard() {
           sx={{
             display: "grid",
             gap: 2,
-            gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" },
+            gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" },
           }}
         >
           {visibleSections.map((section) => {

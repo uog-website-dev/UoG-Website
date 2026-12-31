@@ -48,6 +48,7 @@ Creation example (parent 1 must already be the ACTIVE University root):
   "organization_type": "COLLEGE",
   "parent": 1,
   "description": "College of Informatics",
+  "established_year": 1954,
   "metadata": {}
 }
 ```
@@ -69,6 +70,7 @@ Example 201 response (IDs/timestamps are illustrative):
   "organization_type": "COLLEGE",
   "parent": 1,
   "description": "College of Informatics",
+  "established_year": 1954,
   "status": "ACTIVE",
   "metadata": {},
   "created_at": "2026-10-23T12:00:00Z",
@@ -78,7 +80,7 @@ Example 201 response (IDs/timestamps are illustrative):
 
 Codes trim whitespace, normalize to uppercase and are immutable. Unknown
 fields, read-only fields and code in PATCH are rejected with 400. Name is
-required; metadata must be a JSON object. Status is read-only: use the
+required; `established_year` is optional and must be a year from 1000 through the current year; metadata must be a JSON object. Status is read-only: use the
 lifecycle actions with `{}` as the JSON body. No fields for domains, themes
 or website configuration are accepted. ACTIVE → INACTIVE → ARCHIVED is
 enforced by the existing domain and database rules. Root changes, cycles,

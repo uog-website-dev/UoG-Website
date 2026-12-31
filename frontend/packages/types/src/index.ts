@@ -67,6 +67,8 @@ export interface Organization {
   organization_type: string;
   parent: number | null;
   description: string;
+  /** Optional year the unit was established. Null when unset. */
+  established_year?: number | null;
   status: OrganizationStatus;
   metadata: Record<string, unknown>;
   created_at: string;
@@ -207,6 +209,8 @@ export interface Site {
   is_main: boolean;
   /** Read-only routing summary; null means no primary domain. Optional for older APIs. */
   primary_domain?: { hostname: string; status: SiteDomainStatus } | null;
+  /** True when the site already has at least one domain. Optional for older APIs. */
+  has_domain?: boolean;
   /** Read-only assigned root Page UUID; null when unset. Optional for older APIs. */
   homepage?: string | null;
   template: number | null;

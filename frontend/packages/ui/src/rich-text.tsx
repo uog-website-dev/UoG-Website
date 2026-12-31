@@ -50,9 +50,9 @@ const inlineTags: Record<string, string> = {
 };
 
 /** Elements that stand alone rather than inside the implicit paragraph. */
-const blockTags = new Set(["p", "div", "blockquote", "ul", "ol", "table"]);
+const blockTags = new Set(["p", "div", "blockquote", "ul", "ol", "table", "h2", "h3", "h4"]);
 
-const styleTags = new Set(["span", "mark", "p", "table", "th", "td", "tr"]);
+const styleTags = new Set(["span", "mark", "p", "h2", "h3", "h4", "li", "blockquote", "table", "th", "td", "tr"]);
 
 // Text fills the Page column, whose width is resolved once by PublicPageView.
 const paragraphSx = { overflowWrap: "anywhere" } as const;
@@ -132,9 +132,16 @@ function renderNodes(nodes: HtmlNode[], keyPrefix: string): ReactNode[] {
         </Typography>
       );
     }
+    if (tag === "h2" || tag === "h3" || tag === "h4") {
+      return (
+        <Typography key={key} component={tag} sx={{ mt: 2, mb: 1, fontWeight: 700, overflowWrap: "anywhere" }} style={style}>
+          {children}
+        </Typography>
+      );
+    }
     if (tag === "blockquote") {
       return (
-        <Box key={key} component="blockquote" sx={quoteSx}>
+        <Box key={key} component="blockquote" sx={quoteSx} style={style}>
           {children}
         </Box>
       );
@@ -148,7 +155,7 @@ function renderNodes(nodes: HtmlNode[], keyPrefix: string): ReactNode[] {
     }
     if (tag === "li") {
       return (
-        <Typography key={key} component="li">
+        <Typography key={key} component="li" style={style}>
           {children}
         </Typography>
       );

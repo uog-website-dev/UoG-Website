@@ -358,7 +358,7 @@ function VisualWidget({widget,siteId,pageTitle,viewportWidth,demoteH1}:{widget:W
     case "contact_form":body=<ContactFormWidget {...widget.props}/>;break;
     case "headline":body=<BlockView block={{type:"heading",...widget.props}} siteId={siteId}/>;break;
     case "editor":body=<BlockView block={{type:"paragraph",html:widget.props.html}} siteId={siteId}/>;break;
-    case "hero_image":body=<HeroView props={widget.props} siteId={siteId} width={viewportWidth} demoteH1={demoteH1}/>;break;
+    case "hero_image":body=<HeroView nodeId={widget.id} props={widget.props} siteId={siteId} width={viewportWidth} demoteH1={demoteH1}/>;break;
     case "image":body=<ImageWidget props={widget.props} siteId={siteId}/>;break;
     case "image_slider":body=<ContentCarousel label="Image slider" items={widget.props.items.map(item=>({id:item.id,content:<Box component="figure" sx={{m:0,"& img":{width:"100%",maxHeight:560,objectFit:"cover",borderRadius:2}}}><BlockView block={{type:"image",ref:`sites/${siteId}/assets/${item.asset_id}`,alt:item.alt}} siteId={siteId}/>{item.caption?<Typography component="figcaption" sx={{mt:1,color:"text.secondary"}}>{item.caption}</Typography>:null}</Box>}))}/>;break;
     case "image_grid":body=<BlockView block={{type:"gallery",images:widget.props.items}} siteId={siteId}/>;break;

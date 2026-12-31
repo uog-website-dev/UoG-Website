@@ -18,6 +18,7 @@ describe("sanitizeInlineStyle", () => {
   it("drops unsafe declarations", () => {
     expect(sanitizeInlineStyle("color: red; background: url(javascript:alert(1))")).toBe("color: red");
     expect(sanitizeInlineStyle("width: expression(alert(1))")).toBe("");
+    expect(sanitizeInlineStyle("clear: both; text-align: center")).toBe("clear: both; text-align: center");
   });
 });
 

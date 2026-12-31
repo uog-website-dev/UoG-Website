@@ -45,7 +45,7 @@ import {
   resolveContentBannerStyle,
   type PublicTitleBannerStyle,
 } from "./content-banner-model";
-const PrivateMediaBase = createContext<string | null>(null);
+export const PrivateMediaBase = createContext<string | null>(null);
 const focusRing = {"&:focus-visible":{outline:"3px solid",outlineColor:"primary.main",outlineOffset:2}} as const;
 
 export interface PublicBlock {
@@ -303,12 +303,42 @@ function pushText(parts: Array<TextPart | LinkPart>, raw: string) {
   if (value) parts.push({ type: "text", value });
 }
 
+function imageSitsInRow(block: PublicBlock): boolean {
+  return block.type === "image" && typeof block.style === "string" && /display:\s*inline-block/i.test(block.style);
+}
+
 function BlockList({ blocks, siteId }: { blocks: PublicBlock[]; siteId?: number | null }) {
+  const nodes: ReactNode[] = [];
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index]!;
+    if (imageSitsInRow(block) && imageSitsInRow(blocks[index + 1] ?? { type: "paragraph" })) {
+      const row: PublicBlock[] = [];
+      while (index < blocks.length && imageSitsInRow(blocks[index]!)) {
+        row.push(blocks[index]!);
+        index += 1;
+      }
+      index -= 1;
+      nodes.push(
+        <Box
+          key={`${siteId}-image-row-${index}`}
+          sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, justifyContent: "center", clear: "both", my: 1.5 }}
+        >
+          {row.map((image, imageIndex) => (
+            <Box key={`${siteId}-${image.ref}-${imageIndex}`} sx={{ flex: `1 1 ${Math.max(20, Math.floor(92 / row.length))}%`, minWidth: 120, maxWidth: "100%" }}>
+              <BlockView block={image} siteId={siteId} />
+            </Box>
+          ))}
+        </Box>,
+      );
+      continue;
+    }
+    nodes.push(
+      <BlockView key={`${siteId}-${block.id ?? `${block.type}-${index}`}`} block={block} siteId={siteId} />,
+    );
+  }
   return (
     <Box sx={{ "&::after": { content: '""', display: "table", clear: "both" } }}>
-      {blocks.map((block, index) => (
-        <BlockView key={`${siteId}-${block.id ?? `${block.type}-${index}`}`} block={block} siteId={siteId} />
-      ))}
+      {nodes}
     </Box>
   );
 }

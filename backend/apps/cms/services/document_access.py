@@ -3,6 +3,8 @@ from django.core.exceptions import ValidationError
 from django.http import Http404, StreamingHttpResponse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
+from rest_framework.renderers import BaseRenderer, JSONRenderer
+from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 import hashlib
 import ipaddress
@@ -55,6 +57,25 @@ def actor_can_attach_cross_site_document(actor, document, *, now=None):
         )
         or cms_administrator_allows(actor, document.site_id)
     )
+
+
+class DocumentFileRenderer(BaseRenderer):
+    """Accept the binary Accept header used by the public and admin file proxies."""
+    media_type = "application/octet-stream"
+    format = "bin"
+    charset = None
+    render_style = "binary"
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        return data
+
+
+def finalize_document_file_response(response):
+    """Keep file error envelopes as JSON after binary content negotiation."""
+    if isinstance(response, Response) and response.status_code >= 400:
+        response.accepted_renderer = JSONRenderer()
+        response.accepted_media_type = "application/json"
+    return response
 
 
 class DocumentFileThrottle(SimpleRateThrottle):

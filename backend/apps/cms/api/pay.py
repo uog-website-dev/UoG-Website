@@ -184,6 +184,9 @@ def serialize_customer_txn(row: PayTransaction) -> dict:
         "is_test": row.is_test,
         "awaiting_provider": row.status == PayStatus.PENDING and row.initiation_started_at is not None and not row.checkout_url,
         "can_cancel": row.status == PayStatus.PENDING and not row.checkout_url and not row.initiation_started_at,
+        "return_url": row.return_url,
+        "methods": [serialize_method(method) for method in _public_methods(row.site)
+                    if not row.connected_app_id or domain.method_is_test(method) == row.is_test] if row.method_id is None and row.status == PayStatus.PENDING else [],
     }
 
 
@@ -581,7 +584,9 @@ class PublicPayStart(APIView):
         row = _advance(_customer_txn(request, site, reference, write=True))
         if row.status != PayStatus.PENDING:
             raise ValidationError({"status": ["This payment is no longer waiting for payment."]})
-        if row.checkout_method is None or row.checkout_method.flow != PayFlow.ONLINE:
+        if row.checkout_method is None:
+            raise ValidationError({"method": ["Choose a payment method before paying."]})
+        if row.checkout_method.flow != PayFlow.ONLINE:
             return Response({"checkout_url": "", "offline": _offline_details(row.checkout_method)})
         adapter = pay_gateways.online(row.provider)
         if adapter is None:
@@ -626,6 +631,27 @@ class PublicPayStart(APIView):
                 locked.save(update_fields=["checkout_url", "provider_reference", "initiation_started_at", "updated_at"])
                 domain.log(locked, "CHECKOUT_OPENED", f"Redirected to {locked.get_provider_display()}.")
         return Response({"checkout_url": locked.checkout_url})
+
+
+class PublicPayChooseMethod(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [CheckoutThrottle]
+
+    @extend_schema(operation_id="v1_site_context_pay_choose_method", tags=["Public UoGPay"], request=None, responses={200: dict},
+                   description="Choose the payment method for a payment that another system started.")
+    def post(self, request, reference):
+        from apps.cms.pay_integrations import assign_method
+
+        site = _public_site(request)
+        row = _advance(_customer_txn(request, site, reference, write=True))
+        method_id = request.data.get("method") if isinstance(request.data, dict) else None
+        method = next((item for item in _public_methods(site) if str(item.pk) == str(method_id)), None)
+        if method is None:
+            raise ValidationError({"method": ["Choose an available payment method."]})
+        row = assign_method(row, method)
+        row.refresh_from_db()
+        return Response(serialize_customer_txn(row))
 
 
 class PublicPayReference(APIView):

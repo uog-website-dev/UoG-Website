@@ -10,7 +10,7 @@ let docs:SiteDocument[]=[];
 let permissions:string[]=[];
 const saved=vi.fn();
 const deleted=vi.fn();
-vi.mock("@/sites/site-admin-frame",()=>({useSiteAdmin:()=>({site:{id:17},permissions})}));
+vi.mock("@/sites/site-admin-frame",()=>({useSiteAdmin:()=>({site:{id:17,name:"Informatics",code:"INFO",status:"ACTIVE",primaryDomain:{hostname:"informatics.uog.edu.et",status:"ACTIVE"}},permissions})}));
 vi.mock("@/data/query-cache",()=>({useSiteQuery:(_site:number,key:string,params:{id?:string})=>({data:key==="documents"?{count:docs.length,next:null,previous:null,results:docs}:key==="document-detail"?docs.find(row=>row.id===params.id)??null:key==="document-categories"?[]:null,error:null,isLoading:false,setData:()=>{}})}));
 vi.mock("@/organizations/contract",()=>({unwrap:(result:{ok:boolean;data?:unknown;error?:unknown})=>{if(!result.ok)throw result.error;return result.data}}));
 vi.mock("@/app/sites/document-actions",()=>({
@@ -70,6 +70,15 @@ describe("Site Documents authoring",()=>{
   renderDocuments();
   expect(screen.queryByRole("button",{name:"Unpublish"})).toBeNull();
   expect(screen.getByRole("link",{name:"Preview"})).toBeTruthy();
+  expect(screen.getByRole("link",{name:"View public Published policy"}).getAttribute("href")).toBe("https://informatics.uog.edu.et/documents?search=Published%20policy");
+ });
+ it("hides the public View link for drafts and private documents",()=>{
+  docs=[
+    {id:"draft-doc",site:17,title:"Draft policy",slug:"draft",description:"",file_reference:"sites/17/assets/file",file_type:"application/pdf",original_filename:"policy.pdf",file_size:10,categories:[],status:"DRAFT",creator:1,created_at:"2026-01-01T00:00:00Z",updated_at:"2026-01-01T00:00:00Z",revision_number:1,published_at:null,version:"1",effective_date:null,visibility:"PUBLIC",visible_to_public:true,require_login_to_download:false},
+    {id:"hidden-doc",site:17,title:"Hidden policy",slug:"hidden",description:"",file_reference:"sites/17/assets/file",file_type:"application/pdf",original_filename:"policy.pdf",file_size:10,categories:[],status:"PUBLISHED",creator:1,created_at:"2026-01-01T00:00:00Z",updated_at:"2026-01-01T00:00:00Z",revision_number:1,published_at:"2026-01-01T00:00:00Z",version:"1",effective_date:null,visibility:"HIDDEN",visible_to_public:false,require_login_to_download:true},
+  ];
+  renderDocuments();
+  expect(screen.queryByRole("link",{name:/View public/})).toBeNull();
  });
  it("asks before deleting a document",async()=>{
   const user=userEvent.setup();

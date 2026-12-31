@@ -289,7 +289,7 @@ export function SiteEventsList() {
             options={(categories.data ?? []).filter((row) => row.is_active).map((row) => ({ value: row.id, label: row.name }))}
           />
         </Box>
-        <Box sx={{ borderTop: 1, borderColor: "divider", overflowX: "auto" }}>
+        <Box role="region" aria-label="Events table" tabIndex={0} sx={{ borderTop: 1, borderColor: "divider", overflowX: "auto" }}>
           <DataTable<SiteEventRecord>
             caption={isAdmin ? "Events" : "My events"}
             columns={columns}

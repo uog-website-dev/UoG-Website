@@ -47,7 +47,11 @@ def _celery_app():
     )
     app.config_from_object("django.conf:settings", namespace="CELERY")
     app.autodiscover_tasks()
+    from celery.schedules import crontab
+
     app.conf.beat_schedule = {
+        "audit-access-monitor": {"task": "audit.monitor_access", "schedule": 300.0, "options": {"expires": 290}},
+        "audit-daily-check": {"task": "audit.check_history", "schedule": crontab(hour=2, minute=15)},
         "media-upload-reconciliation": {"task": "media.reconcile_uploads", "schedule": 300.0},
         "core-heartbeat-every-minute": {
             "task": "core.scheduled_heartbeat",
@@ -63,6 +67,10 @@ def _celery_app():
         },
         "uogpay-reconcile": {
             "task": "cms.uogpay_reconcile",
+            "schedule": 300.0,
+        },
+        "uogpay-connected-callbacks": {
+            "task": "cms.uogpay_connected_callback_retry",
             "schedule": 300.0,
         },
     }

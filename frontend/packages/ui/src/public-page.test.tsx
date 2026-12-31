@@ -311,6 +311,24 @@ describe("Published media derivatives", () => {
     expect(screen.queryByRole("region", { name: "Image slider" })).toBeNull();
   });
 
+it("keeps consecutive inline images in one row above the following text", () => {
+  const first = "00000000-0000-4000-8000-000000000001";
+  const second = "00000000-0000-4000-8000-000000000002";
+  const third = "00000000-0000-4000-8000-000000000003";
+  const { container } = render(<PublicPageView page={pageFromResponse(200, { ...published, blocks: [
+    { type: "image", ref: `sites/11/assets/${first}`, alt: "One", style: "width: 32%; display: inline-block" },
+    { type: "image", ref: `sites/11/assets/${second}`, alt: "Two", style: "width: 32%; display: inline-block" },
+    { type: "image", ref: `sites/11/assets/${third}`, alt: "Three", style: "width: 32%; display: inline-block" },
+    { type: "paragraph", html: '<p style="clear: both; text-align: center">After the row</p>' },
+  ] })} />);
+  expect(screen.getByRole("img", { name: "One" })).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Two" })).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Three" })).toBeTruthy();
+  const row = container.querySelector("img[alt='One']")?.closest("div")?.parentElement;
+  expect(row && getComputedStyle(row).display).toBe("flex");
+  expect(screen.getByText("After the row")).toBeTruthy();
+});
+
 it("renders historical compact UUID references through the canonical public route", () => {
   const id = "00000000-0000-4000-8000-000000000001";
   render(<PublicPageView page={pageFromResponse(200, { ...published, blocks: [{ type: "image", ref: `sites/011/assets/${id.replaceAll("-", "")}`, alt: "Historical photo" }] })} />);

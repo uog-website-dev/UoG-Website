@@ -220,7 +220,7 @@ export function PublicGebeyaHome() {
       </Box>
       <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, alignItems: "end", flexWrap: "wrap", mb: 2.5 }}>
         <Box>
-          <Typography sx={{ fontSize: 12, fontWeight: 800, letterSpacing: ".14em", textTransform: "uppercase", color: "secondary.main" }}>Catalogue</Typography>
+          <Typography sx={{ fontSize: 12, fontWeight: 800, letterSpacing: ".14em", textTransform: "uppercase", color: "primary.dark" }}>Catalogue</Typography>
           <Typography component="h2" sx={{ fontSize: { xs: 26, md: 32 }, fontWeight: 800 }}>Shop by category</Typography>
         </Box>
         <Button component={Link} href="/gebeya/products" variant="contained" color="primary">Browse all products</Button>
@@ -333,7 +333,7 @@ export function PublicGebeyaProduct({ slug }: { slug: string }) {
           <Box sx={{ ...cardSx, p: { xs: 2, md: 3 }, position: { md: "sticky" }, top: { md: 16 } }}>
             <Stack spacing={2}>
               <Typography color="text.secondary">{catalogueLabel(product.kind_label, product.category.name)}</Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800 }}>{money(price)}</Typography>
+              <Typography component="p" variant="h4" sx={{ fontWeight: 800 }}>{money(price)}</Typography>
               <Typography>{product.summary}</Typography>
               {product.description && product.description !== product.summary ? <Typography sx={{ whiteSpace: "pre-wrap" }} color="text.secondary">{product.description}</Typography> : null}
               <Typography variant="body2" color={!product.in_stock || (chosen && chosen.available === 0) ? "error.main" : "success.main"}>
@@ -405,7 +405,7 @@ function CheckoutSteps({ step }: { step: number }) {
     {["Cart", "Checkout", "Order"].map((label, i) => (
       <Box component="li" key={label} aria-current={i === step ? "step" : undefined}
         sx={{ flex: 1, borderTop: 4, borderColor: i <= step ? "primary.main" : "divider", pt: 1, fontWeight: i === step ? 800 : 500, fontSize: 14 }}>
-        {i < step ? "?" : i + 1} {label}
+        {i < step ? "\u2713" : i + 1} {label}
       </Box>
     ))}
   </Box>;
@@ -443,7 +443,7 @@ export function PublicGebeyaCart() {
             const cap = stockCap(line.available);
             const option = optionText(line);
             return (
-              <Box key={`${line.slug}-${line.variant ?? ""}`} sx={{ p: 2.5, display: "grid", gap: 2, gridTemplateColumns: { xs: "84px 1fr", sm: "104px minmax(0,1fr) auto" }, alignItems: "center", borderBottom: index === lines.length - 1 ? 0 : 1, borderColor: "divider" }}>
+              <Box key={`${line.slug}-${line.variant ?? ""}`} sx={{ p: 2.5, display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0,1fr)", sm: "104px minmax(0,1fr) auto" }, alignItems: "center", borderBottom: index === lines.length - 1 ? 0 : 1, borderColor: "divider" }}>
                 <Box component={Link} aria-label={line.name} href={`/gebeya/products/${line.slug}`} sx={{ width: { xs: 84, sm: 104 }, height: { xs: 84, sm: 104 }, borderRadius: 2, bgcolor: "grey.200", backgroundImage: line.image ? `url(${line.image})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }} />
                 <Box>
                   <Typography component={Link} href={`/gebeya/products/${line.slug}`} sx={{ fontWeight: 800, color: "inherit", textDecoration: "none" }}>{line.name}</Typography>
@@ -451,9 +451,9 @@ export function PublicGebeyaCart() {
                   <Typography variant="body2" color="text.secondary">{money(line.price)} each</Typography>
                   <Typography variant="body2" color={cap <= 5 ? "warning.main" : "success.main"}>{line.available == null ? "In stock" : `${line.available} available`}</Typography>
                   <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1} alignItems="center" sx={{ mt: 1 }}>
-                    <Button size="small" variant="outlined" aria-label={`Decrease ${line.name}`} sx={{ minWidth: 40 }} disabled={line.quantity <= 1} onClick={() => update(lines.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: Math.max(1, row.quantity - 1) } : row))}>−</Button>
-                    <Typography sx={{ minWidth: 24, textAlign: "center", fontWeight: 800 }}>{line.quantity}</Typography>
-                    <Button size="small" variant="outlined" aria-label={`Increase ${line.name}`} sx={{ minWidth: 40 }} disabled={line.quantity >= cap} onClick={() => update(lines.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: Math.min(cap, row.quantity + 1) } : row))}>+</Button>
+                    <Button size="small" variant="outlined" aria-label={`Decrease ${line.name}`} sx={{ minWidth: 44, minHeight: 44 }} disabled={line.quantity <= 1} onClick={() => update(lines.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: Math.max(1, row.quantity - 1) } : row))}>−</Button>
+                    <Typography role="status" aria-label={`Quantity for ${line.name}`} sx={{ minWidth: 24, textAlign: "center", fontWeight: 800 }}>{line.quantity}</Typography>
+                    <Button size="small" variant="outlined" aria-label={`Increase ${line.name}`} sx={{ minWidth: 44, minHeight: 44 }} disabled={line.quantity >= cap} onClick={() => update(lines.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: Math.min(cap, row.quantity + 1) } : row))}>+</Button>
                     <Button aria-label={`Remove ${line.name}`} onClick={() => { setRemoved(line); update(lines.filter((_, row) => row !== index)); }}>Remove</Button>
                   </Stack>
                   {line.quantity >= cap && line.available != null ? <Typography variant="caption" color="text.secondary">Maximum available quantity reached.</Typography> : null}
@@ -493,6 +493,10 @@ export function PublicGebeyaCheckout() {
   const [ready, setReady] = useState(false);
   const [form, setForm] = useState({ customer_name: "", customer_email: "", customer_phone: "", audience: "STUDENT", fulfillment: "PICKUP", method: "", note: "" });
   const sending = useRef(false);
+  const checkoutError = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error && !busy) checkoutError.current?.focus();
+  }, [error, busy]);
   const [opening, setOpening] = useState(false);
   const selectedMethod = methods.find(method => method.id === form.method);
   const [failed, setFailed] = useState(false);
@@ -598,15 +602,15 @@ export function PublicGebeyaCheckout() {
   </ShopPage>;
   return (
     <ShopPage title="Checkout" intro="Enter your details, choose collection and pay with UoGPay." back={{ href: "/gebeya/cart", label: "Back to cart" }}>
-      {error ? <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert> : null}
+      {error ? <Alert ref={checkoutError} tabIndex={-1} severity="error" sx={{ mb: 2 }}>{error}</Alert> : null}
       <CheckoutSteps step={1} />
-      {!ready && <Typography role="status">Checking prices and delivery options?</Typography>}
+      {!ready && <Typography role="status">Checking prices and delivery options...</Typography>}
       {ready && !fulfillment && <Alert severity="warning">No suitable delivery method is available. Contact the shop or adjust your cart.</Alert>}
       {ready && lines.length === 0 ? <Alert severity="info" sx={{ mb: 2 }}>Your cart is empty. <Link href="/gebeya/products">Browse products</Link></Alert> : null}
       <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", md: "minmax(0,1.15fr) minmax(280px,.85fr)" }, alignItems: "start" }}>
         <Box component="form" onSubmit={(event) => void submit(event)} sx={{ ...cardSx, p: { xs: 2, md: 3 } }}>
           <Stack spacing={2}>
-            <Typography variant="h6">Contact details</Typography>
+            <Typography component="h2" variant="h6">Contact details</Typography>
             <TextField autoComplete="name" label="Full name" required value={form.customer_name} onChange={(event) => setForm({ ...form, customer_name: event.target.value })} />
             <TextField label="Email" autoComplete="email" type="email" value={form.customer_email} onChange={(event) => setForm({ ...form, customer_email: event.target.value })} helperText="Enter an email or a phone number." />
             <TextField label="Phone" type="tel" autoComplete="tel" value={form.customer_phone} onChange={(event) => setForm({ ...form, customer_phone: event.target.value })} />
@@ -615,7 +619,7 @@ export function PublicGebeyaCheckout() {
             </TextField>
             {methods.length ? (
               <>
-                <Typography variant="h6">Delivery</Typography>
+                <Typography component="h2" variant="h6">Delivery</Typography>
                 {fulfillment && <Alert severity="info">{digitalOnly ? "Digital files will be available in My orders after payment." : settings?.pickup_instructions || "Collect your items on campus. Digital files will appear in My orders."}</Alert>}
                 <Box>
                   <Typography sx={{ fontWeight: 800, mb: 1 }}>Pay with UoGPay</Typography>
@@ -703,6 +707,15 @@ export function PublicGebeyaOrders() {
 }
 
 export function PublicGebeyaOrder({ reference }: { reference: string }) {
+  const [opening, setOpening] = useState(false);
+  async function resumePayment(payment: NonNullable<Order["payment"]>) {
+    const ref = payment.merchant_reference;
+    const key = storedPayKey(ref);
+    if (!key || opening) return;
+    setOpening(true);
+    if (payment.flow === "ONLINE" && await openPaymentGateway(ref, key)) return;
+    window.location.assign(`/uogpay/payments/${encodeURIComponent(ref)}#k=${encodeURIComponent(key)}`);
+  }
   const [order, setOrder] = useState<Order | null>(null);
   const [referenceText, setReferenceText] = useState("");
   const [error, setError] = useState("");
@@ -727,7 +740,7 @@ export function PublicGebeyaOrder({ reference }: { reference: string }) {
       {order && <Stack spacing={1} sx={{ mb: 2 }}>
         <Alert severity={order.status === "REVIEW" ? "warning" : paid && !order.payment?.is_test ? "success" : "info"}
           action={<Button onClick={() => void load()}>Refresh</Button>}>
-          {order.payment?.is_test ? "Test order ? No payment or delivery will occur." :
+          {order.payment?.is_test ? "Test order. No payment or delivery will occur." :
            order.status === "REVIEW" ? "Your payment is under review. Keep your reference and do not pay again." :
            !order.payment && order.status === "PENDING" ? "Your reservation expires after 24 hours. Complete payment to keep your items." :
            order.status_label}
@@ -754,7 +767,9 @@ export function PublicGebeyaOrder({ reference }: { reference: string }) {
               <Typography>{FULFILLMENT[order.fulfillment] || order.fulfillment}</Typography>
               {order.payment ? <Typography>UoGPay {order.payment.merchant_reference} · {order.payment.status} · {order.payment.method}{order.payment.is_test ? " · test" : ""}</Typography> : null}
               {order.payment && order.status === "PENDING" && storedPayKey(order.payment.merchant_reference) ? (
-                <Button component={Link} href={`/uogpay/payments/${order.payment.merchant_reference}#k=${storedPayKey(order.payment.merchant_reference)}`} variant="contained" color="primary">Continue payment</Button>
+                <Button variant="contained" disabled={opening} onClick={() => order.payment && void resumePayment(order.payment)}>
+                  {opening ? "Opening..." : order.payment.flow === "ONLINE" ? `Resume with ${order.payment.method}` : "View transfer instructions"}
+                </Button>
               ) : null}
               {order.payment?.receipt_number ? <Typography>Receipt {order.payment.receipt_number}</Typography> : null}
               {paid && order.pickup_code && order.fulfillment === "PICKUP" ? <Typography>Pickup code: {order.pickup_code}</Typography> : null}

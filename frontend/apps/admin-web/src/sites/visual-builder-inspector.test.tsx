@@ -318,12 +318,39 @@ describe("widget field relevance", () => {
     expect(curve).toEqual(expect.arrayContaining(["media_ratio","curve_border","curve_border_width"]));
     expect(relevantWidgetKeys("hero_image", { layout: "split", mask: "none" }, keys)).not.toContain("curve_border");
   });
+  it("offers Transparent for a Profile / People background", () => {
+    const onChange = vi.fn();
+    const widget = newWidget("people");
+    render(<InspectorFields schema={schemaFor("people")} value={{ ...widget.props, preset: "navy", background_color: "#102a43" }} onChange={onChange} widgetType="people" />);
+    fireEvent.click(screen.getByRole("button", { name: "Background color: Transparent" }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ preset: "navy", background_color: "transparent" }));
+  });
+
+  it("offers photo spacing on the Profile / People inspector", () => {
+    const widget = newWidget("people");
+    render(<InspectorFields schema={schemaFor("people")} value={widget.props} onChange={vi.fn()} widgetType="people" />);
+    expect(screen.getByRole("combobox", { name: "Photo gap" })).toBeTruthy();
+  });
+
   it("hides people carousel and column controls that the display mode ignores", async () => {
     const { relevantWidgetKeys } = await import("./visual-builder-inspector");
     const keys = ["display","columns","carousel_desktop","autoplay_seconds","reverse","layout"];
     expect(relevantWidgetKeys("people", { display: "grid", layout: "vertical" }, keys)).toEqual(["display","columns","layout"]);
     expect(relevantWidgetKeys("people", { display: "carousel", layout: "horizontal" }, keys)).toEqual(["display","carousel_desktop","autoplay_seconds","reverse","layout"]);
   });
+  it("edits Editor widget HTML with the rich-text editor", () => {
+    render(
+      <InspectorFields
+        schema={schemaFor("editor")}
+        value={{ html: "<p>Welcome to the college</p>" }}
+        onChange={vi.fn()}
+        widgetType="editor"
+      />,
+    );
+    expect(screen.getByRole("textbox", { name: "Editor content" }).textContent).toContain("Welcome to the college");
+    expect(screen.queryByRole("textbox", { name: "Html" })).toBeNull();
+  });
+
   it("takes the video ID from a pasted YouTube or Vimeo link", async () => {
     const { videoFromInput } = await import("./visual-builder-inspector");
     expect(videoFromInput("https://www.youtube.com/watch?v=g6_titbqeFg&t=10")).toEqual({ id: "g6_titbqeFg", provider: "youtube" });

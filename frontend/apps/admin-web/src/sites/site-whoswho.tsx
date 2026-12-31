@@ -131,7 +131,7 @@ export function SiteWhoWhoList() {
           <Typography>No Who's Who profiles yet.</Typography>
         </Paper>
       ) : rows.map((row) => (
-        <Paper key={row.id} variant="outlined" sx={{ p: 2 }}>
+        <Paper key={row.id} variant="outlined" sx={{ p: 2, overflowWrap: "anywhere" }}>
           <Stack spacing={1.5}>
             <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
               <Box>
@@ -141,7 +141,7 @@ export function SiteWhoWhoList() {
                 </Typography>
                 {row.reference_number ? <Typography variant="body2">Reference {row.reference_number}</Typography> : null}
                 {row.applicant_email ? <Typography variant="body2" color="text.secondary">{row.applicant_email}</Typography> : null}
-                <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
                   <Chip size="small" label={STATUS_LABEL[row.status]} color={statusColor(row.status)} />
                   {row.status === "IN_REVIEW" ? <Chip size="small" label={row.reviewed ? "Reviewed" : "Awaiting review"} /> : null}
                   {row.featured ? <Chip size="small" label="Featured" /> : null}

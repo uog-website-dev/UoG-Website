@@ -79,8 +79,8 @@ export interface OrganizationFormValues {
   /** Select value: `""` means "no parent" (root). */
   parent: string;
   description: string;
-  /** Raw text from the metadata editor; parsed before submit. */
-  metadata: string;
+  /** Optional four-digit year. Empty means unset. */
+  established_year: string;
 }
 
 /**
@@ -100,15 +100,25 @@ export function emptyOrganizationForm(): OrganizationFormValues {
     organization_type: "",
     parent: "",
     description: "",
-    metadata: "",
+    established_year: "",
   };
+}
+
+/** Year already stored on the unit, including older records that kept it in metadata. */
+export function establishedYearFromOrganization(
+  organization: Organization,
+): string {
+  if (typeof organization.established_year === "number") {
+    return String(organization.established_year);
+  }
+  const legacy = organization.metadata?.established;
+  if (typeof legacy === "number" && Number.isInteger(legacy)) return String(legacy);
+  if (typeof legacy === "string" && /^\d{4}$/.test(legacy)) return legacy;
+  return "";
 }
 
 /**
  * Seed the form from an existing organization (edit mode).
- *
- * `metadata` round-trips through a readable JSON text block so the field stays
- * a plain controlled textarea.
  */
 export function formValuesFromOrganization(
   organization: Organization,
@@ -120,11 +130,26 @@ export function formValuesFromOrganization(
     organization_type: organization.organization_type,
     parent: organization.parent === null ? "" : String(organization.parent),
     description: organization.description ?? "",
-    metadata:
-      organization.metadata && Object.keys(organization.metadata).length > 0
-        ? JSON.stringify(organization.metadata, null, 2)
-        : "",
+    established_year: establishedYearFromOrganization(organization),
   };
+}
+
+/** Empty is allowed. Otherwise the value must be a year from 1000 through this year. */
+export function parseEstablishedYear(raw: string): {
+  value?: number | null;
+  error?: string;
+} {
+  const trimmed = raw.trim();
+  if (trimmed === "") return { value: null };
+  if (!/^\d{4}$/.test(trimmed)) {
+    return { error: "Enter a four-digit year, or leave this blank." };
+  }
+  const year = Number(trimmed);
+  const currentYear = new Date().getUTCFullYear();
+  if (year < 1000 || year > currentYear) {
+    return { error: `Enter a year between 1000 and ${currentYear}.` };
+  }
+  return { value: year };
 }
 
 /**
@@ -169,10 +194,8 @@ export function validateOrganizationForm(
     errors.organization_type = "Choose an organization type.";
   }
 
-  if (values.metadata.trim() !== "") {
-    const parsed = tryParseMetadata(values.metadata);
-    if (parsed.error) errors.metadata = parsed.error;
-  }
+  const year = parseEstablishedYear(values.established_year);
+  if (year.error) errors.established_year = year.error;
 
   return errors;
 }

@@ -63,6 +63,7 @@ export interface OrganizationCreateInput {
   parent?: number | null;
   short_name?: string;
   description?: string;
+  established_year?: number | null;
   metadata?: Record<string, unknown>;
 }
 
@@ -343,6 +344,7 @@ export function createMockOrganizationsAdapter(options?: {
         organization_type: input.organization_type,
         parent: input.parent ?? null,
         description: input.description ?? "",
+        established_year: input.established_year ?? null,
         status: "ACTIVE",
         metadata: input.metadata ?? {},
         created_at: now,
@@ -361,6 +363,7 @@ export function createMockOrganizationsAdapter(options?: {
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.short_name !== undefined ? { short_name: input.short_name } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.established_year !== undefined ? { established_year: input.established_year } : {}),
         ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
         ...(input.parent !== undefined ? { parent: input.parent } : {}),
         updated_at: new Date().toISOString(),

@@ -59,7 +59,22 @@ describe("shared visual layout fixtures",()=>{
     expect(validateVisualLayout(first).ok).toBe(true);
     expect(first).toEqual(adaptLegacyBlocks(legacy));
     expect(first.rows[0]!.columns[0]!.children[0]!.id).toBe("existing-id");
+    expect(first.rows[0]!.columns[0]!.children[0]).toMatchObject({type:"editor",props:{html:"<h2>Welcome</h2><p>Old content</p>"}});
     expect(legacy[1]!.html).toBe("<p>Old content</p>");
+  });
+  it("keeps a normal rich-text Page as one Editor widget and places consecutive images in a row",()=>{
+    const adapted=adaptLegacyBlocks([
+      {type:"paragraph",html:"<p>Before</p>"},
+      {type:"image",ref:"sites/11/assets/00000000-0000-4000-8000-000000000001",alt:"One"},
+      {type:"image",ref:"sites/11/assets/00000000-0000-4000-8000-000000000002",alt:"Two"},
+      {type:"image",ref:"sites/11/assets/00000000-0000-4000-8000-000000000003",alt:"Three"},
+      {type:"paragraph",html:"<p>After</p>"},
+    ]);
+    expect(validateVisualLayout(adapted).ok).toBe(true);
+    expect(adapted.rows[0]!.columns[0]!.children[0]).toMatchObject({type:"editor",props:{html:"<p>Before</p>"}});
+    expect(adapted.rows[1]!.columns).toHaveLength(3);
+    expect(adapted.rows[1]!.columns.map(column=>column.children[0]?.type)).toEqual(["image","image","image"]);
+    expect(adapted.rows[2]!.columns[0]!.children[0]).toMatchObject({type:"editor",props:{html:"<p>After</p>"}});
   });
   it("accepts approved style tokens and still rejects unsafe values",()=>{
     const layout=structuredClone(fixtures[0]!.layout) as any;
@@ -85,7 +100,9 @@ it("imports a full 100-block legacy document within the new contract bounds",()=
  const source=Array.from({length:100},(_,index)=>({id:`old-${index}`,type:"heading",level:2,text:`Heading ${index}`}));
  const adapted=adaptLegacyBlocks(source);
  expect(validateVisualLayout(adapted).ok).toBe(true);
- expect(adapted.rows.flatMap(row=>row.columns.flatMap(column=>column.children)).map(node=>node.id)).toEqual(source.map(node=>node.id));
+ expect(adapted.rows.flatMap(row=>row.columns.flatMap(column=>column.children)).map(node=>node.id)).toEqual(["old-0"]);
+ expect(adapted.rows[0]!.columns[0]!.children[0]).toMatchObject({type:"editor"});
+ expect(String((adapted.rows[0]!.columns[0]!.children[0] as {props:{html:string}}).props.html)).toContain("Heading 99");
 });
 
 it("isolates private revision image URLs from public rendering and retries a changed preview",async()=>{

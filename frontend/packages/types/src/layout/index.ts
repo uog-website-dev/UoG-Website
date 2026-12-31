@@ -111,7 +111,11 @@ export function validateVisualLayout(value: unknown): LayoutValidation {
       const length = [...data].length;
       if(length < (schema.minLength ?? 0) || length > (schema.maxLength ?? 20000)) reject(path,"Text length exceeds the allowed bounds.");
       if(schema.pattern) {const match = new RegExp(schema.pattern,"u").exec(data);if(!match || match[0] !== data) reject(path, schema.pattern === "^#[0-9A-Fa-f]{6}$" ? "Use a six-digit colour (#RRGGBB)." :
-        path.endsWith(".value") ? "Enter a number such as 45,000 or 97.50." : "Invalid identifier, date or safe link.");}
+        path.endsWith(".value") ? "Enter a number such as 45,000 or 97.50." :
+        path.endsWith(".email") || path.endsWith(".email_alt") ? "Enter an email address such as name@uog.edu.et." :
+        path.endsWith(".website") ? "Use a site path (/about), an http(s) URL, or a domain such as uog.edu.et." :
+        path.includes(".links[") && path.endsWith(".url") ? "Use an https profile link. WhatsApp also accepts a phone number such as +251911234567." :
+        "Invalid identifier, date or safe link.");}
       if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(data)) reject(path,"Control characters are not allowed.");
     } else if((schema.type === "number" || schema.type === "integer") && typeof data === "number") {
       if(data < (schema.minimum ?? -Infinity) || data > (schema.maximum ?? Infinity)) reject(path, data < (schema.minimum ?? -Infinity) ? `Enter at least ${schema.minimum}.` : `Enter at most ${schema.maximum}.`);
@@ -130,11 +134,45 @@ export function validateVisualLayout(value: unknown): LayoutValidation {
       const props=node.props as {actions?:Array<{id:string}>;items?:Array<{id:string;children?:Array<{id:string;props?:unknown}>}>}|undefined;
       if(props?.actions){const ids=new Set<string>();props.actions.forEach((action,index)=>{if(ids.has(action.id))reject(`${nodePath}.props.actions[${index}].id`,"Action IDs must be unique within a widget.");ids.add(action.id);});}
       if(props?.items){const items=new Set<string>();props.items.forEach((item,index)=>{if(items.has(item.id))reject(`${nodePath}.props.items[${index}].id`,"Repeated item IDs must be unique within a widget.");items.add(item.id);item.children?.forEach((child,j)=>visit({node:child,path:`${nodePath}.props.items[${index}].children[${j}]`}));});}
+      if((node as {type?:string}).type==="people") checkPeopleContacts(props as {items?:Array<Record<string,unknown>>}|undefined, nodePath, reject);
     };
     nodes.forEach(visit);
   });
   if(count > schemaData["x-limits"].max_nodes) reject("metadata.visual_layout.rows","Layout exceeds 200 nodes.");
   return Object.keys(errors).length ? {ok:false,errors} : {ok:true,value:structuredClone(layout)};
+}
+
+const PEOPLE_PHONE = /^\+?[0-9][0-9 ().-]{5,30}$/u;
+const PEOPLE_HREF = /^(?:#[a-z][a-z0-9-]{0,63}|\/(?!\/)[^\s\\]*|https?:\/\/[^/\s\\?#]+[^\s\\]*|mailto:[^\s\\]+)$/u;
+
+function checkPeopleContacts(
+  props: { items?: Array<Record<string, unknown>> } | undefined,
+  nodePath: string,
+  reject: (path: string, message: string) => void,
+) {
+  (props?.items ?? []).forEach((person, index) => {
+    const base = `${nodePath}.props.items[${index}]`;
+    for (const field of ["phone", "mobile"] as const) {
+      const value = person[field];
+      if (typeof value === "string" && value.trim() && !/\d/u.test(value)) reject(`${base}.${field}`, "Enter a phone number.");
+    }
+    const links = Array.isArray(person.links) ? person.links as Array<Record<string, unknown>> : [];
+    links.forEach((link, linkIndex) => {
+      const url = link.url;
+      if (typeof url !== "string") return;
+      const path = `${base}.links[${linkIndex}].url`;
+      const whatsapp = link.platform === "whatsapp";
+      const phone = PEOPLE_PHONE.test(url);
+      if (whatsapp && !(phone || url.startsWith("http://") || url.startsWith("https://") || PEOPLE_HREF.test(url))) {
+        reject(path, "Enter a WhatsApp phone number or an https WhatsApp link.");
+      } else if (phone && !whatsapp) {
+        reject(path, "Use an https profile link for this network.");
+      } else if (whatsapp && phone) {
+        const digits = url.replace(/\D/g, "");
+        if (digits.length < 8 || digits.length > 15) reject(path, "Enter a WhatsApp phone number with 8 to 15 digits, including the country code.");
+      }
+    });
+  });
 }
 
 export { adaptLegacyBlocks } from "./legacy";

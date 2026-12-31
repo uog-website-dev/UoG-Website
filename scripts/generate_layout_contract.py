@@ -10,6 +10,9 @@ ID = {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}
 TEXT = {"type": "string", "minLength": 1, "maxLength": 400}
 LONG = {"type": "string", "minLength": 1, "maxLength": 20000}
 HREF = {"type": "string", "maxLength": 2000, "pattern": r"^(?:#[a-z][a-z0-9-]{0,63}|/(?!/)[^\s\\]*|https?://[^/\s\\?#]+[^\s\\]*|mailto:[^\s\\]+)$"}
+EMAIL = {"type": "string", "maxLength": 320, "pattern": r"^(?:mailto:)?[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"}
+WEBSITE = {"type": "string", "maxLength": 2000, "pattern": r"^(?:/(?!/)[^\s\\]*|https?://[^/\s\\?#]+[^\s\\]*|(?:www\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+(?:/[^\s\\]*)?)$"}
+SOCIAL = {"type": "string", "maxLength": 2000, "pattern": r"^(?:#[a-z][a-z0-9-]{0,63}|/(?!/)[^\s\\]*|https?://[^/\s\\?#]+[^\s\\]*|mailto:[^\s\\]+|\+?[0-9][0-9 ().-]{5,30})$"}
 ASSET = {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}
 
 
@@ -255,7 +258,7 @@ PROFILES["cards"]["properties"].update({
 _people_link = obj({
     "id": ID,
     "platform": {"enum": ["linkedin", "facebook", "x", "youtube", "instagram", "telegram", "whatsapp", "researchgate", "scholar", "orcid", "website", "custom"]},
-    "url": HREF,
+    "url": SOCIAL,
     "label": TEXT,
 }, ["id", "platform", "url"])
 _people_action = obj({
@@ -278,14 +281,14 @@ _people_item = obj({
     "bio": {"type": "string", "maxLength": 1200},
     "bio_detail": {"type": "string", "maxLength": 8000},
     "qualification": TEXT,
-    "email": HREF,
-    "email_alt": HREF,
+    "email": EMAIL,
+    "email_alt": EMAIL,
     "phone": {"type": "string", "maxLength": 64},
     "mobile": {"type": "string", "maxLength": 64},
     "office": {"type": "string", "maxLength": 120},
     "building": {"type": "string", "maxLength": 200},
     "address": {"type": "string", "maxLength": 400},
-    "website": HREF,
+    "website": WEBSITE,
     "links": {"type": "array", "maxItems": 12, "items": _people_link},
     "actions": {"type": "array", "maxItems": 4, "items": _people_action},
     "detail_href": HREF,
@@ -295,6 +298,8 @@ PROFILES["people"] = obj({
     "subtitle": {"type": "string", "maxLength": 1200},
     "layout": {"enum": ["horizontal", "vertical", "circular", "compact", "featured"]},
     "display": {"enum": ["grid", "list", "carousel"]},
+    "align": {"enum": ["start", "center", "end"]},
+    "width": {"enum": ["full", "content"]},
     "columns": {"enum": [1, 2, 3, 4, 5]},
     "tablet_columns": {"enum": [1, 2, 3]},
     "mobile_columns": {"enum": [1, 2]},
@@ -306,13 +311,15 @@ PROFILES["people"] = obj({
     "show_dots": {"type": "boolean"},
     "show_arrows": {"type": "boolean"},
     "gap": {"enum": [8, 12, 16, 24, 32]},
+    "photo_gap": {"enum": [0, 8, 12, 16, 24, 32, 48]},
     "image_shape": {"enum": ["square", "rounded", "circle"]},
     "image_ratio": {"enum": ["1:1", "3:4", "4:3", "16:9", "original"]},
     "image_fit": {"enum": ["cover", "contain"]},
     "image_size": {"enum": ["sm", "md", "lg", "xl"]},
+    "image_frame": {"enum": ["none", "line", "classic", "double", "shadow", "gold", "offset"]},
     "reverse": {"type": "boolean"},
-    "preset": {"enum": ["light", "mist", "navy", "forest", "gold", "dark"]},
-    "background_color": HEX_COLOUR,
+    "preset": {"enum": ["light", "mist", "navy", "forest", "gold", "dark", "none"]},
+    "background_color": {"oneOf": [{"enum": ["transparent"]}, HEX_COLOUR]},
     "gradient_end": HEX_COLOUR,
     "card_radius": {"enum": [0, 4, 8, 12, 16, 24]},
     "card_shadow": {"enum": ["none", "sm", "md"]},
@@ -511,6 +518,9 @@ def example(schema):
     if schema == ID: return "item-example"
     if schema == ASSET: return MEDIA_SAMPLE["asset_id"]
     if schema == HREF: return "/about"
+    if schema == EMAIL: return "name@example.edu"
+    if schema == WEBSITE: return "/about"
+    if schema == SOCIAL: return "https://example.edu"
     if "pattern" in schema and "T" in schema["pattern"]: return "2030-01-01T00:00:00Z"
     return "example"
 
@@ -588,7 +598,7 @@ def main():
                 path.write_text(content, encoding="utf-8")
 
     if args.check:
-        frozen = ROOT / "backend/apps/cms/migrations/0117_layout_schema.json"
+        frozen = ROOT / "backend/apps/cms/migrations/0137_layout_schema.json"
         if json.loads(frozen.read_text(encoding="utf-8")) != build_schema(): raise SystemExit("Frozen migration schema drift")
     types_path=ROOT / "frontend/packages/types/src/layout/generated.ts"
     content=types_source()

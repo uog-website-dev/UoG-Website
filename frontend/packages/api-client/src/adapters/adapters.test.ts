@@ -546,6 +546,7 @@ describe("fixture contract conformance", () => {
     "organization_type",
     "parent",
     "description",
+    "established_year",
     "status",
     "metadata",
     "created_at",

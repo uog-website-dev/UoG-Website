@@ -267,7 +267,8 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
       sx={{display:footer?"flex":{xs:menuOpen?"flex":"none",md:"flex"},
         gridColumn:{xs:"1 / -1",md:"auto"},width:"100%",justifyContent:"center",
         flexDirection:footer?"row":{xs:"column",md:"row"},flexWrap:"wrap",columnGap:{xs:1.5,sm:3},minWidth:0,
-        ...(!footer && {"& a":{px:{xs:2,md:0},minHeight:44,display:"flex",alignItems:"center"},
+        "& a":{px:footer?0:{xs:2,md:0},minHeight:44,display:"flex",alignItems:"center",maxWidth:"100%",overflowWrap:"anywhere"},
+        ...(!footer && {
           "& a:hover, & a:focus-visible":{textDecoration:"underline"}})}}>
       {portalLinks
         ? portalLinks.map(([href, label]) => (
@@ -292,10 +293,10 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
         <SiteBrandingMark site={site} size={56} width={84}/>
       </Link>
       <Box sx={{display:"grid",minWidth:0,lineHeight:1.2}}>
-        <Link href="/" color="inherit" underline="hover" sx={{fontWeight:800,fontSize:{xs:15,lg:18},overflowWrap:"anywhere"}}>
+        <Link href="/" color="inherit" underline="hover" sx={{display:"flex",alignItems:"center",minHeight:28,fontWeight:800,fontSize:{xs:15,lg:18},overflowWrap:"anywhere"}}>
           {site.displayName}
         </Link>
-        <Link href={portalHome} color="inherit" underline="none" sx={{display:"inline-flex",alignItems:"center",gap:.75,mt:.25,
+        <Link href={portalHome} color="inherit" underline="none" sx={{display:"inline-flex",alignItems:"center",gap:.75,minHeight:28,overflowWrap:"anywhere",mt:.25,
           fontWeight:800,fontSize:{xs:11,md:12},letterSpacing:".16em",textTransform:"uppercase",color:"inherit",opacity:.9,
           "&:hover":{opacity:1},
           "&::before":{content:'""',width:18,height:2,borderRadius:2,bgcolor:"#ffce54",flex:"0 0 auto",transition:"width .3s ease"},
@@ -314,7 +315,7 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
           onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node)) setMenuOpen(false);}}
           sx={{position:"sticky",top:0,zIndex:1100,bgcolor:"primary.main",color:"primary.contrastText",maxHeight:"80svh",overflowY:"auto",boxShadow:"0 1px 8px #00163418"}}>
           <Box sx={{maxWidth:1520,mx:"auto",px:{xs:1.5,md:4},py:1,minHeight:76,display:"grid",
-            gridTemplateColumns:{xs:"minmax(0,1fr) auto",md:"1fr auto",lg:"1fr auto 1fr"},alignItems:"center",columnGap:{xs:1,md:3}}}>
+            gridTemplateColumns:{xs:"minmax(0,1fr) auto",md:"minmax(0,1fr) minmax(0,2fr)",lg:"minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)"},alignItems:"center",columnGap:{xs:1,md:3}}}>
             {eventBrand}
             <Button ref={menuButton} color="inherit" aria-expanded={menuOpen} aria-controls={`${portalId}-navigation`}
               aria-label={`${menuOpen ? "Close" : "Open"} ${whoswhoPortal ? "Who's Who" : payPortal ? "UoGPay" : gebeyaPortal ? "UoGGebeya" : "event"} menu`} onClick={()=>setMenuOpen(!menuOpen)}
@@ -327,7 +328,7 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
           </Box>
         </Box>
       ) : <PublicSiteHeader site={site} headerItems={menus.header} utilityItems={menus.utility ?? []} currentPath={pathname} />}
-      <Box component="main" id="main-content" tabIndex={-1}>
+      <Box component="main" id="main-content" tabIndex={-1} data-service-portal={portal ? portalId : undefined}>
         {!portal && <Breadcrumbs detailTitle={detailTitle} />}
         {children}
       </Box>

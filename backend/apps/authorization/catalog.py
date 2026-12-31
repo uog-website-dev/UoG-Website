@@ -102,6 +102,7 @@ SITE_ADMIN = frozenset({
     "content.posts.view", "content.posts.create", "content.posts.update",
     "content.posts.delete", "content.posts.publish",
     "content.documents.view", "content.documents.create", "content.documents.update", "content.documents.delete", "content.documents.publish",
+    "audit.logs.view", "audit.logs.export",
 })
 EDITOR = frozenset({
     "sites.view", "content.media.view", "content.media.upload",

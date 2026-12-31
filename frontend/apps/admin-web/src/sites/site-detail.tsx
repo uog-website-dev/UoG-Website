@@ -21,10 +21,10 @@
  * Nothing here implies DNS, TLS or public provisioning: the platform API
  * exposes none of that, so the screen makes no such claim.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import LanguageRoundedIcon from "@mui/icons-material/LanguageRounded";
+import SearchOffRoundedIcon from "@mui/icons-material/SearchOffRounded";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -49,7 +49,9 @@ import type {
   SiteStatus,
 } from "@uog/types";
 
+import { StatusChip } from "@/admin/list-table";
 import { Breadcrumb } from "@/breadcrumb";
+import { PageHeader } from "@/page-header";
 import {
   activateSite,
   archiveSite,
@@ -110,6 +112,56 @@ const ACTION_LABELS: Record<LifecycleAction, string> = {
   suspend: "Suspend",
   archive: "Archive",
 };
+
+const DETAIL_GRID = {
+  display: "grid",
+  gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+  gap: 0,
+  m: 0,
+  "& > div": {
+    px: { xs: 2, sm: 3 },
+    py: 2.25,
+    borderBottom: "1px solid",
+    borderColor: "divider",
+  },
+  "& > div:nth-of-type(odd)": { bgcolor: "action.hover" },
+} as const;
+
+function DetailFields({
+  fields,
+}: {
+  fields: Array<{ label: string; value: ReactNode; monospace?: boolean }>;
+}) {
+  return (
+    <Box component="dl" sx={DETAIL_GRID}>
+      {fields.map(({ label, value, monospace }) => (
+        <Box key={label} sx={{ minWidth: 0 }}>
+          <Typography
+            component="dt"
+            variant="overline"
+            color="text.secondary"
+            sx={{ lineHeight: 1.5, letterSpacing: 0.7 }}
+          >
+            {label}
+          </Typography>
+          <Typography
+            component="div"
+            variant="body1"
+            sx={{
+              m: 0,
+              mt: 0.5,
+              fontWeight: label === "Code" ? 600 : 400,
+              overflowWrap: "anywhere",
+              ...(monospace ? { fontFamily: "monospace" } : {}),
+            }}
+          >
+            {value}
+          </Typography>
+        </Box>
+      ))}
+    </Box>
+  );
+}
 
 const CONFIRM_COPY: Record<LifecycleAction, { title: string; description: string }> = {
   activate: {
@@ -238,6 +290,20 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
                   "linear-gradient(145deg, rgba(23, 59, 27, 0.07), rgba(251, 214, 50, 0.12))",
               }}
             >
+              <Box
+                sx={{
+                  display: "grid",
+                  placeItems: "center",
+                  width: 64,
+                  height: 64,
+                  borderRadius: 3,
+                  bgcolor: "background.paper",
+                  color: "primary.main",
+                  boxShadow: 1,
+                }}
+              >
+                <SearchOffRoundedIcon fontSize="large" />
+              </Box>
               <Typography variant="h5" component="h1" sx={{ fontWeight: 700, mt: 1 }}>
                 Site unavailable
               </Typography>
@@ -326,7 +392,6 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
   const rows = configurationRows(site, template?.configuration ?? null);
 
   const fields = [
-    { label: "Code", value: site.code, monospace: true },
     {
       label: "Designation",
       value: site.is_main ? "Main university site" : "Standard site",
@@ -378,307 +443,185 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
     }
   }
 
+  const primary = primaryDomain.data?.results?.[0];
+
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <Box>
-        <Breadcrumb
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Sites", href: "/sites" },
-            { label: site.name },
-          ]}
-        />
-        <Paper
-          variant="outlined"
-          sx={{
-            position: "relative",
-            overflow: "hidden",
-            borderRadius: 3,
-            p: { xs: 2.5, sm: 4 },
-            background:
-              "linear-gradient(125deg, rgba(23, 59, 27, 0.08) 0%, rgba(255,255,255,1) 58%, rgba(251, 214, 50, 0.13) 100%)",
-            "&::before": {
-              content: '""',
-              position: "absolute",
-              inset: "0 auto 0 0",
-              width: 5,
-              bgcolor: "secondary.main",
-            },
-          }}
-        >
-          <Box
-            sx={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 2.5,
-            }}
-          >
-            <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
-              <Box
-                sx={{
-                  display: { xs: "none", sm: "grid" },
-                  placeItems: "center",
-                  flex: "0 0 auto",
-                  width: 56,
-                  height: 56,
-                  borderRadius: 2.5,
-                  bgcolor: "primary.main",
-                  color: "primary.contrastText",
-                  boxShadow: 2,
+      <PageHeader
+        breadcrumb={[
+          { label: "Home", href: "/" },
+          { label: "Sites", href: "/sites" },
+          { label: site.name },
+        ]}
+        title={site.name}
+        status={<Chip size="small" variant="outlined" color={chip.color} label={chip.label} />}
+        description={owner.name ? `Owned by ${owner.name}` : undefined}
+        actions={
+          <>
+            <Button component={Link} href="/sites" startIcon={<ArrowBackIcon />} variant="outlined">
+              Directory
+            </Button>
+            <ViewPublicSite
+              siteName={site.name}
+              siteStatus={site.status}
+              primaryDomain={site.primary_domain}
+              domains={(allDomains.data ?? []).map((row) => ({ hostname: row.hostname, status: row.status }))}
+              label="View public site"
+            />
+            <Button component={Link} href={`/sites/${site.id}/admin`} variant="outlined">
+              Open site administration
+            </Button>
+            {site.status !== "ARCHIVED" ? (
+              <Button
+                component={Link}
+                href={`/sites/${site.id}/edit`}
+                variant="contained"
+                startIcon={<EditOutlinedIcon />}
+              >
+                Edit site
+              </Button>
+            ) : null}
+            {actions.map((action) => (
+              <Button
+                key={action}
+                variant={action === "archive" ? "outlined" : "contained"}
+                color={action === "archive" ? "error" : action === "suspend" ? "warning" : "primary"}
+                onClick={() => {
+                  setConfirmError(null);
+                  setConfirmAction(action);
                 }}
               >
-                <LanguageRoundedIcon />
-              </Box>
-              <Box>
-                <Typography
-                  variant="overline"
-                  color="primary.main"
-                  sx={{ fontWeight: 700, letterSpacing: 1.2 }}
-                >
-                  Site profile
-                </Typography>
-                <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.25 }}>
-                  <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
-                    {site.name}
-                  </Typography>
-                  <Chip
-                    size="small"
-                    color={chip.color}
-                    label={chip.label}
-                    variant="outlined"
-                    sx={{ fontWeight: 600 }}
-                  />
-                </Box>
-                <Typography color="text.secondary" sx={{ mt: 0.75 }}>
-                  <Box component="span" sx={{ fontFamily: "monospace", fontWeight: 600 }}>
-                    {site.code}
-                  </Box>
-                  {" · "}
-                  {siteStatusLabel(site.status)}
-                  {site.is_main ? " · main university site" : ""}
-                </Typography>
-                <Button
-                  component={Link}
-                  href={`/sites/${site.id}/admin`}
-                  variant="outlined"
-                  sx={{ mt: 1.5 }}
-                >
-                  Open site administration
-                </Button>
-                {/* Primary domain, shown prominently with honest states. */}
-                <Box
-                  sx={{
-                    mt: 1,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  {primaryDomain.loading ? (
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      aria-live="polite"
-                    >
-                      Loading primary domain…
-                    </Typography>
-                  ) : primaryDomain.error ? (
-                    <Typography variant="body2" color="warning.main">
-                      Primary domain couldn't be loaded. See Domains below.
-                    </Typography>
-                  ) : (
-                    (() => {
-                      const primary = primaryDomain.data?.results?.[0];
-                      return primary ? (
-                        <>
-                          <LanguageRoundedIcon
-                            sx={{ fontSize: 18, color: "primary.main" }}
-                            aria-hidden="true"
-                          />
-                          <Typography
-                            variant="body1"
-                            sx={{ fontFamily: "monospace", fontWeight: 700 }}
-                          >
-                            {primary.hostname}
-                          </Typography>
-                          <Chip
-                            size="small"
-                            variant="outlined"
-                            color={
-                              primary.status === "ACTIVE" ? "success" : "default"
-                            }
-                            label="Primary domain"
-                          />
-                          {primary.status !== "ACTIVE" ? (
-                            <Typography variant="caption" color="text.secondary">
-                              Inactive — not currently served
-                            </Typography>
-                          ) : null}
-                        </>
-                      ) : (
-                        <Typography variant="body2" color="text.secondary">
-                          No primary domain registered
-                        </Typography>
-                      );
-                    })()
-                  )}
-                </Box>
-              </Box>
-            </Box>
-            <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-              <ViewPublicSite
-                siteName={site.name}
-                siteStatus={site.status}
-                primaryDomain={site.primary_domain}
-                domains={(allDomains.data ?? []).map((row) => ({ hostname: row.hostname, status: row.status }))}
-              />
-              <Button component={Link} href="/sites" startIcon={<ArrowBackIcon />} variant="outlined">
-                Directory
+                {ACTION_LABELS[action]}
               </Button>
-              <Button component={Link} href={`/sites/${site.id}/modules`} variant="outlined">
-                Manage modules
-              </Button>
-              {site.status !== "ARCHIVED" ? (
-                <Button
-                  component={Link}
-                  href={`/sites/${site.id}/edit`}
-                  variant="contained"
-                  startIcon={<EditOutlinedIcon />}
-                >
-                  Edit site
-                </Button>
-              ) : null}
-              {actions.map((action) => (
-                <Button
-                  key={action}
-                  variant={action === "archive" ? "outlined" : "contained"}
-                  color={action === "archive" ? "error" : action === "suspend" ? "warning" : "primary"}
-                  onClick={() => {
-                    setConfirmError(null);
-                    setConfirmAction(action);
-                  }}
-                >
-                  {ACTION_LABELS[action]}
-                </Button>
-              ))}
-            </Box>
-          </Box>
-        </Paper>
-      </Box>
-
-      <Tabs
-        value={section}
-        onChange={(_, value: typeof section) => setSection(value)}
-        variant="scrollable"
-        scrollButtons="auto"
-        aria-label="Site detail sections"
+            ))}
+          </>
+        }
       >
-        <Tab value="overview" label="Overview" />
-        <Tab value="settings" label="Settings" />
-        <Tab value="domains" label="Domains" />
-        <Tab value="modules" label="Modules" />
-        <Tab value="access" label="Access" />
-        <Tab value="pages" label="Pages" />
-        <Tab value="posts" label="Posts" />
-        <Tab value="menus" label="Menus" />
-      </Tabs>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+          {primaryDomain.loading ? (
+            <Typography variant="body2" color="text.secondary" aria-live="polite">
+              Loading primary domain…
+            </Typography>
+          ) : primaryDomain.error ? (
+            <Typography variant="body2" color="warning.main">
+              Primary domain couldn&apos;t be loaded. See Domains below.
+            </Typography>
+          ) : primary ? (
+            <>
+              <Typography variant="body2" sx={{ fontFamily: "monospace", fontWeight: 700 }}>
+                {primary.hostname}
+              </Typography>
+              <Chip
+                size="small"
+                variant="outlined"
+                color={primary.status === "ACTIVE" ? "success" : "default"}
+                label="Primary domain"
+              />
+              {primary.status !== "ACTIVE" ? (
+                <Typography variant="caption" color="text.secondary">
+                  Inactive — not currently served
+                </Typography>
+              ) : null}
+            </>
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              No primary domain registered
+            </Typography>
+          )}
+        </Box>
+        <Tabs
+          value={section}
+          onChange={(_, value: typeof section) => setSection(value)}
+          variant="scrollable"
+          scrollButtons="auto"
+          aria-label="Site detail sections"
+        >
+          <Tab value="overview" label="Overview" />
+          <Tab value="settings" label="Settings" />
+          <Tab value="domains" label="Domains" />
+          <Tab value="modules" label="Modules" />
+          <Tab value="access" label="Access" />
+          <Tab value="pages" label="Pages" />
+          <Tab value="posts" label="Posts" />
+          <Tab value="menus" label="Menus" />
+        </Tabs>
+      </PageHeader>
 
       {section === "overview" ? (
       <>
+      <Box
+        sx={{
+          display: "grid",
+          gap: 2,
+          gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" },
+        }}
+      >
+        {[
+          { label: "Status", value: <StatusChip label={chip.label} tone={chip.color} /> },
+          { label: "Owner", value: owner.name ?? `Unit #${owner.unitId}` },
+          {
+            label: "Domain",
+            value: primaryDomain.loading
+              ? "Loading…"
+              : primaryDomain.error
+                ? "Unavailable"
+                : primary?.hostname ?? "None",
+          },
+          { label: "Language", value: site.default_language },
+        ].map((item) => (
+          <Paper key={item.label} variant="outlined" sx={{ borderRadius: 3, px: 2, py: 1.75, minWidth: 0 }}>
+            <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: 0.7 }}>
+              {item.label}
+            </Typography>
+            <Typography component="div" variant="body1" sx={{ mt: 0.5, fontWeight: 600, overflowWrap: "anywhere" }}>
+              {item.value}
+            </Typography>
+          </Paper>
+        ))}
+      </Box>
+
       <Paper component="section" aria-label="Overview" variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
         <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
             Site information
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Basic details of this site.
+            Approved profile fields for this site.
           </Typography>
         </Box>
         <Divider />
-        <Box
-          component="dl"
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
-            gap: 0,
-            m: 0,
-            "& > div": {
-              px: { xs: 2, sm: 3 },
-              py: 2.25,
-              borderBottom: "1px solid",
-              borderColor: "divider",
-            },
-            "& > div:nth-of-type(odd)": { bgcolor: "action.hover" },
-          }}
-        >
-          {fields.map(({ label, value, monospace }) => (
-            <Box key={label} sx={{ minWidth: 0 }}>
-              <Typography
-                component="dt"
-                variant="overline"
-                color="text.secondary"
-                sx={{ lineHeight: 1.5, letterSpacing: 0.7 }}
-              >
-                {label}
-              </Typography>
-              <Typography
-                component="dd"
-                variant="body1"
-                sx={{
-                  m: 0,
-                  mt: 0.5,
-                  fontWeight: label === "Code" ? 600 : 400,
-                  overflowWrap: "anywhere",
-                  ...(monospace ? { fontFamily: "monospace" } : {}),
-                }}
-              >
-                {value}
-              </Typography>
-            </Box>
-          ))}
-        </Box>
+        <DetailFields fields={fields} />
       </Paper>
 
-      {/* Owner organization — deliberately distinct from the site itself. */}
       <Paper variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
-        <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-            Owner organization
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            The institutional unit that owns this site. Owner and site are
-            distinct records: one unit may own several sites, and a unit may
-            own none. The owner&apos;s own type is shown as reported — a child
-            site is not assumed to belong to a department.
-          </Typography>
+        <Box sx={{ px: { xs: 2, sm: 3 }, py: 2, display: "flex", justifyContent: "space-between", gap: 2, flexWrap: "wrap", alignItems: "flex-start" }}>
+          <Box>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+              Owner organization
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              The institutional unit that owns this site.
+            </Typography>
+          </Box>
+          {owner.unitId ? (
+            <Button component={Link} href={`/organizations/${owner.unitId}`} size="small" variant="outlined">
+              View organization
+            </Button>
+          ) : null}
         </Box>
         <Divider />
-        <Box
-          component="dl"
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
-            gap: 0,
-            m: 0,
-            "& > div": {
-              px: { xs: 2, sm: 3 },
-              py: 2.25,
-              borderBottom: "1px solid",
-              borderColor: "divider",
-            },
-            "& > div:nth-of-type(odd)": { bgcolor: "action.hover" },
-          }}
-        >
-          {[
+        <DetailFields
+          fields={[
             { label: "Code", value: owner.code ?? "—", monospace: true },
             { label: "Name", value: owner.name ?? `Unit #${owner.unitId}` },
             { label: "Institutional type", value: owner.typeLabel ?? "Unknown" },
             {
               label: "Lifecycle status",
-              value: ownerStatusChip ? ownerStatusChip.label : "Unknown",
+              value: ownerStatusChip ? (
+                <StatusChip label={ownerStatusChip.label} tone={ownerStatusChip.color} />
+              ) : (
+                "Unknown"
+              ),
             },
             {
               label: "Relation",
@@ -688,32 +631,8 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
                   ? ` · under ${owner.rootName}`
                   : ""),
             },
-          ].map(({ label, value, monospace }) => (
-            <Box key={label} sx={{ minWidth: 0 }}>
-              <Typography
-                component="dt"
-                variant="overline"
-                color="text.secondary"
-                sx={{ lineHeight: 1.5, letterSpacing: 0.7 }}
-              >
-                {label}
-              </Typography>
-              <Typography
-                component="dd"
-                variant="body1"
-                sx={{
-                  m: 0,
-                  mt: 0.5,
-                  fontWeight: 600,
-                  overflowWrap: "anywhere",
-                  ...(monospace ? { fontFamily: "monospace" } : {}),
-                }}
-              >
-                {value}
-              </Typography>
-            </Box>
-          ))}
-        </Box>
+          ]}
+        />
         {ownerTree.loading ? (
           <Box sx={{ px: { xs: 2, sm: 3 }, py: 1.5, borderTop: 1, borderColor: "divider" }}>
             <Typography variant="caption" color="text.secondary" aria-live="polite">
@@ -789,10 +708,18 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
 
       {section === "modules" ? (
       <Paper component="section" aria-label="Modules" variant="outlined" sx={{ overflow: "hidden", borderRadius: 3 }}>
-        <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-            Modules
-          </Typography>
+        <Box sx={{ px: { xs: 2, sm: 3 }, py: 2, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5, flexWrap: "wrap" }}>
+          <Box>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+              Modules
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Capabilities assigned to this site.
+            </Typography>
+          </Box>
+          <Button component={Link} href={`/sites/${site.id}/modules`} variant="outlined">
+            Manage modules
+          </Button>
         </Box>
         <Divider />
         <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
@@ -986,8 +913,8 @@ export function SiteDetail({ site, permissions = [], error }: SiteDetailProps) {
           }
         }}
       >
-        <Typography variant="body2" sx={{ fontFamily: "monospace" }}>
-          {site.code} — {site.name} · {siteStatusLabel(site.status)}
+        <Typography variant="body2">
+          {site.name} · {siteStatusLabel(site.status)}
         </Typography>
       </ConfirmDialog>
     </Box>

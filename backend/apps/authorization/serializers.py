@@ -236,6 +236,12 @@ class EffectiveScopeQuerySerializer(serializers.Serializer):
 
 
 class AuthorizationAuditSerializer(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        from apps.audit.redaction import redact
+        data = super().to_representation(instance)
+        data["details"] = redact(data["details"])
+        return data
+
     class Meta:
         model = AuthorizationAuditEvent
         fields = ("id", "actor", "action", "outcome", "permission_code", "subject_user_id", "role_code", "scope", "organization_id", "site_id", "resource_type", "resource_id", "request_id", "details", "created_at")

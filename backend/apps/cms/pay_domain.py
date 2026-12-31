@@ -211,6 +211,8 @@ def expire_if_overdue(txn: PayTransaction, *, provider_checked: bool = False) ->
             log(locked, "EXPIRED", "The payment window closed before payment was confirmed.",
                 from_status=PayStatus.PENDING, to_status=PayStatus.EXPIRED)
             _sync_gebeya(locked)
+            from .pay_integrations import schedule_status_callback
+            schedule_status_callback(locked)
             return locked
     return txn
 
@@ -230,6 +232,8 @@ def cancel_by_customer(txn: PayTransaction) -> PayTransaction:
         locked.save(update_fields=["status", "updated_at"])
         log(locked, "CANCELLED", "Cancelled by the customer.", from_status=PayStatus.PENDING, to_status=PayStatus.CANCELLED)
         _sync_gebeya(locked)
+        from .pay_integrations import schedule_status_callback
+        schedule_status_callback(locked)
         return locked
 
 
@@ -252,6 +256,8 @@ def submit_offline_reference(txn: PayTransaction, reference: str) -> PayTransact
         locked.save(update_fields=["submitted_reference", "status", "updated_at"])
         log(locked, "REFERENCE_SUBMITTED", "Customer reported a transfer for verification.", from_status=before, to_status=locked.status)
         _sync_gebeya(locked)
+        from .pay_integrations import schedule_status_callback
+        schedule_status_callback(locked)
         return locked
 
 
@@ -318,6 +324,8 @@ def _mark_paid(locked: PayTransaction, *, provider_reference: str, method: str, 
     if locked.duplicate_of_id:
         log(locked, "DUPLICATE", f"Same reference already paid under {locked.duplicate_of.receipt_number}. Review for refund.")
     _sync_gebeya(locked)
+    from .pay_integrations import schedule_status_callback
+    schedule_status_callback(locked)
 
 
 def apply_provider_result(txn: PayTransaction, result, *, source: str) -> PayTransaction:
@@ -366,6 +374,8 @@ def apply_provider_result(txn: PayTransaction, result, *, source: str) -> PayTra
             locked.save()
             log(locked, result.status, locked.failure_reason, from_status=before, to_status=locked.status)
             _sync_gebeya(locked)
+            from .pay_integrations import schedule_status_callback
+            schedule_status_callback(locked)
             return locked
         locked.save(update_fields=["provider_status", "provider_payload", "updated_at"])
         return locked
@@ -412,6 +422,8 @@ def staff_reject(txn: PayTransaction, *, actor, reason: str) -> PayTransaction:
         locked.save()
         log(locked, "REJECTED", text, from_status=before, to_status=PayStatus.FAILED, actor=actor)
         _sync_gebeya(locked)
+        from .pay_integrations import schedule_status_callback
+        schedule_status_callback(locked)
         record_event(action="UOGPAY_TRANSACTION_REJECT", entity_type="uogpay_transaction", entity_id=locked.pk,
                      before=before_snapshot, after=audit_snapshot(locked), changed_fields=["status", "failure_reason"])
         return locked

@@ -5,9 +5,11 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import FormatAlignCenterIcon from "@mui/icons-material/FormatAlignCenter";
+import FormatAlignJustifyIcon from "@mui/icons-material/FormatAlignJustify";
 import FormatAlignLeftIcon from "@mui/icons-material/FormatAlignLeft";
 import FormatAlignRightIcon from "@mui/icons-material/FormatAlignRight";
 import FormatBoldIcon from "@mui/icons-material/FormatBold";
+import FormatClearIcon from "@mui/icons-material/FormatClear";
 import FormatColorFillIcon from "@mui/icons-material/FormatColorFill";
 import FormatColorTextIcon from "@mui/icons-material/FormatColorText";
 import FormatItalicIcon from "@mui/icons-material/FormatItalic";
@@ -55,6 +57,18 @@ const SHADOW_PRESETS = [
   { label: "Strong", value: "0 2px 6px rgba(0,0,0,0.45)" },
   { label: "Glow", value: "0 0 8px rgba(201,162,39,0.75)" },
 ] as const;
+
+function followsImages(block: Element): boolean {
+  const previous = block.previousElementSibling;
+  return Boolean(previous && (previous.tagName === "IMG" || previous.querySelector("img")));
+}
+
+function clearBlocksAfterImages(root: HTMLElement) {
+  for (const child of Array.from(root.children)) {
+    if (!(child instanceof HTMLElement) || !followsImages(child)) continue;
+    if (child.style.clear !== "both") child.style.clear = "both";
+  }
+}
 
 function ToolButton({
   label,
@@ -150,6 +164,7 @@ export function RichTextEditor({
   const [editingImage, setEditingImage] = useState(false);
   const imageRange = useRef<Range | null>(null);
   const pendingImage = useRef<string | null>(null);
+  const activeBlock = useRef<HTMLElement | null>(null);
   const imageButton = useRef<HTMLButtonElement>(null);
   const selectedImage = useRef<HTMLImageElement | null>(null);
 
@@ -172,6 +187,7 @@ export function RichTextEditor({
     setEditingImage(true);
   }
   const [marks, setMarks] = useState({ bold: false, italic: false });
+  const [textAlign, setTextAlign] = useState<"left" | "center" | "right" | "justify">("left");
   const [blockStyle, setBlockStyle] = useState("p");
   const [linkOpen, setLinkOpen] = useState(false);
   const [href, setHref] = useState("");
@@ -206,6 +222,7 @@ export function RichTextEditor({
       editor.current.innerHTML !== safe
     )
       editor.current.innerHTML = safe;
+    if (editor.current) clearBlocksAfterImages(editor.current);
     if (siteId && editor.current) {
       editor.current.querySelectorAll<HTMLImageElement>("img[data-asset-id]").forEach((image) => {
         image.src = `${APP_BASE_PATH}/sites/${siteId}/media/${image.dataset.assetId}/image?variant=display`;
@@ -215,6 +232,7 @@ export function RichTextEditor({
 
   function emitChange() {
     if (!editor.current) return;
+    clearBlocksAfterImages(editor.current);
     lastEmitted.current = normalizeArticleDocument({ schema_version: 1, html: editor.current.innerHTML }).html;
     onChange(lastEmitted.current);
   }
@@ -231,6 +249,14 @@ export function RichTextEditor({
       bold: Boolean(document.queryCommandState?.("bold")),
       italic: Boolean(document.queryCommandState?.("italic")),
     });
+    let node: Node | null = current?.anchorNode ?? null;
+    if (node?.nodeType === Node.TEXT_NODE) node = node.parentElement;
+    const block = currentLineBlock(node);
+    if (block) activeBlock.current = block;
+    const align = block
+      ? (block.style.textAlign || "left")
+      : "left";
+    setTextAlign(align === "center" || align === "right" || align === "justify" ? align : "left");
     const raw = String(document.queryCommandValue?.("formatBlock") ?? "p").toLowerCase();
     const normalized = raw.replace(/[<>]/g, "");
     setBlockStyle(
@@ -261,6 +287,195 @@ export function RichTextEditor({
     document.execCommand(name, false, argument);
     emitChange();
     rememberSelection();
+  }
+
+  function isLineBlock(element: Element): boolean {
+    return /^(P|H2|H3|H4|BLOCKQUOTE|LI|DIV)$/.test(element.tagName);
+  }
+
+  function currentLineBlock(node: Node | null): HTMLElement | null {
+    if (!editor.current || !node) return null;
+    let element = node.nodeType === Node.TEXT_NODE ? node.parentElement : node instanceof Element ? node : null;
+    while (element && element !== editor.current) {
+      if (isLineBlock(element) && editor.current.contains(element)) {
+        const nested = Array.from(element.children).find((child) => isLineBlock(child) && child.contains(node));
+        if (!(nested instanceof HTMLElement)) return element instanceof HTMLElement ? element : null;
+        element = nested;
+        continue;
+      }
+      element = element.parentElement;
+    }
+    return null;
+  }
+
+  function restoreSelection() {
+    if (!editor.current) return null;
+    const saved = selection.current;
+    editor.current.focus();
+    const current = window.getSelection();
+    if (saved && editor.current.contains(saved.commonAncestorContainer)) {
+      current?.removeAllRanges();
+      current?.addRange(saved);
+    }
+    return current;
+  }
+
+  function placeCaret(node: Node) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    range.collapse(false);
+    const current = window.getSelection();
+    current?.removeAllRanges();
+    current?.addRange(range);
+    selection.current = range.cloneRange();
+  }
+
+  function clearAfterImages(paragraph: HTMLElement) {
+    paragraph.style.clear = "both";
+    if (!paragraph.childNodes.length) paragraph.append(document.createElement("br"));
+  }
+
+  function blockFromRange(range: Range | null): HTMLElement | null {
+    if (!editor.current || !range) return null;
+    let node: Node | null = range.startContainer;
+    if (node === editor.current) {
+      node = editor.current.childNodes[range.startOffset] ?? editor.current.childNodes[range.startOffset - 1] ?? editor.current.firstElementChild ?? null;
+    }
+    return currentLineBlock(node);
+  }
+
+  function applyAlign(align: "left" | "center" | "right" | "justify") {
+    if (disabled || !editor.current) return;
+    restoreSelection();
+    const current = window.getSelection();
+    const range = selection.current && editor.current.contains(selection.current.commonAncestorContainer)
+      ? selection.current
+      : current?.rangeCount
+        ? current.getRangeAt(0)
+        : null;
+    const blocks = new Set<HTMLElement>();
+    if (range && !range.collapsed) {
+      editor.current.querySelectorAll("p, h2, h3, h4, blockquote, li, div").forEach((node) => {
+        if (!(node instanceof HTMLElement) || !range.intersectsNode(node)) return;
+        if (Array.from(node.children).some((child) => isLineBlock(child))) return;
+        blocks.add(node);
+      });
+    }
+    if (!blocks.size) {
+      const block = blockFromRange(range);
+      if (block) blocks.add(block);
+    }
+    if (!blocks.size && activeBlock.current && editor.current.contains(activeBlock.current)) {
+      blocks.add(activeBlock.current);
+    }
+    if (!blocks.size && editor.current.querySelectorAll("p, h2, h3, h4, blockquote, li").length === 1) {
+      const only = editor.current.querySelector("p, h2, h3, h4, blockquote, li");
+      if (only instanceof HTMLElement) blocks.add(only);
+    }
+    if (!blocks.size) {
+      const paragraph = document.createElement("p");
+      paragraph.style.textAlign = align;
+      paragraph.append(document.createElement("br"));
+      editor.current.append(paragraph);
+      blocks.add(paragraph);
+      placeCaret(paragraph);
+    }
+    for (const block of blocks) block.style.textAlign = align;
+    setTextAlign(align);
+    emitChange();
+    rememberSelection();
+  }
+
+  function formattingBlocks(range: Range | null): HTMLElement[] {
+    if (!editor.current) return [];
+    const blocks = new Set<HTMLElement>();
+    if (range && !range.collapsed) {
+      editor.current.querySelectorAll("p, h2, h3, h4, blockquote, li, div").forEach((node) => {
+        if (!(node instanceof HTMLElement) || !range.intersectsNode(node)) return;
+        if (Array.from(node.children).some((child) => isLineBlock(child))) return;
+        blocks.add(node);
+      });
+    }
+    if (!blocks.size) {
+      const block = blockFromRange(range);
+      if (block) blocks.add(block);
+    }
+    if (!blocks.size && activeBlock.current && editor.current.contains(activeBlock.current)) {
+      blocks.add(activeBlock.current);
+    }
+    return [...blocks];
+  }
+
+  function unwrapInlineFormatting(root: HTMLElement) {
+    const nodes = Array.from(root.querySelectorAll("span, font, b, strong, i, em, u"));
+    for (const node of nodes) {
+      if (!(node instanceof HTMLElement) || node.querySelector("img, table, ul, ol")) continue;
+      const parent = node.parentNode;
+      if (!parent) continue;
+      while (node.firstChild) parent.insertBefore(node.firstChild, node);
+      parent.removeChild(node);
+    }
+    root.querySelectorAll<HTMLElement>("[style]").forEach((element) => {
+      if (element === root || element.tagName === "IMG") return;
+      element.style.removeProperty("color");
+      element.style.removeProperty("background-color");
+      element.style.removeProperty("text-shadow");
+      if (!element.getAttribute("style")?.trim()) element.removeAttribute("style");
+    });
+  }
+
+  function applyClearFormat() {
+    if (disabled || !editor.current) return;
+    restoreSelection();
+    const current = window.getSelection();
+    const range = selection.current && editor.current.contains(selection.current.commonAncestorContainer)
+      ? selection.current
+      : current?.rangeCount
+        ? current.getRangeAt(0)
+        : null;
+    const blocks = formattingBlocks(range);
+    if (range && !range.collapsed) {
+      document.execCommand("removeFormat");
+      const selected = editor.current.querySelectorAll("span, font, b, strong, i, em, u");
+      for (const node of Array.from(selected)) {
+        if (!(node instanceof HTMLElement) || !range.intersectsNode(node) || node.querySelector("img, table, ul, ol")) continue;
+        const parent = node.parentNode;
+        if (!parent) continue;
+        while (node.firstChild) parent.insertBefore(node.firstChild, node);
+        parent.removeChild(node);
+      }
+    } else {
+      for (const block of blocks) unwrapInlineFormatting(block);
+    }
+    for (const block of blocks) {
+      block.style.removeProperty("text-align");
+      if (!block.getAttribute("style")?.trim()) block.removeAttribute("style");
+    }
+    setMarks({ bold: false, italic: false });
+    setTextAlign("left");
+    emitChange();
+    rememberSelection();
+  }
+
+  function startParagraphBelowImages() {
+    if (!editor.current) return false;
+    const current = window.getSelection();
+    const range = current?.rangeCount ? current.getRangeAt(0) : selection.current;
+    const block = blockFromRange(range);
+    const imageLine = Boolean(block?.querySelector("img"));
+    if (!imageLine) {
+      if (block && followsImages(block) && block.style.clear !== "both") {
+        block.style.clear = "both";
+        emitChange();
+      }
+      return false;
+    }
+    const paragraph = document.createElement("p");
+    clearAfterImages(paragraph);
+    block!.after(paragraph);
+    placeCaret(paragraph);
+    emitChange();
+    return true;
   }
 
   /** Wrap only the nearest selected block — never the whole editor. */
@@ -377,6 +592,24 @@ export function RichTextEditor({
         </ToolButton>
         <ToolButton label="Italic" pressed={marks.italic} disabled={disabled} onClick={() => command("italic")}>
           <FormatItalicIcon fontSize="small" />
+        </ToolButton>
+        <ToolButton label="Clear format" disabled={disabled} onClick={() => applyClearFormat()}>
+          <FormatClearIcon fontSize="small" />
+        </ToolButton>
+
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.75 }} />
+
+        <ToolButton label="Align left" pressed={textAlign === "left"} disabled={disabled} onClick={() => applyAlign("left")}>
+          <FormatAlignLeftIcon fontSize="small" />
+        </ToolButton>
+        <ToolButton label="Align center" pressed={textAlign === "center"} disabled={disabled} onClick={() => applyAlign("center")}>
+          <FormatAlignCenterIcon fontSize="small" />
+        </ToolButton>
+        <ToolButton label="Align right" pressed={textAlign === "right"} disabled={disabled} onClick={() => applyAlign("right")}>
+          <FormatAlignRightIcon fontSize="small" />
+        </ToolButton>
+        <ToolButton label="Justify" pressed={textAlign === "justify"} disabled={disabled} onClick={() => applyAlign("justify")}>
+          <FormatAlignJustifyIcon fontSize="small" />
         </ToolButton>
 
         <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.75 }} />
@@ -597,6 +830,10 @@ export function RichTextEditor({
           }}
           onDrop={(event) => event.preventDefault()}
           onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && startParagraphBelowImages()) {
+              event.preventDefault();
+              return;
+            }
             if (!(event.ctrlKey || event.metaKey)) return;
             const key = event.key.toLowerCase();
             if (["b", "i", "k", "s"].includes(key)) event.preventDefault();
@@ -633,6 +870,7 @@ export function RichTextEditor({
             "& h3": { fontSize: "1.4rem", fontWeight: 700, mt: 2.25, mb: 0.75, lineHeight: 1.35 },
             "& h4": { fontSize: "1.15rem", fontWeight: 700, mt: 2, mb: 0.75, lineHeight: 1.4 },
             "& p": { my: 1.1 },
+            "& p img": { my: 0.5 },
             "& ul, & ol": { pl: 3, my: 1.25 },
             "& li": { my: 0.35 },
             "& blockquote": {
@@ -712,7 +950,7 @@ export function RichTextEditor({
               ? "Adjust size and alignment. Text wraps beside left or right images."
               : images.length === 1
                 ? "Choose size and alignment before placing the image."
-                : `${images.length} images selected. The same size and alignment apply to each.`}
+                : `${images.length} images selected. They stay in one row, and the next line starts below them.`}
           </Typography>
           {(editingImage || images.length === 1) ? (
             <TextField
@@ -834,6 +1072,9 @@ export function RichTextEditor({
                 return;
               }
               if (!siteId || images.length === 0) return;
+              const row = images.length > 1 && imageAlign !== "full";
+              const rowWidth = Math.max(20, Math.floor(96 / images.length));
+              const rowAlign = imageAlign === "left" || imageAlign === "right" ? imageAlign : "center";
               const markup = images
                 .map((image, index) => {
                   const element = document.createElement("img");
@@ -844,11 +1085,20 @@ export function RichTextEditor({
                       ? imageAlt.trim()
                       : image.altText.trim()) || `Image ${index + 1}`;
                   element.src = `${APP_BASE_PATH}/sites/${siteId}/media/${image.assetId}/image?variant=display`;
-                  element.setAttribute("style", style);
+                  element.setAttribute(
+                    "style",
+                    row
+                      ? `width: ${rowWidth}%; max-width: 100%; display: inline-block; margin: 0.5rem; vertical-align: top`
+                      : images.length > 1
+                        ? imageLayoutStyle("full", 100)
+                        : style,
+                  );
                   return element.outerHTML;
                 })
                 .join("");
-              pendingImage.current = `${markup}<p></p>`;
+              pendingImage.current = row
+                ? `<p style="text-align: ${rowAlign}">${markup}</p><p style="clear: both"><br></p>`
+                : `${markup}<p style="clear: both"><br></p>`;
               setImages([]);
             }}
           >

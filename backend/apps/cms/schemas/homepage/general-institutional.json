@@ -1,0 +1,563 @@
+{
+  "manifest_version": 1,
+  "id": "general-institutional",
+  "version": 2,
+  "name": "General Institutional Site",
+  "description": "A flexible introduction with a mission statement, areas of work, announcements and contact options.",
+  "required_modules": [
+    "PAGES",
+    "VISUAL_BUILDER"
+  ],
+  "media_slots": [
+    {
+      "code": "hero",
+      "label": "General Institutional Site cover",
+      "node_ids": [
+        "general-hero-learn"
+      ]
+    },
+    {
+      "code": "campus",
+      "label": "Mission photograph",
+      "node_ids": [
+        "general-campus-life"
+      ]
+    }
+  ],
+  "layout": {
+    "schema_version": 1,
+    "settings": {
+      "show_title": false,
+      "content_width": "full"
+    },
+    "rows": [
+      {
+        "id": "general-hero",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "general-hero-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "general-hero-learn",
+                "type": "hero_image",
+                "props": {
+                  "asset_id": "00000000-0000-0000-0000-000000000000",
+                  "alt": "Choose an approved Site photograph",
+                  "title": "Welcome to our community",
+                  "text": "Learn about our work, read recent announcements and find ways to take part.",
+                  "layout": "split_reverse",
+                  "height": "medium",
+                  "mask": "soft",
+                  "actions": [
+                    {
+                      "id": "general-hero-learn-action",
+                      "label": "Explore the site",
+                      "href": "#opportunities"
+                    }
+                  ],
+                  "heading_level": 1,
+                  "heading_size": "xl",
+                  "heading_weight": "bold",
+                  "body_size": "md",
+                  "pattern": "waves",
+                  "panel_tone": "brand_gradient",
+                  "media_ratio": 50,
+                  "media_inset": "md"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "full",
+          "padding": "none",
+          "gap": "lg"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "general-quick",
+        "type": "section",
+        "ratios": [
+          30,
+          70
+        ],
+        "columns": [
+          {
+            "id": "general-quick-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "general-quick-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "opportunities"
+                }
+              },
+              {
+                "id": "general-quick-title",
+                "type": "headline",
+                "props": {
+                  "text": "Start here",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "sm",
+                  "text_color": "brand"
+                }
+              }
+            ],
+            "style": {
+              "gap": "none"
+            }
+          },
+          {
+            "id": "general-institutional-shortcuts",
+            "type": "column",
+            "children": [
+              {
+                "id": "general-quick-links",
+                "type": "button_grid",
+                "props": {
+                  "items": [
+                    {
+                      "id": "general-quick-news",
+                      "label": "Mission",
+                      "href": "#spotlight"
+                    },
+                    {
+                      "id": "general-quick-life",
+                      "label": "Get involved",
+                      "href": "#guide"
+                    },
+                    {
+                      "id": "general-quick-research",
+                      "label": "Announcements",
+                      "href": "#updates"
+                    },
+                    {
+                      "id": "general-quick-contact",
+                      "label": "Contact",
+                      "href": "#contact"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "md",
+          "background": "paper",
+          "border": "subtle",
+          "radius": "md",
+          "vertical_align": "center"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "general-campus",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "general-campus-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "general-campus-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "spotlight"
+                }
+              },
+              {
+                "id": "general-campus-life",
+                "type": "hero_image",
+                "props": {
+                  "asset_id": "00000000-0000-0000-0000-000000000000",
+                  "alt": "Choose an approved Site photograph",
+                  "title": "Our mission",
+                  "text": "We bring people together to share knowledge and improve access to education.",
+                  "layout": "split",
+                  "height": "compact",
+                  "mask": "none",
+                  "actions": [
+                    {
+                      "id": "general-campus-life-action",
+                      "label": "Get involved",
+                      "href": "#guide"
+                    }
+                  ],
+                  "heading_level": 2,
+                  "heading_size": "md",
+                  "body_size": "md",
+                  "panel_tone": "mist",
+                  "pattern": "none",
+                  "media_ratio": 40,
+                  "media_inset": "none"
+                }
+              }
+            ],
+            "style": {
+              "gap": "none"
+            }
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "none",
+          "gap": "none"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "general-impact-title",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "general-impact-title-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "general-institutional-highlights",
+                "type": "features",
+                "props": {
+                  "presentation": "showcase",
+                  "design": "icon",
+                  "preset": "light",
+                  "items": [
+                    {
+                      "id": "general-impact-column-0",
+                      "title": "Learning",
+                      "text": "Explore opportunities to build skills with others.",
+                      "icon": "book"
+                    },
+                    {
+                      "id": "general-impact-column-1",
+                      "title": "Resources",
+                      "text": "Ask about guides and materials for your work.",
+                      "icon": "info"
+                    },
+                    {
+                      "id": "general-impact-column-2",
+                      "title": "Outreach",
+                      "text": "Connect with local initiatives and community partners.",
+                      "icon": "people"
+                    }
+                  ],
+                  "heading": "What we do",
+                  "subtitle": "Our work connects learning, knowledge sharing and community participation.",
+                  "heading_align": "center",
+                  "heading_size": "lg",
+                  "heading_weight": 700,
+                  "underline": true,
+                  "underline_color": "gold",
+                  "underline_width": "sm",
+                  "header_gap": 12,
+                  "columns": 3,
+                  "tablet_columns": 3,
+                  "mobile_columns": 1,
+                  "spacing": 16,
+                  "padding": 24,
+                  "radius": 16,
+                  "icon_size": "md",
+                  "icon_shape": "circle",
+                  "icon_background_size": "md",
+                  "icon_background": "#E5EFF5",
+                  "icon_color": "#103B55",
+                  "card_padding": 16,
+                  "card_radius": 12,
+                  "card_shadow": "none",
+                  "title_size": "lg",
+                  "body_size": "md"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "none"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "general-news",
+        "type": "section",
+        "ratios": [
+          100
+        ],
+        "columns": [
+          {
+            "id": "general-news-column-0",
+            "type": "column",
+            "children": [
+              {
+                "type": "menu_anchor",
+                "id": "anchor-updates",
+                "props": {
+                  "anchor": "updates"
+                }
+              },
+              {
+                "id": "general-news-title",
+                "type": "headline",
+                "props": {
+                  "text": "Announcements",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "general-news-intro",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Read institutional news and community updates.</p>"
+                }
+              },
+              {
+                "id": "general-news-grid",
+                "type": "loop_grid",
+                "props": {
+                  "source": "posts",
+                  "limit": 4,
+                  "presentation": "featured"
+                }
+              },
+              {
+                "id": "general-news-more",
+                "type": "button",
+                "props": {
+                  "label": "All posts",
+                  "href": "/posts",
+                  "variant": "outline"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "lg"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          }
+        }
+      },
+      {
+        "id": "general-research",
+        "type": "section",
+        "ratios": [
+          40,
+          60
+        ],
+        "columns": [
+          {
+            "id": "general-research-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "general-research-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "guide"
+                }
+              },
+              {
+                "id": "general-research-heading",
+                "type": "headline",
+                "props": {
+                  "text": "Ways to participate",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "general-research-intro",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Find a starting point for your involvement.</p>"
+                }
+              }
+            ]
+          },
+          {
+            "id": "general-research-column-1",
+            "type": "column",
+            "children": [
+              {
+                "id": "general-facilities",
+                "type": "tabs",
+                "props": {
+                  "items": [
+                    {
+                      "id": "general-tab-programs",
+                      "title": "Attend",
+                      "text": "Check recent announcements for public activities."
+                    },
+                    {
+                      "id": "general-tab-facilities",
+                      "title": "Contribute",
+                      "text": "Share an idea and describe who it could benefit."
+                    },
+                    {
+                      "id": "general-tab-support",
+                      "title": "Partner",
+                      "text": "Introduce your organization and the work you would like to do together."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "md",
+          "background": "mist",
+          "radius": "md",
+          "vertical_align": "center"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true
+          }
+        }
+      },
+      {
+        "id": "general-contact",
+        "type": "section",
+        "ratios": [
+          40,
+          60
+        ],
+        "columns": [
+          {
+            "id": "general-contact-column-0",
+            "type": "column",
+            "children": [
+              {
+                "id": "general-contact-anchor",
+                "type": "menu_anchor",
+                "props": {
+                  "anchor": "contact"
+                }
+              },
+              {
+                "id": "general-contact-heading",
+                "type": "headline",
+                "props": {
+                  "text": "Get in touch",
+                  "level": 2
+                },
+                "style": {
+                  "text_size": "md",
+                  "text_color": "brand"
+                }
+              },
+              {
+                "id": "general-contact-copy",
+                "type": "editor",
+                "props": {
+                  "html": "<p>Tell us what you would like to know or how you would like to contribute.</p>"
+                }
+              },
+              {
+                "type": "button",
+                "id": "general-institutional-return",
+                "props": {
+                  "label": "Back to links",
+                  "href": "#opportunities",
+                  "variant": "text"
+                }
+              }
+            ]
+          },
+          {
+            "id": "general-contact-column-1",
+            "type": "column",
+            "children": [
+              {
+                "id": "general-contact-form",
+                "type": "contact_form",
+                "props": {
+                  "form_code": "homepage-enquiries",
+                  "submit_label": "Send enquiry"
+                }
+              }
+            ]
+          }
+        ],
+        "style": {
+          "content_width": "wide",
+          "padding": "md",
+          "gap": "lg",
+          "background": "paper",
+          "radius": "md",
+          "border": "subtle"
+        },
+        "responsive": {
+          "mobile": {
+            "stack": true,
+            "gap": "md"
+          },
+          "tablet": {
+            "stack": true
+          }
+        }
+      }
+    ]
+  }
+}

@@ -173,6 +173,17 @@ class PayTransaction(models.Model):
     verify_code = models.CharField(max_length=12, blank=True, default="")
     # Created while the platform ran UoGPay in test mode: no money moved. Kept out of reports.
     is_test = models.BooleanField(default=False)
+    # Set when another system, such as the student information system, started this payment.
+    connected_app = models.ForeignKey(
+        "PayConnectedApp", null=True, blank=True, on_delete=models.SET_NULL, related_name="transactions",
+    )
+    # Where the student returns after paying. Copied from the connected app when the payment starts.
+    return_url = models.CharField(max_length=500, blank=True, default="")
+    # Encrypted access key for a payment started by a connected app, so a repeated request can reopen it.
+    integration_access_key = models.TextField(blank=True, default="", editable=False)
+    callback_state = models.CharField(max_length=12, blank=True, default="")
+    callback_attempts = models.PositiveSmallIntegerField(default=0)
+    callback_error = models.CharField(max_length=240, blank=True, default="")
     expires_at = models.DateTimeField()
     paid_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -225,6 +236,38 @@ class PayReceiptCounter(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["site", "year"], name="pay_receipt_counter_unique")]
+
+
+class PayConnectedApp(models.Model):
+    """An outside system allowed to start UoGPay payments and receive the result.
+
+    The API key and callback secret are stored hashed or encrypted. The plain
+    values are shown once, when the app is created or its key is rotated.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=120)
+    code = models.SlugField(max_length=64, unique=True)
+    site = models.ForeignKey("sites.Site", on_delete=models.PROTECT, related_name="pay_connected_apps")
+    sandbox = models.BooleanField(default=False)
+    # null grants the full Site catalogue. An empty list grants no services.
+    service_ids = models.JSONField(null=True, blank=True)
+    key_expires_at = models.DateTimeField()
+    api_key_prefix = models.CharField(max_length=12)
+    api_key_hash = models.CharField(max_length=64)
+    callback_url = models.CharField(max_length=500, blank=True, default="")
+    return_url = models.CharField(max_length=500, blank=True, default="")
+    callback_secret = models.TextField(blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("name", "code")
+
+    def __str__(self):
+        return self.name
 
 
 class PayPlatformMode(models.TextChoices):

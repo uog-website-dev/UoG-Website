@@ -584,6 +584,7 @@ export function PublicEventsPage() {
             <>
               {data.count === 0 ? (
                 <PublicDirectoryEmpty
+                  heading="h3"
                   title={`No ${tab} events`}
                   description="Try another category or clear filters."
                 />
@@ -636,7 +637,7 @@ export function PublicEventsPage() {
           <Box
             role="group"
             aria-label={`${monthLabel} event calendar`}
-            sx={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 0.5 }}
+            sx={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 0.5 }}
           >
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label) => (
               <Typography key={label} aria-hidden="true" variant="caption" sx={{ textAlign: "center", fontWeight: 600 }}>
@@ -662,10 +663,13 @@ export function PublicEventsPage() {
                   aria-pressed={selected}
                   onKeyDown={event=>{
                     const step:Record<string,number>={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
-                    if (!step[event.key]) return;
+                    if (!step[event.key] && event.key !== "Home" && event.key !== "End") return;
                     event.preventDefault();
                     const buttons=event.currentTarget.parentElement?.querySelectorAll("button");
-                    buttons?.[Number(cell.day)-1+step[event.key]]?.focus();
+                    if (!buttons?.length) return;
+                    const index = Number(cell.day) - 1;
+                    const target = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : index + step[event.key]!;
+                    buttons[Math.max(0, Math.min(target, buttons.length - 1))]?.focus();
                   }}
                   onMouseEnter={() => setPreview(hasEvents ? date : "")}
                   onMouseLeave={() => setPreview("")}

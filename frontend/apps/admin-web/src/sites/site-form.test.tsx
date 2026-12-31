@@ -118,7 +118,7 @@ beforeEach(() => {
           id: 2,
           code: "INFORMATICS",
           name: "College of Informatics",
-          short_name: "",
+          short_name: "CoI",
           organization_type: "COLLEGE",
           parent: 1,
           description: "",
@@ -144,9 +144,9 @@ describe("SiteForm — create", () => {
   it("renders labelled controls for the approved DTO fields", () => {
     renderForm();
 
-    expect(screen.getByLabelText(/Code/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Code/)).toBeNull();
     expect(screen.getByLabelText(/^Name/)).toBeTruthy();
-    expect(screen.getByLabelText(/Short name/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Short name/)).toBeNull();
     expect(screen.getByLabelText(/Public site title/)).toBeTruthy();
     expect(screen.getByRole("combobox", { name: /Owning organization/ })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: /Default language/ })).toBeTruthy();
@@ -175,20 +175,18 @@ describe("SiteForm — create", () => {
     fireEvent.click(screen.getByRole("button", { name: /Create site/i }));
 
     const summary = await screen.findByRole("alert", { name: /check the form/i });
-    expect(summary.textContent).toMatch(/code/i);
     expect(summary.textContent).toMatch(/name/i);
     expect(summary.textContent).toMatch(/organization_unit/i);
     expect(createSite).not.toHaveBeenCalled();
   });
 
-  it("submits the approved payload on success and navigates to the new site", async () => {
+  it("submits the approved payload on success and returns to the site list", async () => {
     createSite.mockResolvedValue({
       ok: true,
       data: { data: site({ id: 9 }), etag: '"e"', requestId: "r" },
     });
 
     renderForm();
-    fireEvent.change(screen.getByLabelText(/Code/i), { target: { value: "  coi_portal " } });
     fireEvent.change(screen.getByLabelText(/^Name/i), {
       target: { value: "Informatics portal" },
     });
@@ -199,18 +197,20 @@ describe("SiteForm — create", () => {
     await waitFor(() => expect(createSite).toHaveBeenCalledTimes(1));
     const input = createSite.mock.calls[0][0] as {
       code: string;
+      short_name: string;
       organization_unit: number;
       status?: string;
       configuration: { language: { enabled: string[] } };
     };
-    // Code normalized, owner typed as an id, DRAFT never sent by the client,
-    // and the typed configuration carries both platform languages.
-    expect(input.code).toBe("COI_PORTAL");
+    // Code and short name come from the owning organization, DRAFT is never
+    // sent by the client, and the typed configuration carries both languages.
+    expect(input.code).toBe("INFORMATICS");
+    expect(input.short_name).toBe("CoI");
     expect(input.organization_unit).toBe(2);
     expect(input.status).toBeUndefined();
     expect(input.configuration.language.enabled).toEqual(["en", "am"]);
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/sites/9"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/sites"));
   });
 
   it("shows the server's denial instead of pretending the write succeeded", async () => {
@@ -226,7 +226,6 @@ describe("SiteForm — create", () => {
     });
 
     renderForm();
-    fireEvent.change(screen.getByLabelText(/Code/i), { target: { value: "DENIED" } });
     fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: "Denied site" } });
     await pickOption(/Owning organization/i, "INFORMATICS — College of Informatics");
     fireEvent.click(screen.getByRole("button", { name: /Create site/i }));
@@ -250,7 +249,6 @@ describe("SiteForm — create", () => {
     });
 
     renderForm();
-    fireEvent.change(screen.getByLabelText(/Code/i), { target: { value: "DUPLICATE" } });
     fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: "Dup site" } });
     await pickOption(/Owning organization/i, "INFORMATICS — College of Informatics");
     fireEvent.click(screen.getByRole("button", { name: /Create site/i }));

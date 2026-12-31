@@ -50,7 +50,7 @@ describe("UoGPay portal", () => {
     fireEvent.click(steps[2]!);
     expect(steps[2]!.getAttribute("aria-current")).toBe("step");
     const detail = document.getElementById("pay-how-detail")!;
-    expect(await within(detail).findByText(/pay with CBE Birr/)).toBeTruthy();
+    expect(await within(detail).findByText(/Pay with CBE Birr/)).toBeTruthy();
     expect(within(detail).getByRole("link", { name: /My payments/ }).getAttribute("href")).toBe("/uogpay/payments");
     fireEvent.click(steps[3]!);
     expect(within(detail).getByRole("link", { name: /Verify a receipt/ }).getAttribute("href")).toBe("/uogpay/verify");
@@ -69,6 +69,7 @@ describe("UoGPay portal", () => {
     fireEvent.click(within(carousel).getByRole("button", { name: "Show Application Fee" }));
     const slide = within(carousel).getByRole("group", { name: /2 of 4: Application Fee/ });
     expect(slide.getAttribute("aria-hidden")).toBe("false");
+      expect(within(slide).getByRole("heading", { level: 1 })).toBeTruthy();
     expect(within(slide).getByRole("link", { name: /Pay now/ }).getAttribute("href")).toBe("/uogpay/services/application-fee");
     fireEvent.click(within(carousel).getByRole("button", { name: "Next slide" }));
     expect(within(carousel).getByRole("group", { name: /3 of 4/ }).getAttribute("aria-hidden")).toBe("false");
@@ -80,7 +81,7 @@ describe("UoGPay portal", () => {
     expect(await screen.findByText(/UoGPay is not enabled for this site/)).toBeTruthy();
   });
 
-  it("validates details, confirms, and starts one payment with a browser-held key", async () => {
+  it("validates details and starts one payment with a browser-held key", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
       if (String(input).endsWith("/checkout/")) return reply({ merchant_reference: "UGP261226ABCDEFGH", status: "PENDING" }, 201);
       return reply(service);
@@ -98,12 +99,8 @@ describe("UoGPay portal", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /Application ID/ }), { target: { value: "APP-1001" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByText("How would you like to pay?");
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByText("Review and confirm");
-    const pay = screen.getByRole("button", { name: /Confirm and pay ETB 250.00/ });
-    expect((pay as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(pay);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View transfer instructions" }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/uogpay\/payments\/UGP261226ABCDEFGH#k=[0-9a-f]{48}$/)));
     const checkout = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/checkout/"))!;
@@ -116,7 +113,7 @@ describe("UoGPay portal", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/start/"))).toBe(false);
   });
 
-  it("opens the selected gateway as soon as an online payment is confirmed", async () => {
+  it("opens the gateway from the method screen without a separate confirmation", async () => {
     const online = { ...service, methods: [{ id: "m2", provider: "CHAPA", provider_label: "Chapa", flow: "ONLINE", display_name: "Chapa", description: "" }] };
     const assign = vi.fn();
     vi.stubGlobal("location", { assign });
@@ -133,10 +130,8 @@ describe("UoGPay portal", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /Application ID/ }), { target: { value: "APP-1001" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByText("How would you like to pay?");
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByText("Review and confirm");
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: /Confirm and pay ETB 250.00/ }));
+    expect(screen.queryByText("Review and confirm")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Pay ETB 250.00 with Chapa" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.chapa.global/CHTEST1"));
     expect(push).not.toHaveBeenCalled();
     const start = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/start/"))!;
@@ -159,6 +154,42 @@ const receipt = {
 };
 
 describe("UoGPay payment page", () => {
+  it.each(["ONLINE", "OFFLINE"])("hands off a connected app payment directly for %s", async flow => {
+    const reference = pending.merchant_reference;
+    const key = "k".repeat(48);
+    window.localStorage.setItem("uogpay.payments", JSON.stringify([{ reference, key }]));
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign, hash: "" });
+    const method = { ...pending.method, flow, display_name: flow === "ONLINE" ? "Chapa" : "Bank" };
+    const mock = vi.fn(async (url: RequestInfo, init?: RequestInit) => {
+      if (String(url).endsWith("/method/")) return reply({ ...pending, method, flow });
+      if (String(url).endsWith("/start/")) return reply({ checkout_url: "https://checkout.chapa.global/example" });
+      return reply({ ...pending, method: null, flow: "", methods: [method] });
+    });
+    vi.stubGlobal("fetch", mock);
+    wrap(<PublicPayPayment reference={reference} />);
+    fireEvent.click(await screen.findByRole("button", { name: flow === "ONLINE" ? "Pay with Chapa" : "View Bank instructions" }));
+    if (flow === "ONLINE") {
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.chapa.global/example"));
+    } else {
+      expect(await screen.findByText("1000123456789")).toBeTruthy();
+      expect(assign).not.toHaveBeenCalled();
+    }
+    expect(mock.mock.calls.filter(([url]) => String(url).endsWith("/method/"))).toHaveLength(1);
+    expect(mock.mock.calls.filter(([url]) => String(url).endsWith("/start/"))).toHaveLength(flow === "ONLINE" ? 1 : 0);
+  });
+
+  it("does not restart checkout when an unpaid transaction is reopened", async () => {
+    const reference = pending.merchant_reference;
+    window.localStorage.setItem("uogpay.payments", JSON.stringify([{ reference, key: "k".repeat(48) }]));
+    const mock = vi.fn(async (_url: RequestInfo, _init?: RequestInit) =>
+      reply({ ...pending, flow: "ONLINE", can_cancel: true, method: { ...pending.method, provider_label: "Chapa", flow: "ONLINE" } }));
+    vi.stubGlobal("fetch", mock);
+    wrap(<PublicPayPayment reference={reference} />);
+    expect(await screen.findByRole("button", { name: "Resume with Chapa" })).toBeTruthy();
+    expect(mock.mock.calls.every(([, init]) => (init?.method ?? "GET") === "GET")).toBe(true);
+  });
+
   it("needs the access key held on this device", async () => {
     vi.stubGlobal("fetch", vi.fn());
     wrap(<PublicPayPayment reference="UGP261226ABCDEFGH" />);
@@ -186,7 +217,7 @@ describe("UoGPay payment page", () => {
     vi.stubGlobal("fetch", vi.fn(async () => reply({ ...pending, flow: "ONLINE", awaiting_provider: true, can_cancel: false })));
     wrap(<PublicPayPayment reference="UGP261226ABCDEFGH" />);
     expect(await screen.findByText("Checking with the payment provider")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Continue to|Cancel payment/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Resume with|Cancel payment/ })).toBeNull();
   });
 
   it("opens the receipt from the gateway return link", async () => {

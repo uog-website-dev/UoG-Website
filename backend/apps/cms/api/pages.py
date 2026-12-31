@@ -29,7 +29,7 @@ from ..models import (
     ContentWorkflowTransition,
     Page,
 )
-from ..services.pages import change_route, require_pages_module, require_visual_builder_module
+from ..services.pages import change_route, duplicate_page, require_pages_module, require_visual_builder_module
 from ..services.homepage import assign_homepage
 from ..services.workflow import transition_content
 from ..services.working_drafts import content_etag, open_working_draft, save_visual_draft
@@ -295,6 +295,40 @@ class SitePageViewSet(
             raise Conflict() from error
         response = self._response(page, status_code=201)
         response["Location"] = f"/api/v1/sites/{site.pk}/pages/{page.pk}/"
+        return response
+
+    @extend_schema(
+        tags=["CMS pages"],
+        parameters=[SITE_PARAMETER, PAGE_PARAMETER],
+        request=EmptyObjectSerializer,
+        responses={201: PageSerializer},
+        description=(
+            "Create an independent DRAFT copy of this Site-owned Page. The copy "
+            "keeps the source content, layout, SEO and parent, receives a new "
+            "slug, and is never the homepage. The source Page, its children and "
+            "the public site stay unchanged. Requires an active Site AUTHOR "
+            "assignment or an active database platform-administrator assignment."
+        ),
+    )
+    @action(detail=True, methods=["post"], url_path="duplicate")
+    def duplicate(self, request, *args, **kwargs):
+        site, page = self._page()
+        self._authorize(site, (ContentRole.AUTHOR,))
+        ensure_pages_module_enabled(site.pk)
+        EmptyObjectSerializer(data=request.data).is_valid(raise_exception=True)
+        try:
+            copy = duplicate_page(page, actor=request.user)
+        except IntegrityError as error:
+            raise Conflict() from error
+        except DomainValidationError as error:
+            detail = (
+                error.message_dict if hasattr(error, "message_dict")
+                else {"non_field_errors": error.messages}
+            )
+            raise serializers.ValidationError(detail) from error
+        copy = get_object_or_404(Page.objects.filter(site_id=site.pk), pk=copy.pk)
+        response = self._response(copy, status_code=201)
+        response["Location"] = f"/api/v1/sites/{site.pk}/pages/{copy.pk}/"
         return response
 
     @extend_schema(

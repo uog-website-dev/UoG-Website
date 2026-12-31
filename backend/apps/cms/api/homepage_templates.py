@@ -49,6 +49,7 @@ class HomepageTemplateOutput(serializers.Serializer):
     description = serializers.CharField()
     required_modules = serializers.ListField(child=serializers.CharField())
     layout = VisualLayoutField(allow_null=True)
+    recommended = serializers.BooleanField()
     available = serializers.BooleanField()
     unavailable_reasons = serializers.ListField(child=serializers.CharField())
 
@@ -103,7 +104,8 @@ class HomepageTemplateCatalogue(APIView):
     @extend_schema(tags=["Homepage templates"], parameters=[SITE_PARAMETER], responses=HomepageTemplateOutput(many=True))
     def get(self, request, site_pk):
         site = self.authorize(request, site_pk)
-        return Response(HomepageTemplateOutput(catalogue(site.pk), many=True).data)
+        site_type = site.template.code if site.template_id else None
+        return Response(HomepageTemplateOutput(catalogue(site.pk, site_type=site_type), many=True).data)
 
 
 class HomepageTemplatePrepare(HomepageTemplateCatalogue):
