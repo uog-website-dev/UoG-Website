@@ -16,6 +16,24 @@ it('drops unsafe configuration URLs and duplicate social profiles',()=>{
  const parsed=footerSettingsFrom({highlight_url:'javascript:alert(1)',social_links:[{platform:'x',url:'https://x.com/a'},{platform:'x',url:'https://x.com/b'},{platform:'facebook',url:'javascript:alert(1)'}]});
  expect(parsed.highlight_url).toBe('');expect(parsed.social_links).toHaveLength(1);
 });
+it('promotes a legacy featured link into a CTA and keeps safe button destinations',()=>{
+ const parsed=footerSettingsFrom({highlight_label:'Campus radio',highlight_url:'https://radio.example.org',cta_links:[{label:'Apply',url:'/admissions'},{label:'Bad',url:'javascript:alert(1)'}],social_float_enabled:false,social_float_side:'right',social_float_align:'bottom'});
+ expect(parsed.cta_links).toEqual([{label:'Apply',url:'/admissions'}]);
+ expect(parsed.social_float_enabled).toBe(false);
+ expect(parsed.social_float_side).toBe('right');
+ expect(parsed.social_float_align).toBe('bottom');
+ const legacy=footerSettingsFrom({highlight_label:'Campus radio',highlight_url:'https://radio.example.org'});
+ expect(legacy.cta_links).toEqual([{label:'Campus radio',url:'https://radio.example.org'}]);
+});
+it('renders footer CTA buttons and hides removed newsletter and support controls',()=>{
+ const site={...EMPTY_SITE,id:16,displayName:'Informatics',footer:{...defaultSiteFooter(),cta_links:[{label:'Apply now',url:'/admissions'},{label:'Visit portal',url:'https://portal.example.org'}],newsletter_label:'Subscribe',newsletter_url:'https://example.org/signup',support_label:'Chat',support_url:'https://example.org/help'}};
+ render(<PublicSiteFooter site={site}/>);
+ expect(screen.getByRole('link',{name:'Apply now'}).getAttribute('href')).toBe('/admissions');
+ expect(screen.getByRole('link',{name:'Visit portal (opens in a new tab)'}).getAttribute('href')).toBe('https://portal.example.org/');
+ expect(screen.queryByText('Subscribe')).toBeNull();
+ expect(screen.queryByText('Chat')).toBeNull();
+ expect(screen.queryByText(/Stay connected/)).toBeNull();
+});
 
 
 

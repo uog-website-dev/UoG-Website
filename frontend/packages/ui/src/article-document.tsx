@@ -123,7 +123,7 @@ function nodesFrom(html: string): ArticleNode[] {
       }
       const children = visit(node.childNodes, depth + 1);
       const tag =
-        ({ b: "strong", i: "em", div: "p" } as Record<string, string>)[
+        ({ b: "strong", i: "em", strike: "s", div: "p" } as Record<string, string>)[
           node.tagName
         ] ?? node.tagName;
       if (!allowed.has(tag)) return children;

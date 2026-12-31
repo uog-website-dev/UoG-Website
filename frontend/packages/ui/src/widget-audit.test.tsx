@@ -151,5 +151,17 @@ describe("widget property audit", () => {
     expect(screen.getByText("Chaltu")).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: /search profiles/i }), { target: { value: "zzz" } });
     expect(screen.getByRole("status").textContent).toBe("No profiles match your search.");
+    view.rerender(<People config={{ items, search: false }} siteId={null} width={1200} />);
+    expect(screen.getByText("Bethel")).toBeTruthy();
   });
+});
+
+it("drops a stale feature category when the editor disables its filter", async () => {
+  const { FeaturesShowcase } = await import("./features-showcase");
+  const items = [{ id: "a", title: "Books", category: "Library" }, { id: "b", title: "Courts", category: "Sports" }];
+  const view = render(<FeaturesShowcase config={{items, category_filter: true}} siteId={null} width={1000}/>);
+  fireEvent.click(screen.getByRole("button", {name: "Library"}));
+  expect(screen.queryByText("Courts")).toBeNull();
+  view.rerender(<FeaturesShowcase config={{items, category_filter: false}} siteId={null} width={1000}/>);
+  expect(screen.getByText("Courts")).toBeTruthy();
 });

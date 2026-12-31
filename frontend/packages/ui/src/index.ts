@@ -1,7 +1,7 @@
 export { adminTheme, highContrastTheme, uogTheme, uogColors, blueTheme, navyBlueTheme, publicThemeFor, presetColors, paletteError, PUBLIC_THEME_OPTIONS } from "./theme";
 export { UogThemeProvider } from "./UogThemeProvider";
 export { UogHeader, UogFooter } from "./UogShell";
-export { PublicSiteBrandingProvider, SiteBrandingLockup, SiteBrandingMark, usePublicSiteBranding } from "./site-branding";
+export { PublicSiteBrandingProvider, SiteBrandingLockup, SiteBrandingMark, siteBrandQuoteSx, usePublicSiteBranding } from "./site-branding";
 export { SiteNavigation, PublicMenuFrame, safeMenuHref, menusFromResponse } from "./site-navigation";
 export type { PublicMenuNode } from "./site-navigation";
 export { PublicPageView, pageFromResponse, paragraphParts } from "./public-page";
@@ -19,7 +19,7 @@ export {
   bannerStyleFromUnknown,
 } from "./content-banner-model";
 export type { PublicTitleBannerConfig, PublicTitleBannerStyle } from "./content-banner-model";
-export { HeroPreviewMedia } from "./visual-presentation";
+export { HeroPreviewMedia, HeroSlidePreview } from "./visual-presentation";
 export { VisualLayoutView } from "./visual-layout";
 export { countLayoutH1, resolvePageHeading, PAGE_HEADING_ERROR_PATH } from "./page-heading";
 export type { PageHeadingResolution } from "./page-heading";

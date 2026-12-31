@@ -92,3 +92,38 @@ def test_footer_hosted_services_require_safe_https_and_labels(client,oidc,owner,
     saved=client.patch(url,{'newsletter_url':'https://example.org/signup','newsletter_label':'Subscribe','support_url':'https://example.org/support','support_label':'Ask our team'},content_type='application/json',HTTP_IF_MATCH=tag)
     assert saved.status_code==200,saved.content
     assert client.get(url).json()['settings']['newsletter_url']=='https://example.org/signup'
+
+def test_footer_cta_buttons_and_social_float_settings(client,oidc,owner,settings):
+    settings.DEBUG=True;settings.ORGANIZATIONS_DEV_WRITES_ENABLED=True
+    site=Site.objects.create(code='FOOTER-CTA',name='Site',organization_unit=owner)
+    _site_admin_client(client,oidc,site)
+    url=f'/api/v1/sites/{site.pk}/footer/'
+    tag=client.get(url)['ETag']
+    for invalid in (
+        {'cta_links':[{'label':'Apply','url':'javascript:alert(1)'}]},
+        {'cta_links':[{'label':'Apply','url':'//evil.example'}]},
+        {'cta_links':[{'label':'','url':'/admissions'}]},
+        {'social_float_side':'center'},
+        {'social_float_align':'left'},
+        {'social_float_enabled':'sometimes'},
+    ):
+        response=client.patch(url,invalid,content_type='application/json',HTTP_IF_MATCH=tag)
+        assert response.status_code==400,(invalid,response.content)
+    saved=client.patch(url,{
+        'cta_links':[{'label':'Apply now','url':'/admissions'},{'label':'Campus radio','url':'https://radio.example.org'}],
+        'social_float_enabled':False,
+        'social_float_side':'right',
+        'social_float_align':'bottom',
+    },content_type='application/json',HTTP_IF_MATCH=tag)
+    assert saved.status_code==200,saved.content
+    body=saved.json()['settings']
+    assert body['cta_links']==[{'label':'Apply now','url':'/admissions'},{'label':'Campus radio','url':'https://radio.example.org'}]
+    assert body['social_float_enabled'] is False
+    assert body['social_float_side']=='right'
+    assert body['social_float_align']=='bottom'
+    published=client.post(f'{url}publish/',HTTP_IF_MATCH=saved['ETag'])
+    assert published.status_code==200,published.content
+    from apps.sites.footer import published_footer_values
+    public=published_footer_values(SiteFooter.objects.get(site=site))
+    assert public['cta_links'][0]['url']=='/admissions'
+    assert public['social_float_enabled'] is False

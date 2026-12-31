@@ -710,6 +710,8 @@ function CampusesCoverflowCarousel({
                   <Button
                     component="a"
                     href={(active.href && safeWidgetHref(active.href)) || sectionHref || undefined}
+                    target={active.new_tab ? "_blank" : undefined}
+                    rel={active.new_tab ? "noopener noreferrer" : undefined}
                     endIcon={<ArrowOutwardRounded sx={{ fontSize: 18 }} />}
                     sx={{
                       mt: 1,
@@ -887,6 +889,11 @@ function FeaturesCollection({
     return [...new Set(values)];
   }, [enabled]);
 
+  useEffect(() => {
+    if (!config.search) setQuery("");
+    if (!config.category_filter || (category && !categories.includes(category))) setCategory(null);
+  }, [config.search, config.category_filter, categories, category]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return enabled.filter((item) => {
@@ -921,12 +928,13 @@ function FeaturesCollection({
       <HorizontalCards
         label={config.heading?.trim() || "Feature showcase"}
         items={items.map((item, index) => ({ id: item.id, content: cards[index] }))}
+        responsiveColumns
         columns={carouselColumns}
         autoplaySeconds={config.autoplay_seconds ?? 0}
         loop={config.loop ?? false}
         showArrows={config.show_arrows ?? true}
         showDots={config.show_dots ?? false}
-        gap={gap || 24}
+        gap={gap}
       />
     ) : display === "list" ? (
       <Box component="ul" sx={{ listStyle: "none", p: 0, m: 0, display: "grid", gap: gap + "px" }}>

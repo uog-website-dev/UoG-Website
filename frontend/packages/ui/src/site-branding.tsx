@@ -51,6 +51,35 @@ export function SiteBrandingMark({ site, size = 56, width = size }: { site: Publ
   );
 }
 
+/** Same gold accent and hover motion used by Events, UoGPay and UoGGebeya titles. */
+export const siteBrandQuoteSx = {
+  display: "inline-flex",
+  alignItems: "flex-start",
+  gap: 0.75,
+  mt: 0.25,
+  maxWidth: "100%",
+  lineHeight: 1.2,
+  opacity: 0.92,
+  transition: "opacity .3s ease",
+  "&::before": {
+    content: '""',
+    width: 18,
+    height: 2,
+    mt: "0.45em",
+    borderRadius: 2,
+    bgcolor: "#ffce54",
+    flex: "0 0 auto",
+    transition: "width .3s ease",
+  },
+  "a:hover &, a:focus-visible &, &:hover": { opacity: 1 },
+  "a:hover &::before, a:focus-visible &::before, &:hover::before": { width: 28 },
+  "@media (prefers-reduced-motion: reduce)": {
+    transition: "none",
+    "&::before": { transition: "none" },
+    "a:hover &::before, a:focus-visible &::before, &:hover::before": { width: 18 },
+  },
+} as const;
+
 export function SiteBrandingLockup({
   site,
   compact = false,
@@ -90,7 +119,7 @@ export function SiteBrandingLockup({
             component="span"
             data-site-branding-quote=""
             variant="caption"
-            sx={{ lineHeight: 1.2, fontStyle: "italic", color: inverse ? "primary.contrastText" : "text.secondary" }}
+            sx={{ ...siteBrandQuoteSx, fontStyle: "italic", color: inverse ? "primary.contrastText" : "text.secondary" }}
           >
             {quote}
           </Typography>

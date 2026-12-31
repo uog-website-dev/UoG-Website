@@ -1,7 +1,7 @@
 ﻿"use client";
 import {useEffect,useId,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
-import {Box,Button,Typography,useMediaQuery} from '@mui/material';
+import {Box,Button,Typography,useMediaQuery,useTheme} from '@mui/material';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import PauseRounded from '@mui/icons-material/PauseRounded';
@@ -14,6 +14,7 @@ export const newsCardHover={'@media (hover:hover) and (pointer:fine)':{'&:hover 
 export function HorizontalCards({
   items,
   columns=3,
+  responsiveColumns=false,
   label='Published content slider',
   autoplaySeconds=0,
   loop=false,
@@ -23,6 +24,8 @@ export function HorizontalCards({
 }:{
   items:{id:string;content:ReactNode}[];
   columns?:number;
+  /** The builder has already resolved this count for the preview or public viewport. */
+  responsiveColumns?:boolean;
   label?:string;
   autoplaySeconds?:number;
   loop?:boolean;
@@ -37,18 +40,22 @@ export function HorizontalCards({
  const [hovered,setHovered]=useState(false);const [focused,setFocused]=useState(false);
  const [hidden,setHidden]=useState(false);const [paused,setPaused]=useState(false);
  const reduced=useMediaQuery('(prefers-reduced-motion: reduce)');
- const count=Math.max(1,Math.min(6,columns));const identity=items.map(item=>item.id).join('|');
+ const theme=useTheme();
+ const small=useMediaQuery(theme.breakpoints.down('sm'));
+ const medium=useMediaQuery(theme.breakpoints.down('lg'));
+ const maxColumns=responsiveColumns ? 6 : small ? 1 : medium ? 2 : 6;
+ const count=Math.max(1,Math.min(maxColumns,columns));const identity=items.map(item=>item.id).join('|');
  const liveId=useId();
  const pages=Math.max(1,Math.ceil(items.length/count));
  const update=()=>{
   const el=track.current;if(!el)return;
   const start=el.scrollLeft<=2;const end=el.scrollLeft+el.clientWidth>=el.scrollWidth-2;
   const width=Math.max(1,el.clientWidth);
-  const nextPage=Math.min(pages-1,Math.max(0,Math.round(el.scrollLeft/width)));
+  const nextPage=end && !start ? pages-1 : Math.min(pages-1,Math.max(0,Math.round(el.scrollLeft/width)));
   setEdges((previous)=>previous.start===start&&previous.end===end?previous:{start,end});
   setPage((previous)=>previous===nextPage?previous:nextPage);
  };
- useEffect(()=>{const el=track.current;if(!el)return;el.scrollLeft=0;update();const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(update):null;observer?.observe(el);return()=>observer?.disconnect();},[identity,count]);
+ useEffect(()=>{const el=track.current;if(!el)return;el.scrollLeft=0;update();const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(update):null;observer?.observe(el);return()=>observer?.disconnect();},[identity,count,gap]);
  useEffect(()=>{const change=()=>setHidden(document.hidden);change();document.addEventListener('visibilitychange',change);return()=>document.removeEventListener('visibilitychange',change);},[]);
  const move=(direction:number)=>{
   const el=track.current;if(!el)return;
@@ -87,7 +94,7 @@ export function HorizontalCards({
   </Box>:null}
   <Box ref={track} tabIndex={0} role="region" aria-label={`${label} cards`} aria-describedby={interval>0?liveId:undefined} onScroll={update}
    onKeyDown={event=>{if(event.target!==event.currentTarget)return;if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();move(event.key==='ArrowRight'?1:-1);}else if(event.key==='Home'||event.key==='End'){event.preventDefault();const el=track.current;el?.scrollTo({left:event.key==='Home'?0:el.scrollWidth,behavior:reduced?'instant':'smooth'});}}}
-   sx={{display:'grid',gridAutoFlow:'column',gridAutoColumns:{xs:count===1?'100%':'85%',sm:`calc((100% - ${gap*(Math.min(count,2)-1)}px) / ${Math.min(count,2)})`,lg:`calc((100% - ${gap*(count-1)}px) / ${count})`},gap:`${gap}px`,overflowX:'auto',scrollSnapType:'x mandatory',scrollPaddingInline:1,pb:2,overscrollBehaviorX:'contain','&:focus-visible':{outline:'3px solid',outlineColor:'primary.main',outlineOffset:2}}}>
+   sx={{display:'grid',gridAutoFlow:'column',gridAutoColumns:`calc((100% - ${gap*(count-1)}px) / ${count})`,gap:`${gap}px`,overflowX:'auto',scrollSnapType:'x mandatory',scrollPaddingInline:1,pb:2,overscrollBehaviorX:'contain','&:focus-visible':{outline:'3px solid',outlineColor:'primary.main',outlineOffset:2}}}>
    {items.map(item=><Box key={item.id} sx={{scrollSnapAlign:'start',minWidth:0,height:'100%'}}>{item.content}</Box>)}
   </Box>
  </Box>;

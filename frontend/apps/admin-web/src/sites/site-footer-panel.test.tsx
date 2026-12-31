@@ -26,6 +26,36 @@ it('publishes the saved draft only, showing warnings returned by the lint',async
  expect(actions.publishSiteFooter).toHaveBeenCalledWith(16,'"v1"');
  expect(screen.getByText(/More than one footer column is titled/)).toBeTruthy();
 });
+it('replaces the featured, newsletter and support fields with button links and floating social controls',async()=>{
+ await open();
+ expect(screen.queryByText('Radio or featured link')).toBeNull();
+ expect(screen.queryByText('Newsletter and support')).toBeNull();
+ expect(screen.queryByLabelText('Featured label')).toBeNull();
+ expect(screen.queryByLabelText('Newsletter signup URL')).toBeNull();
+ expect(screen.getByRole('heading',{name:'Button links'})).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Add button link'}));
+ fireEvent.change(screen.getByLabelText('Button 1 label'),{target:{value:'Apply now'}});
+ fireEvent.change(screen.getByLabelText('Button 1 destination'),{target:{value:'/admissions'}});
+ fireEvent.click(screen.getByRole('button',{name:'Add button link'}));
+ fireEvent.change(screen.getByLabelText('Button 2 label'),{target:{value:'Campus radio'}});
+ fireEvent.change(screen.getByLabelText('Button 2 destination'),{target:{value:'https://radio.example.org'}});
+ expect(screen.getByRole('checkbox',{name:'Show the floating social media bar'})).toBeTruthy();
+ fireEvent.mouseDown(screen.getByLabelText('Floating position'));
+ fireEvent.click(screen.getByRole('option',{name:'Right edge'}));
+ fireEvent.mouseDown(screen.getByLabelText('Floating height'));
+ fireEvent.click(screen.getByRole('option',{name:'Bottom'}));
+ actions.updateSiteFooter.mockResolvedValue({ok:true,data:{etag:'"v2"',data:{...envelope,version:2,settings:{...defaultSiteFooter(),cta_links:[{label:'Apply now',url:'/admissions'},{label:'Campus radio',url:'https://radio.example.org'}],social_float_side:'right',social_float_align:'bottom'}}}});
+ fireEvent.click(screen.getByRole('button',{name:'Save draft'}));
+ await screen.findByText(/Footer draft saved/);
+ expect(actions.updateSiteFooter).toHaveBeenCalledWith(16,'"v1"',expect.objectContaining({
+  cta_links:[{label:'Apply now',url:'/admissions'},{label:'Campus radio',url:'https://radio.example.org'}],
+  social_float_side:'right',
+  social_float_align:'bottom',
+  highlight_label:'',
+  newsletter_url:'',
+  support_url:'',
+ }));
+});
 it('keeps publish disabled while edits are unsaved and restores the previous publication into the draft',async()=>{
  await open({previous_available:true});
  actions.restorePreviousSiteFooter.mockResolvedValue({ok:true,data:{etag:'"v3"',data:{...envelope,version:3,previous_available:true,has_unpublished_changes:true}}});

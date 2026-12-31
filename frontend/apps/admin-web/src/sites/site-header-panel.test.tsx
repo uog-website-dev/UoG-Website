@@ -67,6 +67,7 @@ describe("SiteHeaderPanel",()=>{
   fireEvent.change(screen.getByLabelText("Quote beneath Site name"),{target:{value:quote}});
   const preview=screen.getByRole("region",{name:"Header preview"});
   expect(preview.querySelector("[data-site-branding-quote]")?.textContent).toBe(quote);
+  expect(getComputedStyle(preview.querySelector("[data-site-branding-quote]") as HTMLElement).display).toBe("inline-flex");
   actions.updateSiteHeader.mockResolvedValue({ok:true,data:{data:{...envelope,version:2,has_unpublished_changes:true,settings:{...envelope.settings,brand_quote:quote}},etag:'"site-header-4-v2"'}});
   fireEvent.click(screen.getByRole("button",{name:"Save draft"}));
   await screen.findByText(/Header draft saved\. Nothing is public until you publish it/);

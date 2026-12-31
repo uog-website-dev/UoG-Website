@@ -2,7 +2,7 @@
 
 Open **Site Administration → Footer** with Site settings permission. Main and child Sites share this screen and renderer; each saves its own settings.
 
-Configure the description, contact details, optional featured link, copyright and up to seven social profiles. Reorder social profiles using the labelled arrow controls. Only configured fields appear publicly. The logo and title follow Appearance automatically. Copyright supports `{year}` and `{site}`. Arbitrary HTML, CSS and JavaScript are not interpreted.
+Configure the description, contact details, copyright, up to six call-to-action buttons and up to seven social profiles. Each button needs a public label and a same-site path or HTTP/HTTPS destination. Reorder buttons and social profiles using the labelled arrow controls. The floating social bar can be turned off, and its edge (left or right) and height (top, middle or bottom) are Site settings. Only configured fields appear publicly. The logo and title follow Appearance automatically. Copyright supports `{year}` and `{site}`. Arbitrary HTML, CSS and JavaScript are not interpreted.
 
 For columns, open **Menus**, create parent items such as Essentials, About us, Resources and Quick links, then add their child links. Publish the menus and their Footer location assignment. The Footer screen lists each assigned menu as a column: edit its **public heading**, an optional **description**, and use the arrows to set the public order. The internal menu name stays internal; renaming the menu never changes the public heading. Link destinations retain the existing ownership and safe-URL validation. Disabling MENUS hides navigation links.
 
@@ -34,7 +34,7 @@ Validation evidence: backend footer API and hostname-resolution tests; frontend 
 Automated accessibility checks cover the exercised fixtures and do not substitute for a full manual accessibility audit. No external reviewer approval or Issue attachment is claimed.
 
 
-Newsletter and support: configure labels plus approved HTTPS destinations in Footer. The newsletter opens a hosted subscription form; the support control opens a configured helpdesk/chat service. Both are hidden by default and are independent per Site. No subscription addresses, provider keys or chat credentials are collected by these controls. Migration sites.0014 adds these fields and database URL guards. Export settings before downgrading; run code and schema rollback together.
+Newsletter and support controls are no longer offered in the Footer builder or rendered on the public Site. Older stored values remain on the model for rollback; saving from the current Footer screen clears them from the draft. Migration sites.0048 adds repeatable CTA buttons and floating social-bar placement, and copies an existing featured/radio link into the first CTA so published destinations stay visible.
 
 
 ## Multiple menu columns

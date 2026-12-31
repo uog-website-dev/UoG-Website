@@ -1,4 +1,4 @@
-vi.mock("./homepage-template-catalogue",()=>({HomepageTemplateCatalogue:()=>null}));
+vi.mock("./homepage-template-catalogue",()=>({HomepageTemplateCatalogue:()=><div>Template choices</div>}));
 vi.mock("next/navigation",()=>({usePathname:()=>"/sites/11/admin/homepage",useRouter:()=>({push:vi.fn()})}));
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,6 +81,17 @@ beforeEach(() => {
 });
 
 describe("Homepage Settings", () => {
+  it("loads the template catalogue on request without changing the homepage", async () => {
+    renderPanel();
+    const browse = await screen.findByRole("button", { name: "Browse homepage templates" });
+    expect(screen.queryByText("Template choices")).toBeNull();
+    fireEvent.click(browse);
+    expect(await screen.findByText("Template choices")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide templates" }));
+    expect(screen.queryByText("Template choices")).toBeNull();
+    expect(setSiteHomepage).not.toHaveBeenCalled();
+  });
+
   it("shows the effective live homepage and its unpublished working draft", async () => {
     getSite.mockResolvedValue({ ok: true, data: { data: { id: 11, homepage: "page-1" }, etag: '"site-1"' } });
     loadSitePages.mockImplementation((_site: number, query: { status?: string }) => Promise.resolve({ ok: true, data: {
@@ -152,7 +163,7 @@ describe("Homepage Settings", () => {
     renderPanel({ id: 11, name: "Informatics", homepageId: "page-9" });
     expect(await screen.findByText(/Former Home/)).toBeTruthy();
     expect(screen.getByText(/no longer published, so visitors can't see it as the homepage/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open Page editor" }).getAttribute("href")).toBe("/sites/11/admin/pages/page-9/builder");
+    expect(screen.getByRole("link", { name: "Open Visual Builder" }).getAttribute("href")).toBe("/sites/11/admin/pages/page-9/builder");
   });
 
   it("resets assignment context when switching Sites", async () => {

@@ -60,7 +60,7 @@ import type {
   WidgetResponsive,
   WidgetType,
 } from "@uog/types";
-import { PublicPageView, pageFromResponse, resolvePageHeading, PAGE_HEADING_ERROR_PATH, PAGE_CONTENT_WIDTH_OPTIONS, resolvePageWidth, useConfirmDialog } from "@uog/ui";
+import { HeroSlidePreview, PublicPageView, pageFromResponse, resolvePageHeading, PAGE_HEADING_ERROR_PATH, PAGE_CONTENT_WIDTH_OPTIONS, resolvePageWidth, useConfirmDialog } from "@uog/ui";
 import type { PageWidthToken } from "@uog/ui";
 import { SitePublicTheme } from "./site-public-theme";
 import {
@@ -404,6 +404,11 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
   }
   const entries=outline(layout);
   const entry=entries.find(value=>value.id===selected);
+  const parentSlider = entry?.itemId ? entries.find(candidate =>
+    (candidate.node.type === "layout_slider" || candidate.node.type === "anything_carousel") &&
+    candidate.node.props.items.some(item => item.id === entry.itemId)
+  ) : undefined;
+  const heroPresentation = entry?.node.type === "hero_image" || entry?.node.type === "layout_slider";
   const checked=validateVisualLayout(layout);
   const headingPlan=resolvePageHeading(layout);
   const widthPlan=resolvePageWidth(layout.settings);
@@ -1066,7 +1071,9 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
               >
                 <SitePublicTheme siteId={siteId}>
                   <Box data-builder-public-theme sx={{bgcolor:"background.default",color:"text.primary"}}>
+                    <HeroSlidePreview.Provider value={parentSlider ? entry?.itemId : undefined}>
                     {checked.ok && preview?<PublicPageView key={layout.rows.map(row=>row.id).join("|")} page={preview} privateMediaBase={`${APP_BASE_PATH}/sites/${siteId}/media`} viewportWidth={canvasWidth}/>:<Alert severity="warning">Complete the highlighted inspector fields to preview this layout.</Alert>}
+                    </HeroSlidePreview.Provider>
                   </Box>
                 </SitePublicTheme>
                 {selectionBox && entry && entry.kind!=="column"?<Box
@@ -1132,7 +1139,10 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
                 onChange={value=>updateNode(entry.id,node=>{node.style=value as LayoutStyle;})}/>
             </Box>:null}
             {entry.kind==="widget"?<Box key={entry.id} sx={{mt:2}}>
+              {parentSlider && <Button onClick={() => setSelected(parentSlider.id)}>Back to slider settings</Button>}
               <InspectorFields
+                sliderChild={Boolean(parentSlider)}
+                editSlideContent={setSelected}
                 schema={schemaFor((entry.node as WidgetNode).type)}
                 widgetType={(entry.node as WidgetNode).type}
                 value={(entry.node as WidgetNode).props}
@@ -1147,10 +1157,13 @@ function BuilderWorkspace({siteId,siteName,pageId,permissions,defaultLanguage="e
                   setMedia({apply});
                 }):undefined}
               />
-              {nestedItems(entry.node as WidgetNode).map((item,index)=><Button key={item.id} size="small" disabled={saving} onClick={event=>openPicker({columnId:entry.columnId,widgetId:entry.id,itemId:item.id},event.currentTarget)}>Add content to item {index+1}</Button>)}
+              {nestedItems(entry.node as WidgetNode).map((item,index)=><Button key={item.id} size="small" disabled={saving} onClick={event=>openPicker({columnId:entry.columnId,widgetId:entry.id,itemId:item.id},event.currentTarget)}>Add content to {entry.node.type === "layout_slider" ? "slide" : "item"} {index+1}</Button>)}
             </Box>:<Typography variant="body2" sx={{my:2}}>Use the row controls to choose columns and insert content. Sections cannot be nested.</Typography>}
             <Box sx={{display:"grid",gap:2,mt:2}}><Typography variant="subtitle2">Presentation</Typography>
               <InspectorFields path={`${layoutNodePath(layout, entry.id)}.style`} errors={errors} schema={{...presentationSchema,properties:Object.fromEntries(Object.entries(presentationSchema.properties??{}).filter(([key])=>
+                  (entry.kind !== "widget" || !["image_fit","image_height","image_position"].includes(key) ||
+                    ["image","image_grid","image_slider","featured_image","editor","simple_masonry","anything_carousel","blog","recent_posts","post_carousel","loop_grid","loop_carousel"].includes(entry.node.type)) &&
+                  (!heroPresentation || !["height","min_height","text_size","image_fit","image_height","image_position"].includes(key)) &&
                   (entry.node.type!=="features" || !["width_percent","overlap","content_width"].includes(key)) && (key!=="overlap" || entry.kind!=="column") && (key!=="vertical_align" || entry.kind!=="widget") && (entry.kind!=="column" || !["image_fit","image_height","image_position"].includes(key))
                 ))}} value={entry.node.style??{}} disabled={saving}
                 onChange={value=>updateNode(entry.id,node=>{node.style=value as LayoutStyle;})}/>

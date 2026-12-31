@@ -143,6 +143,7 @@ describe("SiteMenusPanel", () => {
 
   it("creates an unassigned local menu and renames it without changing placement", async () => {
     renderPanel(11);
+    fireEvent.click(await screen.findByRole("button", { name: "New menu" }));
     fireEvent.change(await screen.findByLabelText(/New menu name/), { target: { value: "Footer" } });
     fireEvent.click(screen.getByRole("button", { name: "Create menu" }));
     await waitFor(() => expect(createSiteMenu).toHaveBeenCalledWith(11, "", "Footer"));
@@ -164,8 +165,7 @@ describe("SiteMenusPanel", () => {
       data: { menus: [headerState()] },
     });
     renderPanel(11);
-    expect(await screen.findByText(/uses only its own menus/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Edit Header" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Edit Header" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Inherited menu policy" })).toBeNull();
   });
 
@@ -183,10 +183,21 @@ describe("SiteMenusPanel", () => {
     expect(screen.queryByText(/uses only its own menus/)).toBeNull();
   });
 
+  it("switches between menu editing and locations without losing the selected menu", async () => {
+    renderPanel(11);
+    expect(await screen.findByRole("button", { name: "Edit Header" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Menu locations" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Locations" }));
+    expect(await screen.findByRole("heading", { name: "Menu locations" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit Header" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit menus" }));
+    expect(screen.getByRole("button", { name: "Edit Header" })).toBeTruthy();
+  });
+
   it("states that an empty inheritance list adds no parent menu", async () => {
     loadSiteNavigation.mockResolvedValue({ ok: true, data: navigation({ inheritance: [] }) });
     renderPanel(11);
-    expect(await screen.findByText(/No shared or platform links are added/)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Locations" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Inherited menu policy" })).toBeNull();
   });
 
@@ -222,14 +233,14 @@ describe("SiteMenusPanel", () => {
       }),
     });
     renderPanel(11);
-    fireEvent.click(await screen.findByRole("button", { name: /University.*global-1/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^University / }));
     expect(await screen.findByText(/The platform owns this menu/)).toBeTruthy();
     expect(screen.getByText("Platform")).toBeTruthy();
     expect(screen.getByText(/copies Site 4's own local menu/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Edit University" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Move University down" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Unpublish University" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Header.*menu-1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Header / }));
     expect(screen.getByRole("button", { name: "Edit Header" })).toBeTruthy();
   });
 
@@ -237,7 +248,7 @@ describe("SiteMenusPanel", () => {
     loadSiteNavigation.mockResolvedValue({ ok: true, data: navigation({ menus: [] }) });
     renderPanel(11, true, ["menu.read"]);
     expect(await screen.findByText("This Site has no menus yet.")).toBeTruthy();
-    expect(screen.getByText(/Creating or editing a local menu needs menu write permission/)).toBeTruthy();
+    expect(screen.getByText(/read-only access/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create menu" })).toBeNull();
     expect(createSiteMenu).not.toHaveBeenCalled();
   });
@@ -269,6 +280,7 @@ it("creates another named menu even after header and footer are occupied", async
   const footer = {...header, menu:{...header.menu,id:"footer",code:"footer",name:"Footer",location:"footer"},items:[]};
   loadSiteNavigation.mockResolvedValue({ok:true,data:navigation({menus:[header,footer]})});
   renderPanel();
+  fireEvent.click(await screen.findByRole("button", { name: "New menu" }));
   fireEvent.change(await screen.findByRole("textbox",{name:"New menu name"}),{target:{value:"Student services"}});
   fireEvent.click(screen.getByRole("button",{name:"Create menu"}));
   await waitFor(()=>expect(createSiteMenu).toHaveBeenCalledWith(11,"","Student services"));
@@ -280,7 +292,7 @@ it("selects and searches the directory without showing another Site's menu", asy
   const foreign={...first,menu:{...first.menu,id:"foreign",site:22,name:"Foreign menu"},items:[]};
   loadSiteNavigation.mockResolvedValue({ok:true,data:navigation({menus:[first,second,foreign]})});
   renderPanel();
-  fireEvent.click(await screen.findByRole("button",{name:/Research.*research/}));
+  fireEvent.click(await screen.findByRole("button",{name:/^Research /}));
   expect(screen.getByRole("button",{name:"Edit Research"})).toBeTruthy();
   expect(screen.queryByRole("button",{name:"Edit Header"})).toBeNull();
   expect(screen.queryByText(/Foreign menu/)).toBeNull();
@@ -298,7 +310,7 @@ it("loads only the selected item tree and ignores a late response for another me
   loadSiteMenu.mockImplementation((_site: number,id: string) => id === "menu-1" ? delayed : Promise.resolve({ok:true,data:second}));
   renderPanel();
   await waitFor(() => expect(loadSiteMenu).toHaveBeenCalledWith(11,"menu-1"));
-  fireEvent.click(screen.getByRole("button",{name:/Research.*second/}));
+  fireEvent.click(screen.getByRole("button",{name:/^Research /}));
   await waitFor(() => expect(screen.getByRole("button",{name:"Edit Research"})).toHaveProperty("disabled",false));
   resolveFirst({ok:true,data:first});
   await waitFor(() => expect(screen.queryByRole("button",{name:"Edit Header"})).toBeNull());

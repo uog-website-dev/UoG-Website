@@ -45,6 +45,9 @@ def lint_footer(values):
     columns = values.get("columns") or []
     for field in FOOTER_TEXT_FIELDS:
         scan_text(field, values.get(field), errors)
+    for index, item in enumerate(values.get("cta_links") or []):
+        if isinstance(item, dict):
+            scan_text(f"cta_links.{index}.label", item.get("label"), errors)
     headings = {}
     for index, column in enumerate(columns):
         if not isinstance(column, dict):

@@ -251,7 +251,9 @@ describe("palette property inspector smoke matrix",()=>{
   for(const {type} of paletteRegistry){
     it("opens the "+type+" inspector",()=>{
       const widget = newWidget(type,{assetId:"00000000-0000-4000-8000-000000000001",altText:"Campus"});
-      const view=render(<Harness schema={schemaFor(type)} initial={widget.props}/>);
+      const view=render(<InspectorFields widgetType={type} schema={schemaFor(type)} value={widget.props} onChange={vi.fn()}/>);
+      const ids = Array.from(view.container.querySelectorAll("input[id], textarea[id], select[id]"), el => el.id);
+      expect(new Set(ids).size).toBe(ids.length);
       if(Object.keys(schemaFor(type).properties??{}).length){
         expect(view.container.querySelector("input,button,textarea,[role=combobox]")).toBeTruthy();
       }
@@ -357,5 +359,92 @@ describe("widget field relevance", () => {
     expect(videoFromInput("https://youtu.be/g6_titbqeFg")).toEqual({ id: "g6_titbqeFg", provider: "youtube" });
     expect(videoFromInput("https://vimeo.com/76979871")).toEqual({ id: "76979871", provider: "vimeo" });
     expect(videoFromInput(" abc_123 ")).toEqual({ id: "abc_123" });
+  });
+});
+
+describe("Hero and layout slider properties", () => {
+  it("shows one height control at slider level and hides inactive hero settings", () => {
+    const props = { ...newWidget("hero_image").props, layout: "split", text: "", mask: "curve", curve_border: "gold" };
+    const view = render(<InspectorFields widgetType="hero_image" schema={schemaFor("hero_image")}
+      value={props} sliderChild onChange={() => {}} />);
+    expect(screen.queryByRole("combobox", { name: "Height" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Description size" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Curve border width" })).toBeTruthy();
+    view.rerender(<InspectorFields widgetType="hero_image" schema={schemaFor("hero_image")}
+      value={{ ...props, text: "Details", items: [{id:"card"}] }} onChange={() => {}} />);
+    expect(screen.getByRole("combobox", { name: "Height" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Description size" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Text alignment" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Image width" })).toBeNull();
+  });
+
+  it("creates valid image slides from site media and opens the new hero for editing", () => {
+    const slider = newWidget("layout_slider");
+    const changed = vi.fn();
+    const edit = vi.fn();
+    const asset = {assetId:"00000000-0000-4000-8000-000000000001",altText:"Main campus",originalFilename:"campus.jpg",contentType:"image/jpeg",byteCount:100};
+    const props = {widgetType:"layout_slider",schema:schemaFor("layout_slider"),onChange:changed,
+      chooseImage:(apply:(image:typeof asset)=>void) => apply(asset),editSlideContent:edit};
+    const view = render(<InspectorFields {...props} value={slider.props}/>);
+    expect(screen.queryByRole("combobox", {name:"Automatic rotation"})).toBeNull();
+    expect(screen.getByRole("button", {name:"Remove slide 1"})).toHaveProperty("disabled",true);
+    fireEvent.click(screen.getByRole("button", {name:"Use a hero image"}));
+    const first = changed.mock.calls[0]![0];
+    expect(first.items[0].children[0].props).toMatchObject({asset_id:asset.assetId,alt:"Main campus"});
+    view.rerender(<InspectorFields {...props} value={first}/>);
+    fireEvent.click(screen.getByRole("button", {name:"Add image slide"}));
+    const next = changed.mock.calls[1]![0];
+    expect(edit).toHaveBeenLastCalledWith(next.items[1].children[0].id);
+    expect(next.items[1].id).not.toBe(next.items[0].id);
+    view.rerender(<InspectorFields {...props} value={next}/>);
+    expect(screen.getByRole("combobox", {name:"Automatic rotation"})).toBeTruthy();
+    const layout = starterLayout();
+    layout.rows[0]!.columns[0]!.children = [{...slider,props:next}];
+    expect(validateVisualLayout(layout).ok).toBe(true);
+  });
+});
+
+describe("palette property audit", () => {
+  it("preserves separators while entering a second profile", () => {
+    render(<Harness schema={schemaFor("loop_grid")} initial={{source:"staff",limit:4}}/>);
+    const input = screen.getByRole("textbox", {name:/profile/i}) as HTMLTextAreaElement;
+    fireEvent.change(input,{target:{value:"first,"}});
+    expect(input.value).toBe("first,");
+    fireEvent.change(input,{target:{value:"first,second"}});
+    fireEvent.blur(input);
+    expect(input.value).toBe("first, second");
+  });
+
+  it("saves all selected document categories and allows clearing them", () => {
+    const change = vi.fn();
+    render(<InspectorFields widgetType="document_list" schema={schemaFor("document_list")}
+      value={newWidget("document_list").props} onChange={change}
+      documentCategories={[{id:"a",name:"Forms"},{id:"b",name:"Policies"}]}/>);
+    const list = screen.getByRole("listbox") as HTMLSelectElement;
+    for (const option of Array.from(list.options)) option.selected = true;
+    fireEvent.change(list);
+    expect(change.mock.calls.at(-1)?.[0].categories).toEqual(["a","b"]);
+    list.selectedIndex = -1;
+    fireEvent.change(list);
+    expect(change.mock.calls.at(-1)?.[0].categories).toEqual([]);
+  });
+
+  it("keeps card and metric settings separate and respects omitted enabled flags", () => {
+    const props = {widgetType:"features",schema:schemaFor("features"),onChange:vi.fn()};
+    const items = [{id:"one",title:"Admissions",value:"23"}];
+    const view = render(<InspectorFields {...props} value={{items,presentation:"statistics"}}/>);
+    expect(screen.getByLabelText(/Statistic 1 Statistic value/i)).toBeTruthy();
+    expect(screen.queryByText(/Card media/)).toBeNull();
+    expect((screen.getByLabelText(/Statistic 1 Enabled/i) as HTMLInputElement).checked).toBe(true);
+    view.rerender(<InspectorFields {...props} value={{items,presentation:"showcase"}}/>);
+    expect(screen.queryByLabelText(/Statistic value/i)).toBeNull();
+    expect(screen.getByLabelText(/Card 1 Title/i)).toBeTruthy();
+  });
+
+  it("limits shape, slider and recent post settings to supported combinations", async () => {
+    const {relevantWidgetKeys: fields} = await import("./visual-builder-inspector");
+    expect(fields("shape",{kind:"spacer"},["width","color","thickness"])).toEqual(["width"]);
+    expect(fields("anything_carousel",{items:[{children:[]}]},["height","navigation","autoplay_seconds","items"])).toEqual(["items"]);
+    expect(fields("recent_posts",{source:"posts"},["source","columns","profile_ids","presentation"])).toEqual(["source"]);
   });
 });

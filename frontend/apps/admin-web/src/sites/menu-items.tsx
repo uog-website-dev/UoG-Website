@@ -1,5 +1,11 @@
 "use client";
 
+import IconButton from "@mui/material/IconButton";
+import ArrowUpward from "@mui/icons-material/ArrowUpward";
+import ArrowDownward from "@mui/icons-material/ArrowDownward";
+import FormatIndentIncrease from "@mui/icons-material/FormatIndentIncrease";
+import FormatIndentDecrease from "@mui/icons-material/FormatIndentDecrease";
+
 /**
  * Menu item tree for one Site menu.
  *
@@ -327,7 +333,9 @@ export function MenuItemTree({
               <Box
                 sx={{
                   display: "flex",
-                  flexDirection: "column",
+                  flexDirection: { xs: "column", lg: "row" },
+                  alignItems: { lg: "center" },
+                  justifyContent: "space-between",
                   gap: 1,
                   p: 1.5,
                   border: 1,
@@ -368,34 +376,24 @@ export function MenuItemTree({
                   </Typography>
                 </Box>
                 <Box
+                  role="group"
                   aria-label={`Actions for ${item.label}`}
-                  sx={{
-                    display: "grid",
-                    gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" },
-                    gap: 1.5,
-                  }}
+                  sx={{ display: "flex", gap: 0.5, alignItems: "center", flexWrap: "wrap", flexShrink: 0, maxWidth: "100%" }}
                 >
-                  <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, minWidth: 0 }}>
-                    <Typography variant="caption" color="text.secondary">Order</Typography>
-                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                      <Button size="small" aria-label={`Move ${item.label} up`} disabled={!enabled || busy || index === 0} onClick={() => shift(item, -1)}>Move up</Button>
-                      <Button size="small" aria-label={`Move ${item.label} down`} disabled={!enabled || busy || index === group.length - 1} onClick={() => shift(item, 1)}>Move down</Button>
-                    </Box>
-                  </Box>
-                  <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, minWidth: 0 }}>
-                    <Typography variant="caption" color="text.secondary">Structure</Typography>
-                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                      <Button size="small" aria-label={`Nest ${item.label}`} disabled={!enabled || busy || index === 0} onClick={() => nest(item)}>Nest</Button>
-                      <Button size="small" aria-label={`Move ${item.label} out`} disabled={!enabled || busy || !item.parent} onClick={() => lift(item)}>Move out</Button>
-                    </Box>
-                  </Box>
-                  <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, minWidth: 0 }}>
-                    <Typography variant="caption" color="text.secondary">Item</Typography>
-                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                      <Button size="small" aria-label={`Edit ${item.label}`} disabled={!enabled || busy} onClick={() => setEditingId(editingId === item.id ? null : item.id)}>Edit</Button>
-                      <Button size="small" aria-label={`Remove ${item.label}`} disabled={!enabled || busy || child} onClick={() => void run(() => deleteMenuItem(siteId, state.menu.id, item.id, state.etag))}>Remove</Button>
-                    </Box>
-                  </Box>
+                  <IconButton title="Move up" aria-label={`Move ${item.label} up`} disabled={!enabled || busy || index === 0} onClick={() => shift(item, -1)}>
+                    <ArrowUpward fontSize="small" />
+                  </IconButton>
+                  <IconButton title="Move down" aria-label={`Move ${item.label} down`} disabled={!enabled || busy || index === group.length - 1} onClick={() => shift(item, 1)}>
+                    <ArrowDownward fontSize="small" />
+                  </IconButton>
+                  <IconButton title="Move out one level" aria-label={`Move ${item.label} out`} disabled={!enabled || busy || !item.parent} onClick={() => lift(item)}>
+                    <FormatIndentDecrease fontSize="small" />
+                  </IconButton>
+                  <IconButton title="Nest under the previous item" aria-label={`Nest ${item.label}`} disabled={!enabled || busy || index === 0} onClick={() => nest(item)}>
+                    <FormatIndentIncrease fontSize="small" />
+                  </IconButton>
+                  <Button size="small" aria-label={`Edit ${item.label}`} aria-expanded={editingId === item.id} disabled={!enabled || busy} onClick={() => setEditingId(editingId === item.id ? null : item.id)}>Edit</Button>
+                  <Button size="small" color="error" aria-label={`Remove ${item.label}`} disabled={!enabled || busy || child} onClick={() => void run(() => deleteMenuItem(siteId, state.menu.id, item.id, state.etag))}>Remove</Button>
                 </Box>
               </Box>
               {child ? (

@@ -15,7 +15,7 @@ import Link from "@mui/material/Link";
 import { headerSettingsFrom } from "@uog/types";
 import type { SiteHeaderSettings } from "@uog/types";
 import type { PublicSiteContext } from "./public-site";
-import { SiteBrandingLockup } from "./site-branding";
+import { SiteBrandingLockup, siteBrandQuoteSx } from "./site-branding";
 import { PublicSiteSearch } from "./public-site-search";
 import { SiteNavigation, safeMenuHref } from "./site-navigation";
 import type { PublicMenuNode } from "./site-navigation";
@@ -231,7 +231,7 @@ export function PublicSiteHeader({
           {privateLogo ? (
             <Box component="span" sx={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
               <Box component="span" data-site-branding-name="" sx={{ fontWeight: 700 }}>{site.displayName}</Box>
-              {config.brand_quote.trim() ? <Box component="span" data-site-branding-quote="">{config.brand_quote}</Box> : null}
+              {config.brand_quote.trim() ? <Box component="span" data-site-branding-quote="" sx={siteBrandQuoteSx}>{config.brand_quote}</Box> : null}
             </Box>
           ) : null}
         </Link>

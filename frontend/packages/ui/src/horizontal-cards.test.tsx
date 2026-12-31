@@ -53,3 +53,14 @@ it('does not autoplay past the end when loop is off',()=>{
  expect(move).not.toHaveBeenCalled();
  vi.useRealTimers();
 });
+
+it("marks the last page when the final group only contains one extra card", () => {
+  render(<HorizontalCards label="Campus" responsiveColumns columns={3} showDots
+    items={["a","b","c","d"].map(id => ({id, content:id}))}/>);
+  const track = screen.getByRole("region", {name:"Campus cards"});
+  Object.defineProperties(track, {
+    clientWidth: {value: 900}, scrollWidth: {value: 1208}, scrollLeft: {value: 308},
+  });
+  fireEvent.scroll(track);
+  expect(screen.getByRole("button",{name:"Go to page 2"}).getAttribute("aria-current")).toBe("true");
+});

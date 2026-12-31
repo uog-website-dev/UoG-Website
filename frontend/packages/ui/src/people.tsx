@@ -555,11 +555,13 @@ export function People({
   const display = config.display ?? "grid";
   const gap = config.gap ?? 16;
   const [query, setQuery] = useState("");
+  useEffect(() => { if (!config.search) setQuery(""); }, [config.search]);
   const initialCount = config.initial_count && config.initial_count > 0 ? config.initial_count : 0;
   const [visible, setVisible] = useState(initialCount);
   // Follow the builder setting (and reset paging) when the initial count changes.
   useEffect(() => setVisible(initialCount), [initialCount]);
-  const [detail, setDetail] = useState<Person | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detail = config.items.find(person => person.id === detailId && person.enabled !== false);
   const searchId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [measuredWidth, setMeasuredWidth] = useState(width);
@@ -610,7 +612,7 @@ export function People({
       config={config}
       width={layoutWidth}
       index={index}
-      onOpenDetail={setDetail}
+      onOpenDetail={person => setDetailId(person.id)}
     />
   ));
 
@@ -670,6 +672,8 @@ export function People({
       ) : display === "carousel" ? (
         <HorizontalCards
           label={config.heading || "People profiles"}
+          responsiveColumns
+          gap={gap}
           columns={Math.min(6, carouselColumns)}
           autoplaySeconds={config.autoplay_seconds ?? 0}
           loop={Boolean(config.loop)}
@@ -705,7 +709,7 @@ export function People({
       {detail ? (
         <Dialog
           open
-          onClose={() => setDetail(null)}
+          onClose={() => setDetailId(null)}
           fullWidth
           maxWidth="sm"
           aria-labelledby="people-detail-title"
@@ -714,7 +718,7 @@ export function People({
             {detail.name}
             <IconButton
               aria-label="Close profile details"
-              onClick={() => setDetail(null)}
+              onClick={() => setDetailId(null)}
               sx={{ position: "absolute", right: 8, top: 8, minWidth: 44, minHeight: 44 }}
             >
               <CloseRounded />

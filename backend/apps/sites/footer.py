@@ -35,6 +35,8 @@ def defaults():
         "links_heading": "Explore", "highlight_label": "", "highlight_url": "",
         "copyright_text": COPYRIGHT_DEFAULT, "background_color": "",
         "social_links": [], "legal_links": [], "columns": [],
+        "cta_links": [],
+        "social_float_enabled": True, "social_float_side": "left", "social_float_align": "middle",
     }
 
 
@@ -43,6 +45,47 @@ def validate_link(value, *, https_only=False):
     validate_external_url(value)
     if https_only and urlsplit(value).scheme.lower() != "https":
         raise ValidationError("Use an HTTPS social profile URL.")
+
+
+CTA_PATH = re.compile(r"^/(?!/)[A-Za-z0-9\-._~%!$&'()*+,;=:@/?#]*$")
+MAX_CTA_LINKS = 6
+SOCIAL_FLOAT_SIDES = ("left", "right")
+SOCIAL_FLOAT_ALIGNS = ("top", "middle", "bottom")
+JSON_FOOTER_FIELDS = ("social_links", "legal_links", "columns", "cta_links")
+CHOICE_FOOTER_FIELDS = ("social_float_enabled", "social_float_side", "social_float_align")
+
+
+def validate_cta_url(value):
+    if not isinstance(value, str) or not value or len(value) > 2048:
+        raise ValidationError("Use a same-site path or a safe HTTP or HTTPS URL.")
+    if any(ord(char) < 32 or ord(char) == 127 or char == "\\" for char in value):
+        raise ValidationError("Use a same-site path or a safe HTTP or HTTPS URL.")
+    if re.search(r"%(?:0[0-9a-f]|1[0-9a-f]|7f|5c|25)", value, re.I) or re.search(r"%(?![0-9a-f]{2})", value, re.I):
+        raise ValidationError("Use a same-site path or a safe HTTP or HTTPS URL.")
+    if value.startswith("/"):
+        if value.startswith("//") or CTA_PATH.match(value) is None:
+            raise ValidationError("Use a same-site path or a safe HTTP or HTTPS URL.")
+        return
+    validate_link(value)
+
+
+def _legacy_cta_links(values):
+    label = (values.get("highlight_label") or "").strip()
+    url = (values.get("highlight_url") or "").strip()
+    if label and url:
+        try:
+            validate_cta_url(url)
+        except ValidationError:
+            return []
+        return [{"label": label[:80], "url": url}]
+    return []
+
+
+def with_footer_defaults(values):
+    merged = {**defaults(), **{field: values.get(field, defaults()[field]) for field in FOOTER_FIELDS}}
+    if not merged.get("cta_links"):
+        merged["cta_links"] = _legacy_cta_links(merged)
+    return merged
 
 
 def validate_columns(columns):
@@ -87,11 +130,42 @@ def validate_column_menus(site_id, columns):
 def validate_footer(values):
     errors = {}
     for field in FOOTER_FIELDS:
-        if field in ("social_links", "legal_links", "columns"):
+        if field in JSON_FOOTER_FIELDS or field in CHOICE_FOOTER_FIELDS:
             continue
         value = values.get(field)
         if not isinstance(value, str) or any(ord(c) < 32 and c not in "\n\r\t" for c in value):
             errors[field] = "Enter plain text."
+    if type(values.get("social_float_enabled")) is not bool:
+        errors["social_float_enabled"] = "Choose on or off."
+    if values.get("social_float_side") not in SOCIAL_FLOAT_SIDES:
+        errors["social_float_side"] = "Choose left or right."
+    if values.get("social_float_align") not in SOCIAL_FLOAT_ALIGNS:
+        errors["social_float_align"] = "Choose top, middle or bottom."
+    cta_links = values.get("cta_links")
+    if not isinstance(cta_links, list) or len(cta_links) > MAX_CTA_LINKS:
+        errors["cta_links"] = f"Use at most {MAX_CTA_LINKS} footer buttons."
+    else:
+        seen = set()
+        for index, item in enumerate(cta_links):
+            key = f"cta_links.{index}"
+            if not isinstance(item, dict) or set(item) - {"label", "url"} or not item.get("label") or not item.get("url"):
+                errors[key] = "Add a button label and destination."
+                continue
+            label = item["label"]
+            if not isinstance(label, str) or not label.strip() or len(label) > 80:
+                errors[f"{key}.label"] = "Use a public label of at most 80 characters."
+            elif any(ord(c) < 32 and c not in "\n\r\t" for c in label):
+                errors[f"{key}.label"] = "Enter plain text."
+            url = item["url"]
+            try:
+                validate_cta_url(url)
+            except ValidationError:
+                errors[f"{key}.url"] = "Use a same-site path or a safe HTTP or HTTPS URL."
+            if isinstance(label, str):
+                folded = label.strip().casefold()
+                if folded in seen:
+                    errors[f"{key}.label"] = "Use a unique button label."
+                seen.add(folded)
     colour = values.get("background_color", "")
     if colour is None:
         colour = ""
@@ -164,18 +238,19 @@ def validate_footer(values):
 
 
 def footer_values(row):
-    return {field: getattr(row, field) for field in FOOTER_FIELDS} if row else defaults()
+    return with_footer_defaults({field: getattr(row, field) for field in FOOTER_FIELDS}) if row else defaults()
 
 
 def published_footer_values(row):
     """The document visitors see. Draft values are never read publicly."""
     if row and isinstance(row.published_settings, dict):
-        return {**defaults(), **{field: row.published_settings.get(field, defaults()[field]) for field in FOOTER_FIELDS}}
+        return with_footer_defaults(row.published_settings)
     return defaults()
 
 
 def footer_has_unpublished_changes(row):
-    return footer_values(row) != (row.published_settings if row and isinstance(row.published_settings, dict) else defaults())
+    published = published_footer_values(row) if row and isinstance(row.published_settings, dict) else defaults()
+    return footer_values(row) != published
 
 
 def footer_etag(site_id, row):
@@ -320,7 +395,7 @@ def restore_previous_footer(site_id, *, actor, expected):
         previous = row.previous_published_settings if row else None
         if not row or not isinstance(previous, dict):
             raise ValidationError({"detail": "There is no previous published footer to restore."})
-        values = {**defaults(), **{field: previous.get(field, defaults()[field]) for field in FOOTER_FIELDS}}
+        values = with_footer_defaults(previous)
         validate_footer(values)
         before = footer_values(row)
         context = current_audit_context()

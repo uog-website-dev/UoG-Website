@@ -86,9 +86,10 @@ describe("PublicSiteHeader", () => {
       brand_href: "/", search_enabled: true, sticky: false, brand_quote: quote,
       cta_label: "", cta_url: "", language_switcher: false,
     }} />);
-    const brandingQuote = document.querySelector("[data-site-branding-quote]");
+    const brandingQuote = document.querySelector("[data-site-branding-quote]") as HTMLElement;
     expect(brandingQuote?.textContent).toBe(quote);
     expect(brandingQuote?.querySelector("b")).toBeNull();
+    expect(getComputedStyle(brandingQuote).display).toBe("inline-flex");
     expect(document.querySelector("[data-site-branding-name]")?.textContent).toBe("Informatics");
     view.rerender(<PublicSiteHeader site={base} settings={{ ...defaultSiteHeader(),
       brand_href: "/", search_enabled: true, sticky: false, brand_quote: quote,

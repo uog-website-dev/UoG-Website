@@ -81,13 +81,13 @@ const SHAPED_MASKS = new Set(["circle", "oval", "rounded", "soft"]);
 const customColour = (value: unknown): string | undefined =>
   typeof value === "string" && HEX_COLOUR.test(value) ? value : undefined;
 /** Pick white or the dark brand ink for readable text on a custom panel colour. */
-function readableText(hex: string): "#ffffff" | "#172536" {
+function readableText(hex: string) {
   const channel = (offset: number) => {
     const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
     return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   };
   const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-  return luminance < 0.4 ? "#ffffff" : "#172536";
+  return luminance <= 0.183 ? "#ffffff" : luminance < 0.26 ? "#000000" : "#172536";
 }
 
 export function decorativeStyle(style:LayoutStyle={}) {
@@ -135,7 +135,16 @@ const HERO_ACTION_MOTION={
 } as const;
 
 // Catalogue media stays outside the document until the server approves the binding.
+/** Follow nested slide selection on the builder canvas without changing the saved layout. */
+export const HeroSlidePreview = createContext<string | undefined>(undefined);
 export const HeroPreviewMedia = createContext<ReadonlyMap<string, ReactNode>>(new Map());
+
+function heroFrameHeight(size: WidgetPropsMap["hero_image"]["height"], narrow: boolean) {
+  const token = size ?? "medium";
+  return narrow
+    ? {compact:600, medium:640, tall:720, screen:"max(640px, 85svh)"}[token]
+    : {compact:320, medium:480, tall:640, screen:"min(800px,85vh)"}[token];
+}
 
 export function HeroView({props,siteId,width,demoteH1=false,nodeId}:{nodeId?:string;props:WidgetPropsMap["hero_image"];siteId:number|null;width:number;demoteH1?:boolean}) {
   const previewMedia = useContext(HeroPreviewMedia).get(nodeId ?? "");
@@ -161,10 +170,11 @@ export function HeroView({props,siteId,width,demoteH1=false,nodeId}:{nodeId?:str
   const split=mode==="split" || mode==="split_reverse" || (mode==="overlay" && shaped);
   const overlay=mode==="overlay" && !shaped;
   const wide=available>=(hasCards?1100:768);
-  const height={compact:320,medium:480,tall:640,screen:"min(800px,85vh)"}[props.height??"medium"];
+  const height=heroFrameHeight(props.height, available < 768);
   const imageAnimation=props.image_animation??"none";
-  const explicitPresentation=[props.design,props.pattern,props.panel_tone,props.curve_border,props.heading_level,props.heading_size,props.heading_color,props.heading_weight,props.heading_case,props.text_align,props.body_size,props.actions,props.items,props.image_animation,props.media_inset].some(value=>value!==undefined);
-  if(props.layout===undefined&&!explicitPresentation)return <>
+  const plainHero = !Object.entries(props).some(([key, value]) =>
+    value !== undefined && !["title", "text", "alt", "asset_id"].includes(key));
+  if (plainHero) return <>
     <BlockView block={{type:"image",ref:`sites/${siteId}/assets/${props.asset_id}`,alt:props.alt}} siteId={siteId}/>
     <Typography variant="h2">{props.title}</Typography>
     {props.text?<Typography>{props.text}</Typography>:null}
@@ -173,14 +183,14 @@ export function HeroView({props,siteId,width,demoteH1=false,nodeId}:{nodeId?:str
   // The Page title owns the H1 when it is visible, so a hero that requests H1
   // is demoted to H2 instead of publishing a second main heading.
   const headingComponent=props.heading_level===3?"h3":props.heading_level===4?"h4":props.heading_level===1&&!demoteH1?"h1":"h2";
-  const contentHeight=props.height==="compact"?320:props.height==="tall"?440:360;
+  const stackedRows = available < 768 ? "280px minmax(0,1fr)" : "45% minmax(0,1fr)";
   const pattern=props.pattern??(split?"heritage":"none");
   const tone=recipe?.panel_tone??props.panel_tone??"inherit";
-  const toneHex=customColour(tone) ?? customColour(props.panel_tone);
+  const toneHex=hasCards && overlay ? undefined : customColour(tone);
   const toneText=toneHex?readableText(toneHex):undefined;
-  const panelBackground={background:(theme:Theme)=>tone==="brand_gradient"?`linear-gradient(135deg,${theme.palette.primary.main},${theme.palette.primary.dark})`:tone==="dark_gradient"?"linear-gradient(135deg,#173B1B,#111827)":undefined,bgcolor:toneHex ?? (tone==="mist"?"#edf3f7":tone==="gold"?"#f8edce":tone==="brand"?"primary.dark":tone==="dark"?"primary.dark":tone==="light"?"background.paper":undefined)};
+  const panelBackground={background:(theme:Theme)=>tone==="brand_gradient"?`linear-gradient(135deg,${theme.palette.primary.main},${theme.palette.primary.dark})`:tone==="dark_gradient"?"linear-gradient(135deg,#173B1B,#111827)":undefined,bgcolor:toneHex ?? (tone==="mist"?"#edf3f7":tone==="gold"?"#f8edce":tone==="brand"?"primary.dark":tone==="dark"?"#111827":tone==="light"?"background.paper":undefined)};
   const heritagePattern="url(\"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><path d="M8 0v24h32v16H24v32H0M56 0v16h24v32h16M96 72H64V56H48v32h40v8M8 40h8v16H8" fill="none" stroke="#76a6bd" stroke-width="9"/></svg>')+"\")";
-  const inverse=overlay||["brand","dark","brand_gradient","dark_gradient"].includes(String(tone))||toneText==="#ffffff";
+  const inverse=(overlay && (hasCards || tone==="inherit"))||["brand","dark","brand_gradient","dark_gradient"].includes(String(tone))||toneText==="#ffffff";
   const curved=mask==="curve"&&wide&&split;
   const curve=mode==="split_reverse"?"ellipse(98% 100% at 100% 50%)":"ellipse(98% 100% at 0% 50%)";
   const diagonalClip=mode==="split_reverse"?"polygon(16% 0,100% 0,100% 100%,0 100%)":"polygon(0 0,100% 0,84% 100%,0 100%)";
@@ -211,6 +221,7 @@ export function HeroView({props,siteId,width,demoteH1=false,nodeId}:{nodeId?:str
       {mediaFill}
     </Box>
   </Box>:mediaFill;
+  const alignment = hasCards ? "center" : props.text_align ?? "left";
   const card=(item:HeroCard)=>{
     const open=openCards.has(item.id);
     const ChipIcon=heroChipIcons[item.chip_icon??"plus"]??AddRounded;
@@ -302,23 +313,24 @@ export function HeroView({props,siteId,width,demoteH1=false,nodeId}:{nodeId?:str
       </Box>:null}
     </Box>;
   };
-  return <Box ref={root} data-hero-frame data-hero-height={props.height??"medium"} data-hero-animation={imageAnimation} data-hero-design={props.design??"custom"} data-hero-mask={mask} sx={{...(split||shaped?panelBackground:{}),position:"relative",display:"grid",height:overlay||split&&wide?height:280+contentHeight,
+  return <Box ref={root} data-hero-frame data-hero-height={props.height??"medium"} data-hero-animation={imageAnimation} data-hero-design={props.design??"custom"} data-hero-mask={mask} sx={{...(split||shaped?panelBackground:{}),position:"relative",display:"grid",height,
     // Let stacked information cards flow with the page outside fixed slider frames.
     ...(hasCards && !wide ? {
       '&:not([aria-roledescription="slide"] *)': {height:"auto",minHeight:height,gridTemplateRows:"max-content",pb:8},
     } : {}),
-    gridTemplateRows:overlay||split&&wide?"minmax(0,1fr)":`280px minmax(0,${contentHeight}px)`,gridTemplateColumns:split&&wide?`minmax(0,${mode==="split_reverse"?100-ratio:ratio}fr) minmax(0,${mode==="split_reverse"?ratio:100-ratio}fr)`:"minmax(0,1fr)",isolation:"isolate",overflow:"hidden"}}>
+    gridTemplateRows:overlay||split&&wide?"minmax(0,1fr)":stackedRows,gridTemplateColumns:split&&wide?`minmax(0,${mode==="split_reverse"?100-ratio:ratio}fr) minmax(0,${mode==="split_reverse"?ratio:100-ratio}fr)`:"minmax(0,1fr)",isolation:"isolate",overflow:"hidden"}}>
     {overlay?<Box sx={{position:"absolute",inset:0}}>{media}</Box>:media}
-    {overlay?<Box aria-hidden="true" sx={{position:"absolute",inset:0,background:"linear-gradient(90deg,rgba(0,25,50,.88),rgba(0,25,50,.3))"}}/>:null}
-    <Box tabIndex={0} role="region" aria-label="Slide text and actions" sx={{"&:focus-visible":{outline:"3px solid",outlineColor:"secondary.main",outlineOffset:-4},position:"relative",zIndex:1,display:"flex",flexDirection:"column",justifyContent:"safe center",gap:3,p:{xs:3,md:5},pb:{xs:3,md:8},overflowY:"auto",textAlign:props.text_align??"left",alignItems:props.text_align==="center"?"center":props.text_align==="right"?"flex-end":undefined,color:toneText ?? (inverse?"white":["light","mist","gold"].includes(tone)?"#172536":"inherit"),...(split||hasCards?{}:panelBackground),minWidth:0,minHeight:0}}>
+    {overlay?<Box aria-hidden="true" sx={{position:"absolute",inset:0,background:"linear-gradient(90deg,rgba(0,25,50,.88),rgba(0,25,50,.64))"}}/>:null}
+      {overlay && !hasCards && tone !== "inherit" && <Box aria-hidden sx={{...panelBackground,position:"absolute",inset:0,opacity:.92}}/>}
+    <Box tabIndex={0} role="region" aria-label="Slide text and actions" sx={{"&:focus-visible":{outline:"3px solid",outlineColor:"secondary.main",outlineOffset:-4},position:"relative",zIndex:1,display:"flex",flexDirection:"column",justifyContent:"safe center",gap:3,p:{xs:3,md:5},pb:{xs:3,md:8},overflowY:"auto",textAlign:props.text_align??"left",color:toneText ?? (inverse?"white":["light","mist","gold"].includes(tone)?"#172536":"inherit"),...(split||overlay?{}:panelBackground),minWidth:0,minHeight:0}}>
       {pattern!=="none"?<Box aria-hidden="true" data-hero-pattern={pattern} sx={{position:"absolute",inset:0,pointerEvents:"none",backgroundImage:patternImage,backgroundSize:pattern==="grid"?"36px 36px":pattern==="dots"?"20px 20px":"88px 88px",opacity:pattern==="heritage"?.22:.075,maskImage:"linear-gradient(110deg,transparent 10%,black 100%)",zIndex:-1}}/>:null}
       {hasCards&&props.cards_label?<Typography sx={{alignSelf:"flex-start",bgcolor:"white",color:"#172536",px:2,py:1,fontWeight:700}}>{props.cards_label}</Typography>:null}
       <Box sx={hasCards?{display:"grid",gridTemplateColumns:wide?"minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr)":"minmax(0,1fr)",gap:3,alignItems:"center",width:"100%"}:undefined}>
       {hasCards&&wide?card(props.items![0]!):null}
-      <Box sx={{display:"grid",gap:3,minWidth:0,textAlign:hasCards?"center":props.text_align}}>
+      <Box sx={{display:"grid",gap:3,minWidth:0,textAlign:alignment,justifyItems:alignment==="right"?"end":alignment==="center"?"center":"start"}}>
       <Typography data-hero-title="" component={headingComponent} sx={{fontSize:props.heading_size?sizes[props.heading_size]:"clamp(1.75rem,4cqi,3.5rem)",fontWeight:{regular:400,medium:500,bold:700,heavy:800}[props.heading_weight??"bold"],color:customColour(props.heading_color) ?? (props.heading_color==="white"?"white":props.heading_color==="gold"?"#FBD632":props.heading_color==="brand"?"primary.main":props.heading_color==="dark"?"#172536":"inherit"),textTransform:props.heading_case==="uppercase"?"uppercase":"none",lineHeight:1.12,m:0,overflowWrap:"anywhere"}}>{props.title}</Typography>
       {props.text?<Typography data-hero-text="" sx={{maxWidth:"60ch",fontSize:{sm:".95rem",md:"1.1rem",lg:"1.3rem"}[props.body_size??"md"],lineHeight:1.7}}>{props.text}</Typography>:null}
-      {props.actions?.length?<Box data-hero-actions="" sx={{display:"flex",gap:1.5,flexWrap:"wrap",...HERO_ACTION_MOTION}}>{props.actions.map((action,index)=><PresentationLink key={action.id} {...action} inverse={inverse} showArrow variant={index===0?"solid":"outline"}/>)}</Box>:null}
+      {props.actions?.length?<Box data-hero-actions="" sx={{display:"flex",gap:1.5,flexWrap:"wrap",justifyContent:alignment==="right"?"flex-end":alignment==="center"?"center":"flex-start",...HERO_ACTION_MOTION}}>{props.actions.map((action,index)=><PresentationLink key={action.id} {...action} inverse={inverse} showArrow variant={index===0?"solid":"outline"}/>)}</Box>:null}
       </Box>
       {hasCards&&!wide?card(props.items![0]!):null}
       {hasCards&&props.items![1]?card(props.items![1]):null}
@@ -328,14 +340,11 @@ export function HeroView({props,siteId,width,demoteH1=false,nodeId}:{nodeId?:str
 }
 
 const SLIDE_EASE="cubic-bezier(.22,1,.36,1)";
-// Hero slides enter like the Events and Who's Who heroes: the image settles from a
-// slight zoom while the heading, text and actions rise in sequence.
+// Image motion belongs to each hero. Animate only its copy on slide changes.
 const HERO_SLIDE_MOTION={
-  "@keyframes heroSlideZoom":{from:{transform:"scale(1.08)"},to:{transform:"scale(1)"}},
   "@keyframes heroSlideRise":{from:{opacity:0,translate:"0 22px"},to:{opacity:1,translate:"0 0"}},
   "@media (prefers-reduced-motion: no-preference)":{
     animation:"slideAppear 420ms ease-out",
-    '& [data-hero-animation="none"] img, & [data-hero-animation="hover"] img':{animation:`heroSlideZoom 1.8s ${SLIDE_EASE} backwards`},
     "& [data-hero-title]":{animation:`heroSlideRise .8s ${SLIDE_EASE} 120ms backwards`},
     "& [data-hero-text]":{animation:`heroSlideRise .8s ${SLIDE_EASE} 220ms backwards`},
     "& [data-hero-actions]":{animation:`heroSlideRise .8s ${SLIDE_EASE} 320ms backwards`},
@@ -354,21 +363,24 @@ export function ContentCarousel({items,label="Content carousel",navigation="stan
   const panelId=useId();
   const carouselRoot=useRef<HTMLDivElement>(null);const [frameWidth,setFrameWidth]=useState(1024);
   useLayoutEffect(()=>{const root=carouselRoot.current;if(!root)return;const measure=()=>setFrameWidth(root.clientWidth||1024);measure();const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;observer?.observe(root);return()=>observer?.disconnect();},[]);
-  const fixedHeight=frameHeight?(frameStacked&&frameWidth<768?280+(frameHeight==="compact"?320:frameHeight==="tall"?440:360):({compact:320,medium:480,tall:640,screen:"min(800px,85vh)"}[frameHeight])):undefined;
+  const fixedHeight=frameHeight ? heroFrameHeight(frameHeight, frameStacked && frameWidth < 768) : undefined;
   const identity=items.map(item=>item.id).join("|");
   useEffect(()=>{setSelected(0);},[identity]);
   useEffect(()=>{const change=()=>setHidden(document.hidden);change();document.addEventListener("visibilitychange",change);return()=>document.removeEventListener("visibilitychange",change);},[]);
   const interval=[5,8,10].includes(autoplaySeconds)?autoplaySeconds:0;
-  const running=interval>0&&items.length>1&&!paused&&!hovered&&!focused&&!hidden&&!reducedMotion;
-  const position=Math.min(selected,Math.max(0,items.length-1));
+  const editingSlide = useContext(HeroSlidePreview);
+  const previewIndex = heroMotion && editingSlide ? items.findIndex(item => item.id === editingSlide) : -1;
+  useEffect(() => { if (previewIndex >= 0) setSelected(previewIndex); }, [previewIndex, identity]);
+  const running=previewIndex < 0 && interval>0&&items.length>1&&!paused&&!hovered&&!focused&&!hidden&&!reducedMotion;
+  const position=previewIndex >= 0 ? previewIndex : Math.min(selected,Math.max(0,items.length-1));
   // Restart the countdown on every slide change so manual navigation gets a full interval.
   useEffect(()=>{if(!running)return;const timer=setTimeout(()=>setSelected(index=>(index+1)%items.length),interval*1000);return()=>clearTimeout(timer);},[running,interval,items.length,position]);
   const swipeStart=useRef<number|null>(null);
   const go=(delta:number)=>setSelected(current=>{const index=Math.min(current,items.length-1)+delta;return interval?(index+items.length)%items.length:Math.max(0,Math.min(items.length-1,index));});
   if(!items.length)return <Typography role="status">No slides are available.</Typography>;
-  const overlay=navigation==="overlay";
+  const overlay=navigation==="overlay" && (!heroMotion || (frameWidth >= 768 && items.length * 52 + 150 <= frameWidth));
   const controlStyle={minWidth:44,minHeight:44,color:overlay?"white":undefined,borderColor:overlay?"rgba(255,255,255,.65)":undefined,"&:focus-visible":{outline:"3px solid currentColor",outlineOffset:2}};
-  const heroHandlers=heroMotion&&items.length>1?{
+  const heroHandlers=heroMotion&&previewIndex<0&&items.length>1?{
     onKeyDown:(event:ReactKeyboardEvent<HTMLElement>)=>{if(typingTarget(event.target)||event.altKey||event.ctrlKey||event.metaKey)return;if(event.key==="ArrowLeft"){event.preventDefault();go(-1);}else if(event.key==="ArrowRight"){event.preventDefault();go(1);}},
     onPointerDown:(event:ReactPointerEvent<HTMLElement>)=>{swipeStart.current=event.pointerType==="mouse"?null:event.clientX;},
     onPointerUp:(event:ReactPointerEvent<HTMLElement>)=>{const start=swipeStart.current;swipeStart.current=null;if(start==null)return;const dx=event.clientX-start;if(Math.abs(dx)>50)go(dx<0?1:-1);},
@@ -382,10 +394,10 @@ export function ContentCarousel({items,label="Content carousel",navigation="stan
       ...(heroMotion?{...HERO_SLIDE_MOTION,position:"relative",touchAction:"pan-y","&:hover > [data-carousel-light]":{opacity:1}}:{})}} id={panelId} role="group" aria-roledescription="slide" aria-label={`${position+1} of ${items.length}`}>{items[position]!.content}
       {heroMotion&&!reducedMotion?<Box aria-hidden="true" data-carousel-light="" sx={{position:"absolute",inset:0,minHeight:0,pointerEvents:"none",zIndex:2,opacity:0,transition:"opacity .4s ease",mixBlendMode:"soft-light",background:"radial-gradient(420px circle at var(--mx,50%) var(--my,40%),rgba(255,255,255,.45),transparent 65%)"}}/>:null}
     </Box>
-    {heroMotion&&interval>0&&items.length>1&&!reducedMotion?<Box aria-hidden="true" data-carousel-progress="" sx={{height:3,borderRadius:2,overflow:"hidden",bgcolor:"action.hover",mt:-1}}>
+    {heroMotion&&previewIndex<0&&interval>0&&items.length>1&&!reducedMotion?<Box aria-hidden="true" data-carousel-progress="" sx={{height:3,borderRadius:2,overflow:"hidden",bgcolor:"action.hover",mt:-1}}>
       <Box key={`${position}-${running}`} sx={{height:"100%",bgcolor:"secondary.main",transformOrigin:"left center",transform:"scaleX(0)","@keyframes heroSlideProgress":{from:{transform:"scaleX(0)"},to:{transform:"scaleX(1)"}},...(running?{animation:`heroSlideProgress ${interval}s linear forwards`}:{})}}/>
     </Box>:null}
-    {items.length>1?<Box sx={{display:"flex",gap:1,alignItems:"center",justifyContent:"center",flexWrap:"wrap",order:navigation==="thumbnails"?-1:undefined,...(overlay?{position:{xs:"static",md:"absolute"},bottom:12,right:12,left:{xs:12,md:"auto"},zIndex:2,bgcolor:"rgba(0,25,50,.78)",color:"white",p:0.5,borderRadius:8}:{} )}}>
+    {items.length>1 && previewIndex < 0?<Box sx={{display:"flex",gap:1,alignItems:"center",justifyContent:"center",flexWrap:"wrap",order:navigation==="thumbnails"?-1:undefined,...(overlay?{position:{xs:"static",md:"absolute"},bottom:12,right:12,left:{xs:12,md:"auto"},zIndex:2,bgcolor:"rgba(0,25,50,.78)",color:"white",p:0.5,borderRadius:8}:{} )}}>
       <Button type="button" variant="text" aria-controls={panelId} disabled={!interval&&position===0} onClick={()=>go(-1)} sx={controlStyle} aria-label="Previous slide"><ArrowBackRounded/></Button>
       <Box sx={{display:"flex",gap:1,flexWrap:"wrap",justifyContent:"center"}}>{items.map((item,index)=><Button key={item.id} type="button" aria-label={`Go to slide ${index+1}`} aria-current={position===index?"true":undefined} aria-controls={panelId} onClick={()=>{setSelected(index);setPaused(true);}} sx={{...controlStyle,minWidth:navigation==="thumbnails"?64:44,p:navigation==="thumbnails"?0.5:0,border:navigation==="thumbnails"?2:0,borderColor:position===index?"primary.main":"transparent",borderRadius:navigation==="thumbnails"?2:8}}>
        {navigation==="thumbnails"&&item.thumbnail?<Box aria-hidden sx={{width:56,height:56,overflow:"hidden","& picture":{display:"block",height:"100%"},"& img":{width:"100%",height:56,objectFit:"contain"}}}>{item.thumbnail}</Box>:<Box aria-hidden sx={{width:position===index?22:9,height:9,borderRadius:8,bgcolor:overlay?"white":position===index?"primary.main":"action.disabled",opacity:position===index?1:.55}}/>}

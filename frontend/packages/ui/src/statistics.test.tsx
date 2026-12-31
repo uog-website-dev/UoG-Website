@@ -160,3 +160,14 @@ describe("Statistics / Numbers widget", () => {
     expect(disconnect).not.toHaveBeenCalled();
   });
 });
+
+it("omits disabled statistics and honours the link target on enabled metrics", () => {
+  render(<Statistics width={960} config={{ ...base, animate: false, items: [
+    { id: "hidden", title: "Disabled total", value: "10", enabled: false },
+    { id: "visible", title: "Public total", value: "20", href: "/details", new_tab: true },
+  ] }}/>);
+  expect(screen.queryByText("Disabled total")).toBeNull();
+  const link = screen.getByRole("link", { name: /Public total/ });
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toContain("noopener");
+});

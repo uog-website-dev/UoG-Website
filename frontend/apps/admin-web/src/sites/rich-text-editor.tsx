@@ -9,6 +9,10 @@ import FormatAlignJustifyIcon from "@mui/icons-material/FormatAlignJustify";
 import FormatAlignLeftIcon from "@mui/icons-material/FormatAlignLeft";
 import FormatAlignRightIcon from "@mui/icons-material/FormatAlignRight";
 import FormatBoldIcon from "@mui/icons-material/FormatBold";
+import UndoIcon from "@mui/icons-material/Undo";
+import RedoIcon from "@mui/icons-material/Redo";
+import FormatUnderlinedIcon from "@mui/icons-material/FormatUnderlined";
+import StrikethroughSIcon from "@mui/icons-material/StrikethroughS";
 import FormatClearIcon from "@mui/icons-material/FormatClear";
 import FormatColorFillIcon from "@mui/icons-material/FormatColorFill";
 import FormatColorTextIcon from "@mui/icons-material/FormatColorText";
@@ -49,8 +53,15 @@ import {
   type ImageAlign,
 } from "@uog/ui";
 
-const TEXT_COLORS = ["#173B1B", "#173B1B", "#b42318", "#b54708", "#067647", "#175cd3", "#6941c6", "#ffffff", "#111827"];
-const HIGHLIGHT_COLORS = ["#fef3c7", "#dcfce7", "#dbeafe", "#fce7f3", "#ffedd5", "#e0e7ff", "#f3f4f6", "transparent"];
+const TEXT_COLORS = {
+  "Dark green": "#173B1B", Navy: "#102a43", Red: "#b42318", Amber: "#b54708",
+  Green: "#067647", Blue: "#175cd3", Purple: "#6941c6", White: "#ffffff", Black: "#111827",
+};
+const HIGHLIGHT_COLORS = {
+  Yellow: "#fef3c7", Green: "#dcfce7", Blue: "#dbeafe", Pink: "#fce7f3",
+  Orange: "#ffedd5", Lavender: "#e0e7ff", Gray: "#f3f4f6", Clear: "transparent",
+};
+
 const SHADOW_PRESETS = [
   { label: "None", value: "none" },
   { label: "Soft", value: "0 1px 2px rgba(0,0,0,0.35)" },
@@ -186,7 +197,7 @@ export function RichTextEditor({
     setImages([]);
     setEditingImage(true);
   }
-  const [marks, setMarks] = useState({ bold: false, italic: false });
+  const [marks, setMarks] = useState({ bold: false, italic: false, underline: false, strike: false });
   const [textAlign, setTextAlign] = useState<"left" | "center" | "right" | "justify">("left");
   const [blockStyle, setBlockStyle] = useState("p");
   const [linkOpen, setLinkOpen] = useState(false);
@@ -210,7 +221,7 @@ export function RichTextEditor({
       };
     }
   }, [value]);
-  const empty = !value.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
+  const empty = !/<(?:img|table)\b/i.test(value) && !value.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
 
   useLayoutEffect(() => {
     // Replacing native edits destroys browser selection and undo history.
@@ -248,6 +259,8 @@ export function RichTextEditor({
     setMarks({
       bold: Boolean(document.queryCommandState?.("bold")),
       italic: Boolean(document.queryCommandState?.("italic")),
+      underline: Boolean(document.queryCommandState?.("underline")),
+      strike: Boolean(document.queryCommandState?.("strikeThrough")),
     });
     let node: Node | null = current?.anchorNode ?? null;
     if (node?.nodeType === Node.TEXT_NODE) node = node.parentElement;
@@ -407,7 +420,7 @@ export function RichTextEditor({
   }
 
   function unwrapInlineFormatting(root: HTMLElement) {
-    const nodes = Array.from(root.querySelectorAll("span, font, b, strong, i, em, u"));
+    const nodes = Array.from(root.querySelectorAll("span, font, b, strong, i, em, u, strike, s, mark"));
     for (const node of nodes) {
       if (!(node instanceof HTMLElement) || node.querySelector("img, table, ul, ol")) continue;
       const parent = node.parentNode;
@@ -435,23 +448,17 @@ export function RichTextEditor({
         : null;
     const blocks = formattingBlocks(range);
     if (range && !range.collapsed) {
+      // Native clearing splits inline elements at the selection boundaries.
+      // Unwrapping intersecting ancestors would also clear unselected words.
       document.execCommand("removeFormat");
-      const selected = editor.current.querySelectorAll("span, font, b, strong, i, em, u");
-      for (const node of Array.from(selected)) {
-        if (!(node instanceof HTMLElement) || !range.intersectsNode(node) || node.querySelector("img, table, ul, ol")) continue;
-        const parent = node.parentNode;
-        if (!parent) continue;
-        while (node.firstChild) parent.insertBefore(node.firstChild, node);
-        parent.removeChild(node);
-      }
     } else {
-      for (const block of blocks) unwrapInlineFormatting(block);
+      for (const block of blocks) {
+        unwrapInlineFormatting(block);
+        block.style.removeProperty("text-align");
+        if (!block.getAttribute("style")?.trim()) block.removeAttribute("style");
+      }
     }
-    for (const block of blocks) {
-      block.style.removeProperty("text-align");
-      if (!block.getAttribute("style")?.trim()) block.removeAttribute("style");
-    }
-    setMarks({ bold: false, italic: false });
+    setMarks({ bold: false, italic: false, underline: false, strike: false });
     setTextAlign("left");
     emitChange();
     rememberSelection();
@@ -563,6 +570,12 @@ export function RichTextEditor({
           borderColor: "divider",
         }}
       >
+        <ToolButton label="Undo" disabled={disabled} onClick={() => command("undo")}>
+          <UndoIcon fontSize="small" />
+        </ToolButton>
+        <ToolButton label="Redo" disabled={disabled} onClick={() => command("redo")}>
+          <RedoIcon fontSize="small" />
+        </ToolButton>
         <TextField
           select
           size="small"
@@ -592,6 +605,12 @@ export function RichTextEditor({
         </ToolButton>
         <ToolButton label="Italic" pressed={marks.italic} disabled={disabled} onClick={() => command("italic")}>
           <FormatItalicIcon fontSize="small" />
+        </ToolButton>
+        <ToolButton label="Underline" pressed={marks.underline} disabled={disabled} onClick={() => command("underline")}>
+          <FormatUnderlinedIcon fontSize="small" />
+        </ToolButton>
+        <ToolButton label="Strikethrough" pressed={marks.strike} disabled={disabled} onClick={() => command("strikeThrough")}>
+          <StrikethroughSIcon fontSize="small" />
         </ToolButton>
         <ToolButton label="Clear format" disabled={disabled} onClick={() => applyClearFormat()}>
           <FormatClearIcon fontSize="small" />
@@ -630,14 +649,14 @@ export function RichTextEditor({
             ),
           }}
         >
-          {TEXT_COLORS.map((color) => (
+          {Object.entries(TEXT_COLORS).map(([name, color]) => (
             <MenuItem
               key={color}
               value={color}
               onClick={() => command("foreColor", color)}
             >
               <Box sx={{ width: 18, height: 18, borderRadius: 0.5, bgcolor: color, border: "1px solid", borderColor: "divider", mr: 1 }} />
-              {color}
+              {name}
             </MenuItem>
           ))}
         </TextField>
@@ -657,17 +676,16 @@ export function RichTextEditor({
             ),
           }}
         >
-          {HIGHLIGHT_COLORS.map((color) => (
+          {Object.entries(HIGHLIGHT_COLORS).map(([name, color]) => (
             <MenuItem
               key={color}
               value={color}
               onClick={() => {
-                if (color === "transparent") command("removeFormat");
-                else command("hiliteColor", color);
+                command("hiliteColor", color);
               }}
             >
               <Box sx={{ width: 18, height: 18, borderRadius: 0.5, bgcolor: color === "transparent" ? "background.paper" : color, border: "1px solid", borderColor: "divider", mr: 1 }} />
-              {color === "transparent" ? "Clear" : color}
+              {name}
             </MenuItem>
           ))}
         </TextField>
@@ -836,9 +854,11 @@ export function RichTextEditor({
             }
             if (!(event.ctrlKey || event.metaKey)) return;
             const key = event.key.toLowerCase();
-            if (["b", "i", "k", "s"].includes(key)) event.preventDefault();
+            if (["b", "i", "k", "s", "u", "\\"].includes(key)) event.preventDefault();
             if (key === "b") command("bold");
             if (key === "i") command("italic");
+            if (key === "u") command("underline");
+            if (key === "\\") applyClearFormat();
             if (key === "k") openLink();
             if (key === "s") onSave();
           }}

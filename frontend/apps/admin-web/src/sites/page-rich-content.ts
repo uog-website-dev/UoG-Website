@@ -33,8 +33,9 @@ function headingFor(element: Element): SitePageBlock | null {
   const raw = Number(element.tagName.slice(1));
   const level = raw === 3 || raw === 4 ? raw : 2;
   const style = element.getAttribute("style")?.trim() ?? "";
-  if (/text-align\s*:/i.test(style)) {
-    return { type: "paragraph", html: `<h${level} style="${escapeAttr(style)}">${element.innerHTML}</h${level}>` };
+  if (element.childElementCount || /text-align\s*:/i.test(style)) {
+    const alignment = style ? ` style="${escapeAttr(style)}"` : "";
+    return { type: "paragraph", html: `<h${level}${alignment}>${element.innerHTML}</h${level}>` };
   }
   return { type: "heading", level, text };
 }
@@ -93,7 +94,7 @@ export function richTextBlocksFromHtml(html: string, siteId: number): SitePageBl
     } else if (tag === "ul" || tag === "ol") {
       const aligned = /text-align\s*:/i.test(element.getAttribute("style") ?? "")
         || Array.from(element.querySelectorAll(":scope > li")).some((item) => /text-align\s*:/i.test(item.getAttribute("style") ?? ""));
-      if (aligned) {
+      if (aligned || element.querySelector("li > *")) {
         blocks.push({ type: "paragraph", html: element.outerHTML });
       } else {
         const list = listFor(element);

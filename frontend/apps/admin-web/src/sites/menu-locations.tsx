@@ -102,7 +102,7 @@ export function MenuLocationPanel({site,menus,enabled,canWrite,canPublish}:{site
   <Box sx={{display:"flex",gap:2,alignItems:{xs:"flex-start",sm:"center"},justifyContent:"space-between",flexWrap:"wrap"}}>
    <Box sx={{minWidth:0,flex:"1 1 320px"}}>
     <Typography component="h2" variant="h6">Menu locations</Typography>
-    <Typography variant="body2" color="text.secondary">Choose which menus appear in each part of the public website. Save a draft, then publish it to update public navigation. Header and Footer accept several menus. Unassigning a location keeps the menu and its items.</Typography>
+    <Typography variant="body2" color="text.secondary">Publish a location to update public navigation. Removing a menu here keeps its items.</Typography>
    </Box>
    <Box sx={{display:"flex",gap:1,flexWrap:"wrap"}}>
     {canWrite?<Button variant="outlined" component="a" href={enabled?`${APP_BASE_PATH}/sites/${site}/admin/menus/preview`:undefined} target="_blank" rel="noopener noreferrer" disabled={!enabled}>Preview draft navigation</Button>:null}

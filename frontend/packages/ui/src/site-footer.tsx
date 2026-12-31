@@ -5,7 +5,6 @@ import {useEffect,useId,useMemo,useState} from "react";
 import {Box,ButtonBase,Container,IconButton,Link,Typography} from "@mui/material";
 import {PUBLIC_CHROME_MAX_WIDTH} from "./page-width";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
-import ChatBubbleOutlineRounded from "@mui/icons-material/ChatBubbleOutlineRounded";
 import XIcon from "@mui/icons-material/X";
 import YouTubeIcon from "@mui/icons-material/YouTube";
 import FacebookIcon from "@mui/icons-material/Facebook";
@@ -13,7 +12,6 @@ import LinkedInIcon from "@mui/icons-material/LinkedIn";
 import TelegramIcon from "@mui/icons-material/Telegram";
 import InstagramIcon from "@mui/icons-material/Instagram";
 import MusicNoteRoundedIcon from "@mui/icons-material/MusicNoteRounded";
-import RadioOutlinedIcon from "@mui/icons-material/RadioOutlined";
 import LocationOnOutlinedIcon from "@mui/icons-material/LocationOnOutlined";
 import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
 import LocalPhoneOutlinedIcon from "@mui/icons-material/LocalPhoneOutlined";
@@ -89,8 +87,6 @@ export function PublicSiteFooter({site,items=[],settings=site.footer,siteOrigin,
  const copyright=config.copyright_text.replaceAll("{year}",String(new Date().getFullYear())).replaceAll("{site}",site.displayName);
  const contrast = chromeContrast(config.background_color);
  return <Box component="footer" data-site-footer={site.id??"unresolved"} sx={{mt:{xs:4,md:6},bgcolor:config.background_color||"primary.dark",color:contrast?.color ?? (site.theme==="high-contrast"?"text.primary":"#ffffff"),...(contrast?{"&&& :focus-visible":{outlineColor:"currentColor"},"--footer-opacity":1}:{}),borderTop:1,borderColor:"rgba(255,255,255,.12)",overflowWrap:"anywhere",pb:"env(safe-area-inset-bottom)"}}>
-  {config.newsletter_url&&config.newsletter_label?<Box sx={{bgcolor:'background.paper',color:'text.primary',borderBottom:1,borderColor:'divider'}}><Container maxWidth={false} sx={{maxWidth:PUBLIC_CHROME_MAX_WIDTH,width:"100%",px:{xs:2,sm:3,md:4},py:4,display:'flex',justifyContent:'space-between',alignItems:'center',gap:3,flexWrap:'wrap'}}><Typography component="h2" variant="h6">Stay connected with {site.displayName}</Typography><Link href={config.newsletter_url} target="_blank" rel="noopener noreferrer" aria-label={`${config.newsletter_label} (opens in a new tab)`} sx={{bgcolor:'primary.main',color:'primary.contrastText',px:3,py:1.5,borderRadius:1,fontWeight:700,...focus}}>{config.newsletter_label}</Link></Container></Box>:null}
-  {config.support_url&&config.support_label?<Link href={config.support_url} target="_blank" rel="noopener noreferrer" aria-label={`${config.support_label} (opens in a new tab)`} sx={{position:preview?'static':'fixed',bottom:'calc(24px + env(safe-area-inset-bottom))',right:'calc(16px + env(safe-area-inset-right))',zIndex:1100,display:'inline-flex',alignItems:'center',gap:1,minHeight:44,p:2,borderRadius:8,boxShadow:3,bgcolor:'primary.main',color:'primary.contrastText',fontWeight:700,...focus}}><ChatBubbleOutlineRounded/>{config.support_label}</Link>:null}
   <Container maxWidth={false} sx={{maxWidth:PUBLIC_CHROME_MAX_WIDTH,width:"100%",px:{xs:2,sm:3,md:4},pt:{xs:3,md:4},pb:{xs:3,md:5}}}>
    {/* One AAU-style row: brand column + link columns as peers (not brand | nested nav). */}
    <Box sx={{
@@ -115,7 +111,7 @@ export function PublicSiteFooter({site,items=[],settings=site.footer,siteOrigin,
       {config.email?<Link href={`mailto:${encodeURIComponent(config.email)}`} color="inherit" underline="hover" sx={{display:"flex",gap:1,alignItems:"center",minHeight:44,...focus}}><EmailOutlinedIcon aria-hidden fontSize="small"/>{config.email}</Link>:null}
       {config.phone?<Link href={`tel:${config.phone.replace(/[^+0-9]/g,"")}`} color="inherit" underline="hover" sx={{display:"flex",gap:1,alignItems:"center",minHeight:44,...focus}}><LocalPhoneOutlinedIcon aria-hidden fontSize="small"/>{config.phone}</Link>:null}
      </Box>:null}
-     {config.highlight_label?<Box sx={{mt:0.5,display:"flex",gap:1,alignItems:"center",minHeight:44}}><RadioOutlinedIcon aria-hidden fontSize="small"/>{config.highlight_url?<Link href={config.highlight_url} color="inherit" underline="hover" sx={{minHeight:44,display:"inline-flex",alignItems:"center",fontSize:".9rem",...focus}}>{config.highlight_label}</Link>:<Typography sx={{fontSize:".9rem"}}>{config.highlight_label}</Typography>}</Box>:null}
+     {config.cta_links.length?<Box component="nav" aria-label="Footer buttons" sx={{mt:1,display:"flex",flexWrap:"wrap",gap:1}}>{config.cta_links.map(link=>{const href=linkUrl(link.url,siteOrigin,preview);if(!href)return null;const external=/^https?:/i.test(href);return <Link key={link.label} href={href} target={external||preview?"_blank":undefined} rel={external||preview?"noopener noreferrer":undefined} aria-label={external||preview?`${link.label} (opens in a new tab)`:undefined} sx={{display:"inline-flex",alignItems:"center",justifyContent:"center",minHeight:44,px:2,borderRadius:1,bgcolor:"secondary.main",color:"secondary.contrastText",fontWeight:700,textDecoration:"none","&:hover":{filter:"brightness(1.06)"},...focus}}>{link.label}</Link>;})}</Box>:null}
     </Box>
     {links.length?<Box component="nav" aria-label="Footer navigation" sx={{display:"contents"}}>
      {groups.map((group,index)=><FooterGroup key={`${index}-${group.title}`} group={group} preview={preview} siteOrigin={siteOrigin}/>)}

@@ -153,7 +153,8 @@ export function Statistics({
   width: number;
   background?: ReactNode;
 }) {
-  const root = useCountUp(c);
+  const items = c.items.filter(item => item.enabled !== false);
+  const root = useCountUp({ ...c, items });
   const [surface, ink, accent] = palettes[c.preset ?? "light"];
   const base = c.background_color ?? surface;
   const columns = c.columns ?? 4;
@@ -226,7 +227,7 @@ export function Statistics({
           gap: gap + "px",
         }}
       >
-        {c.items.map((item, index) => {
+        {items.map((item, index) => {
           const Icon = item.icon && symbols[item.icon];
           const href = item.href && safeWidgetHref(item.href);
           const legacy = item.value === undefined;
@@ -322,7 +323,7 @@ export function Statistics({
             >
               <Box
                 component={href ? "a" : "div"}
-                {...(href ? { href } : {})}
+                {...(href ? { href, ...(item.new_tab ? { target: "_blank", rel: "noopener noreferrer" } : {}) } : {})}
                 sx={{
                   display: "flex",
                   flexDirection: horizontal ? "row" : "column",

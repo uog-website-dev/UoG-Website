@@ -57,4 +57,16 @@ describe("SocialMediaBar", () => {
     expect(screen.getByRole("button", { name: "Show social media links" }).getAttribute("aria-expanded")).toBe("false");
     expect(window.localStorage.getItem("uog.social.collapsed")).toBe("1");
   });
+
+  it("hides the bar when floating social media is disabled", () => {
+    const { container } = render(<SocialMediaBar links={LINKS} enabled={false} />);
+    expect(container.querySelector("[data-social-bar]")).toBeNull();
+  });
+
+  it("places the bar on the configured edge and height", () => {
+    const { container } = render(<SocialMediaBar links={LINKS} side="right" align="bottom" />);
+    const bar = container.querySelector("[data-social-bar]");
+    expect(bar?.getAttribute("data-social-side")).toBe("right");
+    expect(bar?.getAttribute("data-social-align")).toBe("bottom");
+  });
 });

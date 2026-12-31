@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import FormControlLabel from "@mui/material/FormControlLabel";
@@ -17,6 +17,7 @@ import {
   SAFE_LINK_MESSAGE,
   fieldMessages,
   initialValue,
+  newWidget,
   remapIds,
   isSafeLink,
   uid,
@@ -160,6 +161,7 @@ function featuresFieldOrder(keys: string[], record: Record<string, unknown>): st
       return group.modes.includes(mode);
     }),
   );
+  if (!record.animate) for (const key of ["duration_ms", "easing", "replay"]) allowed.delete(key);
   // Statistics keeps a tighter authoring surface for metric-only fields.
   if (mode === "statistics") {
     for (const key of [
@@ -205,7 +207,25 @@ function featuresFieldOrder(keys: string[], record: Record<string, unknown>): st
     for (const key of ["alignment", "number_color", "number_size", "number_weight", "animate", "duration_ms", "easing", "replay"]) {
       allowed.delete(key);
     }
-    if (display !== "carousel") for (const key of CAROUSEL_KEYS) allowed.delete(key);
+    const focus = design === "partners" || design === "campuses";
+    if (design === "strip" || design === "campuses") allowed.delete("preset");
+    if (design === "campuses") {
+      for (const key of ["subtitle", "intro", "heading_size", "subtitle_size", "subtitle_weight",
+        "subtitle_color", "header_gap", "underline", "underline_width", "underline_color", "underline_thickness"]) allowed.delete(key);
+    }
+    if (focus) {
+      for (const key of ["display", "columns", "tablet_columns", "mobile_columns", "carousel_desktop",
+        "carousel_tablet", "carousel_mobile", "show_dots", "category_filter", "search", "initial_count",
+        "dividers", "spacing", "card_background", "card_shadow", "card_padding", "card_radius",
+        "asset_id", "gradient_end", "pattern", "overlay_color", "overlay_opacity",
+        "show_cta", "cta_style", "title_size", "title_weight", ...IMAGE_KEYS, ...ICON_KEYS]) allowed.delete(key);
+    } else if (display !== "carousel") {
+      for (const key of CAROUSEL_KEYS) allowed.delete(key);
+    }
+    if (display !== "grid") for (const key of ["columns", "tablet_columns", "mobile_columns"]) allowed.delete(key);
+    if (display === "carousel") allowed.delete("dividers");
+    if (record.show_cta === false) allowed.delete("cta_style");
+    if (!record.underline) for (const key of ["underline_width", "underline_color", "underline_thickness"]) allowed.delete(key);
     // Media is selected per card. Mixed grids need both groups of controls.
     if (design !== "horizontal") allowed.delete("reverse");
   }
@@ -213,22 +233,13 @@ function featuresFieldOrder(keys: string[], record: Record<string, unknown>): st
   for (const group of FEATURES_GROUPS) {
     if (group.modes && !group.modes.includes(mode)) continue;
     for (const key of group.keys) {
-      if (allowed.has(key)) ordered.push(key);
+      if (allowed.has(key) && !ordered.includes(key)) ordered.push(key);
     }
   }
   for (const key of keys) {
     if (allowed.has(key) && !ordered.includes(key)) ordered.push(key);
   }
   return ordered;
-}
-
-function featuresGroupTitle(key: string, presentation: unknown): string | null {
-  const mode = featuresMode(presentation);
-  for (const group of FEATURES_GROUPS) {
-    if (group.modes && !group.modes.includes(mode)) continue;
-    if (group.keys[0] === key) return group.title;
-  }
-  return null;
 }
 
 interface TokenChoice {
@@ -340,6 +351,27 @@ const CATEGORY_HINTS: Record<string, string> = {
   events: "Optional. The slug of an Event category.",
   jobs: "Optional. The code of a vacancy category.",
 };
+const HERO_GROUPS = [
+  ["Content", "asset_id", "alt", "title", "text", "actions"],
+  ["Image and layout", "design", "layout", "height", "media_ratio", "mask", "curve_border", "curve_border_width", "media_inset", "image_position", "image_animation"],
+  ["Text panel", "panel_tone", "pattern", "text_align"],
+  ["Typography", "heading_level", "heading_size", "heading_weight", "heading_case", "heading_color", "body_size"],
+  ["Interactive cards", "cards_label", "items"],
+];
+const HERO_LABELS: Record<string, string> = {
+  asset_id: "Hero image", alt: "Alternative text", text: "Description", actions: "Buttons",
+  items: "Information cards", design: "Design preset", mask: "Image shape", media_ratio: "Image width",
+  media_inset: "Image padding", image_position: "Image focal point", text_align: "Text alignment",
+  heading_level: "Heading level", body_size: "Description size", pattern: "Background pattern",
+};
+const HERO_DEFAULTS: Record<string, string | number> = {
+  design: "custom", layout: "stacked", height: "medium", mask: "none", image_position: "center",
+  image_animation: "none", media_ratio: 50, heading_level: 2, heading_weight: "bold",
+  heading_case: "normal", text_align: "left", body_size: "md",
+};
+const SLIDER_LABELS: Record<string, string> = {
+  items: "Slides", height: "Slide height", navigation: "Slide controls", autoplay_seconds: "Automatic rotation",
+};
 const HERO_SHAPED_MASKS = new Set(["circle", "oval", "rounded", "soft"]);
 const PEOPLE_CAROUSEL_KEYS = ["carousel_desktop", "carousel_tablet", "carousel_mobile", "autoplay_seconds", "loop", "show_arrows", "show_dots"];
 
@@ -358,20 +390,39 @@ export function relevantWidgetKeys(widgetType: string | undefined, record: Recor
     if (source !== "staff" && source !== "jobs") hide.add("sort");
     if (!["posts", "events", "staff", "jobs"].includes(source)) hide.add("category");
     if (source === "pages" || source === "jobs") hide.add("image_hover");
-    const fixedColumns = record.presentation === "list" || record.presentation === "featured" || carousel;
+    if (widgetType === "recent_posts" || record.display === "slider") hide.add("presentation");
+    const fixedColumns = widgetType === "recent_posts" || record.presentation === "list" || record.presentation === "featured" || carousel;
     if (fixedColumns && record.display !== "slider") hide.add("columns");
   }
   if (widgetType === "hero_image") {
     const preset = Boolean(record.design) && record.design !== "custom";
     const cards = Array.isArray(record.items) && record.items.length > 0;
     if (preset) for (const key of ["layout", "mask", "media_inset", "panel_tone"]) hide.add(key);
-    if (cards) hide.add("layout"); else hide.add("cards_label");
-    const layout = preset ? "split" : cards ? "overlay" : String(record.layout ?? "stacked");
+    if (cards) {
+      hide.add("layout");
+      hide.add("text_align");
+    } else hide.add("cards_label");
+    if (!record.text) hide.add("body_size");
+    const layout = cards ? "overlay" : preset ? "split" : String(record.layout ?? "stacked");
+    const shaped = preset ? !["classic", "diagonal_panel"].includes(String(record.design)) : HERO_SHAPED_MASKS.has(String(record.mask));
     const mask = preset ? "" : String(record.mask ?? "none");
-    const split = layout === "split" || layout === "split_reverse" || (layout === "overlay" && HERO_SHAPED_MASKS.has(mask));
+    const split = layout === "split" || layout === "split_reverse" || (layout === "overlay" && shaped);
+    if (cards && !split) hide.add("panel_tone");
     if (!split) hide.add("media_ratio");
     if (!split || mask !== "curve") { hide.add("curve_border"); hide.add("curve_border_width"); }
     else if (!record.curve_border || record.curve_border === "none") hide.add("curve_border_width");
+  }
+  if (widgetType === "shape") {
+    if (record.kind === "rule") hide.add("width");
+    if (record.kind === "spacer") hide.add("color");
+    if (["spacer", "circle", "square"].includes(String(record.kind))) hide.add("thickness");
+  }
+  if (widgetType === "video_showcase" && record.asset_id) hide.add("poster_url");
+  if (widgetType === "anything_carousel" && Array.isArray(record.items) &&
+      !record.items.some(item => item.children?.some((node: {type:string}) => node.type === "hero_image"))) hide.add("height");
+  if ((widgetType === "layout_slider" || widgetType === "anything_carousel") && Array.isArray(record.items) && record.items.length < 2) {
+    hide.add("navigation");
+    hide.add("autoplay_seconds");
   }
   if (widgetType === "people") {
     const display = String(record.display ?? "grid");
@@ -423,6 +474,26 @@ export interface InspectorFieldsProps {
   documentLanguage?: string;
   /** Top-level widget type; enables per-widget field relevance. */
   widgetType?: string;
+  featureMode?: "statistics" | "showcase" | "partners" | "campuses";
+  sliderChild?: boolean;
+  editSlideContent?: (id: string) => void;
+}
+
+// Keep incomplete separators while typing. Undo and external edits replace the draft.
+function ValueList({ label, disabled, messages, values, update }: {
+  label: string; disabled: boolean; messages: string[]; values: string[]; update: (values: string[]) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const parse = (text: string) => text.split(/[,\n]/).map(value => value.trim()).filter(Boolean);
+  const canonical = values.join(", ");
+  const value = draft !== null && parse(draft).join(", ") === canonical ? draft : canonical;
+  return <TextField size="small" label={label} value={value} disabled={disabled} multiline minRows={2}
+    helperText={messages.join(" ") || "Separate entries with commas or line breaks."}
+    error={messages.length > 0} onBlur={() => setDraft(null)} onChange={event => {
+      setDraft(event.target.value);
+      const next = parse(event.target.value);
+      if (next.join(", ") !== canonical) update(next);
+    }}/>;
 }
 
 /**
@@ -441,16 +512,23 @@ export function InspectorFields({
   errors = {},
   documentCategories = [],
   documentLanguage="en",
-  widgetType,
+  widgetType, sliderChild, editSlideContent, featureMode,
 }: InspectorFieldsProps) {
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   if (schema.type === "object") {
     const record = (value ?? {}) as Record<string, unknown>;
     const stats = !!schema.properties?.number_size;
     const statItem = !!schema.properties?.value && !!schema.properties?.suffix;
-    const propertyEntries = Object.entries(schema.properties ?? {}).filter(
-      ([key]) => key !== "id" && key !== "children",
-    );
+    const hidden = new Set(["id", "children"]);
+    if (statItem && featureMode) {
+      const unused = featureMode === "statistics"
+        ? ["asset_id", "alt", "category", "label", "media_mode"]
+        : ["value", "prefix", "suffix"];
+      if (featureMode === "partners" || featureMode === "campuses") unused.push("category", "icon", "media_mode");
+      if (featureMode === "partners") unused.push("label");
+      for (const key of unused) hidden.add(key);
+    }
+    const propertyEntries = Object.entries(schema.properties ?? {}).filter(([key]) => !hidden.has(key));
     const orderedKeys = stats
       ? featuresFieldOrder(
           propertyEntries.map(([key]) => key),
@@ -459,6 +537,22 @@ export function InspectorFields({
       : relevantWidgetKeys(widgetType, record, propertyEntries
           .map(([key]) => key)
           .sort((a, b) => Number(a === "items") - Number(b === "items")));
+    const groupTitles = new Map<string, string>();
+    if (stats) {
+      for (const group of FEATURES_GROUPS) {
+        const first = group.keys.find(key => orderedKeys.includes(key));
+        if (first) groupTitles.set(first, group.title);
+      }
+    }
+    if (widgetType === "hero_image") {
+      const order = HERO_GROUPS.flatMap(group => group.slice(1));
+      if (sliderChild && orderedKeys.includes("height")) orderedKeys.splice(orderedKeys.indexOf("height"), 1);
+      orderedKeys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      for (const [title, ...keys] of HERO_GROUPS) {
+        const first = keys.find(key => orderedKeys.includes(key));
+        if (first && title) groupTitles.set(first, title);
+      }
+    }
     const propertyMap = Object.fromEntries(propertyEntries);
     return (
       <Box sx={{ display: "grid", gap: 2 }}>
@@ -544,18 +638,27 @@ export function InspectorFields({
               body_size: "Description size",
             };
             const itemLabel = statItem ? ({media_mode:"Card media",text:"Description",value:"Statistic value",href:"Link / CTA URL",prefix:"Prefix",suffix:"Suffix",icon:"Icon",title:"Title",label:"CTA label",asset_id:"Image",alt:"Image alt text",category:"Category",enabled:"Enabled",new_tab:"Open in new tab"} as Record<string,string>)[key] : undefined;
-            const label = prefix
+            const widgetLabel = widgetType === "shape" && key === "width" && record.kind === "spacer" ? "Spacer height" : widgetType === "hero_image" ? HERO_LABELS[key] : widgetType === "layout_slider" ? SLIDER_LABELS[key] : undefined;
+            const label = widgetLabel ?? (prefix
               ? `${prefix} ${itemLabel??human(key)}`
               : isDocumentWidget
                 ? (documentLabels[key]??human(key))
                 : stats
                   ? (statsLabels[key]??human(key))
-                  : key==="width_percent" ? "Width (% of container)" : key==="overlap" ? "Overlap above (px)" : human(key);
+                  : key==="width_percent" ? "Width (% of container)" : key==="overlap" ? "Overlap above (px)" : human(key));
             const fieldPath = path ? `${path}.${key}` : key;
-            const messages = fieldMessages(errors, fieldPath);
+            const messages = [...fieldMessages(errors, fieldPath)];
+            if (widgetType && ["author_box", "call_to_action", "price_table"].includes(widgetType) &&
+                ((key === "label" && record.href && !record.label) || (key === "href" && record.label && !record.href))) {
+              messages.push("Enter both a label and a destination to display the link.");
+            }
             const update = (next: unknown) => {
               const changed={...record,[key]:next};
               if ((next==="" || next===undefined) && !schema.required?.includes(key)) delete changed[key];
+              if (key === "source" && next !== record.source && schema.properties?.profile_ids) {
+                delete changed.category;
+                delete changed.sort;
+              }
               if (widgetType === "people" && key === "preset" && next === "none") {
                 delete changed.background_color;
                 delete changed.gradient_end;
@@ -565,7 +668,7 @@ export function InspectorFields({
               }
               onChange(changed);
             };
-            const groupTitle = stats ? featuresGroupTitle(key, record.presentation) : null;
+            const groupTitle = groupTitles.get(key);
             const wrap = (node: ReactNode) => (
               <Box key={key} sx={{ display: "grid", gap: 1 }}>
                 {groupTitle ? (
@@ -612,7 +715,7 @@ export function InspectorFields({
                 <Box sx={{ display: "grid", gap: 0.75 }}>
                   <Typography variant="subtitle2">{label}</Typography>
                   <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
-                    {record[key] ? `Image selected (#${String(record[key])})` : "No image selected."}
+                    {record[key] ? widgetType === "hero_image" ? "Image selected" : `Image selected (#${String(record[key])})` : "No image selected."}
                   </Typography>
                   <Button
                     disabled={disabled || !chooseImage}
@@ -626,17 +729,18 @@ export function InspectorFields({
                       onChange(next);
                     })}
                   >
-                    {stats ? "Choose background image" : "Choose ready image"}
+                    {widgetType === "hero_image" ? record[key] ? "Replace hero image" : "Choose hero image"
+                      : stats ? "Choose background image" : "Choose ready image"}
                   </Button>
                   <Typography variant="caption" color="text.secondary">
                     {child.description || "Choose an image from this Site's Media Library. Other fields stay unchanged."}
                   </Typography>
-                  {(statItem || schema.properties?.poster_url) && record[key] ? <Button disabled={disabled} onClick={()=>{
+                  {!stats && !schema.required?.includes(key) && record[key] ? <Button disabled={disabled} onClick={()=>{
                     const next={...record};
                     delete next.asset_id;
                     delete next.alt;
                     onChange(next);
-                  }}>{statItem ? "Remove card image" : "Remove poster image"}</Button> : null}
+                  }}>{statItem ? "Remove card image" : schema.properties?.poster_url ? "Remove poster image" : "Remove image"}</Button> : null}
                   {stats && record[key] ? <Button disabled={disabled} onClick={()=>update(undefined)}>Remove background image</Button> : null}
                   {messages.length ? <Typography color="error" variant="caption" role="alert">{messages.join(" ")}</Typography> : null}
                 </Box>
@@ -725,12 +829,11 @@ export function InspectorFields({
               if (child.items?.type === "string") {
                 if(key==="categories")return wrap(<TextField select size="small" label={label} value={Array.isArray(record[key])?record[key] as string[]:[]} disabled={disabled} SelectProps={{multiple:true,native:true}}
                   helperText={messages.join(" ")||documentsCopy(documentLanguage).categoryHint} error={messages.length>0}
-                  onChange={event=>update(typeof event.target.value==="string"?event.target.value.split(","):event.target.value as unknown as string[])}>
+                  onChange={event=>update(Array.from((event.target as unknown as HTMLSelectElement).selectedOptions, option => option.value))}>
                   {documentCategories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}
                 </TextField>);
-                return wrap(<TextField size="small" label={label} value={Array.isArray(record[key]) ? (record[key] as string[]).join(", ") : ""}
-                  disabled={disabled} multiline minRows={2} helperText={messages.join(" ")||"Enter values separated by commas."}
-                  error={messages.length>0} onChange={event=>update(event.target.value.split(",").map(value=>value.trim()).filter(Boolean))}/>);
+                return wrap(<ValueList label={label} disabled={disabled} messages={messages}
+                  values={Array.isArray(record[key]) ? record[key] as string[] : []} update={update}/>);
               }
               return wrap(
                 <Box>
@@ -742,7 +845,11 @@ export function InspectorFields({
                     onChange={update}
                     disabled={disabled}
                     chooseImage={chooseImage}
-                    prefix={stats ? "Statistic" : label}
+                    prefix={stats ? record.presentation === "statistics" ? "Statistic" : "Card" : label}
+                    featureMode={stats ? record.presentation === "statistics" ? "statistics"
+                      : record.design === "partners" || record.design === "campuses" ? record.design : "showcase" : undefined}
+                    widgetType={widgetType === "layout_slider" ? widgetType : undefined}
+                    editSlideContent={editSlideContent}
                     path={fieldPath}
                     errors={errors}
                     documentCategories={documentCategories}
@@ -753,13 +860,17 @@ export function InspectorFields({
             }
 
             if (child.enum) {
+              const defaultValue = widgetType === "hero_image" ? HERO_DEFAULTS[key]
+                : widgetType === "layout_slider" ? ({navigation:"standard", autoplay_seconds:0} as Record<string, string | number>)[key]
+                : undefined;
+              const selectedValue = record[key] ?? defaultValue;
               return wrap(
                 <TextField
                   select
                   size="small"
                   label={label}
                   disabled={disabled}
-                  value={child.enum.includes(record[key]) ? String(record[key]) : ""}
+                  value={child.enum.includes(selectedValue) ? String(selectedValue) : ""}
                   error={messages.length > 0}
                   helperText={messages.join(" ") || child.description || undefined}
                   onChange={(event) => {
@@ -768,7 +879,9 @@ export function InspectorFields({
                     }else update(child.enum!.find((item) => String(item) === event.target.value));
                   }}
                 >
-                  {!schema.required?.includes(key)?<MenuItem value="">Default</MenuItem>:null}
+                  {defaultValue === undefined && !schema.required?.includes(key) ? (
+                    <MenuItem value="">{widgetType === "layout_slider" && key === "height" ? "Follow first hero" : "Default"}</MenuItem>
+                  ) : null}
                   {child.enum.map((option) => (
                     <MenuItem key={String(option)} value={String(option)}>{isDocumentWidget?(documentCopy[String(option) as keyof typeof documentCopy]??human(String(option))):child.enumLabels?.[String(option)]??human(String(option))}</MenuItem>
                   ))}
@@ -777,6 +890,12 @@ export function InspectorFields({
             }
 
             if (child.type === "boolean") {
+              // Match optional switches to the shared renderer when props are omitted.
+              const defaultOn = ["enabled", "show_arrows", "show_cta", "show_images", "show_contact",
+                "show_actions", "show_social", "show_bio", "open_first", "muted", "show_controls",
+                "show_captions"].includes(key) || (key === "loop" && (widgetType === "video_showcase" ||
+                  (stats && (record.design === "campuses" || record.design === "partners"))));
+              const checked = Boolean(record[key] ?? defaultOn);
               if (stats) {
                 return wrap(
                   <FormControlLabel
@@ -784,7 +903,7 @@ export function InspectorFields({
                     control={
                       <Switch
                         size="small"
-                        checked={Boolean(record[key])}
+                        checked={checked}
                         disabled={disabled}
                         onChange={(event) => update(event.target.checked)}
                         inputProps={{ "aria-label": label }}
@@ -809,7 +928,7 @@ export function InspectorFields({
                   control={
                     <Switch
                       size="small"
-                      checked={Boolean(record[key])}
+                      checked={checked}
                       disabled={disabled}
                       onChange={(event) => update(event.target.checked)}
                     />
@@ -905,14 +1024,30 @@ export function InspectorFields({
   if (schema.type === "array") {
     const items = (value ?? []) as Record<string, unknown>[];
     const maxItems = schema.maxItems ?? 50;
+    const slider = widgetType === "layout_slider";
+    const itemLabel = slider ? "slide" : prefix || "item";
+    function chooseHero(index?: number) {
+      chooseImage?.(asset => {
+        const hero = newWidget("hero_image", asset);
+        if (hero.type !== "hero_image") return;
+        delete hero.props.height;
+        const existing = index === undefined ? undefined : items[index];
+        const children = existing?.children as Array<{props: { text?: string }}> | undefined;
+        hero.props.title = children?.[0]?.props.text || "Slide title";
+        const slide = { id: existing?.id ?? uid(), children: [hero] };
+        onChange(existing ? items.map((item, i) => i === index ? slide : item) : [...items, slide]);
+        editSlideContent?.(hero.id);
+      });
+    }
     return (
       <Box sx={{ display: "grid", gap: 2 }}>
         {confirmDialog}
         {items.map((item, index) => (
           <Paper key={String(item.id ?? index)} variant="outlined" sx={{ p: 1.5, minWidth: 0, display: "grid", gap: 1 }}>
-            <Typography variant="caption" component="p">{prefix || "Item"} {index + 1}</Typography>
+            <Typography variant="caption" component="p">{slider ? "Slide" : prefix || "Item"} {index + 1}</Typography>
             <InspectorFields
               schema={schema.items!}
+              featureMode={featureMode}
               value={item}
               onChange={(next) => onChange(items.map((old, i) => (i === index ? next : old)))}
               disabled={disabled}
@@ -923,14 +1058,27 @@ export function InspectorFields({
               documentCategories={documentCategories}
               documentLanguage={documentLanguage}
             />
-            {"children" in item ? (
+            {slider && Array.isArray(item.children) ? (
+              <>
+                {item.children.map((child: {id: string; type: string; props: {title?: string; text?: string}}) => (
+                  <Button key={child.id} size="small" variant="outlined" disabled={disabled || !editSlideContent}
+                    sx={{ justifyContent: "start", overflowWrap: "anywhere" }}
+                    onClick={() => editSlideContent?.(child.id)}>
+                    Edit {human(child.type)}: {String(child.props.title || child.props.text || "Content").slice(0, 44)}
+                  </Button>
+                ))}
+                {item.children.length === 1 && item.children[0]?.type === "headline" &&
+                  item.children[0].props.text === "Slide headline" && !item.children[0].style &&
+                  <Button disabled={disabled || !chooseImage} onClick={() => chooseHero(index)}>Use a hero image</Button>}
+              </>
+            ) : "children" in item ? (
               <Typography variant="caption">Select nested content from the outline.</Typography>
             ) : null}
             <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
               <Button
                 size="small"
                 disabled={disabled || index === 0}
-                aria-label={`Move ${prefix || "item"} ${index + 1} up`}
+                aria-label={`Move ${itemLabel} ${index + 1} up`}
                 onClick={() => {
                   const next = items.slice();
                   const [row] = next.splice(index, 1);
@@ -943,7 +1091,7 @@ export function InspectorFields({
               <Button
                 size="small"
                 disabled={disabled || index === items.length - 1}
-                aria-label={`Move ${prefix || "item"} ${index + 1} down`}
+                aria-label={`Move ${itemLabel} ${index + 1} down`}
                 onClick={() => {
                   const next = items.slice();
                   const [row] = next.splice(index, 1);
@@ -956,7 +1104,7 @@ export function InspectorFields({
               <Button
                 size="small"
                 disabled={disabled || items.length >= maxItems || !schema.items?.properties?.id}
-                aria-label={`Duplicate ${prefix || "item"} ${index + 1}`}
+                aria-label={`Duplicate ${itemLabel} ${index + 1}`}
                 onClick={() => {
                   const source = items[index] as Record<string, unknown>;
                   const copy = {
@@ -977,12 +1125,12 @@ export function InspectorFields({
               <Button
                 color="error"
                 size="small"
-                disabled={disabled}
-                aria-label={`Remove ${prefix || "item"} ${index + 1}`}
+                disabled={disabled || (slider && items.length <= 1)}
+                aria-label={`Remove ${itemLabel} ${index + 1}`}
                 onClick={() => {
                   void confirm({
-                    title: `Remove ${prefix || "item"} ${index + 1}?`,
-                    description: `Remove ${prefix || "item"} ${index + 1} and its contents?`,
+                    title: `Remove ${itemLabel} ${index + 1}?`,
+                    description: `Remove ${itemLabel} ${index + 1} and its contents?`,
                     confirmLabel: "Remove",
                     confirmColor: "error",
                   }).then((accepted) => {
@@ -995,12 +1143,16 @@ export function InspectorFields({
             </Box>
           </Paper>
         ))}
+        {slider && <Button variant="outlined" disabled={disabled || !chooseImage || items.length >= maxItems}
+          onClick={() => chooseHero()}>Add image slide</Button>}
         <Button
           size="small"
           disabled={disabled || items.length >= maxItems}
           onClick={() => {
             const item = initialValue(schema.items!) as Record<string, unknown>;
-            if(schema.items?.properties?.suffix)Object.assign(item,{title:"New item",text:"Add your content here",value:"",prefix:"",suffix:"",label:"Read More",href:"/",enabled:true,icon:"info"});
+            if (schema.items?.properties?.suffix) Object.assign(item, featureMode === "statistics"
+              ? { title: "New statistic", value: "0", enabled: true }
+              : { title: "New item", text: "Add your content here", enabled: true, icon: "info" });
             if(schema.items?.properties?.name)Object.assign(item,{
               enabled:true,
               name:"New profile",
@@ -1016,7 +1168,7 @@ export function InspectorFields({
             onChange([...items, item]);
           }}
         >
-          {schema.items?.properties?.suffix
+          {slider ? "Add text slide" : schema.items?.properties?.suffix
             ? "Add item"
             : schema.items?.properties?.name
               ? "Add profile"

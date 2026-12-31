@@ -19,6 +19,11 @@ class LegalLinkSerializer(StrictFields, serializers.Serializer):
     label = serializers.CharField(max_length=80)
     url = serializers.CharField(max_length=2048)
 
+
+class FooterCtaLinkSerializer(StrictFields, serializers.Serializer):
+    label = serializers.CharField(max_length=80)
+    url = serializers.CharField(max_length=2048)
+
 class FooterColumnSerializer(StrictFields, serializers.Serializer):
     menu = serializers.CharField(max_length=36, allow_null=True, required=False)
     heading = serializers.CharField(max_length=80)
@@ -43,6 +48,10 @@ class FooterSettingsSerializer(StrictFields, serializers.Serializer):
     )
     social_links = SocialLinkSerializer(many=True, max_length=7, required=False)
     legal_links = LegalLinkSerializer(many=True, max_length=10, required=False)
+    cta_links = FooterCtaLinkSerializer(many=True, max_length=6, required=False)
+    social_float_enabled = serializers.BooleanField(required=False)
+    social_float_side = serializers.ChoiceField(choices=("left", "right"), required=False)
+    social_float_align = serializers.ChoiceField(choices=("top", "middle", "bottom"), required=False)
     columns = FooterColumnSerializer(many=True, max_length=4, required=False)
 
 

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import {describe,it,expect} from "vitest";
 import {validateVisualLayout} from "@uog/types";
 import type {VisualLayout} from "@uog/types";
-import {HeroView} from "./visual-presentation";
+import {HeroView, HeroSlidePreview} from "./visual-presentation";
 import {PublicPageView,pageFromResponse} from "./public-page";
 
 const image="00000000-0000-4000-8000-000000000001";
@@ -172,4 +172,22 @@ it("clips a circle mask when custom design is selected",()=>{
  const view=render(<HeroView props={{asset_id:image,alt:"Campus",title:"Circle crop",layout:"split",design:"custom",mask:"circle",media_inset:"lg",panel_tone:"dark"}} siteId={null} width={1280}/>);
  expect(view.container.querySelector('[data-hero-mask="circle"]')).toBeTruthy();
  view.unmount();
+});
+
+it("shows the selected nested slide on the canvas and keeps one shared height", () => {
+  const layout = scene();
+  const page = pageFromResponse(200,{title:"Home",site:11,blocks:[],metadata:{visual_layout:layout}});
+  const view = render(<HeroSlidePreview.Provider value="slide-b"><PublicPageView page={page} viewportWidth={1280}/></HeroSlidePreview.Provider>);
+  expect(screen.getByRole("heading",{name:"Campus life"})).toBeTruthy();
+  expect(view.container.querySelector("[data-hero-frame]")?.getAttribute("data-hero-height")).toBe("compact");
+  expect(screen.queryByRole("heading",{name:"Discover research"})).toBeNull();
+});
+
+it("applies height without an explicit layout and ignores a hidden custom tone under a preset", () => {
+  const props = {asset_id:image,alt:"Campus",title:"Study",height:"compact" as const};
+  const view = render(<HeroView props={props} siteId={null} width={1000}/>);
+  expect(view.container.querySelector("[data-hero-height=compact]")).toBeTruthy();
+  view.rerender(<HeroView props={{...props,design:"rounded_panel",panel_tone:"#000000"}} siteId={null} width={1000}/>);
+  const panel = screen.getByRole("region",{name:"Slide text and actions"});
+  expect(getComputedStyle(panel).color).toBe("rgb(23, 37, 54)");
 });

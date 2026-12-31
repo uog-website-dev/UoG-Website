@@ -376,6 +376,9 @@ function populated(field:Field, high:boolean, key="", sequence={id:0}):unknown {
   if (key==="id") return "sample-"+(++sequence.id);
   if (field.pattern?.startsWith("^[0-9a-f]{8}")) return "00000000-0000-4000-8000-000000000001";
   if (key==="video_id") return high && field.pattern?.startsWith("^https") ? "https://vimeo.com/12345" : "12345";
+  if (key==="email" || key==="email_alt") return "person@example.org";
+  if (key==="website" || key==="url") return "https://example.org/profile";
+  if (key==="phone" || key==="mobile") return "+251911234567";
   if (key==="poster_url") return "https://example.org/image.jpg";
   if (key==="ends_at") return "2030-01-01T00:00:00Z";
   if (field.pattern?.startsWith("^#")) return "#123456";

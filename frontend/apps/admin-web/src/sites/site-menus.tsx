@@ -13,6 +13,8 @@ import {useSiteQuery, useInvalidateSite} from "@/data/query-cache";
  * delivery policy returned for the selected Site.
  */
 import {APP_BASE_PATH} from "@/base-path";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import ToggleButton from "@mui/material/ToggleButton";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Alert from "@mui/material/Alert";
@@ -157,11 +159,9 @@ function LocalMenuEditor({
         <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{menu.name}</Typography>
         <Chip size="small" label={placeLabel(menu.location)} variant="outlined" />
         <Chip size="small" label={menu.is_active ? "Published" : "Not published"} color={menu.is_active ? "success" : "default"} variant="outlined" />
-        <Chip size="small" label="This Site" variant="outlined" />
         {menu.code ? <Typography variant="caption" color="text.secondary">Short name: {menu.code}</Typography> : null}
       </Box>
-      <Typography variant="body2" color="text.secondary">{ownershipText(menu)}</Typography>
-      {menu.has_unpublished_changes ? <Typography variant="caption">This menu has unpublished item changes. The public website keeps the last published version until you publish.</Typography> : null}
+      {menu.has_unpublished_changes ? <Typography variant="caption">Unpublished changes. Visitors still see the published menu.</Typography> : null}
       <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
         {canPublish && menu.is_active && menu.has_unpublished_changes ? (
           <Button
@@ -222,7 +222,6 @@ function LocalMenuEditor({
           onSubmit={save}
         >
           <TextField size="small" label="Local menu name" value={name} disabled={!structural || busy} onChange={(event) => setName(event.target.value)} required />
-          <Typography variant="caption">Choose where this menu appears under Menu locations above.</Typography>
           <Button type="submit" variant="contained" disabled={!structural || busy || !name.trim()} sx={{ justifySelf: "start" }}>Save menu</Button>
         </Box>
       ) : null}
@@ -278,15 +277,14 @@ export function SiteMenusPanel({
   const menus = (navigation.data?.menus ?? []).filter(row => row.menu.site === siteId);
   const policies = navigation.data ? inheritancePolicies(navigation.data) : [];
   const taken = new Set(menus.filter((row) => !row.menu.is_global).map((row) => row.menu.location));
-  const openPlaces = PLACES.filter((place) => !place || !taken.has(place));
+  const [locationsSite, setLocationsSite] = useState<number | null>(null);
+  const [view, setView] = useState<"menus" | "locations" | "new">("menus");
   const [name, setName] = useState("");
-  const [location, setLocation] = useState<MenuPlace>("");
   const [code, setCode] = useState("");
   const [selectedId, setSelectedId] = useSectionState(siteId, "menus", "selectedId", "");
   const [search, setSearch] = useSectionState(siteId, "menus", "search", "");
-  useEffect(() => { setName(""); setCode(""); setLocation(""); }, [siteId]);
+  useEffect(() => { setName(""); setCode(""); setView("menus"); setLocationsSite(null); }, [siteId]);
   const [busy, setBusy] = useState(false);
-  const selectedLocation = openPlaces.includes(location) ? location : "";
   const matches = menus.filter(row => `${row.menu.name} ${row.menu.code ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const selected = matches.some(row => row.menu.id === selectedId) ? selectedId : (matches.find(row => !row.menu.is_global)?.menu.id ?? matches[0]?.menu.id);
   const selectedRecord = menus.find(row => row.menu.id === selected);
@@ -321,7 +319,7 @@ export function SiteMenusPanel({
         ) : null}
         {!canWrite && !canPublish ? (
           <Alert severity="info">
-            You can view menus for this Site. Creating or editing a local menu needs menu write permission. Publishing needs menu publish permission.
+            You have read-only access to these menus.
           </Alert>
         ) : null}
         {navigation.loading && !navigation.data ? (
@@ -330,14 +328,22 @@ export function SiteMenusPanel({
         {navigation.error ? (
           <Alert severity="error">{navigation.error.message}</Alert>
         ) : null}
-        {navigation.data ? <MenuLocationPanel key={siteId} site={siteId} menus={menus.map(row=>row.menu)} enabled={moduleOn} canWrite={canWrite} canPublish={canPublish}/> : null}
-        {navigation.data ? (
+        {navigation.data && (
           <>
-            {policies.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                This Site uses only its own menus. No shared or platform links are added.
-              </Typography>
-            ) : null}
+            <ToggleButtonGroup exclusive size="small" aria-label="Menu management" value={view}
+              onChange={(_, next) => {
+                if (next === "locations") setLocationsSite(siteId);
+                if (next) setView(next);
+              }}
+              sx={{ alignSelf: "start", "& button": { px: { xs: 1, sm: 2 } } }}>
+              <ToggleButton value="menus">Edit menus</ToggleButton>
+              <ToggleButton value="locations">Locations</ToggleButton>
+              {canWrite && <ToggleButton value="new">New menu</ToggleButton>}
+            </ToggleButtonGroup>
+            {locationsSite === siteId && <Box hidden={view !== "locations"}>
+              <MenuLocationPanel key={siteId} site={siteId} menus={menus.map(row=>row.menu)} enabled={moduleOn} canWrite={canWrite} canPublish={canPublish}/>
+            </Box>}
+            <Box sx={{ display: view === "menus" ? "grid" : "none", gap: 2, minWidth: 0 }}>
             {policies.length > 0 ? (
               <Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Shared navigation</Typography>
@@ -350,11 +356,19 @@ export function SiteMenusPanel({
                 </Box>
               </Box>
             ) : null}
-            <TextField size="small" label="Search menus" value={search} onChange={event => setSearch(event.target.value)} />
+            {menus.length > 0 && <TextField size="small" label="Search menus" value={search} onChange={event => setSearch(event.target.value)} />}
             <Box role="group" aria-label="Select a menu" sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-              {matches.map(row => <Button key={row.menu.id} aria-pressed={selected === row.menu.id} onClick={() => setSelectedId(row.menu.id)} sx={{ maxWidth: "100%", overflowWrap: "anywhere", textAlign: "left" }}>{row.menu.name} · {row.menu.code ?? row.menu.id} · {row.menu.is_active ? "Published" : "Not published"}</Button>)}
+              {matches.map(({ menu }) => (
+                <Button key={menu.id} variant={selected === menu.id ? "contained" : "outlined"}
+                  aria-pressed={selected === menu.id} onClick={() => setSelectedId(menu.id)}
+                  sx={{ maxWidth: "100%", overflowWrap: "anywhere", textAlign: "left" }}>
+                  {menu.name} &middot; {menu.is_active ? "Published" : "Draft"}
+                </Button>
+              ))}
             </Box>
-            {menus.length > 0 && !menus.some(row => `${row.menu.name} ${row.menu.code ?? ""}`.toLowerCase().includes(search.toLowerCase())) ? <Typography>No menus match your search. Clear the search or create a new menu.</Typography> : null}
+            {menus.length > 0 && !matches.length && (
+              <Box>No menus match your search. <Button onClick={() => setSearch("")}>Clear search</Button></Box>
+            )}
             {selectedRecord?.itemsLoaded === false && selectedTree.loading ? <Typography role="status">Loading selected menu…</Typography> : null}
             {selectedTree.error ? <Alert severity="error" action={<Button onClick={selectedTree.reload}>Retry</Button>}>{selectedTree.error.message}</Alert> : null}
             {menus.length === 0 ? (
@@ -406,12 +420,8 @@ export function SiteMenusPanel({
                 ))}
               </Box>
             )}
-            {canWrite && openPlaces.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                Header and footer already have a local menu for this Site.
-              </Typography>
-            ) : null}
-            {canWrite && openPlaces.length > 0 ? (
+            </Box>
+            {canWrite && view === "new" && (
               <Box
                 component="form"
                 sx={{
@@ -424,9 +434,11 @@ export function SiteMenusPanel({
                 onSubmit={(event) => {
                 event.preventDefault();
                 setBusy(true);
-                void (code.trim() ? createSiteMenu(siteId, selectedLocation, name, code.trim()) : createSiteMenu(siteId, selectedLocation, name))
+                void (code.trim() ? createSiteMenu(siteId, "", name, code.trim()) : createSiteMenu(siteId, "", name))
                   .then((result) => {
                     const created = unwrap(result);
+                    setSearch("");
+                    setView("menus");
                     setSelectedId(created.id);
                     setName(""); setCode("");
                     reloadMenus();
@@ -437,13 +449,13 @@ export function SiteMenusPanel({
                   .finally(() => setBusy(false));
               }}>
                 <TextField size="small" label="New menu name" value={name} disabled={!moduleOn || busy} onChange={(event) => setName(event.target.value)} required />
-                <TextField size="small" label="Menu short name (optional)" value={code} onChange={event => setCode(event.target.value)} disabled={!moduleOn || busy} helperText="A short name used in links, unique within this Site. It can't be changed later. Leave blank to create one from the name." inputProps={{ maxLength: 64, pattern: "[a-z0-9]+(-[a-z0-9]+)*" }} />
-                <Typography variant="caption">New menus start unassigned. Publish their items, then assign them to a location under Menu locations above.</Typography>
+                <TextField size="small" label="Menu short name (optional)" value={code} onChange={event => setCode(event.target.value)} disabled={!moduleOn || busy} helperText="Generated from the name if blank. Cannot be changed later." inputProps={{ maxLength: 64, pattern: "[a-z0-9]+(-[a-z0-9]+)*" }} />
+                <Typography variant="caption">Publish the menu, then choose where it appears in Locations.</Typography>
                 <Button type="submit" variant="contained" disabled={!moduleOn || busy || !name.trim()} sx={{ justifySelf: "start" }}>Create menu</Button>
               </Box>
-            ) : null}
+            )}
           </>
-        ) : null}
+        )}
       </Box>
     </PanelFrame>
   );

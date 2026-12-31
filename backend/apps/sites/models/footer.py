@@ -23,6 +23,11 @@ class SiteFooter(models.Model):
     background_color=models.CharField(max_length=7,blank=True,default="")
     social_links=models.JSONField(default=list,blank=True)
     legal_links=models.JSONField(default=list,blank=True)
+    # Repeatable footer buttons. Each entry is {label, url}; urls are same-site paths or http(s).
+    cta_links=models.JSONField(default=list,blank=True)
+    social_float_enabled=models.BooleanField(default=True)
+    social_float_side=models.CharField(max_length=8,default="left")
+    social_float_align=models.CharField(max_length=8,default="middle")
     # Ordered public column copy. Each menu id references the Site's own menu;
     # the public heading never falls back to that internal menu name once set.
     columns=models.JSONField(default=list,blank=True)
@@ -58,4 +63,4 @@ class SiteFooter(models.Model):
             super().save(*args,**kwargs)
             self.refresh_from_db(fields=["version"])
 
-FOOTER_FIELDS=("newsletter_label","newsletter_url","support_label","support_url","description","address","email","phone","links_heading","highlight_label","highlight_url","copyright_text","background_color","social_links","legal_links","columns")
+FOOTER_FIELDS=("newsletter_label","newsletter_url","support_label","support_url","description","address","email","phone","links_heading","highlight_label","highlight_url","copyright_text","background_color","social_links","legal_links","columns","cta_links","social_float_enabled","social_float_side","social_float_align")

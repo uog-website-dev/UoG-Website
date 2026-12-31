@@ -345,7 +345,7 @@ export function PublicMenus({ children, initialMenus = null }: { children: React
           </Box>
         </Box>
       ) : <PublicSiteFooter site={site} items={menus.footer} />}
-      <SocialMediaBar links={site.footer?.social_links ?? []} email={site.footer?.email ?? ""} siteName={site.displayName} />
+      <SocialMediaBar links={site.footer?.social_links ?? []} email={site.footer?.email ?? ""} siteName={site.displayName} enabled={site.footer?.social_float_enabled !== false} side={site.footer?.social_float_side ?? "left"} align={site.footer?.social_float_align ?? "middle"} />
       <PublicAssistant />
       <BackToTop />
     </BreadcrumbTitleContext.Provider>

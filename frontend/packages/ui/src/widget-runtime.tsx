@@ -371,7 +371,7 @@ export function LoopGridWidget({source,limit,category,presentation="grid",carous
     const label=source==="programs"?"Programs":"Courses";
     const cards=state.data.results.flatMap((row,index)=>{
       if(typeof row.id!=="string"||typeof row.title!=="string"||typeof row.href!=="string"||!row.href.startsWith("/"))return [];
-      const compact=presentation==="list"||(presentation==="featured"&&index>0);
+      const compact=display!=="slider"&&(presentation==="list"||(presentation==="featured"&&index>0));
       return [{id:row.id,content:<Box component="article" sx={{...newsCardHover,display:"grid",alignContent:"start",gap:1,p:2.5,border:1,borderColor:"divider",borderRadius:2,height:"100%",minWidth:0}}>
         <Typography component="h3" variant={compact?"h6":"h5"} sx={{fontWeight:750}}><Link href={row.href} color="inherit" underline="hover">{row.title}</Link></Typography>
         {typeof row.code==="string"?<Typography variant="body2" color="text.secondary">{row.code}</Typography>:null}

@@ -64,6 +64,15 @@ describe("richTextBlocksFromHtml", () => {
     });
   });
 
+  it("retains inline formatting in headings and list entries", () => {
+    const heading = "<h2><u>Study</u></h2>";
+    const list = "<ol><li><s>Old</s> New</li></ol>";
+    expect(richTextBlocksFromHtml(heading + list, 11)).toEqual([
+      { type: "paragraph", html: heading },
+      { type: "paragraph", html: list },
+    ]);
+  });
+
   it("keeps aligned headings and lists as paragraph HTML", () => {
     expect(richTextBlocksFromHtml('<h2 style="text-align: center">Welcome</h2>', 11)).toEqual([
       { type: "paragraph", html: '<h2 style="text-align: center">Welcome</h2>' },

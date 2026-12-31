@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { imageLayoutStyle } from "@uog/ui";
+import { imageLayoutStyle, normalizeArticleDocument } from "@uog/ui";
 import { RichTextEditor } from "./rich-text-editor";
 
 const ASSET = "11111111-1111-4111-8111-111111111111";
@@ -16,7 +16,11 @@ it("exposes professional formatting controls for color, highlight, shadow and ta
   expect(screen.getByRole("button", { name: "Align center" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Align right" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Justify" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Clear format" })).toBeTruthy();
+  for (const name of ["Undo", "Redo", "Underline", "Strikethrough", "Clear format"]) {
+    expect(screen.getByRole("button", { name })).toBeTruthy();
+  }
+  expect(normalizeArticleDocument({schema_version: 1, html: "<p><strike>Old</strike> <u>New</u></p>"}).html)
+    .toBe("<p><s>Old</s> <u>New</u></p>");
 });
 
 it("clears inline formatting and alignment from the current paragraph", async () => {

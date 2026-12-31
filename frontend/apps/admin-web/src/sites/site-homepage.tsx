@@ -46,6 +46,7 @@ export function SiteHomepagePanel() {
   const siteId = admin.site.id;
   const [assignedId, setAssignedId] = useState<string | null>(admin.site.homepageId ?? null);
   const [selection, setSelection] = useState<string>("");
+  const [templateSite, setTemplateSite] = useState<number | null>(null);
   const [pages, setPages] = useState<SitePageRecord[]>([]);
   const [assignedPage, setAssignedPage] = useState<SitePageRecord | null>(null);
   const [pendingDraft, setPendingDraft] = useState<SitePageRecord | null>(null);
@@ -182,8 +183,6 @@ export function SiteHomepagePanel() {
         title="Homepage Settings"
         description={`Choose the Page visitors see first on ${admin.site.primaryDomain?.hostname ?? admin.site.name}.`}
         actions={<>
-          <Button component={Link} href={siteAdminHref(siteId)}>Dashboard</Button>
-          <Button component={Link} href={siteAdminHref(siteId, "pages")}>Pages</Button>
           <ViewPublicSite
             siteName={admin.site.name}
             siteStatus={admin.site.status}
@@ -194,12 +193,11 @@ export function SiteHomepagePanel() {
         </>}
       />
 
-      <HomepageTemplateCatalogue siteId={siteId} canEdit={admin.permissions.includes("content.pages.update")} onApplied={(page)=>router.push(`/sites/${siteId}/admin/pages/${page.id}/builder`)} />
       {error ? <Alert severity="error" role="alert">{error}</Alert> : null}
       {message ? <Alert severity="success" role="status">{message}</Alert> : null}
 
       <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3, display: "grid", gap: 1.5 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Current assignment</Typography>
+        <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>Current homepage</Typography>
         {assignedId && assignedPage ? (
           <>
             <Typography>
@@ -210,30 +208,28 @@ export function SiteHomepagePanel() {
                 This Page is still assigned, but it is no longer published, so visitors can't see it as the homepage.
                 Publish it again or choose another published Page.
               </Alert>
-            ) : (
-              <Alert severity="info" role="status">
-                Visitors see this Page first when the Site and its web address are active.
-              </Alert>
-            )}
+            ) : null}
             <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
               <Button component={Link} href={`${siteAdminHref(siteId, "pages")}`} size="small">
-                Open in Pages
+                All pages
               </Button>
-              {admin.enabledModuleCodes.includes("VISUAL_BUILDER") ? (
+              {admin.permissions.includes("content.pages.update") && (
+                <Button component={Link} href={`/sites/${siteId}/admin/pages/${assignedPage.id}/edit`} size="small">Edit page</Button>
+              )}
+              {admin.enabledModuleCodes.includes("VISUAL_BUILDER") && admin.permissions.includes("content.pages.update") ? (
                 <Button
                   component={Link}
                   href={`/sites/${siteId}/admin/pages/${assignedPage.id}/builder`}
                   size="small"
-                  disabled={!admin.permissions.includes("content.pages.update")}
                 >
-                  Open Page editor
+                  Open Visual Builder
                 </Button>
               ) : null}
             </Box>
           </>
         ) : assignedId ? (
           <Alert severity="warning" role="status">
-            Homepage Page {assignedId} is configured but could not be loaded in this Site. The pointer is unchanged.
+            The current homepage could not be loaded. Refresh or select another page.
           </Alert>
         ) : (
           <Typography color="text.secondary">No homepage is assigned for this Site yet.</Typography>
@@ -253,13 +249,10 @@ export function SiteHomepagePanel() {
       </Paper>
 
       <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3, display: "grid", gap: 2 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Assign published Page</Typography>
-        <Typography variant="body2" color="text.secondary">
-          Only published Pages of this Site can be the homepage.
-        </Typography>
+        <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>Choose a published page</Typography>
         {candidates.length === 0 ? (
           <Alert severity="info">
-            No eligible published Pages are available. Publish a PUBLIC or UNLISTED Page from Pages, then return here.
+            Publish a public or unlisted page to use it as your homepage.
           </Alert>
         ) : (
           <TextField
@@ -267,7 +260,6 @@ export function SiteHomepagePanel() {
             label="Eligible Page"
             value={selectionIntact ? selection : ""}
             disabled={saving}
-            helperText={selectionIntact ? "The page shown when visitors open the site." : "Choose an eligible Page."}
             onChange={(event) => setSelection(event.target.value)}
           >
             {candidates.map((page) => (
@@ -286,9 +278,23 @@ export function SiteHomepagePanel() {
           >
             {saving ? "Assigning…" : "Assign homepage"}
           </Button>
-          <Button size="small" disabled={saving || loading} onClick={() => void reload()}>Refresh eligibility</Button>
+          <Button size="small" disabled={saving || loading} onClick={() => void reload()}>Refresh</Button>
         </Box>
       </Paper>
+      {admin.enabledModuleCodes.includes("VISUAL_BUILDER") && (
+        <Box>
+          <Button variant="outlined" aria-expanded={templateSite === siteId}
+            onClick={() => setTemplateSite(templateSite === siteId ? null : siteId)}>
+            {templateSite === siteId ? "Hide templates" : "Browse homepage templates"}
+          </Button>
+          {templateSite === siteId && (
+            <Box sx={{ mt: 2 }}>
+              <HomepageTemplateCatalogue siteId={siteId} canEdit={admin.permissions.includes("content.pages.update")}
+                onApplied={page => router.push(`/sites/${siteId}/admin/pages/${page.id}/builder`)} />
+            </Box>
+          )}
+        </Box>
+      )}
     </Box>
   );
 }
